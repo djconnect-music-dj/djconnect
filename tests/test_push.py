@@ -782,6 +782,31 @@ class PushTest(unittest.TestCase):
         self.assertEqual(hass.session.calls[0]["url"], "https://api.djconnect.dev/v1/push/unregister")
         self.assertFalse(result["push_registered"])
 
+    def test_unregister_accepts_apple_client_request_without_registration_metadata(self) -> None:
+        hass = types.SimpleNamespace(session=FakeSession())
+        runtime = self._runtime()
+        body = {
+            "device_id": "djconnect-macos-ABCDEFGHIJKL",
+            "client_type": "macos",
+            "push_token": "synthetic-app-token",
+        }
+
+        for invalid in ({"token_role": "widget"}, {"client_type": "ios"}, {"push_token": ""}):
+            result = asyncio.run(self.push.async_unregister(hass, runtime, user_id="owner", payload=body | invalid))
+            self.assertFalse(result["success"])
+        self.assertFalse(hass.session.calls)
+
+        result = asyncio.run(self.push.async_unregister(hass, runtime, user_id="owner", payload=body))
+
+        self.assertTrue(result["success"])
+        self.assertFalse(result["push_registered"])
+        self.assertEqual(hass.session.calls[0]["json"], {
+            "ha_install_id": "ha-install-1",
+            "device_id": body["device_id"],
+            "client_type": body["client_type"],
+            "apns_token": body["push_token"],
+        })
+
     def test_event_payload_contains_no_prompt_response_or_tokens(self) -> None:
         runtime = self._runtime()
 
