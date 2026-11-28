@@ -165,7 +165,7 @@
     "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
     "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
     "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-    "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+    "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
     "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
     "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
     "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -365,15 +365,15 @@
   },
   "source_before_after_equal": true,
   "matrix_path": "docs/verification/canvas-widget-combined-actual-ha-matrix-20261128.json",
-  "matrix_sha256": "68ba0c7dc094f793aec9fcc610bf7f5a52c4ac1d316008b2ee58b25b2a02a178",
+  "matrix_sha256": "1c8d175e76225cfc9c1f07ef6cbd35e444645e7858745e988412c13ec1cea732",
   "execution_count": 54,
   "shared_execution": {
     "harness": "scripts/verification/verify_shared_guest_actual_ha.py",
     "harness_sha256": "79b16c10c573ea926dcdf83741b604685dae1d5e8e8f896670950c16ad7a4610",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "exit_code": 0,
-    "raw_receipt_sha256": "a4fbfa5b441a3e50be8dc7aa242adf34ede7c13878fb916d369e2dc0f5866406",
-    "run_log_sha256": "8632d60672dc129929de960e2c4ec7c6d0ff337242aebf82c3190e887d06afb6",
+    "raw_receipt_sha256": "7ff05476188542abd03415acda141dc91832f729496db76d42581ad5a944b776",
+    "run_log_sha256": "6a853a5b3263c2e22d27932b31392f21425bbb6fb5eeaa0bc9617262a5cca1a1",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -533,7 +533,7 @@
         "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
         "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
         "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-        "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+        "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
         "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
         "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
         "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -797,8 +797,8 @@
     "harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "exit_code": 0,
-    "raw_receipt_sha256": "99903207fed4583a49ea801e53e369469c6f8f6c2f0b919a0495e17c1d5caaa7",
-    "run_log_sha256": "fcb7b8f4eee7b46ac88ba722ee5b16f71d68d0cc248a7b368e89e11925fe4efc",
+    "raw_receipt_sha256": "0f6b32c2c77a70d3b4f33fddcde751396dd907b7e64b6ee7a42a5441582866e7",
+    "run_log_sha256": "ffc110c91445137acd1fd084b0f0b4046a7594141b044126e78e44e108b82614",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -958,7 +958,7 @@
         "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
         "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
         "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-        "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+        "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
         "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
         "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
         "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -1517,7 +1517,7 @@
         "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
         "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
         "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-        "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+        "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
         "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
         "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
         "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -1733,5 +1733,41 @@
   "predecessor": {
     "path": "docs/verification/widget-pair-restart-shared-qualification-20261128.json",
     "sha256": "44c4b39b2dbbb58085b3636bf559d2fa876cd89acedb18b52c204f8780baab76"
+  },
+  "additional_status_poll_continuity_execution": {
+    "candidate": "fb5029a461e356414764ec54205a4f4be04e3ade",
+    "baseline": "6f3581d9fb98d6af6b4682f7ce4ac8d0becf4ced",
+    "baseline_tree": "54ecd70b4c6e352f445f6d2a0d0565c2eb861be4",
+    "base_harness": "scripts/verification/verify_native_widget_winner_actual_ha.py",
+    "base_harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
+    "focused_harness_sha256": "c7d07d0ce14391e2cbc472e85a43ea979df42225e610de100256d3d3b802dd77",
+    "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
+    "scope": "Two ordinary iOS fixture pairs in isolated Home Assistant; actual authenticated status POST and subsequent native WidgetKit consent GET",
+    "synthetic_boundary": "Unrelated downstream Spotify status response rendered by fixture",
+    "baseline_response": {
+      "http_status": 503,
+      "error": "rich_unavailable"
+    },
+    "candidate_response": {
+      "http_status": 200,
+      "enabled": true,
+      "revision": 1
+    },
+    "original_captures_fenced": true,
+    "durable_journal_rows_unchanged": true,
+    "calls_to_external_API_or_APNs": 0,
+    "cases": [
+      {
+        "scenario": "paired_widget_consent_survives_actual_status_POST_1",
+        "status": "PASS"
+      },
+      {
+        "scenario": "paired_widget_consent_survives_actual_status_POST_2",
+        "status": "PASS"
+      }
+    ],
+    "baseline_log_sha256": "49a6aadbec62d9e520fae8b5fb35e6ad94a0e40c92c09ee20c67e0e86050137a",
+    "candidate_log_sha256": "5c7e559ebbaa36ae728fff9875864e28a3b26f7cd57e87cbc96ee9e05bcae2fe",
+    "receipt_sha256": "d43ab2e9308e86d4cadb3ae8d1e897e97a8ea332959f1686b1169a4c15cddb7e"
   }
 }
