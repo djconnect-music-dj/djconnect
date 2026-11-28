@@ -3399,6 +3399,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _register_developer_services(hass, entry, runtime)
 
     await hass.config_entries.async_forward_entry_setups(entry, _platforms_for_runtime(runtime))
+    from .surface_pair_journal import async_restore_pair_registration
+
+    await async_restore_pair_registration(hass, runtime)
     _schedule_retired_provider_reconciliation(hass)
     _LOGGER.info("DJConnect v%s loaded", VERSION)
     return True

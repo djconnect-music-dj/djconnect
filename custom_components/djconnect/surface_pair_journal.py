@@ -1,8 +1,8 @@
 """Automatic ordinary-pair journal; private storage ACK, never push admission.
 
-Only successful ordinary pairing schedules this work. GET/status/voice and
-startup do not mint records. No lease, registrar, signer or native grant is
-constructed here. Restart/restore qualification remains a separate gate.
+Only successful ordinary pairing writes new records. Startup can read an
+existing acknowledgement for the exact loaded configuration. No lease,
+registrar, signer or native grant is constructed here.
 """
 from __future__ import annotations
 
@@ -38,6 +38,17 @@ class LocalPairRecord:
 class PairJournal:
     def __init__(self, persistence):
         self.persistence = persistence
+
+    async def read_recorded(self, binding, entry_id):
+        def read(tx):
+            identity = tx.fetchone("SELECT instance_id FROM djconnect_surface_pair_store WHERE singleton=1")
+            row = tx.fetchone("SELECT auth_generation,state FROM djconnect_surface_pairs "
+                              "WHERE binding=? AND entry_id=?", (binding, entry_id))
+            if identity and _uuid(identity[0]) and row and _uuid(row[0]) and row[1] == "recorded":
+                return LocalPairRecord(identity[0], row[0])
+            return None
+
+        return await self.persistence.async_in_transaction(read)
 
     async def record(self, binding, entry_id, generation, current):
         def write(tx):
@@ -118,7 +129,7 @@ class PairRegistration:
         self.storage_readiness = persistence.readiness
         self.storage_path = persistence._database_path
 
-    def current(self):
+    def current(self, *, during_setup=False):
         from .client_retirement import is_retired_entry
         from .retired_provider import TRANSFER_FENCE
         from .surface_registration import _coordinates
@@ -133,7 +144,9 @@ class PairRegistration:
                 and self.entry.data is self.data and self.entry.options is self.options
                 and getattr(self.runtime, "surface_pair_registration", None) is self
                 and any(e is self.entry for e in self.hass.config_entries.async_entries("djconnect"))
-                and self.entry.disabled_by is None and self.entry.state.value == "loaded"
+                and self.entry.disabled_by is None
+                and (self.entry.state.value == "loaded"
+                     or (during_setup and self.entry.state.value == "setup_in_progress"))
                 and not is_retired_entry(self.entry)
                 and self.entry.entry_id not in domain.get(TRANSFER_FENCE, set())
                 and _coordinates(self.runtime, self.entry) == self.coordinates
@@ -190,12 +203,7 @@ class PairRegistration:
             self.phase = "unavailable" if not self.retired else self.phase
 
 
-def schedule_pair_registration(hass, runtime):
-    """Call only after actual successful pair validation/persistence scheduling.
-
-    ConfigEntry updater return is not a disk ACK. The captured tuple must still
-    be current at both SQLite admission points and after definitive settlement.
-    """
+def _capture_registration(hass, runtime):
     from .surface_registration import PairingRetirement, _coordinates
     entry = getattr(runtime, "entry", None)
     if entry is None or type(getattr(runtime, "surface_registration_retirement", None)) is not PairingRetirement:
@@ -220,14 +228,42 @@ def schedule_pair_registration(hass, runtime):
     binding = hashlib.sha256(b"DJC-LOCAL-PAIR-JOURNAL-V1\n" + json.dumps(
         [entry.entry_id, *coordinates[:4]], ensure_ascii=True,
         separators=(",", ":")).encode()).hexdigest()
+    fence = runtime.surface_registration_retirement
+    return PairRegistration(hass, runtime, entry, coordinates, binding, journal, fence, fence.revision)
+
+
+async def async_restore_pair_registration(hass, runtime):
+    """Restore an original recorded pair without inserting or renewing it."""
+    if getattr(runtime, "surface_pair_registration", None) is not None:
+        return
+    record = _capture_registration(hass, runtime)
+    if record is None:
+        return
+    try:
+        ack = await record.journal.read_recorded(record.binding, record.entry.entry_id)
+    except (PersistenceError, PermissionError):
+        return
+    if ack is None or getattr(runtime, "surface_pair_registration", None) is not None:
+        return
+    runtime.surface_pair_registration = record
+    if not record.current(during_setup=True):
+        runtime.surface_pair_registration = None
+        return
+    record.acknowledgement = ack
+    record.generation = ack.auth_generation
+    record.phase = "recorded"
+
+
+def schedule_pair_registration(hass, runtime):
+    """Settle a newly validated ordinary pair against its captured runtime."""
+    record = _capture_registration(hass, runtime)
+    if record is None:
+        return
     previous = getattr(runtime, "surface_pair_registration", None)
     if type(previous) is PairRegistration:
-        if previous.binding == binding:
+        if previous.binding == record.binding:
             return  # Duplicate/retry/late response cannot renew or resurrect.
         previous.retire()
-    fence = runtime.surface_registration_retirement
-    record = PairRegistration(hass, runtime, entry, coordinates, binding, journal,
-                              fence, fence.revision)
     runtime.surface_pair_registration = record
     if not record.current():
         record.retire()

@@ -14,7 +14,9 @@ install_http_stubs()
 
 from custom_components.djconnect.persistence import PersistenceError, PersistenceService  # noqa: E402
 from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProvider  # noqa: E402
-from custom_components.djconnect.surface_pair_journal import PairJournal, schedule_pair_registration  # noqa: E402
+from custom_components.djconnect.surface_pair_journal import (  # noqa: E402
+    PairJournal, async_restore_pair_registration, schedule_pair_registration,
+)
 from custom_components.djconnect.surface_registration import PairingRetirement, retire_runtime  # noqa: E402
 
 
@@ -169,6 +171,39 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         schedule_pair_registration(self.hass, self.runtime)
         self.assertIs(self.runtime.surface_pair_registration, record)
         self.assertNotEqual(first, record.acknowledgement)
+
+    async def test_setup_restores_only_the_original_durable_acknowledgement(self):
+        self.configure_runtime()
+        await async_restore_pair_registration(self.hass, self.runtime)
+        self.assertIsNone(getattr(self.runtime, "surface_pair_registration", None))
+        self.assertEqual(await self.rows(), [])
+
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        original_rows = await self.rows()
+        self.configure_runtime()
+        self.entry.state.value = "setup_in_progress"
+        await async_restore_pair_registration(self.hass, self.runtime)
+        restored = self.runtime.surface_pair_registration
+        self.assertEqual(restored.acknowledgement, original.acknowledgement)
+        self.assertEqual(restored.generation, original.acknowledgement.auth_generation)
+        self.assertFalse(restored.current())
+        self.entry.state.value = "loaded"
+        self.assertTrue(restored.current())
+        self.assertEqual(await self.rows(), original_rows)
+
+    async def test_setup_does_not_restore_a_retired_pair(self):
+        self.configure_runtime()
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        retire_runtime(self.runtime)
+        await self.settle(original)
+        self.configure_runtime()
+        await async_restore_pair_registration(self.hass, self.runtime)
+        self.assertIsNone(getattr(self.runtime, "surface_pair_registration", None))
+        self.assertEqual((await self.rows())[0][2], "retired")
 
     async def test_cancel_during_thread_stage_has_no_late_ack(self):
         self.configure_runtime()
