@@ -1156,18 +1156,34 @@ class CanvasRuntime:
                 def reserve_upload(state):
                     state["devices"][target]["upload_pending"] = True
                 await self.repository.mutate(reserve_upload, authorized)
+                def reserved_upload(state):
+                    row = state["devices"].get(target)
+                    need(row and row["epoch"] == device["epoch"] and row.get("upload_pending") is True
+                         and not row.get("forgetting")
+                         and all(row.get(field) == device.get(field) for field in
+                                 ("stable_identity", "host", "art_registry_entry_id", "art_tls_peer_sha256")),
+                         "canvas_context_changed", 409)
+                    return row
+
                 async def upload_and_record():
-                    result = await self.protocol(
-                        functools.partial(adapters.samsung_action, device, "upload", content=art))
+                    from threading import Event
+
+                    sent = Event()
+                    try:
+                        result = await self.protocol(functools.partial(
+                            adapters.samsung_action, device, "upload", content=art, on_upload_start=sent.set))
+                    except Exception:
+                        if not sent.is_set():
+                            # The executor has finished and the adapter never called upload.
+                            def release(state):
+                                reserved_upload(state)["upload_pending"] = False
+
+                            await self.repository.mutate(release, self.effect_lock.locked)
+                        raise
                     uploaded = result["content_id"]
 
                     def own(state):
-                        row = state["devices"].get(target)
-                        need(row and row["epoch"] == device["epoch"] and row.get("upload_pending") is True
-                             and not row.get("forgetting")
-                             and all(row.get(field) == device.get(field) for field in
-                                     ("stable_identity", "host", "art_registry_entry_id", "art_tls_peer_sha256")),
-                             "canvas_context_changed", 409)
+                        row = reserved_upload(state)
                         if uploaded not in row["owned_content"]:
                             row["owned_content"].append(uploaded)
                         row["unconfirmed_upload"] = {"content_id": uploaded, "owner": owner}
