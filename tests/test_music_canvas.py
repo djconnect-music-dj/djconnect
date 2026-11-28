@@ -683,7 +683,7 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaisesRegex(CanvasError, "canvas_context_changed"):
             await runtime.deliver(owner, config, object(), target, device, "new.jpg", b"new", authorize, "raw.jpg")
-        self.assertEqual(device["unconfirmed_upload_content_id"], "new")
+        self.assertEqual(device["unconfirmed_upload"], {"content_id": "new", "owner": owner})
         self.assertEqual(device["last_selected_content"], "old")
 
         scope_current = True
@@ -694,7 +694,7 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(device["owned_content"], ["new"])
         self.assertEqual(device["last_selected_content"], "new")
         self.assertEqual(device["preview_content_id"], "old")
-        self.assertNotIn("unconfirmed_upload_content_id", device)
+        self.assertNotIn("unconfirmed_upload", device)
         self.assertNotIn("artwork_preview_revision", device)
         self.assertEqual(config["preferences"]["selected_targets"], [target])
         self.assertEqual(await runtime.preview(owner, target, authorize), b"TV readback")

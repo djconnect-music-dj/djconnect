@@ -214,7 +214,8 @@ class CanvasRuntime:
                                     and self.claims.get(target, owner) == owner):
                                 # A fresh check explicitly takes control of this screen.
                                 device.update(manual_takeover=False, last_selected_content=None)
-                                device.pop("unconfirmed_upload_content_id", None)
+                                device.pop("unconfirmed_upload", None)
+                                device.pop("recovered_preview_owner", None)
                             continue
                         device = state["devices"][target]
                         old_style = screen_presentation(old, target, device)
@@ -383,7 +384,8 @@ class CanvasRuntime:
                         updates["state"] = "ready"
                         updates["manual_takeover"] = False
                         updates["last_selected_content"] = None
-                        updates["unconfirmed_upload_content_id"] = None
+                        updates["unconfirmed_upload"] = None
+                        updates["recovered_preview_owner"] = None
                         if device["adapter"] == "switchbot" and "switchbot_replace_oldest" in data:
                             updates["switchbot_replace_oldest"] = data["switchbot_replace_oldest"]
                     else:
@@ -493,12 +495,16 @@ class CanvasRuntime:
             if device.get("preview_owner") == owner:
                 preview_id = device.get("preview_content_id")
                 confirmed = device.get("last_selected_content")
-                if not expected_revision and confirmed != preview_id and confirmed in device["owned_content"]:
+                if (not expected_revision and device.get("recovered_preview_owner") == owner
+                        and confirmed != preview_id and confirmed in device["owned_content"]):
                     # A readback recovered an interrupted upload without binding
                     # the prior preview file to the newly displayed artwork.
                     preview_id = confirmed
                 elif preview_id and device.get("preview"):
                     preview_file = self.asset_root / device["preview"]
+                elif device["owned_content"] == [confirmed]:
+                    # Legacy confirmed upload without a local file bound to its ID.
+                    preview_id = confirmed
             try:
                 async with asyncio.timeout(15):
                     result = await self.protocol(partial(adapters.samsung_action, device, "preview",
@@ -518,7 +524,8 @@ class CanvasRuntime:
                              and row.get("artwork_preview_revision") == expected_revision,
                              "canvas_preview_unavailable", 404)
                         row["last_selected_content"] = preview_id
-                        row.pop("unconfirmed_upload_content_id", None)
+                        row.pop("unconfirmed_upload", None)
+                        row.pop("recovered_preview_owner", None)
 
                     await self.repository.mutate(confirm, authorize)
                 self.states[target] = "displayed"
@@ -1050,23 +1057,24 @@ class CanvasRuntime:
         if not isinstance(content_id, str) or not content_id:
             need(not expected, "canvas_target_unavailable", 503)
             return None
-        if (content_id == device.get("unconfirmed_upload_content_id")
-                and content_id in device["owned_content"]):
+        upload = {"content_id": content_id, "owner": owner}
+        if device.get("unconfirmed_upload") == upload and content_id in device["owned_content"]:
             # The upload or select may have changed the TV before the session
             # fence allowed us to finish publishing the new preview.
             def confirm_upload(state):
                 row = state["devices"].get(device["id"])
                 need(row and row["epoch"] == device["epoch"] and not row.get("forgetting")
-                     and row.get("unconfirmed_upload_content_id") == content_id
+                     and row.get("unconfirmed_upload") == upload
                      and content_id in row["owned_content"], "canvas_context_changed", 409)
                 row["last_selected_content"] = content_id
-                row.pop("unconfirmed_upload_content_id", None)
+                row.pop("unconfirmed_upload", None)
                 if row.get("preview_content_id") != content_id:
                     row.pop("artwork_preview_revision", None)
+                    row["recovered_preview_owner"] = owner
 
             await self.repository.mutate(confirm_upload, authorize)
             device["last_selected_content"] = content_id
-            device.pop("unconfirmed_upload_content_id", None)
+            device.pop("unconfirmed_upload", None)
             return content_id
         if expected and content_id != expected:
             target = device["id"]
@@ -1122,8 +1130,8 @@ class CanvasRuntime:
                      and row.get("last_selected_content") == confirmed and not row.get("forgetting"),
                      "canvas_context_changed", 409)
                 row["owned_content"].remove(previous)
-                if row.get("unconfirmed_upload_content_id") == previous:
-                    row.pop("unconfirmed_upload_content_id", None)
+                if (row.get("unconfirmed_upload") or {}).get("content_id") == previous:
+                    row.pop("unconfirmed_upload", None)
                 row["cleanup_supported"] = True
                 return deepcopy(row)
 
@@ -1163,7 +1171,7 @@ class CanvasRuntime:
                              "canvas_context_changed", 409)
                         if uploaded not in row["owned_content"]:
                             row["owned_content"].append(uploaded)
-                        row["unconfirmed_upload_content_id"] = uploaded
+                        row["unconfirmed_upload"] = {"content_id": uploaded, "owner": owner}
                         row["upload_pending"] = False
 
                     # Attribute the acknowledged effect to its original target even
@@ -1194,9 +1202,10 @@ class CanvasRuntime:
                 row = state["devices"][target]
                 if device["adapter"] == "samsung":
                     row["preview_content_id"] = content_id
+                    row.pop("recovered_preview_owner", None)
                     if observed == "displayed":
                         row["last_selected_content"] = content_id
-                        row.pop("unconfirmed_upload_content_id", None)
+                        row.pop("unconfirmed_upload", None)
                 row["preview"] = filename
                 row["preview_owner"] = owner
                 if replacement:

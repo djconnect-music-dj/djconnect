@@ -574,11 +574,10 @@ async def qualify(hass, manager, history, request, client):
         assert sum(action == "cleanup" for _, action in deliveries) == before_cleanup
         # The TV can already be showing our upload even though publication was fenced.
         acknowledged = (await runtime.repository.read())["devices"][device["id"]]
-        interrupted_content = acknowledged["unconfirmed_upload_content_id"]
+        interrupted_content = acknowledged["unconfirmed_upload"]["content_id"]
         assert interrupted_content == observed_content[device["id"]]
         allowed[0] = True
-        async with runtime.effect_lock.for_target(device["id"]), \
-                patch.object(adapters, "samsung_action", hardware):
+        async with runtime.effect_lock.for_target(device["id"]):
             assert await runtime.observe_samsung("profile-a", acknowledged, lambda: allowed[0]) == interrupted_content
         recovered = await runtime.repository.read()
         assert recovered["devices"][device["id"]]["last_selected_content"] == interrupted_content
