@@ -642,9 +642,9 @@ def _persist_push_status(hass: Any, runtime: Any) -> None:
         return
     data[CONF_LAST_PUSH_STATUS] = safe_statuses
     try:
-        from .surface_pair_journal import persist_push_status
+        from .surface_pair_journal import persist_pair_cache
 
-        persist_push_status(runtime, updater, data)
+        persist_pair_cache(runtime, updater, field=CONF_LAST_PUSH_STATUS, value=safe_statuses)
     except (KeyError, TypeError):
         try:
             setattr(entry, "data", data)

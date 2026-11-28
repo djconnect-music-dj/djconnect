@@ -77,6 +77,7 @@ from .const import (
     CONF_DEVICE_TOKEN,
     CONF_HA_EXTERNAL_URL,
     CONF_HA_INSTALL_ID,
+    CONF_LAST_DEVICE_STATUS,
     CONF_LOCAL_URL,
     CONF_MAX_AUDIO_BYTES,
     CONF_MUSIC_BACKEND,
@@ -146,7 +147,6 @@ __all__ = ["_last_stale_auth_log", "async_send_push_event"]
 _LOGO_DATA_URI: str | None = None
 VOICE_DEBUG_KEY = "last_voice_debug"
 VOICE_DEBUG_URL = "/api/djconnect/v1/debug/last_voice.wav"
-CONF_LAST_DEVICE_STATUS = "last_device_status"
 
 
 def _read_djconnect_logo_data_uri() -> str:
@@ -1153,11 +1153,12 @@ def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
     updater = getattr(config_entries, "async_update_entry", None)
     if entry is None or not callable(updater):
         return
-    new_data = dict(getattr(entry, "data", {}) or {})
-    new_data[CONF_LAST_DEVICE_STATUS] = _persistable_device_status(
-        getattr(runtime, "device_status", {}) or {}
+    from .surface_pair_journal import persist_pair_cache
+
+    persist_pair_cache(
+        runtime, updater, field=CONF_LAST_DEVICE_STATUS,
+        value=_persistable_device_status(getattr(runtime, "device_status", {}) or {}),
     )
-    updater(entry, data=new_data)
 
 
 def _persistable_device_status(status: dict[str, Any]) -> dict[str, Any]:

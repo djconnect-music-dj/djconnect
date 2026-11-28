@@ -66,6 +66,7 @@ from .const import (
     CONF_DJCONNECT_INSTALL_TOKEN,
     CONF_HA_EXTERNAL_URL,
     CONF_HA_INSTALL_ID,
+    CONF_LAST_DEVICE_STATUS,
     CONF_LAST_PUSH_STATUS,
     CONF_LOCAL_URL,
     CONF_MUSIC_BACKEND,
@@ -223,7 +224,6 @@ REAL_DJCONNECT_DEVICE_ID_PATTERN = re.compile(
     r"djconnect-(?:lilygo-t-embed-s3|esp32-s3-box-3|lilygo)-[0-9A-Fa-f]{12}"
     r"|djconnect-(?:ios|macos|watchos|raspberry-pi)-[A-Za-z0-9]{12}"
 )
-CONF_LAST_DEVICE_STATUS = "last_device_status"
 APP_PAIRING_PENDING_KEY = "config_flow_app_pairing_pending"
 MUSIC_DISCOVERY_DAILY_PUSH_HOUR = 8
 
