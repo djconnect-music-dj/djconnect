@@ -109,6 +109,8 @@ async def qualify(hass, manager, history, request, client):
         def get_current(self):
             events.append("readback")
             return {"content_id": "owned-art"}
+        def available(self):
+            return [{"content_id": item} for item in self.content_ids]
         def select_image(self, content_id, show): events.append("select")
         def delete(self, content_id):
             events.append(("delete", content_id))
@@ -132,6 +134,11 @@ async def qualify(hass, manager, history, request, client):
         result = adapters.samsung_action(device, "select", content_id="owned-art")
         assert result["displayed"] and events.index("select") < events.index("readback")
         owned = {**device, "owned_content": ["older-art", "owned-art"]}
+        art.content_ids = ["owned-art"]
+        assert adapters.samsung_action(owned, "cleanup", content_id="older-art",
+            preserve_current_content_id="owned-art")["deleted"]
+        assert not [event for event in events if isinstance(event, tuple)]
+        art.content_ids.append("older-art")
         assert adapters.samsung_action(owned, "cleanup", content_id="older-art",
             preserve_current_content_id="owned-art")["deleted"]
         for content_id, witness in (("owned-art", "owned-art"), ("older-art", "no-longer-current")):
