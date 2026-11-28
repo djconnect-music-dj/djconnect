@@ -256,7 +256,7 @@
     "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
     "custom_components/djconnect/prompts/dj_persona.md": "dc9047cbadf58a7d5a89e5555ea93f5ef427c5b0ad79f3018ca57e02c9f61b1a",
     "custom_components/djconnect/public_artist_narration.py": "097eefb971b92fffb58a68e953462c191e7a1ab046c0cc3c2d09f07aed508af6",
-    "custom_components/djconnect/push.py": "872f49021e3934086b447277a294ff41442f7fed67159a142e7357e1407e19f9",
+    "custom_components/djconnect/push.py": "0bc78a2ae6f9248d06183abfba00d96e225768dc06344280dc89b2fb04f1aa2f",
     "custom_components/djconnect/queue_forecast.py": "55ca52487e145375daec582fc59d6a2ef9c858801e80e4ea8228e22425ee10fb",
     "custom_components/djconnect/recording_constraints.py": "158b573efe5c8e564a1b7769b0db6c5618c18b1fbfb19359009a8a3bf646d034",
     "custom_components/djconnect/repairs.py": "34b76242db66cd22a4b778710c8349cbc1e5d1001b29eeb72a45126ed67be02f",
@@ -365,15 +365,15 @@
   },
   "source_before_after_equal": true,
   "matrix_path": "docs/verification/canvas-widget-combined-actual-ha-matrix-20261128.json",
-  "matrix_sha256": "1c8d175e76225cfc9c1f07ef6cbd35e444645e7858745e988412c13ec1cea732",
+  "matrix_sha256": "d4d4ef6da0c85f496b4acdebe0573fbbea3e81b74f5b76fdc83a0f46d8464710",
   "execution_count": 54,
   "shared_execution": {
     "harness": "scripts/verification/verify_shared_guest_actual_ha.py",
     "harness_sha256": "79b16c10c573ea926dcdf83741b604685dae1d5e8e8f896670950c16ad7a4610",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "exit_code": 0,
-    "raw_receipt_sha256": "7ff05476188542abd03415acda141dc91832f729496db76d42581ad5a944b776",
-    "run_log_sha256": "6a853a5b3263c2e22d27932b31392f21425bbb6fb5eeaa0bc9617262a5cca1a1",
+    "raw_receipt_sha256": "56efe60ab53bbec281e7d9208f1c2b8edb55be71413fb851718be92971d6a598",
+    "run_log_sha256": "a645604a8a70b3aba4489383b9d6c952088b9c23bea703bb7f4e796fae8fce29",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -616,7 +616,7 @@
         "custom_components/djconnect/profile_privacy.py": "80a539a327c8d6c4650e0936ea0440800d0b0d8c71aff6c073520f343db77d88",
         "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
         "custom_components/djconnect/public_artist_narration.py": "097eefb971b92fffb58a68e953462c191e7a1ab046c0cc3c2d09f07aed508af6",
-        "custom_components/djconnect/push.py": "872f49021e3934086b447277a294ff41442f7fed67159a142e7357e1407e19f9",
+        "custom_components/djconnect/push.py": "0bc78a2ae6f9248d06183abfba00d96e225768dc06344280dc89b2fb04f1aa2f",
         "custom_components/djconnect/queue_forecast.py": "55ca52487e145375daec582fc59d6a2ef9c858801e80e4ea8228e22425ee10fb",
         "custom_components/djconnect/recording_constraints.py": "158b573efe5c8e564a1b7769b0db6c5618c18b1fbfb19359009a8a3bf646d034",
         "custom_components/djconnect/repairs.py": "34b76242db66cd22a4b778710c8349cbc1e5d1001b29eeb72a45126ed67be02f",
@@ -797,8 +797,8 @@
     "harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "exit_code": 0,
-    "raw_receipt_sha256": "0f6b32c2c77a70d3b4f33fddcde751396dd907b7e64b6ee7a42a5441582866e7",
-    "run_log_sha256": "ffc110c91445137acd1fd084b0f0b4046a7594141b044126e78e44e108b82614",
+    "raw_receipt_sha256": "a0c6ac2beef9a65fd49e32aecf21f426c58b1389a04ba7c7d4ad45abcb5e6f91",
+    "run_log_sha256": "6378ddcdaae8bb7e7efe0605045791f1c98cfda3976981440b265a8546f8d1f5",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -1041,7 +1041,7 @@
         "custom_components/djconnect/profile_privacy.py": "80a539a327c8d6c4650e0936ea0440800d0b0d8c71aff6c073520f343db77d88",
         "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
         "custom_components/djconnect/public_artist_narration.py": "097eefb971b92fffb58a68e953462c191e7a1ab046c0cc3c2d09f07aed508af6",
-        "custom_components/djconnect/push.py": "872f49021e3934086b447277a294ff41442f7fed67159a142e7357e1407e19f9",
+        "custom_components/djconnect/push.py": "0bc78a2ae6f9248d06183abfba00d96e225768dc06344280dc89b2fb04f1aa2f",
         "custom_components/djconnect/queue_forecast.py": "55ca52487e145375daec582fc59d6a2ef9c858801e80e4ea8228e22425ee10fb",
         "custom_components/djconnect/recording_constraints.py": "158b573efe5c8e564a1b7769b0db6c5618c18b1fbfb19359009a8a3bf646d034",
         "custom_components/djconnect/repairs.py": "34b76242db66cd22a4b778710c8349cbc1e5d1001b29eeb72a45126ed67be02f",
@@ -1608,7 +1608,7 @@
         "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
         "custom_components/djconnect/prompts/dj_persona.md": "dc9047cbadf58a7d5a89e5555ea93f5ef427c5b0ad79f3018ca57e02c9f61b1a",
         "custom_components/djconnect/public_artist_narration.py": "097eefb971b92fffb58a68e953462c191e7a1ab046c0cc3c2d09f07aed508af6",
-        "custom_components/djconnect/push.py": "872f49021e3934086b447277a294ff41442f7fed67159a142e7357e1407e19f9",
+        "custom_components/djconnect/push.py": "0bc78a2ae6f9248d06183abfba00d96e225768dc06344280dc89b2fb04f1aa2f",
         "custom_components/djconnect/queue_forecast.py": "55ca52487e145375daec582fc59d6a2ef9c858801e80e4ea8228e22425ee10fb",
         "custom_components/djconnect/recording_constraints.py": "158b573efe5c8e564a1b7769b0db6c5618c18b1fbfb19359009a8a3bf646d034",
         "custom_components/djconnect/repairs.py": "34b76242db66cd22a4b778710c8349cbc1e5d1001b29eeb72a45126ed67be02f",
@@ -1733,41 +1733,5 @@
   "predecessor": {
     "path": "docs/verification/widget-pair-restart-shared-qualification-20261128.json",
     "sha256": "44c4b39b2dbbb58085b3636bf559d2fa876cd89acedb18b52c204f8780baab76"
-  },
-  "additional_status_poll_continuity_execution": {
-    "candidate": "fb5029a461e356414764ec54205a4f4be04e3ade",
-    "baseline": "6f3581d9fb98d6af6b4682f7ce4ac8d0becf4ced",
-    "baseline_tree": "54ecd70b4c6e352f445f6d2a0d0565c2eb861be4",
-    "base_harness": "scripts/verification/verify_native_widget_winner_actual_ha.py",
-    "base_harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
-    "focused_harness_sha256": "c7d07d0ce14391e2cbc472e85a43ea979df42225e610de100256d3d3b802dd77",
-    "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
-    "scope": "Two ordinary iOS fixture pairs in isolated Home Assistant; actual authenticated status POST and subsequent native WidgetKit consent GET",
-    "synthetic_boundary": "Unrelated downstream Spotify status response rendered by fixture",
-    "baseline_response": {
-      "http_status": 503,
-      "error": "rich_unavailable"
-    },
-    "candidate_response": {
-      "http_status": 200,
-      "enabled": true,
-      "revision": 1
-    },
-    "original_captures_fenced": true,
-    "durable_journal_rows_unchanged": true,
-    "calls_to_external_API_or_APNs": 0,
-    "cases": [
-      {
-        "scenario": "paired_widget_consent_survives_actual_status_POST_1",
-        "status": "PASS"
-      },
-      {
-        "scenario": "paired_widget_consent_survives_actual_status_POST_2",
-        "status": "PASS"
-      }
-    ],
-    "baseline_log_sha256": "49a6aadbec62d9e520fae8b5fb35e6ad94a0e40c92c09ee20c67e0e86050137a",
-    "candidate_log_sha256": "5c7e559ebbaa36ae728fff9875864e28a3b26f7cd57e87cbc96ee9e05bcae2fe",
-    "receipt_sha256": "d43ab2e9308e86d4cadb3ae8d1e897e97a8ea332959f1686b1169a4c15cddb7e"
   }
 }

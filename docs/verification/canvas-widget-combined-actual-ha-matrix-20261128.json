@@ -1,6 +1,6 @@
 {
-  "candidate": "fb5029a461e356414764ec54205a4f4be04e3ade",
-  "scope": "Qualify WidgetKit pairing continuity through ordinary device status writes",
+  "candidate": "eefadf9e5376add2b1a05b44a1458c95336febf5",
+  "scope": "Qualify Apple alert withdrawal using the original app registration",
   "execution_transport": "READ_ONLY_CANDIDATE_NETWORK_NONE",
   "source_before_after_equal": true,
   "product_file_count": 361,
@@ -260,7 +260,7 @@
     "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
     "custom_components/djconnect/prompts/dj_persona.md": "dc9047cbadf58a7d5a89e5555ea93f5ef427c5b0ad79f3018ca57e02c9f61b1a",
     "custom_components/djconnect/public_artist_narration.py": "097eefb971b92fffb58a68e953462c191e7a1ab046c0cc3c2d09f07aed508af6",
-    "custom_components/djconnect/push.py": "872f49021e3934086b447277a294ff41442f7fed67159a142e7357e1407e19f9",
+    "custom_components/djconnect/push.py": "0bc78a2ae6f9248d06183abfba00d96e225768dc06344280dc89b2fb04f1aa2f",
     "custom_components/djconnect/queue_forecast.py": "55ca52487e145375daec582fc59d6a2ef9c858801e80e4ea8228e22425ee10fb",
     "custom_components/djconnect/recording_constraints.py": "158b573efe5c8e564a1b7769b0db6c5618c18b1fbfb19359009a8a3bf646d034",
     "custom_components/djconnect/repairs.py": "34b76242db66cd22a4b778710c8349cbc1e5d1001b29eeb72a45126ed67be02f",
@@ -374,7 +374,7 @@
       "harness_sha256": "5d36f90bac1d6412a29aeea055d57053cddba991ba39e58b3753092ff99b75f7",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 6.418,
+      "seconds": 14.83,
       "output": "verify_archive_deletion_http",
       "command": [
         "docker",
@@ -383,7 +383,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-0",
+        "djc-widget-restart-FM7TD3i5-0",
         "--network",
         "none",
         "--read-only",
@@ -414,12 +414,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_archive_deletion_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_archive_deletion_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_archive_deletion_http.py"
       ],
-      "started_at": "2026-11-28T22:36:31.250080+00:00",
-      "finished_at": "2026-11-28T22:36:37.668535+00:00",
+      "started_at": "2026-11-28T23:01:17.070898+00:00",
+      "finished_at": "2026-11-28T23:01:31.901300+00:00",
       "log_sha256": "2be7f6b3f522c15f5cb266fc7ef26bf7288ea228c051c893a0bbcc51b482a7f5"
     },
     {
@@ -427,7 +427,7 @@
       "harness_sha256": "d0e3bbf5aaa5a900dacd9db571b145c78501dadf1a86e115ebd6002e5ab3d89b",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.286,
+      "seconds": 8.266,
       "output": "verify_artist_collections_http",
       "command": [
         "docker",
@@ -436,7 +436,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-1",
+        "djc-widget-restart-FM7TD3i5-1",
         "--network",
         "none",
         "--read-only",
@@ -467,12 +467,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_artist_collections_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_artist_collections_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_artist_collections_http.py"
       ],
-      "started_at": "2026-11-28T22:36:31.250227+00:00",
-      "finished_at": "2026-11-28T22:36:35.535967+00:00",
+      "started_at": "2026-11-28T23:01:17.073614+00:00",
+      "finished_at": "2026-11-28T23:01:25.339649+00:00",
       "log_sha256": "e8201e09832de9bdd3dc7b2bc301a519cc1ca8b86de1c8d094b70f806527019a"
     },
     {
@@ -480,7 +480,7 @@
       "harness_sha256": "a3b313c7e2778d00e0e7775f13b187e34afb8eda42e92dd87af704b38675a053",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.568,
+      "seconds": 13.094,
       "output": "verify_band_story_photo_http",
       "command": [
         "docker",
@@ -489,7 +489,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-2",
+        "djc-widget-restart-FM7TD3i5-2",
         "--network",
         "none",
         "--read-only",
@@ -520,12 +520,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_band_story_photo_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_band_story_photo_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_band_story_photo_http.py"
       ],
-      "started_at": "2026-11-28T22:36:35.536234+00:00",
-      "finished_at": "2026-11-28T22:36:40.104073+00:00",
+      "started_at": "2026-11-28T23:01:25.339947+00:00",
+      "finished_at": "2026-11-28T23:01:38.433705+00:00",
       "log_sha256": "3e894b02dcc6915077a9ea09ceee2b19b5d96e46706be80fc2557e69269bd21e"
     },
     {
@@ -533,7 +533,7 @@
       "harness_sha256": "715e37f42d43d96f9282874283e582365d2769856110b0f6035009326cf19998",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.398,
+      "seconds": 13.145,
       "output": "verify_bulletin_manual_speech_http",
       "command": [
         "docker",
@@ -542,7 +542,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-3",
+        "djc-widget-restart-FM7TD3i5-3",
         "--network",
         "none",
         "--read-only",
@@ -573,12 +573,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_bulletin_manual_speech_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_bulletin_manual_speech_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_bulletin_manual_speech_http.py"
       ],
-      "started_at": "2026-11-28T22:36:37.668785+00:00",
-      "finished_at": "2026-11-28T22:36:42.067140+00:00",
+      "started_at": "2026-11-28T23:01:31.901820+00:00",
+      "finished_at": "2026-11-28T23:01:45.047138+00:00",
       "log_sha256": "8b7c03f21f48543b912ca45dd3a9c5b37ef30452bcb71c2c7024b90fca7c6180"
     },
     {
@@ -586,7 +586,7 @@
       "harness_sha256": "f9aa3c3b4e85fded40e1f63f6b0b02d413764e63ce9eb654025f2b266b9ae16b",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 6.28,
+      "seconds": 19.605,
       "output": "verify_content_deletion_http",
       "command": [
         "docker",
@@ -595,7 +595,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-4",
+        "djc-widget-restart-FM7TD3i5-4",
         "--network",
         "none",
         "--read-only",
@@ -626,12 +626,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_content_deletion_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_content_deletion_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_content_deletion_http.py"
       ],
-      "started_at": "2026-11-28T22:36:40.104698+00:00",
-      "finished_at": "2026-11-28T22:36:46.384691+00:00",
+      "started_at": "2026-11-28T23:01:38.433997+00:00",
+      "finished_at": "2026-11-28T23:01:58.038596+00:00",
       "log_sha256": "68a7dbca6e2628f7344c447b4987dc7b13525bba857fe49249b5431a3333133c"
     },
     {
@@ -639,7 +639,7 @@
       "harness_sha256": "a5293884f7e82e7ded4ee21f9af674b420093da4ca67eda7eec6649a56c473f0",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.484,
+      "seconds": 11.909,
       "output": "verify_current_metadata_history_http",
       "command": [
         "docker",
@@ -648,7 +648,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-5",
+        "djc-widget-restart-FM7TD3i5-5",
         "--network",
         "none",
         "--read-only",
@@ -679,12 +679,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_current_metadata_history_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_current_metadata_history_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_current_metadata_history_http.py"
       ],
-      "started_at": "2026-11-28T22:36:42.067612+00:00",
-      "finished_at": "2026-11-28T22:36:45.551649+00:00",
+      "started_at": "2026-11-28T23:01:45.047605+00:00",
+      "finished_at": "2026-11-28T23:01:56.956857+00:00",
       "log_sha256": "0cd39ed610d9c1dbad05aa01bd7268ced98d622a414de43bc63e8ad293e4306f"
     },
     {
@@ -692,7 +692,7 @@
       "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.918,
+      "seconds": 8.989,
       "output": "verify_current_track_insight_http",
       "command": [
         "docker",
@@ -701,7 +701,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-6",
+        "djc-widget-restart-FM7TD3i5-6",
         "--network",
         "none",
         "--read-only",
@@ -732,12 +732,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_current_track_insight_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_current_track_insight_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_current_track_insight_http.py"
       ],
-      "started_at": "2026-11-28T22:36:45.552084+00:00",
-      "finished_at": "2026-11-28T22:36:49.470284+00:00",
+      "started_at": "2026-11-28T23:01:56.957354+00:00",
+      "finished_at": "2026-11-28T23:02:05.946252+00:00",
       "log_sha256": "3561c6f33898ea20803eb463c14f4ec63246073ce3780de6185144b5bc063ca1"
     },
     {
@@ -745,7 +745,7 @@
       "harness_sha256": "b8498a652d3ba411ae310b1ffbc2a6426a3a3e2c6d6a6c471e88177616bba8cc",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 19.102,
+      "seconds": 19.538,
       "output": "verify_discovery_artwork_http",
       "command": [
         "docker",
@@ -754,7 +754,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-7",
+        "djc-widget-restart-FM7TD3i5-7",
         "--network",
         "none",
         "--read-only",
@@ -785,20 +785,20 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_discovery_artwork_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_discovery_artwork_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_discovery_artwork_http.py"
       ],
-      "started_at": "2026-11-28T22:36:46.385011+00:00",
-      "finished_at": "2026-11-28T22:37:05.487129+00:00",
-      "log_sha256": "9ef2f74c42e7bf8615372c773bdc899d1a087f62f878c33e01386d3fd247afc6"
+      "started_at": "2026-11-28T23:08:41.385729+00:00",
+      "finished_at": "2026-11-28T23:09:00.923507+00:00",
+      "log_sha256": "cc7b369efcdf09b79fa9f2f148fcb3d31ea22286f92dfc605779e65405789141"
     },
     {
       "harness": "scripts/verification/verify_discovery_play_http.py",
       "harness_sha256": "87f2c09d40b0bf7e207ae16b7a8fd710874ae3c90ea6b9bd6e04933c724b580f",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.057,
+      "seconds": 4.036,
       "output": "verify_discovery_play_http",
       "command": [
         "docker",
@@ -807,7 +807,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-8",
+        "djc-widget-restart-FM7TD3i5-8",
         "--network",
         "none",
         "--read-only",
@@ -838,12 +838,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_discovery_play_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_discovery_play_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_discovery_play_http.py"
       ],
-      "started_at": "2026-11-28T22:36:49.470798+00:00",
-      "finished_at": "2026-11-28T22:36:52.527284+00:00",
+      "started_at": "2026-11-28T23:08:41.386071+00:00",
+      "finished_at": "2026-11-28T23:08:45.422320+00:00",
       "log_sha256": "e88bfd84e05133e8f50f4f5de8dc7a4ae977d120d060384e678528b7f5ae876b"
     },
     {
@@ -851,7 +851,7 @@
       "harness_sha256": "e17e39225a9e2803924a576d23565276c00c309e3a1c2c3b8c04c860f5c51d5a",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 2.342,
+      "seconds": 2.793,
       "output": "verify_durable_pair_registration_http",
       "command": [
         "docker",
@@ -860,7 +860,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-9",
+        "djc-widget-restart-FM7TD3i5-9",
         "--network",
         "none",
         "--read-only",
@@ -891,12 +891,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_durable_pair_registration_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_durable_pair_registration_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_durable_pair_registration_http.py"
       ],
-      "started_at": "2026-11-28T22:36:52.527956+00:00",
-      "finished_at": "2026-11-28T22:36:54.869715+00:00",
+      "started_at": "2026-11-28T23:08:45.422619+00:00",
+      "finished_at": "2026-11-28T23:08:48.215226+00:00",
       "log_sha256": "1b0b27a1874c06ae8e07a8bcd5ec4f1e73db60da6fd7e7c1b98b911626bad87f"
     },
     {
@@ -904,7 +904,7 @@
       "harness_sha256": "dd4966e49fb00980a03a609bff65158df4208b4465d02eded69e20d2bfa06b35",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.832,
+      "seconds": 4.751,
       "output": "verify_for_you_dna_snapshot_http",
       "command": [
         "docker",
@@ -913,7 +913,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-10",
+        "djc-widget-restart-FM7TD3i5-10",
         "--network",
         "none",
         "--read-only",
@@ -944,12 +944,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_for_you_dna_snapshot_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_for_you_dna_snapshot_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_for_you_dna_snapshot_http.py"
       ],
-      "started_at": "2026-11-28T22:36:54.869974+00:00",
-      "finished_at": "2026-11-28T22:36:58.701433+00:00",
+      "started_at": "2026-11-28T23:08:48.215396+00:00",
+      "finished_at": "2026-11-28T23:08:52.965938+00:00",
       "log_sha256": "c9197a297c54d9458dffbc40e67493d535bb3a76870e216d4f482dec91db84f1"
     },
     {
@@ -957,7 +957,7 @@
       "harness_sha256": "4f422f6d0dce72ce6ea097a2765774aba41bc5c4ba0edff964370f0bf0c30d43",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 5.042,
+      "seconds": 5.94,
       "output": "verify_for_you_late_confirmation_http",
       "command": [
         "docker",
@@ -966,7 +966,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-11",
+        "djc-widget-restart-FM7TD3i5-11",
         "--network",
         "none",
         "--read-only",
@@ -997,12 +997,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_for_you_late_confirmation_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_for_you_late_confirmation_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_for_you_late_confirmation_http.py"
       ],
-      "started_at": "2026-11-28T22:36:58.701784+00:00",
-      "finished_at": "2026-11-28T22:37:03.743964+00:00",
+      "started_at": "2026-11-28T23:08:52.966112+00:00",
+      "finished_at": "2026-11-28T23:08:58.906213+00:00",
       "log_sha256": "d588af124b9505deb1f448e6c72fac0eda65933d8343cff06c47500982cc0bd7"
     },
     {
@@ -1010,7 +1010,7 @@
       "harness_sha256": "cc9dd7960bceefe2cda61aa4a5e3e2f2f918624e9cb487be44d0ed9a085d7679",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.559,
+      "seconds": 5.32,
       "output": "verify_for_you_output_readback_http",
       "command": [
         "docker",
@@ -1019,7 +1019,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-12",
+        "djc-widget-restart-FM7TD3i5-12",
         "--network",
         "none",
         "--read-only",
@@ -1050,12 +1050,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_for_you_output_readback_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_for_you_output_readback_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_for_you_output_readback_http.py"
       ],
-      "started_at": "2026-11-28T22:37:03.744444+00:00",
-      "finished_at": "2026-11-28T22:37:08.303027+00:00",
+      "started_at": "2026-11-28T23:08:58.906553+00:00",
+      "finished_at": "2026-11-28T23:09:04.226503+00:00",
       "log_sha256": "905a6972052f574783cc49ae27c6ae5333fb333d9b0f87cf4b9706087d8b461d"
     },
     {
@@ -1063,7 +1063,7 @@
       "harness_sha256": "4237862169ebd5b763c85f9da870949a501b8bed76c8558562d6d1f962d407f4",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.874,
+      "seconds": 5.352,
       "output": "verify_for_you_refresh_http",
       "command": [
         "docker",
@@ -1072,7 +1072,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-13",
+        "djc-widget-restart-FM7TD3i5-13",
         "--network",
         "none",
         "--read-only",
@@ -1103,12 +1103,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_for_you_refresh_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_for_you_refresh_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_for_you_refresh_http.py"
       ],
-      "started_at": "2026-11-28T22:37:05.487788+00:00",
-      "finished_at": "2026-11-28T22:37:10.361813+00:00",
+      "started_at": "2026-11-28T23:09:00.923736+00:00",
+      "finished_at": "2026-11-28T23:09:06.275320+00:00",
       "log_sha256": "890df0d8eee016de0e1b9ec2ef7221c2eee6f704f923c86761b3a6d98969f3ac"
     },
     {
@@ -1116,7 +1116,7 @@
       "harness_sha256": "3691408b723c30f14f4873287197ff6ad0ebe85f6b9ea2a89d715d01cbbc6d4e",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.975,
+      "seconds": 4.961,
       "output": "verify_help_live_context_http",
       "command": [
         "docker",
@@ -1125,7 +1125,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-14",
+        "djc-widget-restart-FM7TD3i5-14",
         "--network",
         "none",
         "--read-only",
@@ -1156,12 +1156,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_help_live_context_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_help_live_context_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_help_live_context_http.py"
       ],
-      "started_at": "2026-11-28T22:37:08.303488+00:00",
-      "finished_at": "2026-11-28T22:37:12.278081+00:00",
+      "started_at": "2026-11-28T23:09:04.226674+00:00",
+      "finished_at": "2026-11-28T23:09:09.187902+00:00",
       "log_sha256": "25fcf8b26507a0aea979b13557d2201a5b66e0743a358d022d6c7316cfc5bac9"
     },
     {
@@ -1169,7 +1169,7 @@
       "harness_sha256": "e7f97797d089a6b8f57a2e2316a3fae2e81f80a68230e388266734974cfe8854",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.406,
+      "seconds": 4.014,
       "output": "verify_host_wake_management_actual_ha",
       "command": [
         "docker",
@@ -1178,7 +1178,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-15",
+        "djc-widget-restart-FM7TD3i5-15",
         "--network",
         "none",
         "--read-only",
@@ -1209,12 +1209,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_host_wake_management_actual_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_host_wake_management_actual_ha,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_host_wake_management_actual_ha.py"
       ],
-      "started_at": "2026-11-28T22:37:10.362576+00:00",
-      "finished_at": "2026-11-28T22:37:13.768662+00:00",
+      "started_at": "2026-11-28T23:09:06.275508+00:00",
+      "finished_at": "2026-11-28T23:09:10.289051+00:00",
       "log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82"
     },
     {
@@ -1222,7 +1222,7 @@
       "harness_sha256": "c1c5798dc446ae344d4f626e573deac43e3f82d5e16592716a498b88f16a6a54",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.407,
+      "seconds": 4.032,
       "output": "verify_host_wake_runtime_actual_ha",
       "command": [
         "docker",
@@ -1231,7 +1231,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-16",
+        "djc-widget-restart-FM7TD3i5-16",
         "--network",
         "none",
         "--read-only",
@@ -1262,12 +1262,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_host_wake_runtime_actual_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_host_wake_runtime_actual_ha,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_host_wake_runtime_actual_ha.py"
       ],
-      "started_at": "2026-11-28T22:37:12.278462+00:00",
-      "finished_at": "2026-11-28T22:37:15.685534+00:00",
+      "started_at": "2026-11-28T23:09:09.188440+00:00",
+      "finished_at": "2026-11-28T23:09:13.220362+00:00",
       "log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82"
     },
     {
@@ -1275,7 +1275,7 @@
       "harness_sha256": "764b6815d6b20fe2476439e3c9d8e53797b6ea1af1662c1e101de91fdea432d1",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.568,
+      "seconds": 4.318,
       "output": "verify_installation_custody_once_ha",
       "command": [
         "docker",
@@ -1284,7 +1284,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-17",
+        "djc-widget-restart-FM7TD3i5-17",
         "--network",
         "none",
         "--read-only",
@@ -1315,12 +1315,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_installation_custody_once_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_installation_custody_once_ha,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_installation_custody_once_ha.py"
       ],
-      "started_at": "2026-11-28T22:37:13.769327+00:00",
-      "finished_at": "2026-11-28T22:37:17.337221+00:00",
+      "started_at": "2026-11-28T23:09:10.289259+00:00",
+      "finished_at": "2026-11-28T23:09:14.607730+00:00",
       "log_sha256": "fa7d2f19d98f99f439cbfaee1178cd5a4e0bfa202084b7516841a9d9e14e53e2"
     },
     {
@@ -1328,7 +1328,7 @@
       "harness_sha256": "8df270f8df4b9a5bb09bd5601de583c90ab0ed5112a65f3bd37498c7ab7e36c5",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 2.241,
+      "seconds": 2.794,
       "output": "verify_installation_management_ha",
       "command": [
         "docker",
@@ -1337,7 +1337,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-18",
+        "djc-widget-restart-FM7TD3i5-18",
         "--network",
         "none",
         "--read-only",
@@ -1368,12 +1368,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_installation_management_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_installation_management_ha,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_installation_management_ha.py"
       ],
-      "started_at": "2026-11-28T22:37:15.685833+00:00",
-      "finished_at": "2026-11-28T22:37:17.927025+00:00",
+      "started_at": "2026-11-28T23:09:13.220540+00:00",
+      "finished_at": "2026-11-28T23:09:16.015021+00:00",
       "log_sha256": "c4523569049b05111093d0df868b08ec54bce72720a17380653dc9885769a181"
     },
     {
@@ -1381,7 +1381,7 @@
       "harness_sha256": "3d942a49de07c4f86a2be7c6cf588c31c6a86a8c2cd88e85d1b1e7cd369e5dfe",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.408,
+      "seconds": 4.225,
       "output": "verify_installation_once_journal_ha",
       "command": [
         "docker",
@@ -1390,7 +1390,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-19",
+        "djc-widget-restart-FM7TD3i5-19",
         "--network",
         "none",
         "--read-only",
@@ -1421,12 +1421,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_installation_once_journal_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_installation_once_journal_ha,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_installation_once_journal_ha.py"
       ],
-      "started_at": "2026-11-28T22:37:17.337918+00:00",
-      "finished_at": "2026-11-28T22:37:20.745369+00:00",
+      "started_at": "2026-11-28T23:09:14.607997+00:00",
+      "finished_at": "2026-11-28T23:09:18.833411+00:00",
       "log_sha256": "fa7d2f19d98f99f439cbfaee1178cd5a4e0bfa202084b7516841a9d9e14e53e2"
     },
     {
@@ -1434,7 +1434,7 @@
       "harness_sha256": "01bb57a41d2c3debc7dc8e6ac4252077f626fd8c4a330656dc7a104af19d3b48",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.491,
+      "seconds": 4.241,
       "output": "verify_installation_principal_data_ha",
       "command": [
         "docker",
@@ -1443,7 +1443,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-20",
+        "djc-widget-restart-FM7TD3i5-20",
         "--network",
         "none",
         "--read-only",
@@ -1474,12 +1474,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_installation_principal_data_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_installation_principal_data_ha,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_installation_principal_data_ha.py"
       ],
-      "started_at": "2026-11-28T22:37:17.927331+00:00",
-      "finished_at": "2026-11-28T22:37:21.418712+00:00",
+      "started_at": "2026-11-28T23:09:16.015245+00:00",
+      "finished_at": "2026-11-28T23:09:20.255907+00:00",
       "log_sha256": "fa7d2f19d98f99f439cbfaee1178cd5a4e0bfa202084b7516841a9d9e14e53e2"
     },
     {
@@ -1487,7 +1487,7 @@
       "harness_sha256": "93e9ba3009412c08fb35cf8f7f1bd5d43854f93342a7d9f4b6ac9fd28bf8e2eb",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.698,
+      "seconds": 5.662,
       "output": "verify_music_announcement_http",
       "command": [
         "docker",
@@ -1496,7 +1496,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-21",
+        "djc-widget-restart-FM7TD3i5-21",
         "--network",
         "none",
         "--read-only",
@@ -1527,12 +1527,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_music_announcement_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_music_announcement_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_music_announcement_http.py"
       ],
-      "started_at": "2026-11-28T22:37:20.746037+00:00",
-      "finished_at": "2026-11-28T22:37:25.444243+00:00",
+      "started_at": "2026-11-28T23:09:18.833682+00:00",
+      "finished_at": "2026-11-28T23:09:24.495900+00:00",
       "log_sha256": "b7c51d0ca3e7a23c699e68e0572648e3dd3a2779d340cc0f1547ff23e3dc6a5e"
     },
     {
@@ -1540,7 +1540,7 @@
       "harness_sha256": "a00b440d6b79823b6f902502b15fbb1b6ea19455070ed32a95a494024f101314",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.409,
+      "seconds": 5.267,
       "output": "verify_news_bulletin_http",
       "command": [
         "docker",
@@ -1549,7 +1549,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-22",
+        "djc-widget-restart-FM7TD3i5-22",
         "--network",
         "none",
         "--read-only",
@@ -1580,12 +1580,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_news_bulletin_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_news_bulletin_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_news_bulletin_http.py"
       ],
-      "started_at": "2026-11-28T22:37:21.419385+00:00",
-      "finished_at": "2026-11-28T22:37:25.828247+00:00",
+      "started_at": "2026-11-28T23:09:20.256117+00:00",
+      "finished_at": "2026-11-28T23:09:25.523052+00:00",
       "log_sha256": "7f09626286e7edb24f851c90952e203055a7c5acd7453a8a2ddb4306bdad97ca"
     },
     {
@@ -1593,7 +1593,7 @@
       "harness_sha256": "52be88c51b899800f0a8b4d9cd45008720e27d379f807ae3178a9cb5a94967cf",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 28.248,
+      "seconds": 28.955,
       "output": "verify_passive_field_expiry_http",
       "command": [
         "docker",
@@ -1602,7 +1602,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-23",
+        "djc-widget-restart-FM7TD3i5-23",
         "--network",
         "none",
         "--read-only",
@@ -1633,20 +1633,20 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_passive_field_expiry_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_passive_field_expiry_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_passive_field_expiry_http.py"
       ],
-      "started_at": "2026-11-28T22:37:25.444554+00:00",
-      "finished_at": "2026-11-28T22:37:53.692565+00:00",
-      "log_sha256": "bea37cc1231dc6f0c226e2af7f2558ddebd544aad00362aaf1520ee688fcd515"
+      "started_at": "2026-11-28T23:09:24.496163+00:00",
+      "finished_at": "2026-11-28T23:09:53.451565+00:00",
+      "log_sha256": "db9070842da61b820f931ccb414c24f424f948470dd9c7574b3977a20ee73e62"
     },
     {
       "harness": "scripts/verification/verify_passive_observation_http.py",
       "harness_sha256": "89a31758fb00a768ca0812e182fdfb4428f70567d99a43a8b7711aa3539990ff",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.305,
+      "seconds": 3.123,
       "output": "verify_passive_observation_http-retry-qualified",
       "command": [
         "docker",
@@ -1686,16 +1686,16 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_passive_observation_http-retry-qualified,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_passive_observation_http-retry-qualified,target=/lab",
         "-e",
         "DJC_PASSIVE_PRODUCT_MANIFEST=/proof/current.json",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/widget-restart-product-manifest.json,target=/proof/current.json,readonly",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/widget-restart-product-manifest.json,target=/proof/current.json,readonly",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_passive_observation_http.py"
       ],
-      "started_at": "2026-11-28T22:37:25.828737+00:00",
-      "finished_at": "2026-11-28T22:37:29.133992+00:00",
+      "started_at": "2026-11-28T23:11:26.018878+00:00",
+      "finished_at": "2026-11-28T23:11:29.142282+00:00",
       "log_sha256": "315c74871790da0ee3e56789826c3fa40176e80a45f16e9b772ae8004bca288f",
       "product_manifest_sha256": "3de92a7678f668111ca73c9418a7585e1218abb3ff6db0905c53dfc1ae501ae2",
       "updated_helper": "scripts/verification/passive_observation_sequence_lab.py",
@@ -1752,7 +1752,7 @@
       "harness_sha256": "a1f7619e8743ddb1d57f8375b10fd7bee8cf9a7302d1d46a2543158a4e066d73",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.051,
+      "seconds": 3.99,
       "output": "verify_passive_progress_http",
       "command": [
         "docker",
@@ -1761,7 +1761,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-25",
+        "djc-widget-restart-FM7TD3i5-25",
         "--network",
         "none",
         "--read-only",
@@ -1792,12 +1792,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_passive_progress_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_passive_progress_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_passive_progress_http.py"
       ],
-      "started_at": "2026-11-28T22:37:29.134265+00:00",
-      "finished_at": "2026-11-28T22:37:32.185254+00:00",
+      "started_at": "2026-11-28T23:09:25.549120+00:00",
+      "finished_at": "2026-11-28T23:09:29.538629+00:00",
       "log_sha256": "51833f2e5b6a9d98b87020bfd89dd2c244578b63692b8c9153c7d2991ea73f65"
     },
     {
@@ -1805,7 +1805,7 @@
       "harness_sha256": "455ebeab5ad06df3ce7f1b879b612ceb2d4a33a514e955ce72d647e25f9f0916",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.177,
+      "seconds": 3.736,
       "output": "verify_passive_retained_http",
       "command": [
         "docker",
@@ -1814,7 +1814,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-26",
+        "djc-widget-restart-FM7TD3i5-26",
         "--network",
         "none",
         "--read-only",
@@ -1845,12 +1845,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_passive_retained_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_passive_retained_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_passive_retained_http.py"
       ],
-      "started_at": "2026-11-28T22:37:32.186108+00:00",
-      "finished_at": "2026-11-28T22:37:35.362627+00:00",
+      "started_at": "2026-11-28T23:09:29.538831+00:00",
+      "finished_at": "2026-11-28T23:09:33.275225+00:00",
       "log_sha256": "ea8a2ca4d99fc6f705973f16ec79d4fcceae0747f5d558e8dc55552082e1c934"
     },
     {
@@ -1858,7 +1858,7 @@
       "harness_sha256": "7890f0088e418f62095618cfae89f68d8a1c4682139d9ee44a2eff752b8d9202",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 2.301,
+      "seconds": 2.42,
       "output": "verify_passive_surface_registration_http",
       "command": [
         "docker",
@@ -1867,7 +1867,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-27",
+        "djc-widget-restart-FM7TD3i5-27",
         "--network",
         "none",
         "--read-only",
@@ -1898,12 +1898,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_passive_surface_registration_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_passive_surface_registration_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_passive_surface_registration_http.py"
       ],
-      "started_at": "2026-11-28T22:37:35.362909+00:00",
-      "finished_at": "2026-11-28T22:37:37.663868+00:00",
+      "started_at": "2026-11-28T23:09:33.275438+00:00",
+      "finished_at": "2026-11-28T23:09:35.695457+00:00",
       "log_sha256": "1b0b27a1874c06ae8e07a8bcd5ec4f1e73db60da6fd7e7c1b98b911626bad87f"
     },
     {
@@ -1911,7 +1911,7 @@
       "harness_sha256": "d917a1e5972141ff02afca382ec0722e5c28397722ba95c779f4deeb2c72e598",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.088,
+      "seconds": 4.964,
       "output": "verify_persona_story_integration_http",
       "command": [
         "docker",
@@ -1920,7 +1920,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-28",
+        "djc-widget-restart-FM7TD3i5-28",
         "--network",
         "none",
         "--read-only",
@@ -1951,12 +1951,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_persona_story_integration_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_persona_story_integration_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_persona_story_integration_http.py"
       ],
-      "started_at": "2026-11-28T22:37:37.664444+00:00",
-      "finished_at": "2026-11-28T22:37:41.752333+00:00",
+      "started_at": "2026-11-28T23:09:35.695746+00:00",
+      "finished_at": "2026-11-28T23:09:40.659362+00:00",
       "log_sha256": "68a7dbca6e2628f7344c447b4987dc7b13525bba857fe49249b5431a3333133c"
     },
     {
@@ -1964,7 +1964,7 @@
       "harness_sha256": "c25dfabe663f0956595b781352148b243fb3a3733430400a41a88a279dcfc2c7",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.867,
+      "seconds": 4.673,
       "output": "verify_private_bulletin_http",
       "command": [
         "docker",
@@ -1973,7 +1973,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-29",
+        "djc-widget-restart-FM7TD3i5-29",
         "--network",
         "none",
         "--read-only",
@@ -2004,12 +2004,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_private_bulletin_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_private_bulletin_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_private_bulletin_http.py"
       ],
-      "started_at": "2026-11-28T22:37:41.752954+00:00",
-      "finished_at": "2026-11-28T22:37:45.619560+00:00",
+      "started_at": "2026-11-28T23:09:40.659539+00:00",
+      "finished_at": "2026-11-28T23:09:45.332143+00:00",
       "log_sha256": "7f09626286e7edb24f851c90952e203055a7c5acd7453a8a2ddb4306bdad97ca"
     },
     {
@@ -2017,7 +2017,7 @@
       "harness_sha256": "c2c0e05b8380d034c4e19c5686498ca7bf7363fe0a5a809511f6a86d3d23dca7",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 2.783,
+      "seconds": 3.437,
       "output": "verify_profile_spotify_discovery_http",
       "command": [
         "docker",
@@ -2026,7 +2026,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-30",
+        "djc-widget-restart-FM7TD3i5-30",
         "--network",
         "none",
         "--read-only",
@@ -2057,12 +2057,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_profile_spotify_discovery_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_profile_spotify_discovery_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_profile_spotify_discovery_http.py"
       ],
-      "started_at": "2026-11-28T22:37:45.619861+00:00",
-      "finished_at": "2026-11-28T22:37:48.402699+00:00",
+      "started_at": "2026-11-28T23:09:45.332363+00:00",
+      "finished_at": "2026-11-28T23:09:48.769837+00:00",
       "log_sha256": "954dc97181c354252e81321efaf956fb1840364442f527f5e02a0dc8662b510b"
     },
     {
@@ -2070,7 +2070,7 @@
       "harness_sha256": "e352ec366654b36135e2118824fc47229a5b03ff172545e09b083bf88832397c",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 2.155,
+      "seconds": 2.595,
       "output": "verify_profile_spotify_reconnect_http",
       "command": [
         "docker",
@@ -2079,7 +2079,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-31",
+        "djc-widget-restart-FM7TD3i5-31",
         "--network",
         "none",
         "--read-only",
@@ -2110,12 +2110,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_profile_spotify_reconnect_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_profile_spotify_reconnect_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_profile_spotify_reconnect_http.py"
       ],
-      "started_at": "2026-11-28T22:37:48.403435+00:00",
-      "finished_at": "2026-11-28T22:37:50.557982+00:00",
+      "started_at": "2026-11-28T23:09:48.769971+00:00",
+      "finished_at": "2026-11-28T23:09:51.365054+00:00",
       "log_sha256": "1092d58dedc0e1e7ca9af2945b301ce9914981c08708545386e4847c778f0654"
     },
     {
@@ -2123,7 +2123,7 @@
       "harness_sha256": "5de25ab2f836bb3753f0abb699d0003d4c491327c2e0fd2640d64325a3a8adfd",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.021,
+      "seconds": 4.898,
       "output": "verify_question_continuity_http",
       "command": [
         "docker",
@@ -2132,7 +2132,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-32",
+        "djc-widget-restart-FM7TD3i5-32",
         "--network",
         "none",
         "--read-only",
@@ -2163,12 +2163,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_question_continuity_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_question_continuity_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_question_continuity_http.py"
       ],
-      "started_at": "2026-11-28T22:37:50.558640+00:00",
-      "finished_at": "2026-11-28T22:37:54.579597+00:00",
+      "started_at": "2026-11-28T23:09:51.365343+00:00",
+      "finished_at": "2026-11-28T23:09:56.263005+00:00",
       "log_sha256": "5db7619d6b8dfbfee01880e5ce063e94b8ba3dc86f2005f3317fc927e160882b"
     },
     {
@@ -2176,7 +2176,7 @@
       "harness_sha256": "cae6f9d843519f9ff04ad50a472ef10f9019e8300574870605da27bd5c9d7c83",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.768,
+      "seconds": 4.128,
       "output": "verify_queue_forecast_http",
       "command": [
         "docker",
@@ -2185,7 +2185,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-33",
+        "djc-widget-restart-FM7TD3i5-33",
         "--network",
         "none",
         "--read-only",
@@ -2216,12 +2216,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_queue_forecast_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_queue_forecast_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_queue_forecast_http.py"
       ],
-      "started_at": "2026-11-28T22:37:53.693151+00:00",
-      "finished_at": "2026-11-28T22:37:57.461116+00:00",
+      "started_at": "2026-11-28T23:09:53.451771+00:00",
+      "finished_at": "2026-11-28T23:09:57.579990+00:00",
       "log_sha256": "1a165dd878f57153de453babfcbafc6a0c43a636c7861bba3ff3024a41f7514a"
     },
     {
@@ -2229,7 +2229,7 @@
       "harness_sha256": "94d617ffeb43cd9e926cfb04554ab089a67a86102894306d7b6c526282eb78cb",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.27,
+      "seconds": 4.186,
       "output": "verify_recent_list_presentation_http",
       "command": [
         "docker",
@@ -2238,7 +2238,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-34",
+        "djc-widget-restart-FM7TD3i5-34",
         "--network",
         "none",
         "--read-only",
@@ -2269,12 +2269,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_recent_list_presentation_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_recent_list_presentation_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_recent_list_presentation_http.py"
       ],
-      "started_at": "2026-11-28T22:37:54.579899+00:00",
-      "finished_at": "2026-11-28T22:37:58.850207+00:00",
+      "started_at": "2026-11-28T23:09:56.263280+00:00",
+      "finished_at": "2026-11-28T23:10:00.449676+00:00",
       "log_sha256": "e897314711038f41af3544ed42c1e59303f10585f16a633414cea0f68b678528"
     },
     {
@@ -2282,7 +2282,7 @@
       "harness_sha256": "6f8381730395e0f58589acbbda1c9c67fe2d79ce58a0d9988a9d0d9d5534da6d",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.315,
+      "seconds": 9.987,
       "output": "verify_recording_production_http",
       "command": [
         "docker",
@@ -2291,7 +2291,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-35",
+        "djc-widget-restart-FM7TD3i5-35",
         "--network",
         "none",
         "--read-only",
@@ -2322,12 +2322,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_recording_production_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_recording_production_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_recording_production_http.py"
       ],
-      "started_at": "2026-11-28T22:37:57.461396+00:00",
-      "finished_at": "2026-11-28T22:38:01.776234+00:00",
+      "started_at": "2026-11-28T23:06:21.568194+00:00",
+      "finished_at": "2026-11-28T23:06:31.554963+00:00",
       "log_sha256": "45909dd218a68032c7f028a1e127ede9f5505096e86ca3ceb5437dc59ee74e35"
     },
     {
@@ -2335,7 +2335,7 @@
       "harness_sha256": "01c4276f5fff9e8d36d83c87626a01fb1205ac3e3dbe18335ef7b41f7bdc9a76",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.453,
+      "seconds": 10.113,
       "output": "verify_session_for_you_http",
       "command": [
         "docker",
@@ -2344,7 +2344,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-36",
+        "djc-widget-restart-FM7TD3i5-36",
         "--network",
         "none",
         "--read-only",
@@ -2375,12 +2375,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_session_for_you_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_session_for_you_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_session_for_you_http.py"
       ],
-      "started_at": "2026-11-28T22:37:58.850502+00:00",
-      "finished_at": "2026-11-28T22:38:03.302939+00:00",
+      "started_at": "2026-11-28T23:06:21.568089+00:00",
+      "finished_at": "2026-11-28T23:06:31.680757+00:00",
       "log_sha256": "c19ad336d4faa37e7da0dd5ec00166d6ae04b7390e000e066ccbd69c26341e7a"
     },
     {
@@ -2388,7 +2388,7 @@
       "harness_sha256": "753f6b898488274b2980b00bd0d97d8135d36d1266bdec4f1de0e0fb1ade4688",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.234,
+      "seconds": 5.323,
       "output": "verify_session_private_catalogue_http",
       "command": [
         "docker",
@@ -2397,7 +2397,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-37",
+        "djc-widget-restart-FM7TD3i5-37",
         "--network",
         "none",
         "--read-only",
@@ -2428,12 +2428,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_session_private_catalogue_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_session_private_catalogue_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_session_private_catalogue_http.py"
       ],
-      "started_at": "2026-11-28T22:38:01.777187+00:00",
-      "finished_at": "2026-11-28T22:38:06.011022+00:00",
+      "started_at": "2026-11-28T23:06:31.555222+00:00",
+      "finished_at": "2026-11-28T23:06:36.877841+00:00",
       "log_sha256": "f8f1a3e37f29c2c00017f48b70123a7bcb2ee2516bdad71cb63c4aa1bc00c35b"
     },
     {
@@ -2441,7 +2441,7 @@
       "harness_sha256": "7f75d5227e57957a21f30cb93a650f25675495affbf71460d3087a9ecaa455cf",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.199,
+      "seconds": 5.244,
       "output": "verify_session_speech_http",
       "command": [
         "docker",
@@ -2450,7 +2450,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-38",
+        "djc-widget-restart-FM7TD3i5-38",
         "--network",
         "none",
         "--read-only",
@@ -2481,12 +2481,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_session_speech_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_session_speech_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_session_speech_http.py"
       ],
-      "started_at": "2026-11-28T22:38:03.304054+00:00",
-      "finished_at": "2026-11-28T22:38:07.502652+00:00",
+      "started_at": "2026-11-28T23:06:31.681029+00:00",
+      "finished_at": "2026-11-28T23:06:36.925057+00:00",
       "log_sha256": "bfd7235f31e0b814f164a4b1d24a5ccf4c5d2d8e1502b02fc910f69cb706de93"
     },
     {
@@ -2494,7 +2494,7 @@
       "harness_sha256": "b0443d10afa301a87e2154c75f6c7be232ff8a42978e75a2760df49bae33b6e6",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.486,
+      "seconds": 5.706,
       "output": "verify_settings_confirmation_http",
       "command": [
         "docker",
@@ -2503,7 +2503,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-39",
+        "djc-widget-restart-FM7TD3i5-39",
         "--network",
         "none",
         "--read-only",
@@ -2534,12 +2534,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_settings_confirmation_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_settings_confirmation_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_settings_confirmation_http.py"
       ],
-      "started_at": "2026-11-28T22:38:06.011662+00:00",
-      "finished_at": "2026-11-28T22:38:10.498062+00:00",
+      "started_at": "2026-11-28T23:06:36.878188+00:00",
+      "finished_at": "2026-11-28T23:06:42.584484+00:00",
       "log_sha256": "412a3510e55b68bc6e78e2c90b79ad4ea048d6a6d86d18aa0e6db2cced4c2297"
     },
     {
@@ -2547,7 +2547,7 @@
       "harness_sha256": "d9d07e7b7a191daa6737ed7f7dde519e2bda2cf82d86a431292b08796523acfb",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.566,
+      "seconds": 4.496,
       "output": "verify_source_origin_http",
       "command": [
         "docker",
@@ -2556,7 +2556,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-40",
+        "djc-widget-restart-FM7TD3i5-40",
         "--network",
         "none",
         "--read-only",
@@ -2587,12 +2587,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_source_origin_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_source_origin_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_source_origin_http.py"
       ],
-      "started_at": "2026-11-28T22:38:07.503098+00:00",
-      "finished_at": "2026-11-28T22:38:11.069229+00:00",
+      "started_at": "2026-11-28T23:06:36.925261+00:00",
+      "finished_at": "2026-11-28T23:06:41.421587+00:00",
       "log_sha256": "fa7d2f19d98f99f439cbfaee1178cd5a4e0bfa202084b7516841a9d9e14e53e2"
     },
     {
@@ -2600,7 +2600,7 @@
       "harness_sha256": "f596843683cfc17f3efadd6fa3067fc91cd5e05bf79d89a9ccfc3bf4bab19c95",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 1.994,
+      "seconds": 2.454,
       "output": "verify_spotify_scope_evidence_http",
       "command": [
         "docker",
@@ -2609,7 +2609,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-41",
+        "djc-widget-restart-FM7TD3i5-41",
         "--network",
         "none",
         "--read-only",
@@ -2640,12 +2640,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_spotify_scope_evidence_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_spotify_scope_evidence_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_spotify_scope_evidence_http.py"
       ],
-      "started_at": "2026-11-28T22:38:10.498468+00:00",
-      "finished_at": "2026-11-28T22:38:12.492282+00:00",
+      "started_at": "2026-11-28T23:06:41.421778+00:00",
+      "finished_at": "2026-11-28T23:06:43.875651+00:00",
       "log_sha256": "6e27e9837e15dd877935f43420a23ca5280abb101ecc4ebd8ce13cf7fbc9b2e7"
     },
     {
@@ -2653,7 +2653,7 @@
       "harness_sha256": "130d0b8e18626c60929da516e24923e5e612d813ef0f0156509414702f041fc7",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.426,
+      "seconds": 5.398,
       "output": "verify_spotify_volume_action_http",
       "command": [
         "docker",
@@ -2662,7 +2662,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-42",
+        "djc-widget-restart-FM7TD3i5-42",
         "--network",
         "none",
         "--read-only",
@@ -2693,12 +2693,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_spotify_volume_action_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_spotify_volume_action_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_spotify_volume_action_http.py"
       ],
-      "started_at": "2026-11-28T22:38:11.069926+00:00",
-      "finished_at": "2026-11-28T22:38:15.495636+00:00",
+      "started_at": "2026-11-28T23:06:42.584680+00:00",
+      "finished_at": "2026-11-28T23:06:47.983048+00:00",
       "log_sha256": "80043855961e2826cb7261d8fdde51d832bcc62a0acd6a6ddb8358c833805a86"
     },
     {
@@ -2706,7 +2706,7 @@
       "harness_sha256": "304502846d817893c7d1486ed67db56070393e5c7c3846569e177de1c1a79a1d",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 66.711,
+      "seconds": 67.708,
       "output": "verify_surface_widget_adoption_v3",
       "command": [
         "docker",
@@ -2715,7 +2715,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-43",
+        "djc-widget-restart-FM7TD3i5-43",
         "--network",
         "none",
         "--read-only",
@@ -2746,12 +2746,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_surface_widget_adoption_v3,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_surface_widget_adoption_v3,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_surface_widget_adoption_v3.py"
       ],
-      "started_at": "2026-11-28T22:38:12.492996+00:00",
-      "finished_at": "2026-11-28T22:39:19.203377+00:00",
+      "started_at": "2026-11-28T23:06:43.875945+00:00",
+      "finished_at": "2026-11-28T23:07:51.584128+00:00",
       "log_sha256": "9ae3aa60973e13da805f8c79b620d26f8b6ee4eb975118925d55ef24341ceb88"
     },
     {
@@ -2759,7 +2759,7 @@
       "harness_sha256": "4664d05119c4c948e539a035f22d7df285e32840e8556152f20668a7a6cb8474",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 4.182,
+      "seconds": 5.231,
       "output": "verify_vibescape_http",
       "command": [
         "docker",
@@ -2768,7 +2768,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-44",
+        "djc-widget-restart-FM7TD3i5-44",
         "--network",
         "none",
         "--read-only",
@@ -2799,12 +2799,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_vibescape_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_vibescape_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_vibescape_http.py"
       ],
-      "started_at": "2026-11-28T22:38:15.495874+00:00",
-      "finished_at": "2026-11-28T22:38:19.677972+00:00",
+      "started_at": "2026-11-28T23:06:47.983251+00:00",
+      "finished_at": "2026-11-28T23:06:53.213997+00:00",
       "log_sha256": "ea5a47f549f20d64ade66c80345190271842e300724a6be5feab6d9b377f2bb6"
     },
     {
@@ -2812,7 +2812,7 @@
       "harness_sha256": "2937977a48b28cb5d3f8adc485c4ded1039464b4a793955ef10f8b82db0249e9",
       "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
       "exit_code": 0,
-      "seconds": 3.833,
+      "seconds": 4.738,
       "output": "verify_live_impression_http",
       "command": [
         "docker",
@@ -2821,7 +2821,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-45",
+        "djc-widget-restart-FM7TD3i5-45",
         "--network",
         "none",
         "--read-only",
@@ -2852,12 +2852,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_live_impression_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_live_impression_http,target=/lab",
         "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "/candidate/scripts/verification/verify_live_impression_http.py"
       ],
-      "started_at": "2026-11-28T22:38:19.678281+00:00",
-      "finished_at": "2026-11-28T22:38:23.511477+00:00",
+      "started_at": "2026-11-28T23:06:53.214270+00:00",
+      "finished_at": "2026-11-28T23:06:57.952075+00:00",
       "log_sha256": "3e894b02dcc6915077a9ea09ceee2b19b5d96e46706be80fc2557e69269bd21e"
     },
     {
@@ -2865,7 +2865,7 @@
       "harness_sha256": "7bd1508824b0d4bdadade97f68a466e14c3d244c30902b22ac89ecc60e3f64cc",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 3.073,
+      "seconds": 3.989,
       "output": "verify_requested_moments_http",
       "command": [
         "docker",
@@ -2874,7 +2874,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-46",
+        "djc-widget-restart-FM7TD3i5-46",
         "--network",
         "none",
         "--read-only",
@@ -2905,12 +2905,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_requested_moments_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_requested_moments_http,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_requested_moments_http.py"
       ],
-      "started_at": "2026-11-28T22:38:23.512099+00:00",
-      "finished_at": "2026-11-28T22:38:26.584723+00:00",
+      "started_at": "2026-11-28T23:06:57.952259+00:00",
+      "finished_at": "2026-11-28T23:07:01.940875+00:00",
       "log_sha256": "555898a698bee22dfbd5b7e5e5ef75f06deefa43b27d951800b11ef586a29854"
     },
     {
@@ -2918,7 +2918,7 @@
       "harness_sha256": "d52aed7ea24fc5ebd876caa7e48bd3828346fa81cf9703a01323e673e053ab70",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 3.144,
+      "seconds": 4.892,
       "output": "verify_music_origin_http",
       "command": [
         "docker",
@@ -2927,7 +2927,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-47",
+        "djc-widget-restart-FM7TD3i5-47",
         "--network",
         "none",
         "--read-only",
@@ -2958,12 +2958,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_music_origin_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_music_origin_http,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_music_origin_http.py"
       ],
-      "started_at": "2026-11-28T22:38:26.585505+00:00",
-      "finished_at": "2026-11-28T22:38:29.729914+00:00",
+      "started_at": "2026-11-28T23:07:01.941035+00:00",
+      "finished_at": "2026-11-28T23:07:06.832897+00:00",
       "log_sha256": "779534f1634a79f6240b052e5936a7ecd49753832f353d7e326df663e505e6b0"
     },
     {
@@ -2971,7 +2971,7 @@
       "harness_sha256": "e85255909906bc00c618c61bef4eecacc6a43c479c91ac4d7757c9b6909d9045",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 3.666,
+      "seconds": 5.217,
       "output": "verify_music_canvas_http-retry",
       "command": [
         "docker",
@@ -2980,7 +2980,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-48",
+        "djc-widget-restart-FM7TD3i5-48",
         "--network",
         "none",
         "--read-only",
@@ -3011,12 +3011,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_music_canvas_http-retry,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_music_canvas_http-retry,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_music_canvas_http.py"
       ],
-      "started_at": "2026-11-28T22:38:29.730524+00:00",
-      "finished_at": "2026-11-28T22:38:33.396656+00:00",
+      "started_at": "2026-11-28T23:07:06.833229+00:00",
+      "finished_at": "2026-11-28T23:07:12.049713+00:00",
       "log_sha256": "9b4a9c3926968bf65aedeb5b46aba5a789449cfd51c539b5d36a0fadbda4b528"
     },
     {
@@ -3024,7 +3024,7 @@
       "harness_sha256": "1538806305673f5df40af6e056c166f8ff0bd6f03cc72de118053c7a2881308f",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 15.951,
+      "seconds": 17.52,
       "output": "verify_native_voice_actual_ha",
       "command": [
         "docker",
@@ -3033,7 +3033,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-49",
+        "djc-widget-restart-FM7TD3i5-49",
         "--network",
         "none",
         "--read-only",
@@ -3064,12 +3064,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_native_voice_actual_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_native_voice_actual_ha,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_native_voice_actual_ha.py"
       ],
-      "started_at": "2026-11-28T22:38:33.396901+00:00",
-      "finished_at": "2026-11-28T22:38:49.347709+00:00",
+      "started_at": "2026-11-28T23:07:12.049931+00:00",
+      "finished_at": "2026-11-28T23:07:29.570348+00:00",
       "log_sha256": "7e44b46afabeb2d5f8f049643a0d4d258b5973ed9ffa9d82b0b11b490956b629"
     },
     {
@@ -3077,7 +3077,7 @@
       "harness_sha256": "c75b0bdbee215771646a1f178324fc76b5c4c0a399d31d519a0062c4d2ec349e",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 2.992,
+      "seconds": 3.962,
       "output": "verify_native_voice_for_you_actual_ha",
       "command": [
         "docker",
@@ -3086,7 +3086,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-50",
+        "djc-widget-restart-FM7TD3i5-50",
         "--network",
         "none",
         "--read-only",
@@ -3117,12 +3117,12 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_native_voice_for_you_actual_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_native_voice_for_you_actual_ha,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_native_voice_for_you_actual_ha.py"
       ],
-      "started_at": "2026-11-28T22:38:49.348410+00:00",
-      "finished_at": "2026-11-28T22:38:52.339994+00:00",
+      "started_at": "2026-11-28T23:07:29.570697+00:00",
+      "finished_at": "2026-11-28T23:07:33.532453+00:00",
       "log_sha256": "e3699850d0be292ffd3c9cb2b1028b52399aeed119b30c8d2597dcd064862ad7"
     },
     {
@@ -3130,7 +3130,7 @@
       "harness_sha256": "79b16c10c573ea926dcdf83741b604685dae1d5e8e8f896670950c16ad7a4610",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 7.951,
+      "seconds": 8.574,
       "output": "verify_shared_guest_actual_ha",
       "command": [
         "docker",
@@ -3139,7 +3139,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-51",
+        "djc-widget-restart-FM7TD3i5-51",
         "--network",
         "none",
         "--read-only",
@@ -3170,20 +3170,20 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_shared_guest_actual_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_shared_guest_actual_ha,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_shared_guest_actual_ha.py"
       ],
-      "started_at": "2026-11-28T22:38:52.340575+00:00",
-      "finished_at": "2026-11-28T22:39:00.291465+00:00",
-      "log_sha256": "6a853a5b3263c2e22d27932b31392f21425bbb6fb5eeaa0bc9617262a5cca1a1"
+      "started_at": "2026-11-28T23:07:33.532791+00:00",
+      "finished_at": "2026-11-28T23:07:42.106472+00:00",
+      "log_sha256": "a645604a8a70b3aba4489383b9d6c952088b9c23bea703bb7f4e796fae8fce29"
     },
     {
       "harness": "scripts/verification/verify_display_admission_http.py",
       "harness_sha256": "7fda98745f6246d623fd4a3b3f6255d74fd67774f16587919b042eb1df26c803",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 2.562,
+      "seconds": 3.142,
       "output": "verify_display_admission_http",
       "command": [
         "docker",
@@ -3192,7 +3192,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-52",
+        "djc-widget-restart-FM7TD3i5-52",
         "--network",
         "none",
         "--read-only",
@@ -3223,20 +3223,20 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_display_admission_http,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_display_admission_http,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_display_admission_http.py"
       ],
-      "started_at": "2026-11-28T22:39:00.291729+00:00",
-      "finished_at": "2026-11-28T22:39:02.853842+00:00",
-      "log_sha256": "b9a42589b93158fea07026adcca9e02b4343be155a6fa65b4ef5c2c5415eccfd"
+      "started_at": "2026-11-28T23:07:42.106673+00:00",
+      "finished_at": "2026-11-28T23:07:45.248951+00:00",
+      "log_sha256": "8cea85eda72cba7ada5786998ae32364d1cd1a08ee0aee48230132fd8eababc1"
     },
     {
       "harness": "scripts/verification/verify_display_http_adapter.py",
       "harness_sha256": "59252d2e6c1add369140ada7903a31f0e172b566f68eb3bc0e70425c22f725da",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 1.806,
+      "seconds": 2.089,
       "output": "verify_display_http_adapter",
       "command": [
         "docker",
@@ -3245,7 +3245,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-53",
+        "djc-widget-restart-FM7TD3i5-53",
         "--network",
         "none",
         "--read-only",
@@ -3276,13 +3276,13 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_display_http_adapter,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_display_http_adapter,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_display_http_adapter.py"
       ],
-      "started_at": "2026-11-28T22:39:02.854494+00:00",
-      "finished_at": "2026-11-28T22:39:04.660626+00:00",
-      "log_sha256": "c4c700bea82e196663e4e33b1ad56acf5bb8e2f8a04c1c0ccb5c59d0d1666343"
+      "started_at": "2026-11-28T23:07:45.249121+00:00",
+      "finished_at": "2026-11-28T23:07:47.337918+00:00",
+      "log_sha256": "8c1e648a62928ad8dbf8485e896e0d6147e8613182a1c9627949ccf0bba696c8"
     }
   ],
   "additional_executions": [
@@ -3291,7 +3291,7 @@
       "harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
-      "seconds": 3.195,
+      "seconds": 3.9,
       "output": "verify_native_widget_winner_actual_ha",
       "command": [
         "docker",
@@ -3300,7 +3300,7 @@
         "--pull",
         "never",
         "--name",
-        "djc-widget-restart-S7DtFYz6-54",
+        "djc-widget-restart-FM7TD3i5-54",
         "--network",
         "none",
         "--read-only",
@@ -3331,13 +3331,13 @@
         "--mount",
         "type=bind,source=<candidate>,target=/candidate,readonly",
         "--mount",
-        "type=bind,source=<candidate>/../widget-status-matrix.S7DtFYz6/verify_native_widget_winner_actual_ha,target=/lab",
+        "type=bind,source=<candidate>/../apple-alert-withdrawal-matrix.FM7TD3i5/verify_native_widget_winner_actual_ha,target=/lab",
         "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "/candidate/scripts/verification/verify_native_widget_winner_actual_ha.py"
       ],
-      "started_at": "2026-11-28T22:39:04.660987+00:00",
-      "finished_at": "2026-11-28T22:39:07.855740+00:00",
-      "log_sha256": "ffc110c91445137acd1fd084b0f0b4046a7594141b044126e78e44e108b82614"
+      "started_at": "2026-11-28T23:07:47.338092+00:00",
+      "finished_at": "2026-11-28T23:07:51.238156+00:00",
+      "log_sha256": "6378ddcdaae8bb7e7efe0605045791f1c98cfda3976981440b265a8546f8d1f5"
     }
   ]
 }
