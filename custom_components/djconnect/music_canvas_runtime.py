@@ -492,17 +492,16 @@ class CanvasRuntime:
             waiting = self.awaiting_artwork_previews.get((owner, target))
             expected_revision = self.require_artwork_preview(device, owner, waiting, revision)
             preview_id, preview_file = None, None
-            if device.get("preview_owner") == owner:
+            confirmed = device.get("last_selected_content")
+            recovered_owner = device.get("recovered_preview_owner")
+            if not expected_revision and recovered_owner == owner and confirmed in device["owned_content"]:
+                # The TV confirmed this upload without a matching cached file.
+                preview_id = confirmed
+            elif device.get("preview_owner") == owner:
                 preview_id = device.get("preview_content_id")
-                confirmed = device.get("last_selected_content")
-                if (not expected_revision and device.get("recovered_preview_owner") == owner
-                        and confirmed != preview_id and confirmed in device["owned_content"]):
-                    # A readback recovered an interrupted upload without binding
-                    # the prior preview file to the newly displayed artwork.
-                    preview_id = confirmed
-                elif preview_id and device.get("preview"):
+                if preview_id and device.get("preview"):
                     preview_file = self.asset_root / device["preview"]
-                elif device["owned_content"] == [confirmed]:
+                elif recovered_owner is None and device["owned_content"] == [confirmed]:
                     # Legacy confirmed upload without a local file bound to its ID.
                     preview_id = confirmed
             try:
