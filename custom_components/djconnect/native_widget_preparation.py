@@ -65,7 +65,7 @@ class NativeWidgetPreparation:
         from .direct_rich_wire import RichError
         self._current()
         identity = {key: payload[key] for key in ("device_id", "client_type")}
-        require(identity["client_type"] == "ios", _ERROR, 403)
+        require(identity["client_type"] in ("ios", "macos"), _ERROR, 403)
         try:
             pair = capture_pair(self.native.hass, headers, **identity)
         except RichError as error:
