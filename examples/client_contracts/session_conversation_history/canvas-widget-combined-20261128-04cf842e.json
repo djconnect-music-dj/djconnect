@@ -179,7 +179,7 @@
       "custom_components/djconnect/music_canvas.py": "3ee363f25c77b08ee97e90962dacdb182563aba0a0716ba9e688b8676b2a920a",
       "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
       "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-      "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
+      "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
       "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
       "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
       "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -347,7 +347,7 @@
     "reused_verifier": "DJC-CORE-PROFILE-HISTORY-HTTP-SCOPE-FIX-V1-20261009",
     "scenario": "profile_history_http_scope",
     "qualification": "real HA SDK, DJConnectRuntime paired authorization, HA HTTP view registration, loopback HTTP, SQLite and HA Store reload; synthetic source account/metadata, declared response transport and voice-derived text; real HA no-tools agent metadata, no microphone/native/provider/installed proof",
-    "server_time": "2026-11-28T20:41:06.846680+00:00",
+    "server_time": "2026-11-28T20:57:41.235043+00:00",
     "requests": [
       {
         "stage": "ordinary_pairing_before_profile_history",
@@ -1445,7 +1445,7 @@
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-3c418479544a4ad2a02a943aea70abca",
+        "path": "/api/djconnect/v1/session/history/session-5e292524de1f4175b6ffadabc382e63d",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios",
@@ -1457,10 +1457,10 @@
           "success": true,
           "schema_version": 1,
           "session": {
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "lifecycle_status": "ACTIVE",
-            "created_at": "2026-11-28T20:41:03.994513+00:00",
-            "started_at": "2026-11-28T20:41:04.001273+00:00",
+            "created_at": "2026-11-28T20:57:38.870936+00:00",
+            "started_at": "2026-11-28T20:57:38.875550+00:00",
             "ended_at": "",
             "interrupted_at": "",
             "revision": "2:ACTIVE:0:0:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
@@ -1468,14 +1468,14 @@
               "schema_version": "djconnect-session-history-summary/1",
               "session_revision": "2:ACTIVE:0:0:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
               "state": "provisional",
-              "as_of": "2026-11-28T20:41:04.059614+00:00",
+              "as_of": "2026-11-28T20:57:38.933050+00:00",
               "tracks_observed": {
                 "value": 1,
                 "basis": "accepted_playback_observed_entries",
                 "coverage": "complete",
                 "state": "provisional",
                 "revision": "2:ACTIVE:0:0:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
-                "as_of": "2026-11-28T20:41:04.059614+00:00",
+                "as_of": "2026-11-28T20:57:38.933050+00:00",
                 "observation_scope": "stage_1_media_identity_changes_not_occurrences"
               },
               "moments_published": {
@@ -1484,7 +1484,7 @@
                 "coverage": "complete",
                 "state": "provisional",
                 "revision": "2:ACTIVE:0:0:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
-                "as_of": "2026-11-28T20:41:04.059614+00:00"
+                "as_of": "2026-11-28T20:57:38.933050+00:00"
               },
               "mood": {
                 "value": "energy",
@@ -1492,7 +1492,7 @@
                 "coverage": "complete",
                 "state": "provisional",
                 "revision": "2:ACTIVE:0:0:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
-                "as_of": "2026-11-28T20:41:04.059614+00:00"
+                "as_of": "2026-11-28T20:57:38.933050+00:00"
               }
             },
             "read_only": false,
@@ -1500,11 +1500,11 @@
           },
           "entries": [
             {
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 1,
               "kind": "playback_observed",
-              "occurred_at": "2026-11-28T20:41:04.008887+00:00",
+              "occurred_at": "2026-11-28T20:57:38.881594+00:00",
               "retained_until": "9999-12-31T00:00:00+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
@@ -1522,8 +1522,8 @@
               "requires_spotify_attribution": true,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -1535,17 +1535,17 @@
               }
             },
             {
-              "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 2,
               "kind": "dj_moment",
-              "occurred_at": "2026-11-28T20:41:04.019187+00:00",
+              "occurred_at": "2026-11-28T20:57:38.889226+00:00",
               "retained_until": "9999-12-31T00:00:00+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "archive_basis": "runtime_authored_direction_v1",
               "locale": "nl",
-              "moment_id": "moment-88903ebd27fa4f3a90a6f7099ce33b9d",
+              "moment_id": "moment-8292668050564b8f8e2f43478e6e85b0",
               "moment_type": "session",
               "mood": "energy",
               "persona": "home_dj",
@@ -1555,8 +1555,8 @@
               "text": "Ik heb meer vaart voor ogen, met wat context wanneer de muziek daar ruimte voor geeft.",
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -1569,14 +1569,14 @@
               "session_speech": {
                 "schema_version": 1,
                 "reference": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 "source_kind": "retained_dj_contribution",
-                "source_id": "entry-cc04254d11d95b6caf32f03016df0e03",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "source_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "06620e331033d34be8c70412",
-                "presentation_revision": "2f20921c4b76fce649380d3e",
+                "presentation_revision": "03d7bba351eefddf029ee042",
                 "persona": "home_dj",
                 "persona_revision": 0,
                 "mood": "energy",
@@ -1645,13 +1645,13 @@
           "action": null,
           "music_dna_key": "profile:profile-a",
           "assistant_message": {
-            "id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+            "id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
             "client_message_id": "loopback-text",
             "role": "assistant",
             "message_kind": "assistant",
             "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
             "speech_processing_basis": "qualified_dialogue_v1",
-            "created_at": "2026-11-28T20:41:04.182690Z",
+            "created_at": "2026-11-28T20:57:39.014991Z",
             "client_id": "djconnect-ios-ABCDEF123456",
             "client_type": "ios",
             "status": "delivered",
@@ -1666,13 +1666,13 @@
             },
             "session_turn": {
               "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-              "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+              "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
               "profile_id": "profile-a",
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "effective_style": {
@@ -1689,8 +1689,8 @@
               "implicit_playback_entry": null,
               "dependency_entries": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "dependency_request_hashes": [],
@@ -1698,12 +1698,12 @@
             },
             "historical_entry_references": [
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               },
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               }
             ],
             "exchange_id": "loopback-text",
@@ -1720,7 +1720,7 @@
               },
               "source_kind": "accepted_ask_dj",
               "source_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "text_revision": "07ed7512f3d09db6f90e939e",
               "presentation_revision": "07ed7512f3d09db6f90e939e",
               "persona": "home_dj",
@@ -1742,7 +1742,7 @@
                 "ha_configured"
               ],
               "processor_qualification_required": true,
-              "expires_at": "2026-11-28T20:46:04.197178+00:00",
+              "expires_at": "2026-11-28T21:02:39.025279+00:00",
               "cache_policy": "private,no-store",
               "attribution": []
             },
@@ -1761,11 +1761,11 @@
           },
           "user_id": null,
           "user_message": {
-            "id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+            "id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
             "client_message_id": "loopback-text",
             "role": "user",
             "text": "Vertel over deze bijdrage",
-            "created_at": "2026-11-28T20:41:04.182656Z",
+            "created_at": "2026-11-28T20:57:39.014970Z",
             "client_id": "djconnect-ios-ABCDEF123456",
             "client_type": "ios",
             "status": "delivered",
@@ -1776,13 +1776,13 @@
             "playback_actions": [],
             "session_turn": {
               "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-              "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+              "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
               "profile_id": "profile-a",
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "effective_style": {
@@ -1799,8 +1799,8 @@
               "implicit_playback_entry": null,
               "dependency_entries": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "dependency_request_hashes": [],
@@ -1808,12 +1808,12 @@
             },
             "historical_entry_references": [
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               },
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               }
             ],
             "exchange_id": "loopback-text",
@@ -1821,11 +1821,11 @@
           },
           "messages": [
             {
-              "id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+              "id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
               "client_message_id": "loopback-text",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.182656Z",
+              "created_at": "2026-11-28T20:57:39.014970Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -1836,13 +1836,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -1859,8 +1859,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -1868,25 +1868,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 0
             },
             {
-              "id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+              "id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
               "client_message_id": "loopback-text",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.182690Z",
+              "created_at": "2026-11-28T20:57:39.014991Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -1901,13 +1901,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -1924,8 +1924,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -1933,12 +1933,12 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
@@ -1955,7 +1955,7 @@
                 },
                 "source_kind": "accepted_ask_dj",
                 "source_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "07ed7512f3d09db6f90e939e",
                 "presentation_revision": "07ed7512f3d09db6f90e939e",
                 "persona": "home_dj",
@@ -1977,7 +1977,7 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2026-11-28T20:46:04.197178+00:00",
+                "expires_at": "2026-11-28T21:02:39.025279+00:00",
                 "cache_policy": "private,no-store",
                 "attribution": []
               },
@@ -1994,7 +1994,7 @@
           "history_limit": 1000,
           "history_trimmed_before": null,
           "history_trimmed_count": 0,
-          "server_time": "2026-11-28T20:41:04.190607Z",
+          "server_time": "2026-11-28T20:57:39.020740Z",
           "media_delivery_basis": "current_response_only",
           "owner_profile_id": "profile-a",
           "client_message_id": "loopback-text",
@@ -2003,15 +2003,15 @@
             "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
             "thread_id": "default",
             "context": {
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "selected_entry": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               }
             },
             "entry_ids": [
-              "entry-60d6239e63ca58c685cc09910f2c7eff",
-              "entry-aca912d5e770566894c3a5ed7ba0e11b"
+              "entry-f4347099dc6d5ee49889511941586cfd",
+              "entry-b7a51531cc885227913d9ed9aff6cfc9"
             ],
             "history_scope": "profile",
             "input_type": "text",
@@ -2038,7 +2038,7 @@
             },
             "source_kind": "accepted_ask_dj",
             "source_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "text_revision": "07ed7512f3d09db6f90e939e",
             "presentation_revision": "07ed7512f3d09db6f90e939e",
             "persona": "home_dj",
@@ -2060,7 +2060,7 @@
               "ha_configured"
             ],
             "processor_qualification_required": true,
-            "expires_at": "2026-11-28T20:46:04.197178+00:00",
+            "expires_at": "2026-11-28T21:02:39.025279+00:00",
             "cache_policy": "private,no-store",
             "attribution": []
           }
@@ -2086,11 +2086,11 @@
           "history_trimmed_count": 0,
           "messages": [
             {
-              "id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+              "id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
               "client_message_id": "loopback-text",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.182656Z",
+              "created_at": "2026-11-28T20:57:39.014970Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2101,13 +2101,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2124,8 +2124,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -2133,25 +2133,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 0
             },
             {
-              "id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+              "id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
               "client_message_id": "loopback-text",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.182690Z",
+              "created_at": "2026-11-28T20:57:39.014991Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2166,13 +2166,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2189,8 +2189,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -2198,19 +2198,19 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 1
             }
           ],
-          "server_time": "2026-11-28T20:41:04.203299Z",
+          "server_time": "2026-11-28T20:57:39.028411Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
@@ -2235,7 +2235,7 @@
           "history_trimmed_before": null,
           "history_trimmed_count": 0,
           "messages": [],
-          "server_time": "2026-11-28T20:41:04.223738Z",
+          "server_time": "2026-11-28T20:57:39.040782Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
@@ -2328,11 +2328,11 @@
           "history_trimmed_count": 0,
           "messages": [
             {
-              "id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+              "id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
               "client_message_id": "loopback-text",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.182656Z",
+              "created_at": "2026-11-28T20:57:39.014970Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2343,13 +2343,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2366,8 +2366,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -2375,25 +2375,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 0
             },
             {
-              "id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+              "id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
               "client_message_id": "loopback-text",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.182690Z",
+              "created_at": "2026-11-28T20:57:39.014991Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2408,13 +2408,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2431,8 +2431,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -2440,19 +2440,19 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 1
             }
           ],
-          "server_time": "2026-11-28T20:41:04.228015Z",
+          "server_time": "2026-11-28T20:57:39.042944Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
@@ -2476,11 +2476,11 @@
           "history_trimmed_count": 0,
           "messages": [
             {
-              "id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+              "id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
               "client_message_id": "loopback-text",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.182656Z",
+              "created_at": "2026-11-28T20:57:39.014970Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2491,13 +2491,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2514,8 +2514,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -2523,25 +2523,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 0
             },
             {
-              "id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+              "id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
               "client_message_id": "loopback-text",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.182690Z",
+              "created_at": "2026-11-28T20:57:39.014991Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2556,13 +2556,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2579,8 +2579,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -2588,19 +2588,19 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 1
             }
           ],
-          "server_time": "2026-11-28T20:41:04.245202Z",
+          "server_time": "2026-11-28T20:57:39.054769Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
@@ -2649,13 +2649,13 @@
           "action": null,
           "music_dna_key": "profile:profile-a",
           "assistant_message": {
-            "id": "server-b0d57c99-f3e4-452b-8ec9-28e154f9ad8c",
+            "id": "server-c64950fd-5542-4f09-87b4-ca32ad794846",
             "client_message_id": "loopback-voice",
             "role": "assistant",
             "message_kind": "assistant",
             "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
             "speech_processing_basis": "qualified_dialogue_v1",
-            "created_at": "2026-11-28T20:41:04.278959Z",
+            "created_at": "2026-11-28T20:57:39.085477Z",
             "client_id": "djconnect-ios-ABCDEF123456",
             "client_type": "ios",
             "status": "delivered",
@@ -2670,13 +2670,13 @@
             },
             "session_turn": {
               "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-              "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+              "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
               "profile_id": "profile-a",
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "effective_style": {
@@ -2693,8 +2693,8 @@
               "implicit_playback_entry": null,
               "dependency_entries": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "dependency_request_hashes": [
@@ -2704,12 +2704,12 @@
             },
             "historical_entry_references": [
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               },
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               }
             ],
             "exchange_id": "loopback-voice",
@@ -2726,7 +2726,7 @@
               },
               "source_kind": "accepted_ask_dj",
               "source_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "text_revision": "07ed7512f3d09db6f90e939e",
               "presentation_revision": "07ed7512f3d09db6f90e939e",
               "persona": "home_dj",
@@ -2748,7 +2748,7 @@
                 "ha_configured"
               ],
               "processor_qualification_required": true,
-              "expires_at": "2026-11-28T20:46:04.289518+00:00",
+              "expires_at": "2026-11-28T21:02:39.094834+00:00",
               "cache_policy": "private,no-store",
               "attribution": []
             },
@@ -2767,11 +2767,11 @@
           },
           "user_id": null,
           "user_message": {
-            "id": "server-a8974daf-eb64-4ad1-9eaf-18e923aa9951",
+            "id": "server-758f533b-5d1f-4476-92b9-504646747eee",
             "client_message_id": "loopback-voice",
             "role": "user",
             "text": "Vertel over deze bijdrage",
-            "created_at": "2026-11-28T20:41:04.278940Z",
+            "created_at": "2026-11-28T20:57:39.085455Z",
             "client_id": "djconnect-ios-ABCDEF123456",
             "client_type": "ios",
             "status": "delivered",
@@ -2782,13 +2782,13 @@
             "playback_actions": [],
             "session_turn": {
               "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-              "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+              "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
               "profile_id": "profile-a",
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "effective_style": {
@@ -2805,8 +2805,8 @@
               "implicit_playback_entry": null,
               "dependency_entries": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "dependency_request_hashes": [
@@ -2816,12 +2816,12 @@
             },
             "historical_entry_references": [
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               },
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               }
             ],
             "exchange_id": "loopback-voice",
@@ -2829,11 +2829,11 @@
           },
           "messages": [
             {
-              "id": "server-a8974daf-eb64-4ad1-9eaf-18e923aa9951",
+              "id": "server-758f533b-5d1f-4476-92b9-504646747eee",
               "client_message_id": "loopback-voice",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.278940Z",
+              "created_at": "2026-11-28T20:57:39.085455Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2844,13 +2844,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2867,8 +2867,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [
@@ -2878,25 +2878,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-voice",
               "exchange_order": 0
             },
             {
-              "id": "server-b0d57c99-f3e4-452b-8ec9-28e154f9ad8c",
+              "id": "server-c64950fd-5542-4f09-87b4-ca32ad794846",
               "client_message_id": "loopback-voice",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.278959Z",
+              "created_at": "2026-11-28T20:57:39.085477Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -2911,13 +2911,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -2934,8 +2934,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [
@@ -2945,12 +2945,12 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-voice",
@@ -2967,7 +2967,7 @@
                 },
                 "source_kind": "accepted_ask_dj",
                 "source_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "07ed7512f3d09db6f90e939e",
                 "presentation_revision": "07ed7512f3d09db6f90e939e",
                 "persona": "home_dj",
@@ -2989,7 +2989,7 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2026-11-28T20:46:04.289518+00:00",
+                "expires_at": "2026-11-28T21:02:39.094834+00:00",
                 "cache_policy": "private,no-store",
                 "attribution": []
               },
@@ -3006,7 +3006,7 @@
           "history_limit": 1000,
           "history_trimmed_before": null,
           "history_trimmed_count": 0,
-          "server_time": "2026-11-28T20:41:04.283199Z",
+          "server_time": "2026-11-28T20:57:39.090495Z",
           "media_delivery_basis": "current_response_only",
           "owner_profile_id": "profile-a",
           "client_message_id": "loopback-voice",
@@ -3015,15 +3015,15 @@
             "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
             "thread_id": "default",
             "context": {
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "selected_entry": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
               }
             },
             "entry_ids": [
-              "entry-7e06e698660d5853b9abddd33b889ffd",
-              "entry-00bf0df30af6599bbd701c3d86d039b0"
+              "entry-2ed232333ca950689e00c22d0e57d49c",
+              "entry-6c91972173c959fabfc06df3b4aef4be"
             ],
             "history_scope": "profile",
             "input_type": "voice",
@@ -3050,7 +3050,7 @@
             },
             "source_kind": "accepted_ask_dj",
             "source_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "text_revision": "07ed7512f3d09db6f90e939e",
             "presentation_revision": "07ed7512f3d09db6f90e939e",
             "persona": "home_dj",
@@ -3072,7 +3072,7 @@
               "ha_configured"
             ],
             "processor_qualification_required": true,
-            "expires_at": "2026-11-28T20:46:04.289518+00:00",
+            "expires_at": "2026-11-28T21:02:39.094834+00:00",
             "cache_policy": "private,no-store",
             "attribution": []
           },
@@ -3083,7 +3083,7 @@
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-3c418479544a4ad2a02a943aea70abca",
+        "path": "/api/djconnect/v1/session/history/session-5e292524de1f4175b6ffadabc382e63d",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios"
@@ -3094,25 +3094,25 @@
           "success": true,
           "schema_version": 1,
           "session": {
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "lifecycle_status": "ENDED",
-            "created_at": "2026-11-28T20:41:03.994513+00:00",
-            "started_at": "2026-11-28T20:41:04.001273+00:00",
-            "ended_at": "2026-11-28T20:41:04.290684+00:00",
+            "created_at": "2026-11-28T20:57:38.870936+00:00",
+            "started_at": "2026-11-28T20:57:38.875550+00:00",
+            "ended_at": "2026-11-28T20:57:39.095632+00:00",
             "interrupted_at": "",
-            "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:7aa83ab59370328a2bd3d039e2c274b2cf328c78b53f6c5bf51c562874ae819c",
+            "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:41045d4981dc1afba014a2e381cee8c834e59ddeb2fbaa02c1b4d9eba94d3a5e",
             "summary": {
               "schema_version": "djconnect-session-history-summary/1",
-              "session_revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:7aa83ab59370328a2bd3d039e2c274b2cf328c78b53f6c5bf51c562874ae819c",
+              "session_revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:41045d4981dc1afba014a2e381cee8c834e59ddeb2fbaa02c1b4d9eba94d3a5e",
               "state": "final",
-              "as_of": "2026-11-28T20:41:04.314667+00:00",
+              "as_of": "2026-11-28T20:57:39.117539+00:00",
               "tracks_observed": {
                 "value": 1,
                 "basis": "accepted_playback_observed_entries",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:7aa83ab59370328a2bd3d039e2c274b2cf328c78b53f6c5bf51c562874ae819c",
-                "as_of": "2026-11-28T20:41:04.314667+00:00",
+                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:41045d4981dc1afba014a2e381cee8c834e59ddeb2fbaa02c1b4d9eba94d3a5e",
+                "as_of": "2026-11-28T20:57:39.117539+00:00",
                 "observation_scope": "stage_1_media_identity_changes_not_occurrences"
               },
               "moments_published": {
@@ -3120,16 +3120,16 @@
                 "basis": "semantic_publication_commit",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:7aa83ab59370328a2bd3d039e2c274b2cf328c78b53f6c5bf51c562874ae819c",
-                "as_of": "2026-11-28T20:41:04.314667+00:00"
+                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:41045d4981dc1afba014a2e381cee8c834e59ddeb2fbaa02c1b4d9eba94d3a5e",
+                "as_of": "2026-11-28T20:57:39.117539+00:00"
               },
               "mood": {
                 "value": "energy",
                 "basis": "confirmed_symbolic_mood_elapsed_intervals",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:7aa83ab59370328a2bd3d039e2c274b2cf328c78b53f6c5bf51c562874ae819c",
-                "as_of": "2026-11-28T20:41:04.314667+00:00"
+                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:41045d4981dc1afba014a2e381cee8c834e59ddeb2fbaa02c1b4d9eba94d3a5e",
+                "as_of": "2026-11-28T20:57:39.117539+00:00"
               }
             },
             "read_only": true,
@@ -3137,12 +3137,12 @@
           },
           "entries": [
             {
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 1,
               "kind": "playback_observed",
-              "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "playback": {
@@ -3159,8 +3159,8 @@
               "requires_spotify_attribution": true,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -3172,17 +3172,17 @@
               }
             },
             {
-              "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 2,
               "kind": "dj_moment",
-              "occurred_at": "2026-11-28T20:41:04.019187+00:00",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:38.889226+00:00",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "archive_basis": "runtime_authored_direction_v1",
               "locale": "nl",
-              "moment_id": "moment-88903ebd27fa4f3a90a6f7099ce33b9d",
+              "moment_id": "moment-8292668050564b8f8e2f43478e6e85b0",
               "moment_type": "session",
               "mood": "energy",
               "persona": "home_dj",
@@ -3192,8 +3192,8 @@
               "text": "Ik heb meer vaart voor ogen, met wat context wanneer de muziek daar ruimte voor geeft.",
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -3206,14 +3206,14 @@
               "session_speech": {
                 "schema_version": 1,
                 "reference": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 "source_kind": "retained_dj_contribution",
-                "source_id": "entry-cc04254d11d95b6caf32f03016df0e03",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "source_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "06620e331033d34be8c70412",
-                "presentation_revision": "2f20921c4b76fce649380d3e",
+                "presentation_revision": "03d7bba351eefddf029ee042",
                 "persona": "home_dj",
                 "persona_revision": 0,
                 "mood": "energy",
@@ -3235,22 +3235,22 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2027-02-26T20:41:04.290684+00:00",
-                "source_expires_at": "2027-02-26T20:41:04.290684+00:00",
+                "expires_at": "2027-02-26T20:57:39.095632+00:00",
+                "source_expires_at": "2027-02-26T20:57:39.095632+00:00",
                 "attribution": [],
                 "cache_policy": "private,no-store"
               }
             },
             {
-              "entry_id": "entry-60d6239e63ca58c685cc09910f2c7eff",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-f4347099dc6d5ee49889511941586cfd",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 3,
               "kind": "conversation_user",
-              "occurred_at": "2026-11-28T20:41:04.182656Z",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:39.014970Z",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
-              "origin_message_id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+              "origin_message_id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
               "client_message_id": "loopback-text",
               "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
               "role": "user",
@@ -3266,28 +3266,28 @@
               },
               "speech_processing_basis": null,
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "sources": [],
               "links": []
             },
             {
-              "entry_id": "entry-aca912d5e770566894c3a5ed7ba0e11b",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-b7a51531cc885227913d9ed9aff6cfc9",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 4,
               "kind": "conversation_dj",
-              "occurred_at": "2026-11-28T20:41:04.182690Z",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:39.014991Z",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-aca912d5e770566894c3a5ed7ba0e11b",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b7a51531cc885227913d9ed9aff6cfc9",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -3297,7 +3297,7 @@
                   "historical_display_allowed": false
                 }
               },
-              "origin_message_id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+              "origin_message_id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
               "client_message_id": "loopback-text",
               "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
               "role": "assistant",
@@ -3313,10 +3313,10 @@
               },
               "speech_processing_basis": "qualified_dialogue_v1",
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "sources": [],
@@ -3324,14 +3324,14 @@
               "session_speech": {
                 "schema_version": 1,
                 "reference": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-aca912d5e770566894c3a5ed7ba0e11b"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b7a51531cc885227913d9ed9aff6cfc9"
                 },
                 "source_kind": "retained_dj_contribution",
-                "source_id": "entry-aca912d5e770566894c3a5ed7ba0e11b",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "source_id": "entry-b7a51531cc885227913d9ed9aff6cfc9",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "07ed7512f3d09db6f90e939e",
-                "presentation_revision": "04deaca0b231c99553a668f1",
+                "presentation_revision": "c763014e2a1fecf9e1540601",
                 "persona": "home_dj",
                 "persona_revision": 0,
                 "mood": "energy",
@@ -3353,22 +3353,22 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2027-02-26T20:41:04.290684+00:00",
-                "source_expires_at": "2027-02-26T20:41:04.290684+00:00",
+                "expires_at": "2027-02-26T20:57:39.095632+00:00",
+                "source_expires_at": "2027-02-26T20:57:39.095632+00:00",
                 "attribution": [],
                 "cache_policy": "private,no-store"
               }
             },
             {
-              "entry_id": "entry-7e06e698660d5853b9abddd33b889ffd",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-2ed232333ca950689e00c22d0e57d49c",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 5,
               "kind": "conversation_user",
-              "occurred_at": "2026-11-28T20:41:04.278940Z",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:39.085455Z",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
-              "origin_message_id": "server-a8974daf-eb64-4ad1-9eaf-18e923aa9951",
+              "origin_message_id": "server-758f533b-5d1f-4476-92b9-504646747eee",
               "client_message_id": "loopback-voice",
               "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
               "role": "user",
@@ -3384,28 +3384,28 @@
               },
               "speech_processing_basis": null,
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "sources": [],
               "links": []
             },
             {
-              "entry_id": "entry-00bf0df30af6599bbd701c3d86d039b0",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-6c91972173c959fabfc06df3b4aef4be",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 6,
               "kind": "conversation_dj",
-              "occurred_at": "2026-11-28T20:41:04.278959Z",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:39.085477Z",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-00bf0df30af6599bbd701c3d86d039b0",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-6c91972173c959fabfc06df3b4aef4be",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -3415,7 +3415,7 @@
                   "historical_display_allowed": false
                 }
               },
-              "origin_message_id": "server-b0d57c99-f3e4-452b-8ec9-28e154f9ad8c",
+              "origin_message_id": "server-c64950fd-5542-4f09-87b4-ca32ad794846",
               "client_message_id": "loopback-voice",
               "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
               "role": "assistant",
@@ -3431,10 +3431,10 @@
               },
               "speech_processing_basis": "qualified_dialogue_v1",
               "context": {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "selected_entry": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               },
               "sources": [],
@@ -3442,14 +3442,14 @@
               "session_speech": {
                 "schema_version": 1,
                 "reference": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-00bf0df30af6599bbd701c3d86d039b0"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-6c91972173c959fabfc06df3b4aef4be"
                 },
                 "source_kind": "retained_dj_contribution",
-                "source_id": "entry-00bf0df30af6599bbd701c3d86d039b0",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "source_id": "entry-6c91972173c959fabfc06df3b4aef4be",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "07ed7512f3d09db6f90e939e",
-                "presentation_revision": "775144e79dd640bfbbf25192",
+                "presentation_revision": "9ca6505f7d24d6bafb6bdcd2",
                 "persona": "home_dj",
                 "persona_revision": 0,
                 "mood": "energy",
@@ -3471,14 +3471,14 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2027-02-26T20:41:04.290684+00:00",
-                "source_expires_at": "2027-02-26T20:41:04.290684+00:00",
+                "expires_at": "2027-02-26T20:57:39.095632+00:00",
+                "source_expires_at": "2027-02-26T20:57:39.095632+00:00",
                 "attribution": [],
                 "cache_policy": "private,no-store"
               }
             }
           ],
-          "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:7aa83ab59370328a2bd3d039e2c274b2cf328c78b53f6c5bf51c562874ae819c",
+          "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:41045d4981dc1afba014a2e381cee8c834e59ddeb2fbaa02c1b4d9eba94d3a5e",
           "next_cursor": null,
           "coverage": "saved_entries_only"
         }
@@ -3491,19 +3491,19 @@
         "cache_control": "no-store",
         "body": {
           "success": true,
-          "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All",
-          "dj_text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All",
+          "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All",
+          "dj_text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All",
           "intent": {
             "intent": "saved_session_playback_history"
           },
           "historical_matches": [
             {
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 1,
               "kind": "playback_observed",
-              "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "playback": {
@@ -3520,8 +3520,8 @@
               "requires_spotify_attribution": true,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -3533,8 +3533,8 @@
               },
               "open_action": {
                 "kind": "open_session",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "navigation_only": true
               }
             }
@@ -3542,8 +3542,8 @@
           "navigation_actions": [
             {
               "kind": "open_session",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
               "navigation_only": true
             }
           ],
@@ -3559,11 +3559,11 @@
           "repeat_counts_supported": false,
           "user_id": null,
           "user_message": {
-            "id": "server-a3862b85-11ea-4b79-86bc-54c8aad75471",
+            "id": "server-a37c350b-8a60-45c6-818e-7f3e56d3b1c7",
             "client_message_id": "loopback-later",
             "role": "user",
             "text": "Wanneer heb ik eerder naar Metallica geluisterd?",
-            "created_at": "2026-11-28T20:41:04.334484Z",
+            "created_at": "2026-11-28T20:57:39.135778Z",
             "client_id": "djconnect-ios-ABCDEF123456",
             "client_type": "ios",
             "status": "delivered",
@@ -3597,28 +3597,28 @@
             },
             "historical_entry_references": [
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0"
               }
             ],
             "exchange_id": "loopback-later",
             "exchange_order": 0
           },
           "assistant_message": {
-            "id": "server-54fbbe73-2abf-4b0b-8651-97165921d09d",
+            "id": "server-61c17558-9d39-4461-98d3-5b4604401f8d",
             "client_message_id": "loopback-later",
             "role": "assistant",
             "message_kind": "assistant",
-            "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All",
+            "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All",
             "speech_processing_basis": "accepted_local_reply",
             "historical_matches": [
               {
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "order": 1,
                 "kind": "playback_observed",
-                "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-                "retained_until": "2027-02-26T20:41:04.290684+00:00",
+                "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+                "retained_until": "2027-02-26T20:57:39.095632+00:00",
                 "historical_view_only": true,
                 "current_display_allowed": false,
                 "playback": {
@@ -3634,8 +3634,8 @@
                 "requires_spotify_attribution": true,
                 "session_media": {
                   "schema_version": 1,
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                   "revision": "not_prepared",
                   "artwork": {
                     "state": "unavailable",
@@ -3647,8 +3647,8 @@
                 },
                 "open_action": {
                   "kind": "open_session",
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                   "navigation_only": true
                 }
               }
@@ -3656,12 +3656,12 @@
             "navigation_actions": [
               {
                 "kind": "open_session",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "navigation_only": true
               }
             ],
-            "created_at": "2026-11-28T20:41:04.334554Z",
+            "created_at": "2026-11-28T20:57:39.135830Z",
             "client_id": "djconnect-ios-ABCDEF123456",
             "client_type": "ios",
             "status": "delivered",
@@ -3702,8 +3702,8 @@
             },
             "historical_entry_references": [
               {
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16"
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0"
               }
             ],
             "exchange_id": "loopback-later",
@@ -3716,8 +3716,8 @@
               "source_kind": "accepted_ask_dj",
               "source_id": "turn-c073337c199b580dabfc73ba78606d7f",
               "session_id": null,
-              "text_revision": "21ffe6b66c8b50388a43fbba",
-              "presentation_revision": "21ffe6b66c8b50388a43fbba",
+              "text_revision": "eee7b736c292ce211c4829ef",
+              "presentation_revision": "eee7b736c292ce211c4829ef",
               "persona": "home_dj",
               "persona_revision": null,
               "locale": "nl",
@@ -3725,7 +3725,7 @@
                 {
                   "ordinal": 1,
                   "speaker_role": "dj",
-                  "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All"
+                  "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All"
                 }
               ],
               "state": "available",
@@ -3737,7 +3737,7 @@
                 "ha_configured"
               ],
               "processor_qualification_required": true,
-              "expires_at": "2026-11-28T20:46:04.339911+00:00",
+              "expires_at": "2026-11-28T21:02:39.140565+00:00",
               "cache_policy": "private,no-store",
               "attribution": [
                 {
@@ -3754,11 +3754,11 @@
           },
           "messages": [
             {
-              "id": "server-a3862b85-11ea-4b79-86bc-54c8aad75471",
+              "id": "server-a37c350b-8a60-45c6-818e-7f3e56d3b1c7",
               "client_message_id": "loopback-later",
               "role": "user",
               "text": "Wanneer heb ik eerder naar Metallica geluisterd?",
-              "created_at": "2026-11-28T20:41:04.334484Z",
+              "created_at": "2026-11-28T20:57:39.135778Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -3792,28 +3792,28 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0"
                 }
               ],
               "exchange_id": "loopback-later",
               "exchange_order": 0
             },
             {
-              "id": "server-54fbbe73-2abf-4b0b-8651-97165921d09d",
+              "id": "server-61c17558-9d39-4461-98d3-5b4604401f8d",
               "client_message_id": "loopback-later",
               "role": "assistant",
               "message_kind": "assistant",
-              "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All",
+              "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All",
               "speech_processing_basis": "accepted_local_reply",
               "historical_matches": [
                 {
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "order": 1,
                   "kind": "playback_observed",
-                  "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-                  "retained_until": "2027-02-26T20:41:04.290684+00:00",
+                  "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+                  "retained_until": "2027-02-26T20:57:39.095632+00:00",
                   "historical_view_only": true,
                   "current_display_allowed": false,
                   "playback": {
@@ -3829,8 +3829,8 @@
                   "requires_spotify_attribution": true,
                   "session_media": {
                     "schema_version": 1,
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                     "revision": "not_prepared",
                     "artwork": {
                       "state": "unavailable",
@@ -3842,8 +3842,8 @@
                   },
                   "open_action": {
                     "kind": "open_session",
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                     "navigation_only": true
                   }
                 }
@@ -3851,12 +3851,12 @@
               "navigation_actions": [
                 {
                   "kind": "open_session",
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                   "navigation_only": true
                 }
               ],
-              "created_at": "2026-11-28T20:41:04.334554Z",
+              "created_at": "2026-11-28T20:57:39.135830Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -3897,8 +3897,8 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0"
                 }
               ],
               "exchange_id": "loopback-later",
@@ -3911,8 +3911,8 @@
                 "source_kind": "accepted_ask_dj",
                 "source_id": "turn-c073337c199b580dabfc73ba78606d7f",
                 "session_id": null,
-                "text_revision": "21ffe6b66c8b50388a43fbba",
-                "presentation_revision": "21ffe6b66c8b50388a43fbba",
+                "text_revision": "eee7b736c292ce211c4829ef",
+                "presentation_revision": "eee7b736c292ce211c4829ef",
                 "persona": "home_dj",
                 "persona_revision": null,
                 "locale": "nl",
@@ -3920,7 +3920,7 @@
                   {
                     "ordinal": 1,
                     "speaker_role": "dj",
-                    "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All"
+                    "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All"
                   }
                 ],
                 "state": "available",
@@ -3932,7 +3932,7 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2026-11-28T20:46:04.339911+00:00",
+                "expires_at": "2026-11-28T21:02:39.140565+00:00",
                 "cache_policy": "private,no-store",
                 "attribution": [
                   {
@@ -3953,7 +3953,7 @@
           "history_limit": 1000,
           "history_trimmed_before": null,
           "history_trimmed_count": 0,
-          "server_time": "2026-11-28T20:41:04.336754Z",
+          "server_time": "2026-11-28T20:57:39.137744Z",
           "media_delivery_basis": "current_response_only",
           "owner_profile_id": "profile-a",
           "client_message_id": "loopback-later",
@@ -3997,8 +3997,8 @@
             "source_kind": "accepted_ask_dj",
             "source_id": "turn-c073337c199b580dabfc73ba78606d7f",
             "session_id": null,
-            "text_revision": "21ffe6b66c8b50388a43fbba",
-            "presentation_revision": "21ffe6b66c8b50388a43fbba",
+            "text_revision": "eee7b736c292ce211c4829ef",
+            "presentation_revision": "eee7b736c292ce211c4829ef",
             "persona": "home_dj",
             "persona_revision": null,
             "locale": "nl",
@@ -4006,7 +4006,7 @@
               {
                 "ordinal": 1,
                 "speaker_role": "dj",
-                "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All"
+                "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All"
               }
             ],
             "state": "available",
@@ -4018,7 +4018,7 @@
               "ha_configured"
             ],
             "processor_qualification_required": true,
-            "expires_at": "2026-11-28T20:46:04.339911+00:00",
+            "expires_at": "2026-11-28T21:02:39.140565+00:00",
             "cache_policy": "private,no-store",
             "attribution": [
               {
@@ -4038,25 +4038,25 @@
           "success": true,
           "schema_version": 1,
           "session": {
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "lifecycle_status": "ENDED",
-            "created_at": "2026-11-28T20:41:03.994513+00:00",
-            "started_at": "2026-11-28T20:41:04.001273+00:00",
-            "ended_at": "2026-11-28T20:41:04.290684+00:00",
+            "created_at": "2026-11-28T20:57:38.870936+00:00",
+            "started_at": "2026-11-28T20:57:38.875550+00:00",
+            "ended_at": "2026-11-28T20:57:39.095632+00:00",
             "interrupted_at": "",
-            "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:9bbef344a9835fed7d1c9db4dc1c1c98e4be4545b43a629fb6d496dc569f3f91",
+            "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:df6367db2f5636caed3f79392e89a9a8a59d3e67317ad06a8c4707a3e7f2e19b",
             "summary": {
               "schema_version": "djconnect-session-history-summary/1",
-              "session_revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:9bbef344a9835fed7d1c9db4dc1c1c98e4be4545b43a629fb6d496dc569f3f91",
+              "session_revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:df6367db2f5636caed3f79392e89a9a8a59d3e67317ad06a8c4707a3e7f2e19b",
               "state": "final",
-              "as_of": "2026-11-28T20:41:04.341197+00:00",
+              "as_of": "2026-11-28T20:57:39.141613+00:00",
               "tracks_observed": {
                 "value": 1,
                 "basis": "accepted_playback_observed_entries",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:9bbef344a9835fed7d1c9db4dc1c1c98e4be4545b43a629fb6d496dc569f3f91",
-                "as_of": "2026-11-28T20:41:04.341197+00:00",
+                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:df6367db2f5636caed3f79392e89a9a8a59d3e67317ad06a8c4707a3e7f2e19b",
+                "as_of": "2026-11-28T20:57:39.141613+00:00",
                 "observation_scope": "stage_1_media_identity_changes_not_occurrences"
               },
               "moments_published": {
@@ -4064,28 +4064,28 @@
                 "basis": "semantic_publication_commit",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:9bbef344a9835fed7d1c9db4dc1c1c98e4be4545b43a629fb6d496dc569f3f91",
-                "as_of": "2026-11-28T20:41:04.341197+00:00"
+                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:df6367db2f5636caed3f79392e89a9a8a59d3e67317ad06a8c4707a3e7f2e19b",
+                "as_of": "2026-11-28T20:57:39.141613+00:00"
               },
               "mood": {
                 "value": "energy",
                 "basis": "confirmed_symbolic_mood_elapsed_intervals",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:9bbef344a9835fed7d1c9db4dc1c1c98e4be4545b43a629fb6d496dc569f3f91",
-                "as_of": "2026-11-28T20:41:04.341197+00:00"
+                "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:df6367db2f5636caed3f79392e89a9a8a59d3e67317ad06a8c4707a3e7f2e19b",
+                "as_of": "2026-11-28T20:57:39.141613+00:00"
               }
             },
             "read_only": true,
             "history_coverage": "saved_entries_only_no_retrospective_observations"
           },
           "entry": {
-            "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "order": 1,
             "kind": "playback_observed",
-            "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-            "retained_until": "2027-02-26T20:41:04.290684+00:00",
+            "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+            "retained_until": "2027-02-26T20:57:39.095632+00:00",
             "historical_view_only": true,
             "current_display_allowed": false,
             "playback": {
@@ -4102,8 +4102,8 @@
             "requires_spotify_attribution": true,
             "session_media": {
               "schema_version": 1,
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
               "revision": "not_prepared",
               "artwork": {
                 "state": "unavailable",
@@ -4120,7 +4120,7 @@
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-3c418479544a4ad2a02a943aea70abca/search",
+        "path": "/api/djconnect/v1/session/history/session-5e292524de1f4175b6ffadabc382e63d/search",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios",
@@ -4131,17 +4131,17 @@
         "body": {
           "success": true,
           "schema_version": 1,
-          "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+          "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
           "query": "METALLICA",
-          "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:9bbef344a9835fed7d1c9db4dc1c1c98e4be4545b43a629fb6d496dc569f3f91",
+          "revision": "7:ENDED:0:0:1dfb6d4cac35f95a:retention:1:0:delete:df6367db2f5636caed3f79392e89a9a8a59d3e67317ad06a8c4707a3e7f2e19b",
           "matches": [
             {
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 1,
               "kind": "playback_observed",
-              "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "playback": {
@@ -4158,8 +4158,8 @@
               "requires_spotify_attribution": true,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -4187,7 +4187,7 @@
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-3c418479544a4ad2a02a943aea70abca",
+        "path": "/api/djconnect/v1/session/history/session-5e292524de1f4175b6ffadabc382e63d",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios",
@@ -4203,7 +4203,7 @@
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-3c418479544a4ad2a02a943aea70abca",
+        "path": "/api/djconnect/v1/session/history/session-5e292524de1f4175b6ffadabc382e63d",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios",
@@ -4237,11 +4237,11 @@
           "history_trimmed_count": 0,
           "messages": [
             {
-              "id": "server-cdcd91f9-31e0-4160-acd8-b6f607550418",
+              "id": "server-9729f6f9-cbdd-4e7b-abce-d012c5b40155",
               "client_message_id": "loopback-text",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.182656Z",
+              "created_at": "2026-11-28T20:57:39.014970Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -4252,13 +4252,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -4275,8 +4275,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -4284,25 +4284,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 0
             },
             {
-              "id": "server-94d25620-c1c7-47f1-bbc5-978b63379914",
+              "id": "server-83dc735e-47a6-4895-a46e-61611fad8a8c",
               "client_message_id": "loopback-text",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.182690Z",
+              "created_at": "2026-11-28T20:57:39.014991Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -4317,13 +4317,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-ae787b9af9e15723b3fd1e1ee7ce8c19",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -4340,8 +4340,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [],
@@ -4349,23 +4349,23 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-text",
               "exchange_order": 1
             },
             {
-              "id": "server-a8974daf-eb64-4ad1-9eaf-18e923aa9951",
+              "id": "server-758f533b-5d1f-4476-92b9-504646747eee",
               "client_message_id": "loopback-voice",
               "role": "user",
               "text": "Vertel over deze bijdrage",
-              "created_at": "2026-11-28T20:41:04.278940Z",
+              "created_at": "2026-11-28T20:57:39.085455Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -4376,13 +4376,13 @@
               "playback_actions": [],
               "session_turn": {
                 "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -4399,8 +4399,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [
@@ -4410,25 +4410,25 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-voice",
               "exchange_order": 0
             },
             {
-              "id": "server-b0d57c99-f3e4-452b-8ec9-28e154f9ad8c",
+              "id": "server-c64950fd-5542-4f09-87b4-ca32ad794846",
               "client_message_id": "loopback-voice",
               "role": "assistant",
               "message_kind": "assistant",
               "text": "Dit is een synthetisch antwoord op de geselecteerde bijdrage.",
               "speech_processing_basis": "qualified_dialogue_v1",
-              "created_at": "2026-11-28T20:41:04.278959Z",
+              "created_at": "2026-11-28T20:57:39.085477Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -4443,13 +4443,13 @@
               },
               "session_turn": {
                 "turn_id": "turn-3ba331fcb7f4541bad8fbb59b5f88136",
-                "request_digest": "5457e4e0b2243a4565f7fc7d702340de9244ce21f25f91829731b59f09a43d3e",
+                "request_digest": "a783535171ad0f73c14ed93af8bca06df9ba27c2862a1bb0032e0e471630c0fb",
                 "profile_id": "profile-a",
                 "context": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "selected_entry": {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 },
                 "effective_style": {
@@ -4466,8 +4466,8 @@
                 "implicit_playback_entry": null,
                 "dependency_entries": [
                   {
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                   }
                 ],
                 "dependency_request_hashes": [
@@ -4477,23 +4477,23 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 }
               ],
               "exchange_id": "loopback-voice",
               "exchange_order": 1
             },
             {
-              "id": "server-a3862b85-11ea-4b79-86bc-54c8aad75471",
+              "id": "server-a37c350b-8a60-45c6-818e-7f3e56d3b1c7",
               "client_message_id": "loopback-later",
               "role": "user",
               "text": "Wanneer heb ik eerder naar Metallica geluisterd?",
-              "created_at": "2026-11-28T20:41:04.334484Z",
+              "created_at": "2026-11-28T20:57:39.135778Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -4527,28 +4527,28 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0"
                 }
               ],
               "exchange_id": "loopback-later",
               "exchange_order": 0
             },
             {
-              "id": "server-54fbbe73-2abf-4b0b-8651-97165921d09d",
+              "id": "server-61c17558-9d39-4461-98d3-5b4604401f8d",
               "client_message_id": "loopback-later",
               "role": "assistant",
               "message_kind": "assistant",
-              "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:41:04.008887+00:00 · One · Metallica · …And Justice for All",
+              "text": "Gevonden in je bewaarde sessies (waargenomen playback; volledig beluisteren is niet bewezen):\n2026-11-28T20:57:38.881594+00:00 · One · Metallica · …And Justice for All",
               "speech_processing_basis": "accepted_local_reply",
               "historical_matches": [
                 {
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                   "order": 1,
                   "kind": "playback_observed",
-                  "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-                  "retained_until": "2027-02-26T20:41:04.290684+00:00",
+                  "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+                  "retained_until": "2027-02-26T20:57:39.095632+00:00",
                   "historical_view_only": true,
                   "current_display_allowed": false,
                   "playback": {
@@ -4564,8 +4564,8 @@
                   "requires_spotify_attribution": true,
                   "session_media": {
                     "schema_version": 1,
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                     "revision": "not_prepared",
                     "artwork": {
                       "state": "unavailable",
@@ -4577,8 +4577,8 @@
                   },
                   "open_action": {
                     "kind": "open_session",
-                    "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                    "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                    "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                    "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                     "navigation_only": true
                   }
                 }
@@ -4586,12 +4586,12 @@
               "navigation_actions": [
                 {
                   "kind": "open_session",
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                   "navigation_only": true
                 }
               ],
-              "created_at": "2026-11-28T20:41:04.334554Z",
+              "created_at": "2026-11-28T20:57:39.135830Z",
               "client_id": "djconnect-ios-ABCDEF123456",
               "client_type": "ios",
               "status": "delivered",
@@ -4632,15 +4632,15 @@
               },
               "historical_entry_references": [
                 {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0"
                 }
               ],
               "exchange_id": "loopback-later",
               "exchange_order": 1
             }
           ],
-          "server_time": "2026-11-28T20:41:04.362974Z",
+          "server_time": "2026-11-28T20:57:39.162507Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
@@ -4662,7 +4662,7 @@
           "history_trimmed_before": null,
           "history_trimmed_count": 0,
           "messages": [],
-          "server_time": "2026-11-28T20:41:04.398934Z",
+          "server_time": "2026-11-28T20:57:39.199165Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
@@ -4702,14 +4702,14 @@
           "history_trimmed_before": null,
           "history_trimmed_count": 0,
           "messages": [],
-          "server_time": "2026-11-28T20:41:04.424038Z",
+          "server_time": "2026-11-28T20:57:39.231156Z",
           "owner_profile_id": "profile-a",
           "history_scope": "profile"
         }
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-3c418479544a4ad2a02a943aea70abca",
+        "path": "/api/djconnect/v1/session/history/session-5e292524de1f4175b6ffadabc382e63d",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios"
@@ -4720,25 +4720,25 @@
           "success": true,
           "schema_version": 1,
           "session": {
-            "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+            "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
             "lifecycle_status": "ENDED",
-            "created_at": "2026-11-28T20:41:03.994513+00:00",
-            "started_at": "2026-11-28T20:41:04.001273+00:00",
-            "ended_at": "2026-11-28T20:41:04.290684+00:00",
+            "created_at": "2026-11-28T20:57:38.870936+00:00",
+            "started_at": "2026-11-28T20:57:38.875550+00:00",
+            "ended_at": "2026-11-28T20:57:39.095632+00:00",
             "interrupted_at": "",
             "revision": "7:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
             "summary": {
               "schema_version": "djconnect-session-history-summary/1",
               "session_revision": "7:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
               "state": "final",
-              "as_of": "2026-11-28T20:41:04.424661+00:00",
+              "as_of": "2026-11-28T20:57:39.232035+00:00",
               "tracks_observed": {
                 "value": 1,
                 "basis": "accepted_playback_observed_entries",
                 "coverage": "complete",
                 "state": "final",
                 "revision": "7:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
-                "as_of": "2026-11-28T20:41:04.424661+00:00",
+                "as_of": "2026-11-28T20:57:39.232035+00:00",
                 "observation_scope": "stage_1_media_identity_changes_not_occurrences"
               },
               "moments_published": {
@@ -4747,7 +4747,7 @@
                 "coverage": "complete",
                 "state": "final",
                 "revision": "7:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
-                "as_of": "2026-11-28T20:41:04.424661+00:00"
+                "as_of": "2026-11-28T20:57:39.232035+00:00"
               },
               "mood": {
                 "value": "energy",
@@ -4755,7 +4755,7 @@
                 "coverage": "complete",
                 "state": "final",
                 "revision": "7:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:42482366ec961b0c285ec0fd0d4cbc45a9c9d7c4b65630d044a508b361c1e83b",
-                "as_of": "2026-11-28T20:41:04.424661+00:00"
+                "as_of": "2026-11-28T20:57:39.232035+00:00"
               }
             },
             "read_only": true,
@@ -4763,12 +4763,12 @@
           },
           "entries": [
             {
-              "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 1,
               "kind": "playback_observed",
-              "occurred_at": "2026-11-28T20:41:04.008887+00:00",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:38.881594+00:00",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "playback": {
@@ -4785,8 +4785,8 @@
               "requires_spotify_attribution": true,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-eab60d2455c25c2488dcf9c8b29beb16",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-fba60fd329135b7d9e0ec991960fd1e0",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -4798,17 +4798,17 @@
               }
             },
             {
-              "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03",
-              "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+              "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
+              "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
               "order": 2,
               "kind": "dj_moment",
-              "occurred_at": "2026-11-28T20:41:04.019187+00:00",
-              "retained_until": "2027-02-26T20:41:04.290684+00:00",
+              "occurred_at": "2026-11-28T20:57:38.889226+00:00",
+              "retained_until": "2027-02-26T20:57:39.095632+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "archive_basis": "runtime_authored_direction_v1",
               "locale": "nl",
-              "moment_id": "moment-88903ebd27fa4f3a90a6f7099ce33b9d",
+              "moment_id": "moment-8292668050564b8f8e2f43478e6e85b0",
               "moment_type": "session",
               "mood": "energy",
               "persona": "home_dj",
@@ -4818,8 +4818,8 @@
               "text": "Ik heb meer vaart voor ogen, met wat context wanneer de muziek daar ruimte voor geeft.",
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -4832,14 +4832,14 @@
               "session_speech": {
                 "schema_version": 1,
                 "reference": {
-                  "session_id": "session-3c418479544a4ad2a02a943aea70abca",
-                  "entry_id": "entry-cc04254d11d95b6caf32f03016df0e03"
+                  "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
+                  "entry_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce"
                 },
                 "source_kind": "retained_dj_contribution",
-                "source_id": "entry-cc04254d11d95b6caf32f03016df0e03",
-                "session_id": "session-3c418479544a4ad2a02a943aea70abca",
+                "source_id": "entry-b8bdf484fddb54d693a74e4491a2b8ce",
+                "session_id": "session-5e292524de1f4175b6ffadabc382e63d",
                 "text_revision": "06620e331033d34be8c70412",
-                "presentation_revision": "2f20921c4b76fce649380d3e",
+                "presentation_revision": "03d7bba351eefddf029ee042",
                 "persona": "home_dj",
                 "persona_revision": 0,
                 "mood": "energy",
@@ -4861,8 +4861,8 @@
                   "ha_configured"
                 ],
                 "processor_qualification_required": true,
-                "expires_at": "2027-02-26T20:41:04.290684+00:00",
-                "source_expires_at": "2027-02-26T20:41:04.290684+00:00",
+                "expires_at": "2027-02-26T20:57:39.095632+00:00",
+                "source_expires_at": "2027-02-26T20:57:39.095632+00:00",
                 "attribution": [],
                 "cache_policy": "private,no-store"
               }
@@ -4875,7 +4875,7 @@
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-56cda48f06a242f2a6f9baf222b82fbb",
+        "path": "/api/djconnect/v1/session/history/session-8861877705a44c1ab2aabc38b6d6388a",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios",
@@ -4887,25 +4887,25 @@
           "success": true,
           "schema_version": 2,
           "session": {
-            "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+            "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
             "lifecycle_status": "ENDED",
-            "created_at": "2026-11-28T20:41:04.428443+00:00",
-            "started_at": "2026-11-28T20:41:04.429555+00:00",
-            "ended_at": "2026-11-28T20:41:04.431037+00:00",
+            "created_at": "2026-11-28T20:57:39.236278+00:00",
+            "started_at": "2026-11-28T20:57:39.238516+00:00",
+            "ended_at": "2026-11-28T20:57:39.240867+00:00",
             "interrupted_at": "",
-            "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
+            "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
             "summary": {
               "schema_version": "djconnect-session-history-summary/1",
-              "session_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
+              "session_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
               "state": "final",
-              "as_of": "2026-11-28T20:41:04.437402+00:00",
+              "as_of": "2026-11-28T20:57:39.247243+00:00",
               "tracks_observed": {
                 "value": null,
                 "basis": "accepted_playback_observed_entries",
                 "coverage": "withdrawn",
                 "state": "final",
-                "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-                "as_of": "2026-11-28T20:41:04.437402+00:00",
+                "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
+                "as_of": "2026-11-28T20:57:39.247243+00:00",
                 "observation_scope": "stage_1_media_identity_changes_not_occurrences"
               },
               "moments_published": {
@@ -4913,16 +4913,16 @@
                 "basis": "semantic_publication_commit",
                 "coverage": "withdrawn",
                 "state": "final",
-                "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-                "as_of": "2026-11-28T20:41:04.437402+00:00"
+                "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
+                "as_of": "2026-11-28T20:57:39.247243+00:00"
               },
               "mood": {
                 "value": "chill",
                 "basis": "confirmed_symbolic_mood_elapsed_intervals",
                 "coverage": "complete",
                 "state": "final",
-                "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-                "as_of": "2026-11-28T20:41:04.437402+00:00"
+                "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
+                "as_of": "2026-11-28T20:57:39.247243+00:00"
               }
             },
             "read_only": true,
@@ -4930,15 +4930,15 @@
           },
           "entries": [
             {
-              "entry_id": "entry-6d2eb5147b27526f98ab0e6f79234eea",
-              "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+              "entry_id": "entry-aac2e6d2d0f65497906c850fe29072e9",
+              "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
               "order": 1,
               "kind": "conversation_user",
-              "occurred_at": "2026-11-28T20:41:04.430601+00:00",
-              "retained_until": "2027-02-26T20:41:04.431037+00:00",
+              "occurred_at": "2026-11-28T20:57:39.240227+00:00",
+              "retained_until": "2027-02-26T20:57:39.240867+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
-              "origin_message_id": "server-50949ccf-9e5e-43c8-9a60-402c01a0a8e7",
+              "origin_message_id": "server-aa0f312e-4096-4832-a30e-6c2e3b2aba9f",
               "client_message_id": "archive-delete-old",
               "turn_id": "archive-delete-old",
               "role": "user",
@@ -4947,24 +4947,24 @@
               "effective_style": null,
               "speech_processing_basis": null,
               "context": {
-                "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb"
+                "session_id": "session-8861877705a44c1ab2aabc38b6d6388a"
               },
               "sources": [],
               "links": []
             },
             {
-              "entry_id": "entry-e873c674bfef54aca0e614e3b1104772",
-              "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+              "entry_id": "entry-31867c631c9c57d7b6a157bcf5171233",
+              "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
               "order": 2,
               "kind": "conversation_dj",
-              "occurred_at": "2026-11-28T20:41:04.430641+00:00",
-              "retained_until": "2027-02-26T20:41:04.431037+00:00",
+              "occurred_at": "2026-11-28T20:57:39.240293+00:00",
+              "retained_until": "2027-02-26T20:57:39.240867+00:00",
               "historical_view_only": true,
               "current_display_allowed": false,
               "session_media": {
                 "schema_version": 1,
-                "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
-                "entry_id": "entry-e873c674bfef54aca0e614e3b1104772",
+                "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+                "entry_id": "entry-31867c631c9c57d7b6a157bcf5171233",
                 "revision": "not_prepared",
                 "artwork": {
                   "state": "unavailable",
@@ -4974,7 +4974,7 @@
                   "historical_display_allowed": false
                 }
               },
-              "origin_message_id": "server-0cffe531-4247-448e-820b-7ab591335c45",
+              "origin_message_id": "server-ef880c59-4048-4916-ae61-45f0643894dc",
               "client_message_id": "archive-delete-old",
               "turn_id": "archive-delete-old",
               "role": "assistant",
@@ -4983,15 +4983,15 @@
               "effective_style": null,
               "speech_processing_basis": "accepted_local_reply",
               "context": {
-                "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb"
+                "session_id": "session-8861877705a44c1ab2aabc38b6d6388a"
               },
               "sources": [],
               "links": [],
               "session_speech": {
                 "schema_version": 1,
                 "reference": {
-                  "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
-                  "entry_id": "entry-e873c674bfef54aca0e614e3b1104772"
+                  "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+                  "entry_id": "entry-31867c631c9c57d7b6a157bcf5171233"
                 },
                 "state": "unavailable",
                 "reason": "original_locale_unknown",
@@ -5003,7 +5003,7 @@
               }
             }
           ],
-          "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
+          "revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
           "next_cursor": null,
           "coverage": "saved_entries_only",
           "history_contract_version": 2
@@ -5054,9 +5054,9 @@
           "client_type": "ios",
           "contract_version": "1",
           "operation": "single",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb"
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2"
         },
         "status": 200,
         "cache_control": "no-store",
@@ -5064,18 +5064,18 @@
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "operation": "single",
-          "request_digest": "f48f63287391213518206a6d5c4bb8d7e9d879894f2d72883f526bd042a7bb11",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+          "request_digest": "42d6c0ef5c8ed3580a46df24d34d45ccd68b4ec077639c8e98c714e7d5a53a82",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
           "state": "pending",
           "definitive": false
         }
       },
       {
         "method": "GET",
-        "path": "/api/djconnect/v1/session/history/session-56cda48f06a242f2a6f9baf222b82fbb",
+        "path": "/api/djconnect/v1/session/history/session-8861877705a44c1ab2aabc38b6d6388a",
         "query": {
           "device_id": "djconnect-ios-ABCDEF123456",
           "client_type": "ios"
@@ -5097,10 +5097,10 @@
         "body": {
           "success": true,
           "schema_version": 1,
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "owner_profile_id": "profile-a",
           "deleted": true,
-          "deleted_session_id": "session-56cda48f06a242f2a6f9baf222b82fbb"
+          "deleted_session_id": "session-8861877705a44c1ab2aabc38b6d6388a"
         }
       },
       {
@@ -5111,9 +5111,9 @@
           "client_type": "ios",
           "contract_version": "1",
           "operation": "single",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb"
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2"
         },
         "status": 200,
         "cache_control": "no-store",
@@ -5121,20 +5121,20 @@
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "operation": "single",
-          "request_digest": "f48f63287391213518206a6d5c4bb8d7e9d879894f2d72883f526bd042a7bb11",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+          "request_digest": "42d6c0ef5c8ed3580a46df24d34d45ccd68b4ec077639c8e98c714e7d5a53a82",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
           "state": "completed",
           "definitive": true,
           "receipt": {
             "success": true,
             "schema_version": 1,
-            "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+            "operation_id": "01a223f3-06b3-7000-8000-000000000001",
             "owner_profile_id": "profile-a",
             "deleted": true,
-            "deleted_session_id": "session-56cda48f06a242f2a6f9baf222b82fbb"
+            "deleted_session_id": "session-8861877705a44c1ab2aabc38b6d6388a"
           }
         }
       },
@@ -5151,10 +5151,10 @@
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
           "target_count": 3,
-          "created_at": "2026-11-28T20:41:06.639563+00:00",
-          "expires_at": "2026-11-28T20:46:06.639563+00:00"
+          "created_at": "2026-11-28T20:57:41.120013+00:00",
+          "expires_at": "2026-11-28T21:02:41.120013+00:00"
         }
       },
       {
@@ -5166,10 +5166,10 @@
         "body": {
           "success": true,
           "schema_version": 1,
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
           "owner_profile_id": "profile-a",
           "deleted": true,
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
           "deleted_session_count": 3
         }
       },
@@ -5181,8 +5181,8 @@
           "client_type": "ios",
           "contract_version": "1",
           "operation": "all",
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4"
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow"
         },
         "status": 200,
         "cache_control": "no-store",
@@ -5190,19 +5190,19 @@
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
           "operation": "all",
-          "request_digest": "1148df47ba6c96b35927e2f64eafb75fed3cead7f7229a802cbab1aa2627bb99",
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+          "request_digest": "11d9c5282a44020b58327f720360f65e78ee526870eb2c1eadc74f4c0208763a",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
           "state": "completed",
           "definitive": true,
           "receipt": {
             "success": true,
             "schema_version": 1,
-            "operation_id": "01a223e3-e197-7000-8000-000000000002",
+            "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
             "owner_profile_id": "profile-a",
             "deleted": true,
-            "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+            "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
             "deleted_session_count": 3
           }
         }
@@ -5234,9 +5234,9 @@
       "model_calls": 0,
       "examples": {
         "single_request": {
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "confirmed": true,
           "history_contract_version": 2
         },
@@ -5247,96 +5247,96 @@
         "single_status_query": {
           "contract_version": "1",
           "operation": "single",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb"
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2"
         },
         "single_pending_status": {
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "operation": "single",
-          "request_digest": "f48f63287391213518206a6d5c4bb8d7e9d879894f2d72883f526bd042a7bb11",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+          "request_digest": "42d6c0ef5c8ed3580a46df24d34d45ccd68b4ec077639c8e98c714e7d5a53a82",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
           "state": "pending",
           "definitive": false
         },
         "single_response": {
           "success": true,
           "schema_version": 1,
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "owner_profile_id": "profile-a",
           "deleted": true,
-          "deleted_session_id": "session-56cda48f06a242f2a6f9baf222b82fbb"
+          "deleted_session_id": "session-8861877705a44c1ab2aabc38b6d6388a"
         },
         "single_completed_status": {
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+          "operation_id": "01a223f3-06b3-7000-8000-000000000001",
           "operation": "single",
-          "request_digest": "f48f63287391213518206a6d5c4bb8d7e9d879894f2d72883f526bd042a7bb11",
-          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:04c6bd97223ca716abafe6ee3f021384357e678c642cee299dbbd9134ebae3fb",
-          "session_id": "session-56cda48f06a242f2a6f9baf222b82fbb",
+          "request_digest": "42d6c0ef5c8ed3580a46df24d34d45ccd68b4ec077639c8e98c714e7d5a53a82",
+          "session_id": "session-8861877705a44c1ab2aabc38b6d6388a",
+          "expected_revision": "3:ENDED:0:1:1dfb6d4cac35f95a:retention:1:0:delete:eb6e83587b45b1b2ae6c7e523c84100326771d3259983a20ce07f71b639b3ee2",
           "state": "completed",
           "definitive": true,
           "receipt": {
             "success": true,
             "schema_version": 1,
-            "operation_id": "01a223e3-d8b7-7000-8000-000000000001",
+            "operation_id": "01a223f3-06b3-7000-8000-000000000001",
             "owner_profile_id": "profile-a",
             "deleted": true,
-            "deleted_session_id": "session-56cda48f06a242f2a6f9baf222b82fbb"
+            "deleted_session_id": "session-8861877705a44c1ab2aabc38b6d6388a"
           }
         },
         "snapshot_response": {
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
           "target_count": 3,
-          "created_at": "2026-11-28T20:41:06.639563+00:00",
-          "expires_at": "2026-11-28T20:46:06.639563+00:00"
+          "created_at": "2026-11-28T20:57:41.120013+00:00",
+          "expires_at": "2026-11-28T21:02:41.120013+00:00"
         },
         "bulk_request": {
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
           "confirmed": true
         },
         "bulk_response": {
           "success": true,
           "schema_version": 1,
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
           "owner_profile_id": "profile-a",
           "deleted": true,
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
           "deleted_session_count": 3
         },
         "bulk_status_query": {
           "contract_version": "1",
           "operation": "all",
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4"
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow"
         },
         "bulk_completed_status": {
           "success": true,
           "schema_version": 1,
           "owner_profile_id": "profile-a",
-          "operation_id": "01a223e3-e197-7000-8000-000000000002",
+          "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
           "operation": "all",
-          "request_digest": "1148df47ba6c96b35927e2f64eafb75fed3cead7f7229a802cbab1aa2627bb99",
-          "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+          "request_digest": "11d9c5282a44020b58327f720360f65e78ee526870eb2c1eadc74f4c0208763a",
+          "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
           "state": "completed",
           "definitive": true,
           "receipt": {
             "success": true,
             "schema_version": 1,
-            "operation_id": "01a223e3-e197-7000-8000-000000000002",
+            "operation_id": "01a223f3-0e2a-7000-8000-000000000002",
             "owner_profile_id": "profile-a",
             "deleted": true,
-            "snapshot_id": "9nL0q79nJ-LI1xVhOY9myK9XinHJW9NDWoBNbeKB3J4",
+            "snapshot_id": "_QijRWl8nDPJQuC_sM3xJT6WWCtqz-y4kX32qFLY-Ow",
             "deleted_session_count": 3
           }
         }
@@ -5539,7 +5539,7 @@
     "custom_components/djconnect/music_canvas_assets/Source-Serif-LICENSE.txt": "acb2b8ba7420e412cd26f7d2b05d1692951ea8c6f4118a3a2c903a0f1fff1feb",
     "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
     "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-    "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
+    "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
     "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
     "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
     "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -5715,7 +5715,7 @@
     "harness": "scripts/verification/verify_archive_deletion_http.py",
     "harness_sha256": "5d36f90bac1d6412a29aeea055d57053cddba991ba39e58b3753092ff99b75f7",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "420af6a02175b69b2fcda7af7085b1250df8a0e6b52a296a583389ba11fe1088",
+    "raw_receipt_sha256": "2a3f766b76fb954d261dbd837b3d0f0c4c965b65ec704a2d656e03d6b57da001",
     "run_log_sha256": "2be7f6b3f522c15f5cb266fc7ef26bf7288ea228c051c893a0bbcc51b482a7f5",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"
