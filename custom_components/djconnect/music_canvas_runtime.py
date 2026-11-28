@@ -492,12 +492,13 @@ class CanvasRuntime:
             preview_id, preview_file = None, None
             if device.get("preview_owner") == owner:
                 preview_id = device.get("preview_content_id")
-                if preview_id and device.get("preview"):
+                confirmed = device.get("last_selected_content")
+                if not expected_revision and confirmed != preview_id and confirmed in device["owned_content"]:
+                    # A readback recovered an interrupted upload without binding
+                    # the prior preview file to the newly displayed artwork.
+                    preview_id = confirmed
+                elif preview_id and device.get("preview"):
                     preview_file = self.asset_root / device["preview"]
-                elif device["owned_content"] == [device.get("last_selected_content")]:
-                    # A legacy row with one confirmed owned upload can use the
-                    # TV thumbnail. Its local file was never bound to the ID.
-                    preview_id = device.get("last_selected_content")
             try:
                 async with asyncio.timeout(15):
                     result = await self.protocol(partial(adapters.samsung_action, device, "preview",
@@ -1060,6 +1061,8 @@ class CanvasRuntime:
                      and content_id in row["owned_content"], "canvas_context_changed", 409)
                 row["last_selected_content"] = content_id
                 row.pop("unconfirmed_upload_content_id", None)
+                if row.get("preview_content_id") != content_id:
+                    row.pop("artwork_preview_revision", None)
 
             await self.repository.mutate(confirm_upload, authorize)
             device["last_selected_content"] = content_id

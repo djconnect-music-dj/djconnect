@@ -643,8 +643,9 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
         config = state["profiles"][owner] = profile(state, owner)
         config["preferences"].update(enabled=True, selected_targets=[target])
         device = state["devices"][target] = {
-            "id": target, "adapter": "samsung", "epoch": 0,
+            "id": target, "adapter": "samsung", "state": "ready", "epoch": 0, "token": "fixture",
             "owned_content": ["old"], "last_selected_content": "old", "preview_content_id": "old",
+            "preview_owner": owner, "preview": "old.jpg", "artwork_preview_revision": "old-revision",
         }
         hass = types.SimpleNamespace(config=types.SimpleNamespace(path=lambda *_: "."))
         scope_current = True
@@ -669,6 +670,9 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
                 case "cleanup":
                     self.assertEqual(action.keywords, {"content_id": "old", "displayed_content_id": "new"})
                     return {"deleted": True}
+                case "preview":
+                    self.assertEqual(action.keywords, {"content_id": "new", "preview_file": None, "require_current": False})
+                    return {"image": b"TV readback"}
                 case other:
                     self.fail(f"Unexpected Samsung action {other}")
 
@@ -691,7 +695,9 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(device["last_selected_content"], "new")
         self.assertEqual(device["preview_content_id"], "old")
         self.assertNotIn("unconfirmed_upload_content_id", device)
+        self.assertNotIn("artwork_preview_revision", device)
         self.assertEqual(config["preferences"]["selected_targets"], [target])
+        self.assertEqual(await runtime.preview(owner, target, authorize), b"TV readback")
 
         shown = "external"
         async with runtime.effect_lock.for_target(target):
