@@ -214,6 +214,7 @@ class CanvasRuntime:
                                     and self.claims.get(target, owner) == owner):
                                 # A fresh check explicitly takes control of this screen.
                                 device.update(manual_takeover=False, last_selected_content=None)
+                                device.pop("unconfirmed_upload_content_id", None)
                             continue
                         device = state["devices"][target]
                         old_style = screen_presentation(old, target, device)
@@ -382,6 +383,7 @@ class CanvasRuntime:
                         updates["state"] = "ready"
                         updates["manual_takeover"] = False
                         updates["last_selected_content"] = None
+                        updates["unconfirmed_upload_content_id"] = None
                         if device["adapter"] == "switchbot" and "switchbot_replace_oldest" in data:
                             updates["switchbot_replace_oldest"] = data["switchbot_replace_oldest"]
                     else:
@@ -515,6 +517,7 @@ class CanvasRuntime:
                              and row.get("artwork_preview_revision") == expected_revision,
                              "canvas_preview_unavailable", 404)
                         row["last_selected_content"] = preview_id
+                        row.pop("unconfirmed_upload_content_id", None)
 
                     await self.repository.mutate(confirm, authorize)
                 self.states[target] = "displayed"
@@ -1046,6 +1049,22 @@ class CanvasRuntime:
         if not isinstance(content_id, str) or not content_id:
             need(not expected, "canvas_target_unavailable", 503)
             return None
+        if (content_id == device.get("unconfirmed_upload_content_id")
+                and content_id in device["owned_content"]):
+            # The upload or select may have changed the TV before the session
+            # fence allowed us to finish publishing the new preview.
+            def confirm_upload(state):
+                row = state["devices"].get(device["id"])
+                need(row and row["epoch"] == device["epoch"] and not row.get("forgetting")
+                     and row.get("unconfirmed_upload_content_id") == content_id
+                     and content_id in row["owned_content"], "canvas_context_changed", 409)
+                row["last_selected_content"] = content_id
+                row.pop("unconfirmed_upload_content_id", None)
+
+            await self.repository.mutate(confirm_upload, authorize)
+            device["last_selected_content"] = content_id
+            device.pop("unconfirmed_upload_content_id", None)
+            return content_id
         if expected and content_id != expected:
             target = device["id"]
 
@@ -1100,6 +1119,8 @@ class CanvasRuntime:
                      and row.get("last_selected_content") == confirmed and not row.get("forgetting"),
                      "canvas_context_changed", 409)
                 row["owned_content"].remove(previous)
+                if row.get("unconfirmed_upload_content_id") == previous:
+                    row.pop("unconfirmed_upload_content_id", None)
                 row["cleanup_supported"] = True
                 return deepcopy(row)
 
@@ -1139,6 +1160,7 @@ class CanvasRuntime:
                              "canvas_context_changed", 409)
                         if uploaded not in row["owned_content"]:
                             row["owned_content"].append(uploaded)
+                        row["unconfirmed_upload_content_id"] = uploaded
                         row["upload_pending"] = False
 
                     # Attribute the acknowledged effect to its original target even
@@ -1171,6 +1193,7 @@ class CanvasRuntime:
                     row["preview_content_id"] = content_id
                     if observed == "displayed":
                         row["last_selected_content"] = content_id
+                        row.pop("unconfirmed_upload_content_id", None)
                 row["preview"] = filename
                 row["preview_owner"] = owner
                 if replacement:

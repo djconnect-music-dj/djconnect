@@ -635,6 +635,71 @@ class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
+    async def test_samsung_displayed_upload_survives_interrupted_selection(self):
+        from custom_components.djconnect import music_canvas_runtime as canvas
+
+        owner, target = "owner", "tv"
+        state = fresh_state()
+        config = state["profiles"][owner] = profile(state, owner)
+        config["preferences"].update(enabled=True, selected_targets=[target])
+        device = state["devices"][target] = {
+            "id": target, "adapter": "samsung", "epoch": 0,
+            "owned_content": ["old"], "last_selected_content": "old", "preview_content_id": "old",
+        }
+        hass = types.SimpleNamespace(config=types.SimpleNamespace(path=lambda *_: "."))
+        scope_current = True
+        shown = "old"
+
+        def authorize():
+            return scope_current
+
+        async def mutate(change, allowed):
+            self.assertTrue(allowed())
+            return change(state)
+
+        async def protocol(action):
+            nonlocal scope_current, shown
+            match action.args[1]:
+                case "observe":
+                    return {"current": {"content_id": shown}}
+                case "upload":
+                    shown = "new"
+                    scope_current = False
+                    return {"content_id": shown}
+                case "cleanup":
+                    self.assertEqual(action.keywords, {"content_id": "old", "displayed_content_id": "new"})
+                    return {"deleted": True}
+                case other:
+                    self.fail(f"Unexpected Samsung action {other}")
+
+        with patch.object(canvas, "persistence_service"):
+            runtime = canvas.CanvasRuntime(hass)
+        runtime.repository = types.SimpleNamespace(read=AsyncMock(return_value=state), mutate=mutate)
+        runtime.protocol = protocol
+
+        with self.assertRaisesRegex(CanvasError, "canvas_context_changed"):
+            await runtime.deliver(owner, config, object(), target, device, "new.jpg", b"new", authorize, "raw.jpg")
+        self.assertEqual(device["unconfirmed_upload_content_id"], "new")
+        self.assertEqual(device["last_selected_content"], "old")
+
+        scope_current = True
+        async with runtime.effect_lock.for_target(target):
+            observed = await runtime.observe_samsung(owner, device, authorize)
+            self.assertEqual(observed, "new")
+            await runtime.reconcile_samsung_uploads(device, authorize, current_content=observed)
+        self.assertEqual(device["owned_content"], ["new"])
+        self.assertEqual(device["last_selected_content"], "new")
+        self.assertEqual(device["preview_content_id"], "old")
+        self.assertNotIn("unconfirmed_upload_content_id", device)
+        self.assertEqual(config["preferences"]["selected_targets"], [target])
+
+        shown = "external"
+        async with runtime.effect_lock.for_target(target):
+            with self.assertRaisesRegex(CanvasError, "canvas_manual_takeover"):
+                await runtime.observe_samsung(owner, device, authorize)
+        self.assertTrue(device["manual_takeover"])
+        self.assertEqual(profile(state, owner)["preferences"]["selected_targets"], [])
+
     async def test_manual_samsung_replacement_stays_locked_until_exact_preview(self):
         from custom_components.djconnect import music_canvas_runtime as canvas
 
