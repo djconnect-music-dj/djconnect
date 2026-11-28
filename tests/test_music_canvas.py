@@ -1262,6 +1262,20 @@ class CanvasDomainTests(unittest.TestCase):
                             self.assertEqual(image.format, "JPEG")
                         self.assertEqual(data, compose(source.getvalue(), width, height, composition, matte))
 
+    def test_free_composition_centers_the_passe_partout(self):
+        from PIL import Image
+
+        source = io.BytesIO()
+        Image.new("RGB", (1024, 576), "white").save(source, "PNG")
+        for width, height in ((800, 450), (450, 800)):
+            with self.subTest(width=width, height=height):
+                rendered = compose(source.getvalue(), width, height, "free", "contrast", matte_size="small")
+                with Image.open(io.BytesIO(rendered)) as image:
+                    row = [x for x in range(width) if image.getpixel((x, height // 2))[0] > 128]
+                    column = [y for y in range(height) if image.getpixel((width // 2, y))[0] > 128]
+                self.assertLessEqual(abs(row[0] - (width - 1 - row[-1])), 1)
+                self.assertLessEqual(abs(column[0] - (height - 1 - column[-1])), 1)
+
 
 class CanvasPersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_schema22_upgrade_preserves_existing_settings_and_migration_history(self):

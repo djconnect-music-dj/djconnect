@@ -199,8 +199,6 @@ def compose(content, width, height, composition, matte, track_title=None, matte_
                                       Image.Resampling.LANCZOS)
             canvas = Image.new("RGB", (width, height), background)
             x, y = (width-fitted.width)//2, (height-fitted.height)//2
-            if composition == "free":
-                x = margin + int((inner[0]-fitted.width)*0.38)
             canvas.paste(fitted, (x, y))
         if track_title:
             title = " ".join(track_title.split())
