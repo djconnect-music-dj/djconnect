@@ -1049,22 +1049,20 @@ class CanvasDomainTests(unittest.TestCase):
         with self.assertRaises(CanvasError):
             validate_request("update", update(presentation_overrides={"tv": {**style, "matte_size": "extra"}}))
 
-    def test_matte_size_changes_border_and_preserves_default_pixels(self):
+    def test_matte_size_changes_border_and_keeps_medium_as_default(self):
         from PIL import Image
 
         source = io.BytesIO()
         Image.new("RGB", (800, 450), "white").save(source, "PNG")
         args = (source.getvalue(), 800, 450, "full", "contrast")
         self.assertEqual(compose(*args), compose(*args, matte_size="medium"))
-        for size, expected in (("small", (250, 250, 250)), ("medium", (12, 12, 12)), ("large", (12, 12, 12))):
+        for size, expected_margin in (("small", 6), ("medium", 13), ("large", 24)):
             with self.subTest(size=size):
                 with Image.open(io.BytesIO(compose(*args, matte_size=size))) as image:
-                    pixel = image.getpixel((400, 19))
-                    self.assertTrue(all(abs(channel-value) < 10 for channel, value in zip(pixel, expected)))
-        with Image.open(io.BytesIO(compose(*args, matte_size="large"))) as image:
-            self.assertLess(max(image.getpixel((400, 34))), 30)
-        with Image.open(io.BytesIO(compose(*args, matte_size="medium"))) as image:
-            self.assertGreater(min(image.getpixel((400, 34))), 240)
+                    self.assertLess(image.getpixel((400, expected_margin - 1))[0], 128)
+                    self.assertGreater(image.getpixel((400, expected_margin))[0], 128)
+                    self.assertGreater(image.getpixel((400, 449 - expected_margin))[0], 128)
+                    self.assertLess(image.getpixel((400, 450 - expected_margin))[0], 128)
 
     def test_actual_ha_proof_binds_current_source_and_closes_no_physical_claim(self):
         import hashlib
