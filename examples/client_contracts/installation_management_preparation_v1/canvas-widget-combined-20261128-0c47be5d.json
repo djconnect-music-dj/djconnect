@@ -24,7 +24,7 @@
     {
       "case": "actual normal admin preparation",
       "status": 200,
-      "body_sha256": "4f4e048763775fa987b8fae404f02f7f2a4fc0a4657c576d8ce5f26436c1f9db"
+      "body_sha256": "1f8a906c7ce4b7ebd4d659751fb1b6755b913912c139df11702caa164fc2b32e"
     },
     {
       "case": "same original operation not reissued",
@@ -34,7 +34,7 @@
     {
       "case": "same refresh second independent preparation",
       "status": 200,
-      "body_sha256": "9ae6e672319eba78544f6d4a44fc633523cc835908139fbf05dc6c9b69a395af"
+      "body_sha256": "908e54f6441e6c943637f403109b9e7d601d4d85a64568959dfb7121f1fdf422"
     },
     {
       "case": "actual synchronous refresh revoke fence",
@@ -43,7 +43,7 @@
     {
       "case": "prepare before admin ABA",
       "status": 200,
-      "body_sha256": "cc5a28bd2d1a8c820672c227d003f028f96f58d2ad7ea5d8ce034eee7b7bdd29"
+      "body_sha256": "38cdfbd299b11b78cc9d854756ffe9d5119ada807ed1715059469d49c7f1ef43"
     },
     {
       "case": "actual HA admin removal/readd ABA remains retired",
@@ -92,7 +92,7 @@
     {
       "case": "prepare before configuration",
       "status": 200,
-      "body_sha256": "f3606f708ed6b5e5dc0e157c12789de790e9c9bb0b869e7a24ccfa0983dce66a"
+      "body_sha256": "2181b971543fcde1e633031596d155f29d97e8c96aedab88422d71ec2c22ca4d"
     },
     {
       "case": "selected configuration rejects and remains retired after restore",
@@ -101,7 +101,7 @@
     {
       "case": "prepare before runtime",
       "status": 200,
-      "body_sha256": "cdf0b057f7828af82d22a42bead0cea2b5bdd5e0195559e61dd92ab3a65432d1"
+      "body_sha256": "216b03db83b8e02f8035ff31761c50eec9d070c75384266f26e9063c6348b46e"
     },
     {
       "case": "selected runtime rejects and remains retired after restore",
@@ -110,7 +110,7 @@
     {
       "case": "prepare before entry_state",
       "status": 200,
-      "body_sha256": "ddf93cd84e3a883f74635ded1e9cd197c09d47b550032bb3661f10db227654c9"
+      "body_sha256": "9dcc7caf5242b3144ec48c01f420da249bf2bbed9b0ccfd7b1f099a29008e134"
     },
     {
       "case": "selected entry_state rejects and remains retired after restore",
@@ -127,7 +127,7 @@
     {
       "case": "prepare before HA config ABA",
       "status": 200,
-      "body_sha256": "87b5a550bd6c04f5934f9ea3fd561827c7a5cd934109b45ab1465de1878ade7a"
+      "body_sha256": "1aeebd92a53b8145d47dd38555007ab068cabe4670c260d974f34dee1b17dcf4"
     },
     {
       "case": "actual HA public configuration ABA cannot restore original mapping identity",
@@ -136,7 +136,7 @@
     {
       "case": "prepare before real temporary entry flow",
       "status": 200,
-      "body_sha256": "ccb5e28e0de2de54e1af02ad7be7ff97af9fbd64b75f60c7ad164b54092fcee3"
+      "body_sha256": "c4f576bb71f9a94445c64a1da145116d42edad1425be79c509b4e11b7429f43d"
     },
     {
       "case": "real OptionsFlow failed temporary entry ABA retires pending and prepared management",
@@ -145,12 +145,12 @@
     {
       "case": "prepare before runtime setter A",
       "status": 200,
-      "body_sha256": "2826ee5f2df12667174a1d0619e651dc76c01e0f3c09bcae7978f8cc97c96685"
+      "body_sha256": "9e661f041584cde0ff60c637d43edda2ece790db8d8fca51b3a03db2e40d4715"
     },
     {
       "case": "prepare before runtime setter B",
       "status": 200,
-      "body_sha256": "30cfb382ab2198efcfdac1a7baa7edf6d9aaebadab5f9d7c480d4112567e87dc"
+      "body_sha256": "16f3801690366f9c68a19b9ae471d27b3e417c2148ea19a2609890f474a585a2"
     },
     {
       "case": "runtime setter ABA retires all siblings despite cleanup failure",
@@ -159,7 +159,7 @@
     {
       "case": "fixed original local clock",
       "status": 200,
-      "body_sha256": "37094d186170fe2079001bd6f29f68008e8fdc19226966b6763d51e525011d4e"
+      "body_sha256": "4c1445a5d20217b152a365d9826a0e684592a10b54d967d92b59daf54e80bc4e"
     },
     {
       "case": "exact original wall and mono expiry closes",
@@ -376,14 +376,14 @@
     "custom_components/djconnect/native_installation_key_custody.py": "7df045b681b9cc86cd054acf04e5b4af42db3eb6013ff879c6a4b861be66c749",
     "custom_components/djconnect/native_installation_runtime.py": "9f392d7923822f2cc13b4c8b39661abc17bb905801b6c92b66099afdb76ef62a",
     "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
-    "custom_components/djconnect/native_pair_enrollment.py": "84d7aca91c2ac7353999a77a5f0aafee3b3d4667b42291278622f04024ca9b27",
+    "custom_components/djconnect/native_pair_enrollment.py": "61b99a110c56d73dfb6c0fa3d463296b66f290c60e812f08499b3810029f6ebc",
     "custom_components/djconnect/native_pair_enrollment_http.py": "38e099aa047fef8251643d43555cb19f35effb0c75ab36146a58c37c93474894",
     "custom_components/djconnect/native_pair_retirement.py": "1373af33c080b4bf7f720f0e5eda7ab711fc82c5a591f97ffff9fd3793dc7ace",
     "custom_components/djconnect/native_voice.py": "12134f1620aa0d8c9c99c08a1602fc8b17e9e68f85119e3224a1ed72fcd6cf2c",
     "custom_components/djconnect/native_widget_consent.py": "72bac2d9a8d96a8558133401fb1f85f572e349c4b8ad1c53f4089586a8581e72",
-    "custom_components/djconnect/native_widget_issuer.py": "50c0fcbd0e00a61f27480a982b2f1bdfbf4feb782fc97159335d1c046bbe2eff",
-    "custom_components/djconnect/native_widget_preparation.py": "8ac28c497e7b4d9012525ecc8bddc7ef89f48bc6d87951700598157a55b65c2d",
-    "custom_components/djconnect/native_widget_reauthorization.py": "a83b190fe1db43e689d32baab4a1af02fe45be6e2d84a895863309e7c52ec978",
+    "custom_components/djconnect/native_widget_issuer.py": "831f2c336c72d1aa89d8e1e2f7de7b46521898000e399c14c2d14055d55f9687",
+    "custom_components/djconnect/native_widget_preparation.py": "c8cd200832531098dded1ad0f8742c408c67ea552bdb5b40601652248c79819a",
+    "custom_components/djconnect/native_widget_reauthorization.py": "c8bdd6bce5d763cc51f23ac6a08a233e8c8cd9205728cffc3e13c612802c33aa",
     "custom_components/djconnect/native_widget_runtime.py": "12d66ad6c7d1afa52725b03c97ae5ec8fd246895daa90f81db68173d6b4bfdca",
     "custom_components/djconnect/native_widget_selection.py": "d94e7fdef3fc97ab4065b08e5ab681ecc1d45df42bd13292854d8249531f837f",
     "custom_components/djconnect/native_widget_transport.py": "35204e33c2329e2c4d744bea4f7c43391a97eb932b586ac3403bdea8356d5e0c",
@@ -539,7 +539,7 @@
     "harness": "scripts/verification/verify_installation_management_ha.py",
     "harness_sha256": "8df270f8df4b9a5bb09bd5601de583c90ab0ed5112a65f3bd37498c7ab7e36c5",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "f0c4ac89cb7355e25ad0fa327bb2c11f50fea1007438611805b713ee5e600e9d",
+    "raw_receipt_sha256": "08959ad4c661a8d0f3657540afad4775003e193b77ce7bdfba3b086d6fb20465",
     "raw_receipt": {
       "classification": "ACTUAL_ISOLATED_HA_ADMIN_PREPARATION_TESTS_ONLY",
       "source_sha256": {
@@ -748,14 +748,14 @@
         "custom_components/djconnect/native_installation_key_custody.py": "7df045b681b9cc86cd054acf04e5b4af42db3eb6013ff879c6a4b861be66c749",
         "custom_components/djconnect/native_installation_runtime.py": "9f392d7923822f2cc13b4c8b39661abc17bb905801b6c92b66099afdb76ef62a",
         "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
-        "custom_components/djconnect/native_pair_enrollment.py": "84d7aca91c2ac7353999a77a5f0aafee3b3d4667b42291278622f04024ca9b27",
+        "custom_components/djconnect/native_pair_enrollment.py": "61b99a110c56d73dfb6c0fa3d463296b66f290c60e812f08499b3810029f6ebc",
         "custom_components/djconnect/native_pair_enrollment_http.py": "38e099aa047fef8251643d43555cb19f35effb0c75ab36146a58c37c93474894",
         "custom_components/djconnect/native_pair_retirement.py": "1373af33c080b4bf7f720f0e5eda7ab711fc82c5a591f97ffff9fd3793dc7ace",
         "custom_components/djconnect/native_voice.py": "12134f1620aa0d8c9c99c08a1602fc8b17e9e68f85119e3224a1ed72fcd6cf2c",
         "custom_components/djconnect/native_widget_consent.py": "72bac2d9a8d96a8558133401fb1f85f572e349c4b8ad1c53f4089586a8581e72",
-        "custom_components/djconnect/native_widget_issuer.py": "50c0fcbd0e00a61f27480a982b2f1bdfbf4feb782fc97159335d1c046bbe2eff",
-        "custom_components/djconnect/native_widget_preparation.py": "8ac28c497e7b4d9012525ecc8bddc7ef89f48bc6d87951700598157a55b65c2d",
-        "custom_components/djconnect/native_widget_reauthorization.py": "a83b190fe1db43e689d32baab4a1af02fe45be6e2d84a895863309e7c52ec978",
+        "custom_components/djconnect/native_widget_issuer.py": "831f2c336c72d1aa89d8e1e2f7de7b46521898000e399c14c2d14055d55f9687",
+        "custom_components/djconnect/native_widget_preparation.py": "c8cd200832531098dded1ad0f8742c408c67ea552bdb5b40601652248c79819a",
+        "custom_components/djconnect/native_widget_reauthorization.py": "c8bdd6bce5d763cc51f23ac6a08a233e8c8cd9205728cffc3e13c612802c33aa",
         "custom_components/djconnect/native_widget_runtime.py": "12d66ad6c7d1afa52725b03c97ae5ec8fd246895daa90f81db68173d6b4bfdca",
         "custom_components/djconnect/native_widget_selection.py": "d94e7fdef3fc97ab4065b08e5ab681ecc1d45df42bd13292854d8249531f837f",
         "custom_components/djconnect/native_widget_transport.py": "35204e33c2329e2c4d744bea4f7c43391a97eb932b586ac3403bdea8356d5e0c",
@@ -929,7 +929,7 @@
         {
           "case": "actual normal admin preparation",
           "status": 200,
-          "body_sha256": "4f4e048763775fa987b8fae404f02f7f2a4fc0a4657c576d8ce5f26436c1f9db"
+          "body_sha256": "1f8a906c7ce4b7ebd4d659751fb1b6755b913912c139df11702caa164fc2b32e"
         },
         {
           "case": "same original operation not reissued",
@@ -939,7 +939,7 @@
         {
           "case": "same refresh second independent preparation",
           "status": 200,
-          "body_sha256": "9ae6e672319eba78544f6d4a44fc633523cc835908139fbf05dc6c9b69a395af"
+          "body_sha256": "908e54f6441e6c943637f403109b9e7d601d4d85a64568959dfb7121f1fdf422"
         },
         {
           "case": "actual synchronous refresh revoke fence",
@@ -948,7 +948,7 @@
         {
           "case": "prepare before admin ABA",
           "status": 200,
-          "body_sha256": "cc5a28bd2d1a8c820672c227d003f028f96f58d2ad7ea5d8ce034eee7b7bdd29"
+          "body_sha256": "38cdfbd299b11b78cc9d854756ffe9d5119ada807ed1715059469d49c7f1ef43"
         },
         {
           "case": "actual HA admin removal/readd ABA remains retired",
@@ -997,7 +997,7 @@
         {
           "case": "prepare before configuration",
           "status": 200,
-          "body_sha256": "f3606f708ed6b5e5dc0e157c12789de790e9c9bb0b869e7a24ccfa0983dce66a"
+          "body_sha256": "2181b971543fcde1e633031596d155f29d97e8c96aedab88422d71ec2c22ca4d"
         },
         {
           "case": "selected configuration rejects and remains retired after restore",
@@ -1006,7 +1006,7 @@
         {
           "case": "prepare before runtime",
           "status": 200,
-          "body_sha256": "cdf0b057f7828af82d22a42bead0cea2b5bdd5e0195559e61dd92ab3a65432d1"
+          "body_sha256": "216b03db83b8e02f8035ff31761c50eec9d070c75384266f26e9063c6348b46e"
         },
         {
           "case": "selected runtime rejects and remains retired after restore",
@@ -1015,7 +1015,7 @@
         {
           "case": "prepare before entry_state",
           "status": 200,
-          "body_sha256": "ddf93cd84e3a883f74635ded1e9cd197c09d47b550032bb3661f10db227654c9"
+          "body_sha256": "9dcc7caf5242b3144ec48c01f420da249bf2bbed9b0ccfd7b1f099a29008e134"
         },
         {
           "case": "selected entry_state rejects and remains retired after restore",
@@ -1032,7 +1032,7 @@
         {
           "case": "prepare before HA config ABA",
           "status": 200,
-          "body_sha256": "87b5a550bd6c04f5934f9ea3fd561827c7a5cd934109b45ab1465de1878ade7a"
+          "body_sha256": "1aeebd92a53b8145d47dd38555007ab068cabe4670c260d974f34dee1b17dcf4"
         },
         {
           "case": "actual HA public configuration ABA cannot restore original mapping identity",
@@ -1041,7 +1041,7 @@
         {
           "case": "prepare before real temporary entry flow",
           "status": 200,
-          "body_sha256": "ccb5e28e0de2de54e1af02ad7be7ff97af9fbd64b75f60c7ad164b54092fcee3"
+          "body_sha256": "c4f576bb71f9a94445c64a1da145116d42edad1425be79c509b4e11b7429f43d"
         },
         {
           "case": "real OptionsFlow failed temporary entry ABA retires pending and prepared management",
@@ -1050,12 +1050,12 @@
         {
           "case": "prepare before runtime setter A",
           "status": 200,
-          "body_sha256": "2826ee5f2df12667174a1d0619e651dc76c01e0f3c09bcae7978f8cc97c96685"
+          "body_sha256": "9e661f041584cde0ff60c637d43edda2ece790db8d8fca51b3a03db2e40d4715"
         },
         {
           "case": "prepare before runtime setter B",
           "status": 200,
-          "body_sha256": "30cfb382ab2198efcfdac1a7baa7edf6d9aaebadab5f9d7c480d4112567e87dc"
+          "body_sha256": "16f3801690366f9c68a19b9ae471d27b3e417c2148ea19a2609890f474a585a2"
         },
         {
           "case": "runtime setter ABA retires all siblings despite cleanup failure",
@@ -1064,7 +1064,7 @@
         {
           "case": "fixed original local clock",
           "status": 200,
-          "body_sha256": "37094d186170fe2079001bd6f29f68008e8fdc19226966b6763d51e525011d4e"
+          "body_sha256": "4c1445a5d20217b152a365d9826a0e684592a10b54d967d92b59daf54e80bc4e"
         },
         {
           "case": "exact original wall and mono expiry closes",
