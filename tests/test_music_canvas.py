@@ -214,6 +214,33 @@ class CanvasMoodRefreshTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    def test_samsung_cleanup_accepts_absence_while_external_art_is_displayed(self):
+        from unittest.mock import Mock
+        from custom_components.djconnect.music_canvas_adapters import samsung_action
+
+        art = Mock()
+        art.get_artmode.return_value = "on"
+        art.get_current.return_value = {"content_id": "personal-art"}
+        art.delete.return_value = True
+        device = {"host": "fixture", "token": "synthetic", "owned_content": ["old-canvas"]}
+        with patch.dict(sys.modules, {"samsungtvws": types.SimpleNamespace(
+            SamsungTVWS=lambda *args, **kwargs: types.SimpleNamespace(art=lambda: art, close=lambda: None)
+        )}):
+            art.available.return_value = [{"content_id": "personal-art"}]
+            self.assertEqual(samsung_action(device, "cleanup", content_id="old-canvas",
+                                            preserve_current_content_id="personal-art"), {"deleted": True})
+            art.delete.assert_not_called()
+            art.available.return_value.append({"content_id": "old-canvas"})
+            self.assertEqual(samsung_action(device, "cleanup", content_id="old-canvas",
+                                            preserve_current_content_id="personal-art"), {"deleted": True})
+            art.delete.assert_called_once_with("old-canvas")
+            art.delete.reset_mock()
+            art.get_current.return_value = {"content_id": "another-art"}
+            with self.assertRaisesRegex(CanvasError, "canvas_cleanup_required"):
+                samsung_action(device, "cleanup", content_id="old-canvas",
+                               preserve_current_content_id="personal-art")
+            art.delete.assert_not_called()
+
     async def test_confirmed_display_survives_cleanup_failure(self):
         from copy import deepcopy
         from custom_components.djconnect.music_canvas_runtime import CanvasEffects, CanvasRuntime
