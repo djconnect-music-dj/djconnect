@@ -1,0 +1,669 @@
+{
+  "mode": "canvas-widget-combined",
+  "source_before_after_equal": true,
+  "product_files": 361,
+  "all54_executions_success": true,
+  "bindings": [
+    {
+      "test": "test_artist_collections_qualification.ArtistCollectionsQualificationTests.test_original_paired_http_offer_proof_matches_current_source",
+      "predecessor": "examples/client_contracts/artist_collections_v1/widget-pair-restart-20261128-aa49e678.json",
+      "predecessor_sha256": "a4994d373dc3fcdcdfa9d8de662f20fa3e1da8a46e8539758593e6fd794551ed",
+      "current": "examples/client_contracts/artist_collections_v1/canvas-widget-combined-20261128-aa49e678.json",
+      "current_sha256": "16401c7ac6c5ccf44db87b53b2575671ce88a4aa002afa67fb321d73b88a5153",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recording_production.RecordingProductionTests.test_current_actual_ha_receipt_binds_all_products_without_quality_or_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/widget-pair-restart-20261128-f6f8c4d8.json",
+      "predecessor_sha256": "e4876720312545a531f9e36512731bd1c5fc5cdf6a40d0b6fd7d6b8532ed1fec",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/canvas-widget-combined-20261128-f6f8c4d8.json",
+      "current_sha256": "c33c4836608d80433d1514936c98df3a070b5ea115870303cb23eda82735803d",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_manual_speech_contract.BulletinManualSpeechContractTests.test_actual_paired_manual_use_denial_and_withdrawal_join_current_source",
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/widget-pair-restart-20261128-279bd2dc.json",
+      "predecessor_sha256": "19690f93088a6889f369ba6f12e84a0fd20c3dcd61154e45824dd5a0ce2dfe56",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/canvas-widget-combined-20261128-279bd2dc.json",
+      "current_sha256": "3ac9b2ef5fdc52dbad927bda632cdc7d3c6324cdfeaa09b5bd583ba7a09b0787",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_late_confirmation_contract.ForYouLateConfirmationContractTests.test_original_source_sample_confirms_same_mix_without_second_dispatch",
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/widget-pair-restart-20261128-8b5dc650.json",
+      "predecessor_sha256": "6e18490b414c83d70741337415f031be435ad9eb6f130745bfc171db086e933f",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/canvas-widget-combined-20261128-8b5dc650.json",
+      "current_sha256": "76f563a8ce2a1b78fddbbe05c840eebe5c79d818659f1fd27300b15f4d027020",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_management.ManagementGrammarTests.test_original_actual_HA_receipt_binds_current_source_and_boundaries",
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/widget-pair-restart-20261128-0c47be5d.json",
+      "predecessor_sha256": "d093e0cbd6485bbfe20aad9e7be13c53707648fcf389e71a23097729c1944802",
+      "current": "examples/client_contracts/installation_management_preparation_v1/canvas-widget-combined-20261128-0c47be5d.json",
+      "current_sha256": "8de605f73013b42577370f82ed288415c170db6bcf737623659da9fb18038b89",
+      "field_provenance": {
+        "actual_HA_auth_users_tokens_middleware": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "native_or_push_acceptance": "actual raw field",
+        "provider_or_device_effect": "actual raw field",
+        "real_service_key_or_custody_effect": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_live_impression.LiveImpressionTest.test_tracked_actual_ha_http_receipt_binds_final_source_and_declared_fixture_scope",
+      "predecessor": "examples/client_contracts/live_impression_v1/widget-pair-restart-20261128-6ec59f7d.json",
+      "predecessor_sha256": "59f7db4687665124bf0f02748e32ef53cd1c7a9e8e6181e2c3f4ac82f32c8fd1",
+      "current": "examples/client_contracts/live_impression_v1/canvas-widget-combined-20261128-6ec59f7d.json",
+      "current_sha256": "e2a6451f1287e4c71d4ff9e3031a731050613e2c84d82627f4bdc7c047ab3bd9",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "raw_selected_file_count": "actual raw selected-file count",
+        "raw_selected_product_count": "actual raw selected-product count",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_passive_field_expiry_contract.PassiveFieldExpiryContractTests.test_actual_original_frame_survives_only_shorter_field_expiry",
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/widget-pair-restart-20261128-6ba8b7cf.json",
+      "predecessor_sha256": "c7fa74524fdb14a119981afb833198d3bb7f2c8974500600d0bf0bc79a4c1398",
+      "current": "examples/client_contracts/passive_field_expiry_v1/canvas-widget-combined-20261128-6ba8b7cf.json",
+      "current_sha256": "99e2ce4731dd5037a6bf41b67f29b10084685f9cfcecb46f84865377b85fd456",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_profile_spotify_reconnect_qualification.ProfileSpotifyReconnectQualificationTests.test_current_source_has_profile_owned_callback_and_shared_caller_proof",
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/widget-pair-restart-20261128-0464d3ed.json",
+      "predecessor_sha256": "245864ac440aaaa27d0929763a93658b468e5197abc69a80a18f43a6870d565e",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/canvas-widget-combined-20261128-0464d3ed.json",
+      "current_sha256": "278a6371b5a51e94fc45d131ce1d6d031258f569a236a49e0d4f36f7ddd72c3b",
+      "field_provenance": {
+        "canonical_view_probe": "actual independent authority-view probe",
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_first_play.FirstPlayWireEvidenceTests.test_current_for_you_source_and_frozen_legacy_first_play_evidence_are_distinct",
+      "predecessor": "examples/client_contracts/session_for_you_v1/widget-pair-restart-20261128-930e45a2.json",
+      "predecessor_sha256": "b8a55517765688eb86939e23528ff4f395f926182b5f3ae17c2f9b70c1bbc64f",
+      "current": "examples/client_contracts/session_for_you_v1/canvas-widget-combined-20261128-930e45a2.json",
+      "current_sha256": "79b8586b23007baf8ab165084205731d5103dec6186c5d08423fea624f685bba",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_volume_action_errors.SpotifyVolumeActionErrorTests.test_actual_paired_ha_volume_receipt_binds_the_current_product_and_verifier",
+      "predecessor": "examples/client_contracts/spotify_volume_v1/widget-pair-restart-20261128-8da8bb8d.json",
+      "predecessor_sha256": "51f4df5e81b9315712d07444bffcc7094e8194fe43d4fbae36572c2ea5b8afb6",
+      "current": "examples/client_contracts/spotify_volume_v1/canvas-widget-combined-20261128-8da8bb8d.json",
+      "current_sha256": "0707dd1e608de90f3d1beb93ccf4931283467578029c722c3123a81e66590f8e",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_band_story.BandStoryActualHAEvidenceTests.test_current_source_and_original_ha_receipt_are_exact_and_not_editorial_acceptance",
+      "predecessor": "examples/client_contracts/band_members_story_v1/widget-pair-restart-20261128-d8b24b29.json",
+      "predecessor_sha256": "c6ca6b7719b3d7369f3b245ab9dea549cae3c30fcede38f1ddacd8890db487e9",
+      "current": "examples/client_contracts/band_members_story_v1/canvas-widget-combined-20261128-d8b24b29.json",
+      "current_sha256": "d4d1bea1097aeeee9d3670e64dd698663d67f75f499b2e1c20dbc5d1a406f6f0",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_question_continuity.QuestionContinuityTests.test_current_actual_ha_proof_keeps_all_dates_choices_and_conflicts_bound",
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/widget-pair-restart-20261128-efc4221d.json",
+      "predecessor_sha256": "33b883a6caaa7e0cbcbdc55e9e6632db319508804d71b4cc973ee6d33c32751f",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/canvas-widget-combined-20261128-efc4221d.json",
+      "current_sha256": "67e5eb96915cc7f1947651f6d5f1dcd6186adcc64b6d4ebafd89e310cc88d249",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_history_deletion_api.PairedHistoryDeleteTests.test_actual_ha_wire_fixture_binds_current_source_without_claiming_installation",
+      "predecessor": "examples/client_contracts/session_conversation_history/widget-pair-restart-20261128-04cf842e.json",
+      "predecessor_sha256": "a2a2ab4f86a316bd5be69474d804539ece62a5d8f7644aa53b99048799074fdf",
+      "current": "examples/client_contracts/session_conversation_history/canvas-widget-combined-20261128-04cf842e.json",
+      "current_sha256": "6ca27960e40a642efb7d12ed220b63c8a6c92cf5e6b97edd13fbc602acb1e68e",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_once_journal.OriginalActualOnceProofTests.test_current_HA_originals_and_parent_missing_journal_remain_exact",
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/widget-pair-restart-20261128-d7ff76da.json",
+      "predecessor_sha256": "8b6127a689b472563efb49deb16a16c12a49f11059c69b3fe572a77313f84ea2",
+      "current": "examples/client_contracts/installation_once_metadata_v1/canvas-widget-combined-20261128-d7ff76da.json",
+      "current_sha256": "93c39adbe2095052c4ed0dd1564f9ae476acd3fc504b78551b5e1c559482448f",
+      "field_provenance": {
+        "actual_key_or_sign_effect": "actual raw field",
+        "cases": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "preceding_installation_codec_cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_installation_principal_data.InstallationPrincipalDataTests.test_actual_HA_original_codec_and_same_final_harness_parent_RED_remain_exact",
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/widget-pair-restart-20261128-64ab9cf1.json",
+      "predecessor_sha256": "bc78cd783a236c51b69002cc2fd6fddef25943a7ae1aa7bbe849ecb1a105b7b4",
+      "current": "examples/client_contracts/installation_principal_data_v1/canvas-widget-combined-20261128-64ab9cf1.json",
+      "current_sha256": "31ec12e142d9a385fa9843d67e46ef9025cc49035d7e71bb0f5cbd4f532c7173",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "registry_CAS_or_once_or_signer_qualification": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_observation_contract.PassiveObservationContractTests.test_original_grant_frames_and_nonrenewing_reads_match_current_source",
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/widget-pair-restart-20261128-17960ce6.json",
+      "predecessor_sha256": "2597f7cd9ddf5615d6318b613fb296d7dca1486c5c15f3ecfed31a07e96dd3f3",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/canvas-widget-combined-20261128-17960ce6.json",
+      "current_sha256": "29cc9c59f5642fbff27b00e4383d07db1484410ca531cfd0bde8a39a3710f8df",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_persona_story_actual_ha.PersonaStoryActualHATest.test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace",
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/widget-pair-restart-20261128-ef5df2b2.json",
+      "predecessor_sha256": "b8e85e3468e57b4de1781a3d296971bb2c777753a36aba76d6c49c3f7e6f19d3",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/canvas-widget-combined-20261128-ef5df2b2.json",
+      "current_sha256": "b78babc87e7c38f20ff36b47c19b50bf963c72c28a6bcdbffb6fd2581de96290",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_settings_confirmation.SettingsConfirmationTests.test_actual_ha_fixture_pins_source_and_declares_native_install_boundary",
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/widget-pair-restart-20261128-fc590876.json",
+      "predecessor_sha256": "edc438363290baffda40e2ef15e8b09981be8b2d7353cf1a248d34e9a11029c8",
+      "current": "examples/client_contracts/settings_confirmation_v1/canvas-widget-combined-20261128-fc590876.json",
+      "current_sha256": "1891228286a08297ceb3052444da461b306d7105a80b9583c84fd8aafa6732f6",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_push_context_v3.OriginalClockActualHAProofTests.test_new_v3_actual_fixture_matches_current_product_and_harness",
+      "predecessor": "examples/client_contracts/surface_push_v1/widget-pair-restart-20261128-c3a825b4.json",
+      "predecessor_sha256": "d62fcb7f1fd5ec856f232edde79e11057a5f8b091030b21dc6ca79e32838037b",
+      "current": "examples/client_contracts/surface_push_v1/canvas-widget-combined-20261128-c3a825b4.json",
+      "current_sha256": "ee4044a408d3c4443699705d592a8ede10803c5dd45e202aad68775384c3d0e5",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_source_origin.SourceOriginActualProofTests.test_current_source_joins_original_actual_HA_and_same_harness_parent_failure",
+      "predecessor": "examples/client_contracts/source_origin_v1/widget-pair-restart-20261128-0f1af7c7.json",
+      "predecessor_sha256": "8adabb72a92412467ed37ae1d593e46d1287d68ea53b224120a1059deb08f157",
+      "current": "examples/client_contracts/source_origin_v1/canvas-widget-combined-20261128-0f1af7c7.json",
+      "current_sha256": "3ceed346c2681bea1f8578ce7118b744b0a7dcee5756e7b74147b603b325a4b0",
+      "field_provenance": {
+        "af201_native_mapping": "actual raw field",
+        "cases": "actual raw field",
+        "installed_native_provider": "actual raw field",
+        "source_origin_DATA_only": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_ask_dj_help_live_observation.HelpObservationTests.test_original_actual_ha_wire_binds_all_current_products_without_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/widget-pair-restart-20261128-6c1d4a34.json",
+      "predecessor_sha256": "57d2db0c48c49c1468e97de884ad7b055465144cb2b2fafc0030a1389bd647f5",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/canvas-widget-combined-20261128-6c1d4a34.json",
+      "current_sha256": "dad9b1f3a8ac671e8549ad9127809958b3c0e50d3d97a439365e9a5a94453442",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "installed_native_audio_or_physical_acceptance": "actual raw field",
+        "model_calls": "actual raw field",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_hashes": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_current_metadata_history_qualification.CurrentMetadataHistoryQualificationTests.test_current_source_has_real_paired_cross_device_store_proof",
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/widget-pair-restart-20261128-98b259cd.json",
+      "predecessor_sha256": "b4da5557f34e5ae2ef12db792a456243e1cb226adedb9a6cc0a2757a3c31305e",
+      "current": "examples/client_contracts/current_metadata_history_v1/canvas-widget-combined-20261128-98b259cd.json",
+      "current_sha256": "17c02c006b60caa4c0b7fa07a8b49a8429a3d92b03d4c9e29207dfc6024d8368",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_original_ha_fixture_matches_the_current_producer_and_harness",
+      "predecessor": "examples/client_contracts/session_for_you_v1/widget-pair-restart-20261128-cc896eb3.json",
+      "predecessor_sha256": "442c778519babe9782722fdcd52a200980f7ad80a6831b18a30281bba93bd0ff",
+      "current": "examples/client_contracts/session_for_you_v1/canvas-widget-combined-20261128-cc896eb3.json",
+      "current_sha256": "3263b94ade9b6facd837662808f687cb3cff9bffb288b404079c0c464fa29c7c",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.refresh_examples",
+        "fixture_only": "declared network-none synthetic fixture inputs",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_output_readback_proof_is_exact_and_keeps_unconfirmed_effects_closed",
+      "predecessor": "examples/client_contracts/session_for_you_v1/widget-pair-restart-20261128-c8527e8f.json",
+      "predecessor_sha256": "7f80b9b7ef79a9c09ce77981593101e39e2e8c40b3187d87391d012c469cde81",
+      "current": "examples/client_contracts/session_for_you_v1/canvas-widget-combined-20261128-c8527e8f.json",
+      "current_sha256": "36124dda01bf8c520a9da1b2d5905f2351b8dd18d5b6047b33a7bd029b454ac5",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.output_readback_examples",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_progress_qualification.PassiveProgressQualificationTests.test_actual_http_receipt_is_bound_to_current_source_and_harnesses",
+      "predecessor": "examples/client_contracts/passive_progress_v3/widget-pair-restart-20261128-b0749363.json",
+      "predecessor_sha256": "e5d592eb2829604971edafea587f23d98293814b36c8dba00b2f463022083600",
+      "current": "examples/client_contracts/passive_progress_v3/canvas-widget-combined-20261128-b0749363.json",
+      "current_sha256": "b7b260977ea50c361547fab6f459b02e6f8c94b33b3ff24309d41e9d02792ccc",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_queue_forecast.QueueProjectionTests.test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open",
+      "predecessor": "examples/client_contracts/session_forecast_v1/widget-pair-restart-20261128-9c140be1.json",
+      "predecessor_sha256": "965daacfb0116ee1211268966cf5a235f71ed904fa1b2485422305b827bfb7b5",
+      "current": "examples/client_contracts/session_forecast_v1/canvas-widget-combined-20261128-9c140be1.json",
+      "current_sha256": "8f78371be6f94866a089e01c5b0c26d609c2ce59f0a699a0d83913865ddf65ef",
+      "field_provenance": {
+        "HA_dev_writes": "actual raw field",
+        "cases": "actual raw field",
+        "native_acceptance": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "stale_results": "actual raw field",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_session_private_catalogue_qualification.SessionPrivateCatalogueQualificationTests.test_actual_original_session_wire_omits_partial_history_objects",
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/widget-pair-restart-20261128-e5f5356d.json",
+      "predecessor_sha256": "e700d6ef4148bf79a872a2f963727a76d2c1753aa4b8fbfdc336a6bb43368e5d",
+      "current": "examples/client_contracts/session_private_catalogue_v1/canvas-widget-combined-20261128-e5f5356d.json",
+      "current_sha256": "e9dca12f3ebf79b3bde4b0f9707dbee2a40b5050542ba01b996ee3376137fa36",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_widget_adoption.WidgetActualHAContractTests.test_original_actual_ha_widget_source_join_preserves_closed_acceptance_boundary",
+      "predecessor": "examples/client_contracts/surface_push_v1/widget-pair-restart-20261128-c3a825b4.json",
+      "predecessor_sha256": "d62fcb7f1fd5ec856f232edde79e11057a5f8b091030b21dc6ca79e32838037b",
+      "current": "examples/client_contracts/surface_push_v1/canvas-widget-combined-20261128-c3a825b4.json",
+      "current_sha256": "ee4044a408d3c4443699705d592a8ede10803c5dd45e202aad68775384c3d0e5",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_visual_director_contract.VisualDirectorContractTests.test_actual_registered_wire_pins_current_producer_and_declares_boundary",
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/widget-pair-restart-20261128-23245091.json",
+      "predecessor_sha256": "ea8981949327ca5453b890f091706d919f8fd8e8a82570cbf51302c787b0fe35",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/canvas-widget-combined-20261128-23245091.json",
+      "current_sha256": "f0ca526978d5e83c502fac160b34c42a630e5ebab2033080b38d58b8b38ecfea",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recent_presentation.RecentDisplayHistoryTests.test_current_actual_ha_original_receipt_matches_display_and_all_products",
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/widget-pair-restart-20261128-7c51686a.json",
+      "predecessor_sha256": "c7393b7e06fc502d167c8d17bdad684bd3e82b164f280fd435cae0bd41d4669c",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/canvas-widget-combined-20261128-7c51686a.json",
+      "current_sha256": "b047e5490d76e8ae3eca2077cf818040fca5d15fc9b0e680ad4dd63bac264d08",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_contract.BulletinWireContractTests.test_actual_wire_pins_current_source_and_original_admissions_without_native_claim",
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/widget-pair-restart-20261128-8661943f.json",
+      "predecessor_sha256": "bfe4b15e64762355a050b763538293483c4581a7650554346321ec6e2c4be1e6",
+      "current": "examples/client_contracts/dj_bulletin_v1/canvas-widget-combined-20261128-8661943f.json",
+      "current_sha256": "e5ab9a732e2354b9c00bca0f49ccd5fd91ad77ae31a9baf541829995e19bea87",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_content_deletion_api.PairedContentDeleteTests.test_actual_wire_fixture_source_and_receipt_bindings",
+      "predecessor": "examples/client_contracts/session_conversation_history/widget-pair-restart-20261128-8831a0c3.json",
+      "predecessor_sha256": "02349c5f11dce55d3345d8e3c1834d129dc51ac0851fa97ced1515bc03d83c3e",
+      "current": "examples/client_contracts/session_conversation_history/canvas-widget-combined-20261128-8831a0c3.json",
+      "current_sha256": "da9c1d723e75be4f6be75a130f0a486823837f9e9bdbb1f633e7d2f7f8f149d5",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_current_track_insight.CurrentTrackInsightTests.test_actual_ha_current_fixture_binds_current_source_without_install_or_model_claim",
+      "predecessor": "examples/client_contracts/track_insight/widget-pair-restart-20261128-22a66460.json",
+      "predecessor_sha256": "6ee043e366fd44059514d8829595fe266e2131a8cc142bb66a4ff3a73c0b83a8",
+      "current": "examples/client_contracts/track_insight/canvas-widget-combined-20261128-22a66460.json",
+      "current_sha256": "b7a0dea11130435a2aab5d00a140dc5fcf5091f5807ff686c916b1fd682ae2ac",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "harness_sha256": "executed harness bytes",
+        "installed": "actual raw field",
+        "model_provider_calls": "actual raw field",
+        "model_reply_fixture_calls": "actual raw field",
+        "native": "actual raw field",
+        "qualification": "actual raw field",
+        "source_files_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_actual_host_wake_HTTP_Broadcast_SQL_originals_bind_current_source",
+      "predecessor": "examples/client_contracts/direct_rich_v1/widget-pair-restart-20261128-16605d51.json",
+      "predecessor_sha256": "e1ed81cf43f85f5441d87da3b4cbd33b60be823d8599ba03f67ba583ceaaf6f9",
+      "current": "examples/client_contracts/direct_rich_v1/canvas-widget-combined-20261128-16605d51.json",
+      "current_sha256": "619e7dc6b0de36585fd79875bc4c5b5d54e6f11c8044ac40855ee03d58fd793a",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "host_wake_runtime": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_original_actual_HTTP_SQL_and_asset_proof_matches_entire_current_product",
+      "predecessor": "examples/client_contracts/direct_rich_v1/widget-pair-restart-20261128-262c786e.json",
+      "predecessor_sha256": "2cd390ff72438a9ac373e78232b520742a3fdc08ecc652660115efb3a2a4ab09",
+      "current": "examples/client_contracts/direct_rich_v1/canvas-widget-combined-20261128-262c786e.json",
+      "current_sha256": "503d85bf6bd272d61fe4d109e45cff801277097538b7bfe14c4fffb449ba4a9e",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "ha_credentials_issued": "actual raw field",
+        "host_wake_management": "actual raw field",
+        "model_calls": "actual raw field",
+        "ordinary_pairing": "actual raw field",
+        "original_prepared_covers": "actual raw field",
+        "read_reissues": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_discovery_context_qualification.DiscoveryContextQualificationTests.test_current_source_has_actual_original_card_transport_and_diagnosis_evidence",
+      "predecessor": "examples/client_contracts/discovery_context_v1/widget-pair-restart-20261128-d097706b.json",
+      "predecessor_sha256": "3fb536052ecfbb4e953069317c66f632ae0dc66b0b7189e6b2b0a505e47f4af6",
+      "current": "examples/client_contracts/discovery_context_v1/canvas-widget-combined-20261128-d097706b.json",
+      "current_sha256": "6db4f1b9dcba21dd88777f853c3bc8eb82ee6c0af43ad90f14543f0d662665be",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_custody_once.CustodyOriginalHaProofTests.test_actual_HA_original_source_and_harness_remain_exact_metadata_only",
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/widget-pair-restart-20261128-90957e06.json",
+      "predecessor_sha256": "8c1c0b40cd248c514360851eac9eaf109e2432ae2909eb7bc22178e74d45fe37",
+      "current": "examples/client_contracts/installation_custody_once_v1/canvas-widget-combined-20261128-90957e06.json",
+      "current_sha256": "b4584c118b3b8d8d3e622f6b6be3c20c57cb94b837111f9a70c5265a5cb3e4f2",
+      "field_provenance": {
+        "actual_key_generation_signing_registry_provider_or_native_effect": "actual raw field",
+        "cases": "actual raw field",
+        "preceding_installation_once_cases": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_announcement_contract.AnnouncementContractTests.test_current_producer_and_manual_replay_match_original_actual_ha",
+      "predecessor": "examples/client_contracts/music_announcement_v1/widget-pair-restart-20261128-cccb64fe.json",
+      "predecessor_sha256": "f03d08ad7dacc7a73206f3d8399db3337efd13c5113a4f2f2b87bea7b70568c9",
+      "current": "examples/client_contracts/music_announcement_v1/canvas-widget-combined-20261128-cccb64fe.json",
+      "current_sha256": "80f3e9f9867fe53630e136c7ad06ca082be93abf0a30ee3912b9113c96631e3f",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_music_dna_artwork.MusicDNAArtworkTest.test_actual_ha_fixture_binds_current_producer_and_original_clocks",
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/widget-pair-restart-20261128-65c5ead3.json",
+      "predecessor_sha256": "3890819c14a91527c5da1febb6fe268ccf7d166ed49a93f51fad769b4f49bd6e",
+      "current": "examples/client_contracts/music_dna_artwork_v1/canvas-widget-combined-20261128-65c5ead3.json",
+      "current_sha256": "941e292de9989e8d21985dd7ac6bab9a12f11f1b698b64bfb749619f3195bc5e",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "installed": "actual raw field",
+        "integration_source_hashes": "entire361 candidate product manifest verified before and after actual executions",
+        "live_spotify": "actual raw field",
+        "music_dna_exact_album": "actual raw field",
+        "music_dna_profile": "actual raw field",
+        "native": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_retained_qualification.PassiveRetainedQualificationTests.test_current_receipt_binds_original_purpose_and_all_product_bytes",
+      "predecessor": "examples/client_contracts/passive_retained_v1/widget-pair-restart-20261128-bdf4b770.json",
+      "predecessor_sha256": "43cc479c5af591773228c7e318a5b10da5b1658c0453ebf5ab86943960060ae3",
+      "current": "examples/client_contracts/passive_retained_v1/canvas-widget-combined-20261128-bdf4b770.json",
+      "current_sha256": "ea61ee764d47eb7fa7284418bdc73c618cd94cdbfb443d13346e0ea0290d294a",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_requested_moments.RequestedMomentsTest.test_actual_verified_https_gate_binds_exact_current_source_and_declared_scope",
+      "predecessor": "examples/client_contracts/requested_moments_v1/widget-pair-restart-20261128-d30364f3.json",
+      "predecessor_sha256": "d35e2678678040cc9fe2058f56289284cdf118ded18b6e4e2ee1c5bea912a121",
+      "current": "examples/client_contracts/requested_moments_v1/canvas-widget-combined-20261128-d30364f3.json",
+      "current_sha256": "f1423c8d8b2f6bfe32c2588435364daeef3dc0dccdfdfb6a9791ec72979911c3",
+      "field_provenance": {
+        "editorial_acceptance": "explicit unqualified editorial boundary",
+        "harness_pins": "actual executed current harness/helper map",
+        "installed": "explicit unexecuted provider/device boundary",
+        "live_model": "explicit unexecuted provider/device boundary",
+        "native": "explicit unexecuted provider/device boundary",
+        "raw_receipt_sha256": "canonical actual raw receipt without trailing newline",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_start_dna.OriginalDnaHTTPContractTests.test_actual_cached_offer_keeps_original_committed_basis_and_lease",
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/widget-pair-restart-20261128-d262f072.json",
+      "predecessor_sha256": "dff9e0c23192c63c8e2309d95b2e2acde4db81f05df83223069c69cf07496f4a",
+      "current": "examples/client_contracts/for_you_original_dna_v1/canvas-widget-combined-20261128-d262f072.json",
+      "current_sha256": "cd9718694aa014ad36f72dd04731c6e2834aa84eb3f12aea2c59e7b9c0cf55af",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_scope_qualification.SpotifyScopeQualificationTests.test_actual_callback_configflow_refresh_and_store_bind_current_source",
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/widget-pair-restart-20261128-cdcb1b5b.json",
+      "predecessor_sha256": "70d3ec7c9a01f3e8aaa5b9376b9cd899a9628fa9b190175fb585647586cf6f43",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/canvas-widget-combined-20261128-cdcb1b5b.json",
+      "current_sha256": "172bb3181718a1ca52a5f9328b96071431ffab6367e415c6440dce990202ea4c",
+      "field_provenance": {
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_registration.PassiveRegistrationTests.test_actual_HA_fixture_joins_exact_product_and_closed_acceptance",
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/widget-pair-restart-20261128-9fdac8f1.json",
+      "predecessor_sha256": "41ed8e178a8e35e4bcf79e1b455ca552debb25523732e570a929eba54aa44b82",
+      "current": "examples/client_contracts/passive_surface_registration_v1/canvas-widget-combined-20261128-9fdac8f1.json",
+      "current_sha256": "50dca6a9cdd8b9bdb3570ef86310c0563602259c42847b6db6cdfc25d323df6e",
+      "field_provenance": {
+        "actual_temporary_entry_rotation_failed_await_ABA_stays_retired": "actual raw field",
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "model_calls": "actual raw field",
+        "positive_purpose_commit_native_installed_provider": "actual raw field",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_hashes": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_origin.MusicOriginActualHAProofTest.test_actual_origin_and_freeform_receipt_bind_current_source",
+      "predecessor": "examples/client_contracts/music_origin_v1/widget-pair-restart-20261128-15edebf2.json",
+      "predecessor_sha256": "07c91754f379d4a49ad6679fcdb15ea647edf38a9f32ab46e529e20511d56697",
+      "current": "examples/client_contracts/music_origin_v1/canvas-widget-combined-20261128-15edebf2.json",
+      "current_sha256": "f5cd04643c46f5512ba27eeaa547b47dd3fb07657410b927b399529452666378",
+      "field_provenance": {
+        "editorial": "explicit unqualified editorial boundary",
+        "harness_pins": "actual executed current harness/helper map",
+        "installed": "explicit unexecuted provider/device boundary",
+        "raw_receipt_sha256": "canonical actual raw receipt without trailing newline",
+        "real_provider": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    }
+  ]
+}

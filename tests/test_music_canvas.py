@@ -214,6 +214,33 @@ class CanvasMoodRefreshTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
+    def test_samsung_cleanup_accepts_absence_while_external_art_is_displayed(self):
+        from unittest.mock import Mock
+        from custom_components.djconnect.music_canvas_adapters import samsung_action
+
+        art = Mock()
+        art.get_artmode.return_value = "on"
+        art.get_current.return_value = {"content_id": "personal-art"}
+        art.delete.return_value = True
+        device = {"host": "fixture", "token": "synthetic", "owned_content": ["old-canvas"]}
+        with patch.dict(sys.modules, {"samsungtvws": types.SimpleNamespace(
+            SamsungTVWS=lambda *args, **kwargs: types.SimpleNamespace(art=lambda: art, close=lambda: None)
+        )}):
+            art.available.return_value = [{"content_id": "personal-art"}]
+            self.assertEqual(samsung_action(device, "cleanup", content_id="old-canvas",
+                                            preserve_current_content_id="personal-art"), {"deleted": True})
+            art.delete.assert_not_called()
+            art.available.return_value.append({"content_id": "old-canvas"})
+            self.assertEqual(samsung_action(device, "cleanup", content_id="old-canvas",
+                                            preserve_current_content_id="personal-art"), {"deleted": True})
+            art.delete.assert_called_once_with("old-canvas")
+            art.delete.reset_mock()
+            art.get_current.return_value = {"content_id": "another-art"}
+            with self.assertRaisesRegex(CanvasError, "canvas_cleanup_required"):
+                samsung_action(device, "cleanup", content_id="old-canvas",
+                               preserve_current_content_id="personal-art")
+            art.delete.assert_not_called()
+
     async def test_confirmed_display_survives_cleanup_failure(self):
         from copy import deepcopy
         from custom_components.djconnect.music_canvas_runtime import CanvasEffects, CanvasRuntime
@@ -972,12 +999,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/widget-pair-restart-20261128-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/canvas-widget-combined-20261128-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 361)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/widget-pair-restart-actual-ha-matrix-20261128.json").read_text())
+        matrix = json.loads((root/"docs/verification/canvas-widget-combined-actual-ha-matrix-20261128.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
