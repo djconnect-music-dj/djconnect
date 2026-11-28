@@ -7,7 +7,7 @@ registrar, signer or native grant is constructed here.
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import re
@@ -230,6 +230,28 @@ def _capture_registration(hass, runtime):
         separators=(",", ":")).encode()).hexdigest()
     fence = runtime.surface_registration_retirement
     return PairRegistration(hass, runtime, entry, coordinates, binding, journal, fence, fence.revision)
+
+
+def persist_push_status(runtime, update_entry, data):
+    """Carry the settled local ACK across this exact diagnostic-only write."""
+    from .const import CONF_LAST_PUSH_STATUS
+
+    entry = runtime.entry
+    original = getattr(runtime, "surface_pair_registration", None)
+    expected = dict(entry.data)
+    expected[CONF_LAST_PUSH_STATUS] = data[CONF_LAST_PUSH_STATUS]
+    preserve = (type(original) is PairRegistration and original.phase == "recorded"
+                and type(original.acknowledgement) is LocalPairRecord
+                and original.current() and expected == data)
+    update_entry(entry, data=data)
+    if (preserve and runtime.surface_pair_registration is original
+            and entry.options is original.options and dict(entry.data) == expected):
+        # Existing operations keep the old reference and remain fenced.
+        # Keep the durable binding and generation, with no new journal write.
+        successor = replace(original, tasks=set())
+        runtime.surface_pair_registration = successor
+        if not successor.current():
+            runtime.surface_pair_registration = original
 
 
 async def async_restore_pair_registration(hass, runtime):

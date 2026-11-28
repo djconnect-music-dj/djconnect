@@ -193,6 +193,43 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(restored.current())
         self.assertEqual(await self.rows(), original_rows)
 
+    async def test_push_status_write_keeps_consent_scope_and_fences_original_capture(self):
+        from custom_components.djconnect.direct_rich_pair import capture_pair
+        from custom_components.djconnect.push import _persist_push_status
+
+        self.configure_runtime()
+        self.hass.config_entries.async_update_entry = lambda entry, *, data: setattr(entry, "data", data)
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        previous_rows = await self.rows()
+        device = self.runtime.pairing_device_id
+        headers = {"Authorization": "Bearer " + self.runtime.device_token,
+                   "X-DJConnect-Device-ID": device, "X-DJConnect-Client-Type": "ios"}
+        first = capture_pair(self.hass, headers, device_id=device, client_type="ios")
+        self.runtime.push_status = {device + "|ios": {"push_registered": True}}
+        _persist_push_status(self.hass, self.runtime)
+
+        self.assertFalse(first.current())
+        current = capture_pair(self.hass, headers, device_id=device, client_type="ios")
+        self.assertEqual(current.registration.binding, original.binding)
+        self.assertIs(current.acknowledgement, original.acknowledgement)
+        self.assertEqual(await self.rows(), previous_rows)
+
+    async def test_push_status_write_cannot_restore_an_already_stale_pair(self):
+        from custom_components.djconnect.push import _persist_push_status
+
+        self.configure_runtime()
+        self.hass.config_entries.async_update_entry = lambda entry, *, data: setattr(entry, "data", data)
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        self.entry.data = {**self.entry.data, "profile_id": "changed"}
+        self.runtime.push_status = {"fixture": {"push_registered": True}}
+        _persist_push_status(self.hass, self.runtime)
+        self.assertIs(self.runtime.surface_pair_registration, original)
+        self.assertFalse(original.current())
+
     async def test_setup_does_not_restore_a_retired_pair(self):
         self.configure_runtime()
         schedule_pair_registration(self.hass, self.runtime)
