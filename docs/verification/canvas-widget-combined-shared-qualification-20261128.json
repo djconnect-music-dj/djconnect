@@ -193,7 +193,7 @@
     "custom_components/djconnect/music_canvas_assets/Source-Serif-LICENSE.txt": "acb2b8ba7420e412cd26f7d2b05d1692951ea8c6f4118a3a2c903a0f1fff1feb",
     "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
     "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-    "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
+    "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
     "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
     "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
     "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -365,15 +365,15 @@
   },
   "source_before_after_equal": true,
   "matrix_path": "docs/verification/canvas-widget-combined-actual-ha-matrix-20261128.json",
-  "matrix_sha256": "cf243d1cd56c285807fc6c6473947a81f8455dad543eaa522a79e08beadd1a1a",
+  "matrix_sha256": "be868005418a186115673258177cce9cf52f7073da2d1896ac74e81da3aca878",
   "execution_count": 54,
   "shared_execution": {
     "harness": "scripts/verification/verify_shared_guest_actual_ha.py",
     "harness_sha256": "79b16c10c573ea926dcdf83741b604685dae1d5e8e8f896670950c16ad7a4610",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "exit_code": 0,
-    "raw_receipt_sha256": "9a65ac404d7f6ab2b22ba02ba6a5c40133e4607db72ec1fa505c0060298e76a6",
-    "run_log_sha256": "53db6cd53adfd5ef9cedf87ebc789683845e9e55ee70f092fc5b42937d230233",
+    "raw_receipt_sha256": "3b8a3a732aae8bdf960f16ae980ffe128243cdb39d6fe16754d0a4f666447eb8",
+    "run_log_sha256": "88fa70bba3a13d8274eedab66ede2ad60fddcf1b73015a9be76578758d48686f",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -555,7 +555,7 @@
         "custom_components/djconnect/music_canvas.py": "3ee363f25c77b08ee97e90962dacdb182563aba0a0716ba9e688b8676b2a920a",
         "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
         "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-        "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
+        "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
         "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
         "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
         "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -797,8 +797,8 @@
     "harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "exit_code": 0,
-    "raw_receipt_sha256": "05b4ba75b32555fc79d345ee0396f21e4c5a49d2be3f48cb63bfd9277c953e38",
-    "run_log_sha256": "50c78636a8393c72afc7507e2a25861961cd9287b2fcb033bfbaafb149f2aeee",
+    "raw_receipt_sha256": "cc89f2aea8b9de9a3e726877cc45cc8ddb0bb3985a91e119e08fa2d7d3b89396",
+    "run_log_sha256": "caaaba262ff7a45feec9388192d15f801e2b25084bf6645ceb723ebaf3628871",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -980,7 +980,7 @@
         "custom_components/djconnect/music_canvas.py": "3ee363f25c77b08ee97e90962dacdb182563aba0a0716ba9e688b8676b2a920a",
         "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
         "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-        "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
+        "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
         "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
         "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
         "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -1545,7 +1545,7 @@
         "custom_components/djconnect/music_canvas_assets/Source-Serif-LICENSE.txt": "acb2b8ba7420e412cd26f7d2b05d1692951ea8c6f4118a3a2c903a0f1fff1feb",
         "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
         "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-        "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
+        "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
         "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
         "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
         "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -1733,40 +1733,5 @@
   "predecessor": {
     "path": "docs/verification/widget-pair-restart-shared-qualification-20261128.json",
     "sha256": "44c4b39b2dbbb58085b3636bf559d2fa876cd89acedb18b52c204f8780baab76"
-  },
-  "additional_cache_continuity_execution": {
-    "candidate": "cbe47be6098642681bea51eb7e024bf0a980c05e",
-    "baseline": "b7f8be97d22a0d055fb8bb16b53aae529eab01a9",
-    "baseline_tree": "1a3942482841d5f6408bbb38ed96f7f425b4ea3e",
-    "base_harness": "scripts/verification/verify_native_widget_winner_actual_ha.py",
-    "base_harness_sha256": "4a1425b5fd953108cbcb679a3bcb4de3a7b6daf618f65bd802bde8db701e4a5a",
-    "focused_harness_sha256": "a40876b98e05dcd95fd8b153ce4d23220e7346c14fb2ba4c0341346f72dbb4b4",
-    "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
-    "scope": "Two ordinary iOS pairing fixtures in isolated Home Assistant with an opted-in WidgetKit channel and a Spotify output cache write through ConfigEntries",
-    "baseline_response": {
-      "http_status": 503,
-      "error": "rich_unavailable"
-    },
-    "candidate_response": {
-      "http_status": 200,
-      "enabled": true,
-      "revision": 1
-    },
-    "original_captures_fenced": true,
-    "durable_journal_rows_unchanged": true,
-    "calls_to_external_API_or_APNs": 0,
-    "cases": [
-      {
-        "scenario": "paired_widget_consent_survives_ordinary_spotify_cache_write_1",
-        "status": "PASS"
-      },
-      {
-        "scenario": "paired_widget_consent_survives_ordinary_spotify_cache_write_2",
-        "status": "PASS"
-      }
-    ],
-    "baseline_log_sha256": "498e839feda0ea116c4f42d9092744a9b5d45a61d123c201e54663732dd89c15",
-    "candidate_log_sha256": "064212d3b81afb04d3760745b8f64ddf882c346199eb41b66c42740ec0a06d74",
-    "receipt_sha256": "41d657ef8f4a5b262f5c5f80cf7109abbb5ec0dec30cc14b3bba98e0ff4f8c63"
   }
 }
