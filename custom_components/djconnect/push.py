@@ -28,6 +28,7 @@ from .const import (
 SUPPORTED_CLIENT_TYPES = {CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_WATCHOS}
 SUPPORTED_ENVIRONMENTS = {"development", "production"}
 RELAY_ENVIRONMENTS = {"sandbox", "production"}
+_NATIVE_SURFACE_TOKEN_FIELDS = frozenset({"token_role", "widget_kind", "activity_id", "surface_target"})
 ENVIRONMENT_ALIASES = {
     "sandbox": "development",
     "develop": "development",
@@ -174,13 +175,30 @@ async def async_unregister(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     """Forward an Apple push token unregister request to the central relay."""
-    cleaned = _registration_payload(runtime, user_id=user_id, payload=payload)
-    if not cleaned:
+    device_id = _clean_text(payload.get("device_id"), 160)
+    client_type = _clean_client_type(payload.get("client_type"))
+    push_token = _clean_text(payload.get("apns_token") or payload.get("push_token"), 4096)
+    if (
+        not _device_id_matches_client_type(device_id, client_type)
+        or not _valid_push_token(push_token)
+        or not _NATIVE_SURFACE_TOKEN_FIELDS.isdisjoint(payload)
+    ):
         _log_registration_failure(runtime, payload, "invalid_push_registration")
         return {"success": False, "error": "invalid_push_registration"}
+    # A withdrawal is pinned to the original app token; the client need not
+    # supply enrollment fields again or guess its APNs environment.
+    cleaned = {
+        "ha_install_id": ensure_ha_install_id(runtime),
+        "device_id": device_id,
+        "client_type": client_type,
+        "apns_token": push_token,
+    }
     _remember_registration_identity(runtime, payload)
     result = await _post_relay(hass, runtime, "/v1/push/unregister", cleaned)
-    response_environment = _response_environment(cleaned.get("apns_environment"))
+    response_environment = (
+        _response_environment(payload.get("push_environment"))
+        or _status_for(runtime, device_id, client_type).get("push_environment")
+    )
     if result.get("success"):
         _remember_status(
             runtime,
@@ -529,7 +547,7 @@ def _registration_payload(
 ) -> dict[str, Any]:
     # Native WidgetKit/ActivityKit tokens have distinct topic/lifecycle owners.
     # Silently accepting their metadata here would overwrite the app alert row.
-    if any(key in payload for key in ('token_role', 'widget_kind', 'activity_id', 'surface_target')):
+    if not _NATIVE_SURFACE_TOKEN_FIELDS.isdisjoint(payload):
         return {}
     device_id = _clean_text(payload.get("device_id"), 160)
     client_type = _clean_client_type(payload.get("client_type"))
