@@ -247,7 +247,8 @@ class NativePairEnrollment:
     async def bootstrap(self, headers, *, device_id, client_type):
         """Provision an origin-bound credential after the ordinary pair settles."""
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
-        require(client_type == "ios", "native_platform_unavailable", 503)
+        require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
+                "native_platform_unavailable", 503)
         if self._installation is not None:
             await self.credential(pair)  # Actual existing metadata, no provisioning/key effect.
             return {"contract_version": 1, "ready": True}
@@ -322,7 +323,8 @@ class NativePairEnrollment:
     async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None):
         device_id = one_header(headers, "X-DJConnect-Device-ID")
         client_type = one_header(headers, "X-DJConnect-Client-Type")
-        require(client_type == "ios", "native_platform_unavailable", 503)
+        require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
+                "native_platform_unavailable", 503)
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
         await _durable_pair(pair)
         require(self.hass.data.get("djconnect", {}).get(KEY) is self, "native_pair_changed", 403)
@@ -379,7 +381,8 @@ class NativePairEnrollment:
 
     async def challenge(self, headers, *, device_id, client_type):
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
-        require(client_type == "ios", "native_platform_unavailable", 503)
+        require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
+                "native_platform_unavailable", 503)
         now = self.monotonic()
         for key, pending in tuple(self.pending.items()):
             if pending[0] <= now or (pending[1] is not None and not pending[1].consent_current()):

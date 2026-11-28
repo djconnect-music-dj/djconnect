@@ -61,7 +61,30 @@ change independent Watch/Live Activities/Moments consent. All failure responses
 are content-free and no-store. Bearers, private keys and provider secrets never
 enter diagnostic records or qualification artifacts.
 
-## Selected limited development admission
+## macOS WidgetKit production admission
+
+A paired Mac uses the same production first-key, consent, purpose preparation
+and reauthorization routes as iOS. Core selects the WidgetKit destination from
+the authenticated pair. The API requires the Apple-attested application ID to
+match that destination before it can admit the WidgetKit role. The Mac target
+is `dev.djconnect.mac.track-insight-widget` under `dev.djconnect.mac` and uses the
+existing content-free reload and authorized background-read flow.
+
+The supported Mac development-signing profile requires macOS 27 or later,
+Apple App Attest for `ZEML4LPXH4.dev.djconnect.mac`, an Apple-signed build of
+40550 or higher, the developer launch category and Apple's full security and
+System Integrity Protection attestation. The signed floor permits newer builds
+under the same profile. Admission has no shared calendar cutoff. Challenges,
+evidence and individual grants retain their own validity bounds, and every role
+continues to require current per-device Widget consent.
+
+The Mac app may use the current token supplied directly by WidgetKit while
+the extension callback is pending. The installed extension's validated
+signature, team, exact identifier and entitlement then supply the APNs
+environment. Production acceptance requires actual token receipt, a verified
+Mac registration and a visible widget refresh on the paired Mac.
+
+## Historical limited development admission
 
 The platform owner selected `ios-native-push-development-40532/1`, expiring
 2026-12-23T10:00:00Z, for the actually signed iOS artifact with application ID
