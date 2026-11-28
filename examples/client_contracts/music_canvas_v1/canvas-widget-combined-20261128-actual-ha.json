@@ -1,5 +1,5 @@
 {
-  "candidate": "3877102e90f7f42d2d4eeb3c6e14c05fc012ab28",
+  "candidate": "a39bfb894c99d3bcc6cf54a677f238bce9441146",
   "source_pins": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
     "custom_components/djconnect/__init__.py": "f121a1993519e571817f484036a836598c8639b205e21a261eeb614a9b62584f",
@@ -194,7 +194,7 @@
     "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
     "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
     "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
-    "custom_components/djconnect/music_canvas_runtime.py": "55dda58d64362f38c9687694755596ffe2bd554312c596843f39dcf6f07de18a",
+    "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
     "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
     "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
     "custom_components/djconnect/music_intent.py": "8b04f7b0925d288b29aadf2d70032e76c3f37b3952ad1054f54bfe0bad412960",
@@ -364,15 +364,15 @@
     "custom_components/djconnect/websocket_api.py": "8d0579d457d2943b23b34e5b1ec44626760d4315c7cc10f518425bb10b453d3f"
   },
   "harness_pins": {
-    "scripts/verification/verify_music_canvas_http.py": "14418e403f3cf68c046e1103148793db38032a3cfcfe84c349ad6a67291bc35f",
+    "scripts/verification/verify_music_canvas_http.py": "e85255909906bc00c618c61bef4eecacc6a43c479c91ac4d7757c9b6909d9045",
     "scripts/verification/verify_requested_moments_http.py": "7bd1508824b0d4bdadade97f68a466e14c3d244c30902b22ac89ecc60e3f64cc",
     "scripts/verification/verify_session_conversation_history_http.py": "f05595c35ab21a2a87c5210ad4ec2d19cec341a7192827bdc7873a064727b068"
   },
   "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
-  "raw_receipt_sha256": "bef293e74f971055d18b35d3a6fc42e82ce467f2193990ff06d4f1d750e1920e",
+  "raw_receipt_sha256": "36aec4648572b5ab28928323010916c19401b8c18f65198cfc1e4879fe9d52f8",
   "run_log_sha256": "9b4a9c3926968bf65aedeb5b46aba5a789449cfd51c539b5d36a0fadbda4b528",
   "source_before_after_equal": true,
-  "matrix_sha256": "370e31e84f696184557f959526a8f0390796172637079891c995f04afa953e4c",
+  "matrix_sha256": "e655046e33c5fc88c0289e7b26970ae57233b9cac27e6ec8375dc2865e7d816e",
   "receipt": {
     "qualification": "Music Canvas actual HA/TLS/pairing/SQLite; simulated model/hardware boundaries",
     "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -555,7 +555,7 @@
       "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
       "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
       "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
-      "custom_components/djconnect/music_canvas_runtime.py": "55dda58d64362f38c9687694755596ffe2bd554312c596843f39dcf6f07de18a",
+      "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
       "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
       "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
       "custom_components/djconnect/music_intent.py": "8b04f7b0925d288b29aadf2d70032e76c3f37b3952ad1054f54bfe0bad412960",
@@ -725,6 +725,7 @@
       "interval_survives_track_transition_but_per_track_does_not": true,
       "withdrawal_during_select_prevents_cleanup": true,
       "withdrawal_records_acknowledged_upload_without_selecting_it": true,
+      "interrupted_own_samsung_selection_does_not_disable_target": true,
       "requests": [
         {
           "route": "read",

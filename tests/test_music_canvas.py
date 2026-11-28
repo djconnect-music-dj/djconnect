@@ -1090,6 +1090,7 @@ class CanvasDomainTests(unittest.TestCase):
                       "ha_options_flow_pairs_registered_samsung_with_live_admin",
                       "ha_admin_recovers_unverified_samsung_upload_without_touching_art_or_profiles",
                       "withdrawal_records_acknowledged_upload_without_selecting_it",
+                      "interrupted_own_samsung_selection_does_not_disable_target",
                       "samsung_upload_select_separate", "samsung_off_no_upload",
                       "shared_samsung_generation", "presentation_change_generates_new_artwork",
                       "frame_finish_roundtrips_and_generates_new_artwork",
