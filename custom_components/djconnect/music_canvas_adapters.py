@@ -207,21 +207,22 @@ def samsung_action(device, action, *, content=None, content_id=None, displayed_c
             if displayed_content_id is not None:
                 need(displayed_content_id != content_id and displayed_content_id in device["owned_content"],
                      "canvas_content_not_owned", 403)
+            if preserve_current_content_id is not None:
+                need(preserve_current_content_id != content_id and
+                     displayed_content_id in (None, preserve_current_content_id), "canvas_cleanup_required", 409)
+            preserved = displayed_content_id or preserve_current_content_id
+            if preserved is not None:
                 available = art.available()
                 shown = art.get_current()
-                need(isinstance(shown, dict) and shown.get("content_id") == displayed_content_id,
+                need(isinstance(shown, dict) and shown.get("content_id") == preserved,
                      "canvas_cleanup_required", 409)
                 if isinstance(available, list) and all(
                     isinstance(row, dict) and isinstance(row.get("content_id"), str) and row["content_id"]
                     for row in available
                 ):
                     available_ids = {row["content_id"] for row in available}
-                    if displayed_content_id in available_ids and content_id not in available_ids:
+                    if preserved in available_ids and content_id not in available_ids:
                         return {"deleted": True}  # Confirmed absent after an earlier cleanup.
-            if preserve_current_content_id is not None:
-                shown = art.get_current()
-                need(isinstance(shown, dict) and shown.get("content_id") == preserve_current_content_id
-                     and content_id != preserve_current_content_id, "canvas_cleanup_required", 409)
             return {"deleted": art.delete(content_id) is True}
         if action == "observe":
             return {"current": art.get_current()}
