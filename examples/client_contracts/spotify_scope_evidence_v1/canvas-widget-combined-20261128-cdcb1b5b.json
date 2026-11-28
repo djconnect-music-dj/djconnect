@@ -196,7 +196,7 @@
       "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
       "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
       "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
-      "custom_components/djconnect/music_canvas_runtime.py": "55dda58d64362f38c9687694755596ffe2bd554312c596843f39dcf6f07de18a",
+      "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
       "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
       "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
       "custom_components/djconnect/music_intent.py": "8b04f7b0925d288b29aadf2d70032e76c3f37b3952ad1054f54bfe0bad412960",
@@ -406,7 +406,7 @@
               "user-read-recently-played",
               "user-top-read"
             ],
-            "observed_at": "2026-11-28T19:26:53.905224+00:00",
+            "observed_at": "2026-11-28T20:13:54.403586+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -440,7 +440,7 @@
             "granted_scopes": [
               "user-read-playback-state"
             ],
-            "observed_at": "2026-11-28T19:26:53.908576+00:00",
+            "observed_at": "2026-11-28T20:13:54.411145+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -481,7 +481,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-11-28T19:26:53.911089+00:00",
+            "observed_at": "2026-11-28T20:13:54.416246+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -511,7 +511,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-11-28T19:26:53.913136+00:00",
+            "observed_at": "2026-11-28T20:13:54.420891+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -541,7 +541,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [],
-            "observed_at": "2026-11-28T19:26:53.915102+00:00",
+            "observed_at": "2026-11-28T20:13:54.426551+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -583,7 +583,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-11-28T19:26:53.919193+00:00",
+            "observed_at": "2026-11-28T20:13:54.434463+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -626,7 +626,7 @@
             "version": 1,
             "status": "known",
             "source": "authorization_code",
-            "observed_at": "2026-11-28T19:26:53.942549+00:00",
+            "observed_at": "2026-11-28T20:13:54.475660+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state",
@@ -668,7 +668,7 @@
             "version": 1,
             "status": "unknown",
             "source": "authorization_code",
-            "observed_at": "2026-11-28T19:26:53.943235+00:00",
+            "observed_at": "2026-11-28T20:13:54.476691+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null
           },
@@ -700,7 +700,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-11-28T19:26:53.943748+00:00",
+            "observed_at": "2026-11-28T20:13:54.477524+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state"
@@ -745,7 +745,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-11-28T19:26:53.943748+00:00",
+            "observed_at": "2026-11-28T20:13:54.477524+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state"
@@ -800,7 +800,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-11-28T19:26:53.946052+00:00",
+            "observed_at": "2026-11-28T20:13:54.481565+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state",
@@ -1022,7 +1022,7 @@
     "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
     "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
     "custom_components/djconnect/music_canvas_render.py": "5e7ce7babb594429d511ebca738c732e4f367e9f5eb55f7bdc790bf77029e228",
-    "custom_components/djconnect/music_canvas_runtime.py": "55dda58d64362f38c9687694755596ffe2bd554312c596843f39dcf6f07de18a",
+    "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
     "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
     "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
     "custom_components/djconnect/music_intent.py": "8b04f7b0925d288b29aadf2d70032e76c3f37b3952ad1054f54bfe0bad412960",
@@ -1197,7 +1197,7 @@
     "harness": "scripts/verification/verify_spotify_scope_evidence_http.py",
     "harness_sha256": "f596843683cfc17f3efadd6fa3067fc91cd5e05bf79d89a9ccfc3bf4bab19c95",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "bd9ef9aebe853cbcbd7a2bff4360e66b6570c54c8295bb29dbe4a17534ee43db",
+    "raw_receipt_sha256": "ca0f8e7d1f7af93b28d4f6b9e0de007902337e548d34218052c72a98cb0a573b",
     "run_log_sha256": "1a69bfa1e93c20150f8aa91724a21794992c93584501315cd184c9bf9197c07c",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"

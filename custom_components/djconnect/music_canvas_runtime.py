@@ -214,6 +214,8 @@ class CanvasRuntime:
                                     and self.claims.get(target, owner) == owner):
                                 # A fresh check explicitly takes control of this screen.
                                 device.update(manual_takeover=False, last_selected_content=None)
+                                device.pop("unconfirmed_upload", None)
+                                device.pop("recovered_preview_owner", None)
                             continue
                         device = state["devices"][target]
                         old_style = screen_presentation(old, target, device)
@@ -382,6 +384,8 @@ class CanvasRuntime:
                         updates["state"] = "ready"
                         updates["manual_takeover"] = False
                         updates["last_selected_content"] = None
+                        updates["unconfirmed_upload"] = None
+                        updates["recovered_preview_owner"] = None
                         if device["adapter"] == "switchbot" and "switchbot_replace_oldest" in data:
                             updates["switchbot_replace_oldest"] = data["switchbot_replace_oldest"]
                     else:
@@ -488,14 +492,18 @@ class CanvasRuntime:
             waiting = self.awaiting_artwork_previews.get((owner, target))
             expected_revision = self.require_artwork_preview(device, owner, waiting, revision)
             preview_id, preview_file = None, None
-            if device.get("preview_owner") == owner:
+            confirmed = device.get("last_selected_content")
+            recovered_owner = device.get("recovered_preview_owner")
+            if not expected_revision and recovered_owner == owner and confirmed in device["owned_content"]:
+                # The TV confirmed this upload without a matching cached file.
+                preview_id = confirmed
+            elif device.get("preview_owner") == owner:
                 preview_id = device.get("preview_content_id")
                 if preview_id and device.get("preview"):
                     preview_file = self.asset_root / device["preview"]
-                elif device["owned_content"] == [device.get("last_selected_content")]:
-                    # A legacy row with one confirmed owned upload can use the
-                    # TV thumbnail. Its local file was never bound to the ID.
-                    preview_id = device.get("last_selected_content")
+                elif recovered_owner is None and device["owned_content"] == [confirmed]:
+                    # Legacy confirmed upload without a local file bound to its ID.
+                    preview_id = confirmed
             try:
                 async with asyncio.timeout(15):
                     result = await self.protocol(partial(adapters.samsung_action, device, "preview",
@@ -515,6 +523,8 @@ class CanvasRuntime:
                              and row.get("artwork_preview_revision") == expected_revision,
                              "canvas_preview_unavailable", 404)
                         row["last_selected_content"] = preview_id
+                        row.pop("unconfirmed_upload", None)
+                        row.pop("recovered_preview_owner", None)
 
                     await self.repository.mutate(confirm, authorize)
                 self.states[target] = "displayed"
@@ -1046,6 +1056,25 @@ class CanvasRuntime:
         if not isinstance(content_id, str) or not content_id:
             need(not expected, "canvas_target_unavailable", 503)
             return None
+        upload = {"content_id": content_id, "owner": owner}
+        if device.get("unconfirmed_upload") == upload and content_id in device["owned_content"]:
+            # The upload or select may have changed the TV before the session
+            # fence allowed us to finish publishing the new preview.
+            def confirm_upload(state):
+                row = state["devices"].get(device["id"])
+                need(row and row["epoch"] == device["epoch"] and not row.get("forgetting")
+                     and row.get("unconfirmed_upload") == upload
+                     and content_id in row["owned_content"], "canvas_context_changed", 409)
+                row["last_selected_content"] = content_id
+                row.pop("unconfirmed_upload", None)
+                if row.get("preview_content_id") != content_id:
+                    row.pop("artwork_preview_revision", None)
+                    row["recovered_preview_owner"] = owner
+
+            await self.repository.mutate(confirm_upload, authorize)
+            device["last_selected_content"] = content_id
+            device.pop("unconfirmed_upload", None)
+            return content_id
         if expected and content_id != expected:
             target = device["id"]
 
@@ -1100,6 +1129,8 @@ class CanvasRuntime:
                      and row.get("last_selected_content") == confirmed and not row.get("forgetting"),
                      "canvas_context_changed", 409)
                 row["owned_content"].remove(previous)
+                if (row.get("unconfirmed_upload") or {}).get("content_id") == previous:
+                    row.pop("unconfirmed_upload", None)
                 row["cleanup_supported"] = True
                 return deepcopy(row)
 
@@ -1139,6 +1170,7 @@ class CanvasRuntime:
                              "canvas_context_changed", 409)
                         if uploaded not in row["owned_content"]:
                             row["owned_content"].append(uploaded)
+                        row["unconfirmed_upload"] = {"content_id": uploaded, "owner": owner}
                         row["upload_pending"] = False
 
                     # Attribute the acknowledged effect to its original target even
@@ -1169,8 +1201,10 @@ class CanvasRuntime:
                 row = state["devices"][target]
                 if device["adapter"] == "samsung":
                     row["preview_content_id"] = content_id
+                    row.pop("recovered_preview_owner", None)
                     if observed == "displayed":
                         row["last_selected_content"] = content_id
+                        row.pop("unconfirmed_upload", None)
                 row["preview"] = filename
                 row["preview_owner"] = owner
                 if replacement:

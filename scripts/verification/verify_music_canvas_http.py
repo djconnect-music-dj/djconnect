@@ -572,6 +572,17 @@ async def qualify(hass, manager, history, request, client):
             except CanvasError as exc:
                 assert exc.code == "canvas_context_changed"
         assert sum(action == "cleanup" for _, action in deliveries) == before_cleanup
+        # The TV can already be showing our upload even though publication was fenced.
+        acknowledged = (await runtime.repository.read())["devices"][device["id"]]
+        interrupted_content = acknowledged["unconfirmed_upload"]["content_id"]
+        assert interrupted_content == observed_content[device["id"]]
+        allowed[0] = True
+        async with runtime.effect_lock.for_target(device["id"]):
+            assert await runtime.observe_samsung("profile-a", acknowledged, lambda: allowed[0]) == interrupted_content
+        recovered = await runtime.repository.read()
+        assert recovered["devices"][device["id"]]["last_selected_content"] == interrupted_content
+        assert not recovered["devices"][device["id"]].get("manual_takeover")
+        assert device["id"] in recovered["profiles"]["profile-a"]["preferences"]["selected_targets"]
         # Restore this declared synthetic hardware scenario for unrelated end tests.
         await runtime.repository.mutate(lambda current: current["devices"].update({device["id"]: device}), lambda: True)
         observed_content[device["id"]] = device["last_selected_content"]
@@ -935,6 +946,7 @@ async def qualify(hass, manager, history, request, client):
             "interval_survives_track_transition_but_per_track_does_not": True,
             "withdrawal_during_select_prevents_cleanup": True,
             "withdrawal_records_acknowledged_upload_without_selecting_it": True,
+            "interrupted_own_samsung_selection_does_not_disable_target": True,
             "requests": calls, "actual_sqlite": True, "paired_tls": True,
             "native_switchbot_schema": True, "samsung_upload_select_separate": True,
             "ha_admin_sets_switchbot_portrait_geometry_without_profile_grant_or_upload": True,
