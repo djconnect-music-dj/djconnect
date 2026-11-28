@@ -14,6 +14,7 @@ import re
 import uuid
 import weakref
 
+from .const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
 from .persistence import PersistenceError, persistence_service
 
 _MAX_ROWS = 4096  # Local retained-record resource cap, not an enrollment budget.
@@ -232,20 +233,21 @@ def _capture_registration(hass, runtime):
     return PairRegistration(hass, runtime, entry, coordinates, binding, journal, fence, fence.revision)
 
 
-def persist_push_status(runtime, update_entry, data):
-    """Carry the settled local ACK across this exact diagnostic-only write."""
-    from .const import CONF_LAST_PUSH_STATUS
-
+def persist_pair_cache(runtime, update_entry, *, field, value):
+    """Carry the settled pair acknowledgement across one known cache write."""
+    if field not in (CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS):
+        raise ValueError("Pair cache field is not allowed")
     entry = runtime.entry
     original = getattr(runtime, "surface_pair_registration", None)
-    expected = dict(entry.data)
-    expected[CONF_LAST_PUSH_STATUS] = data[CONF_LAST_PUSH_STATUS]
+    expected = dict(getattr(entry, "data", {}) or {})
+    expected[field] = value
     preserve = (type(original) is PairRegistration and original.phase == "recorded"
                 and type(original.acknowledgement) is LocalPairRecord
-                and original.current() and expected == data)
-    update_entry(entry, data=data)
+                and original.current())
+    update_entry(entry, data=expected.copy())
     if (preserve and runtime.surface_pair_registration is original
-            and entry.options is original.options and dict(entry.data) == expected):
+            and entry.data is not original.data and entry.options is original.options
+            and dict(entry.data) == expected):
         # Existing operations keep the old reference and remain fenced.
         # Keep the durable binding and generation, with no new journal write.
         successor = replace(original, tasks=set())

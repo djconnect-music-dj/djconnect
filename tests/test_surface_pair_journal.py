@@ -193,9 +193,12 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(restored.current())
         self.assertEqual(await self.rows(), original_rows)
 
-    async def test_push_status_write_keeps_consent_scope_and_fences_original_capture(self):
+    async def test_cache_writers_keep_consent_and_fence_original_captures(self):
         from custom_components.djconnect.direct_rich_pair import capture_pair
+        from custom_components.djconnect.http import _persist_runtime_device_status as persist_http_status
+        from custom_components.djconnect.native_widget_consent import read_widget_consent, write_widget_consent
         from custom_components.djconnect.push import _persist_push_status
+        from custom_components.djconnect.spotify_backend import _persist_runtime_device_status as persist_spotify_status
 
         self.configure_runtime()
         self.hass.config_entries.async_update_entry = lambda entry, *, data: setattr(entry, "data", data)
@@ -206,15 +209,59 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         device = self.runtime.pairing_device_id
         headers = {"Authorization": "Bearer " + self.runtime.device_token,
                    "X-DJConnect-Device-ID": device, "X-DJConnect-Client-Type": "ios"}
-        first = capture_pair(self.hass, headers, device_id=device, client_type="ios")
-        self.runtime.push_status = {device + "|ios": {"push_registered": True}}
-        _persist_push_status(self.hass, self.runtime)
-
-        self.assertFalse(first.current())
         current = capture_pair(self.hass, headers, device_id=device, client_type="ios")
-        self.assertEqual(current.registration.binding, original.binding)
-        self.assertIs(current.acknowledgement, original.acknowledgement)
+        consent = await write_widget_consent(
+            current, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
+        self.runtime.push_status = {device + "|ios": {"push_registered": True}}
+        for write_status, status in (
+            (_persist_push_status, {}),
+            (persist_spotify_status, {"available_outputs": [{"name": "Synthetic speaker"}]}),
+            (persist_http_status, {"playback_state": "paused"}),
+        ):
+            with self.subTest(writer=write_status.__module__):
+                self.runtime.device_status = status
+                write_status(self.hass, self.runtime)
+                self.assertFalse(current.current())
+                current = capture_pair(self.hass, headers, device_id=device, client_type="ios")
+                self.assertEqual(current.registration.binding, original.binding)
+                self.assertIs(current.acknowledgement, original.acknowledgement)
+                self.assertEqual(await read_widget_consent(current), consent)
+
         self.assertEqual(await self.rows(), previous_rows)
+
+    async def test_owned_cache_update_cannot_carry_a_surprise_authority_change(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        self.configure_runtime()
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+
+        def update(entry, *, data):
+            data["profile_id"] = "changed"
+            entry.data = data
+
+        persist_pair_cache(self.runtime, update, field=CONF_LAST_DEVICE_STATUS, value={})
+        self.assertIs(self.runtime.surface_pair_registration, original)
+        self.assertFalse(original.current())
+
+    async def test_owned_cache_update_preserves_capture_when_no_config_change_occurs(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        self.configure_runtime()
+        self.entry.data[CONF_LAST_DEVICE_STATUS] = {}
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+
+        def update(entry, *, data):
+            self.assertEqual(entry.data, data)
+
+        persist_pair_cache(self.runtime, update, field=CONF_LAST_DEVICE_STATUS, value={})
+        self.assertIs(self.runtime.surface_pair_registration, original)
+        self.assertTrue(original.current())
 
     async def test_push_status_write_cannot_restore_an_already_stale_pair(self):
         from custom_components.djconnect.push import _persist_push_status
