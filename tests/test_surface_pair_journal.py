@@ -195,6 +195,7 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cache_writers_keep_consent_and_fence_original_captures(self):
         from custom_components.djconnect.direct_rich_pair import capture_pair
+        from custom_components.djconnect.http import _persist_paired_device
         from custom_components.djconnect.http import _persist_runtime_device_status as persist_http_status
         from custom_components.djconnect.native_widget_consent import read_widget_consent, write_widget_consent
         from custom_components.djconnect.push import _persist_push_status
@@ -212,13 +213,18 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         current = capture_pair(self.hass, headers, device_id=device, client_type="ios")
         consent = await write_widget_consent(
             current, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
+
+        def persist_status_poll(hass, runtime):
+            _persist_paired_device(hass, runtime, device, None, runtime.device_token, "ios")
+
         self.runtime.push_status = {device + "|ios": {"push_registered": True}}
         for write_status, status in (
             (_persist_push_status, {}),
             (persist_spotify_status, {"available_outputs": [{"name": "Synthetic speaker"}]}),
             (persist_http_status, {"playback_state": "paused"}),
+            (persist_status_poll, {"playback_state": "playing"}),
         ):
-            with self.subTest(writer=write_status.__module__):
+            with self.subTest(writer=f"{write_status.__module__}.{write_status.__name__}"):
                 self.runtime.device_status = status
                 write_status(self.hass, self.runtime)
                 self.assertFalse(current.current())
@@ -228,6 +234,24 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await read_widget_consent(current), consent)
 
         self.assertEqual(await self.rows(), previous_rows)
+
+    async def test_paired_device_writer_retires_the_original_token(self):
+        from custom_components.djconnect.http import _persist_paired_device
+
+        self.configure_runtime()
+        self.hass.config_entries.async_update_entry = lambda entry, *, data: setattr(entry, "data", data)
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+
+        _persist_paired_device(self.hass, self.runtime, self.runtime.pairing_device_id,
+                               None, "SYNTHETIC-REPLACEMENT", "ios")
+
+        self.assertIs(self.runtime.surface_pair_registration, original)
+        self.assertTrue(original.retired)
+        self.assertFalse(original.current())
+        await self.settle(original)
+        self.assertEqual((await self.rows())[0][2], "retired")
 
     async def test_owned_cache_update_cannot_carry_a_surprise_authority_change(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
