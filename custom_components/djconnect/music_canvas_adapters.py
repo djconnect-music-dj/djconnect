@@ -163,7 +163,8 @@ def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, req
 
 
 def samsung_action(device, action, *, content=None, content_id=None, displayed_content_id=None,
-                   preserve_current_content_id=None, preview_file=None, require_current=False):
+                   preserve_current_content_id=None, preview_file=None, require_current=False,
+                   on_upload_start=None):
     """Blocking protocol library is confined to an executor and one connection."""
     from samsungtvws import SamsungTVWS
     remote = SamsungTVWS(device["host"], port=8002, token=device.get("token"),
@@ -195,6 +196,8 @@ def samsung_action(device, action, *, content=None, content_id=None, displayed_c
         if action == "preview":
             return _samsung_current_preview(art, device, content_id, preview_file, require_current=require_current)
         if action == "upload":
+            if on_upload_start is not None:
+                on_upload_start()
             uploaded = art.upload(content, matte="none", portrait_matte="none", file_type="jpg")
             need(type(uploaded) is str and bool(uploaded), "canvas_upload_unknown", 503)
             return {"content_id": uploaded}

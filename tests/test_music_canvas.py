@@ -241,6 +241,40 @@ class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
                                preserve_current_content_id="personal-art")
             art.delete.assert_not_called()
 
+    async def test_upload_preflight_failure_releases_only_an_unsent_reservation(self):
+        from copy import deepcopy
+        from custom_components.djconnect.music_canvas_runtime import CanvasEffects, CanvasRuntime
+
+        for upload_started in (False, True):
+            with self.subTest(upload_started=upload_started):
+                device = {"id": "frame", "adapter": "samsung", "epoch": 3, "owned_content": ["old"]}
+                state = fresh_state()
+                state["devices"]["frame"] = deepcopy(device)
+                config = profile(state, "owner")
+
+                async def mutate(commit, authorize):
+                    self.assertTrue(authorize())
+                    return commit(state)
+
+                async def protocol(action):
+                    if action.args[1] == "observe":
+                        return {"current": {"content_id": "old"}}
+                    if upload_started:
+                        action.keywords["on_upload_start"]()
+                    raise TimeoutError("Samsung connection")
+
+                runtime = CanvasRuntime.__new__(CanvasRuntime)
+                runtime.effect_lock = CanvasEffects()
+                runtime.repository = types.SimpleNamespace(read=AsyncMock(return_value=state), mutate=mutate)
+                runtime.registry_art_current = lambda _: True
+                runtime.protocol = protocol
+                runtime.states = {}
+                with self.assertRaises(TimeoutError):
+                    await runtime.deliver("owner", config, None, "frame", device, "art.jpg", b"art",
+                                          lambda: True, "source.jpg")
+                self.assertIs(state["devices"]["frame"]["upload_pending"], upload_started)
+                self.assertEqual(state["devices"]["frame"]["owned_content"], ["old"])
+
     async def test_confirmed_display_survives_cleanup_failure(self):
         from copy import deepcopy
         from custom_components.djconnect.music_canvas_runtime import CanvasEffects, CanvasRuntime

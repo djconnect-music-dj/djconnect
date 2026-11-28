@@ -147,6 +147,8 @@ def tracked_transition(method):
     async def observed(manager, *args, **kwargs):
         reference = getattr(manager, "_observation_owner", None)
         owner = reference() if reference is not None else None
+        # This branch returns before the storage lock or any Store call.
+        may_touch_store = method.__name__ != "async_load" or manager._loaded is not True
         if owner is not None:
             owner.pending += 1
             owner.revision += 1
@@ -154,12 +156,12 @@ def tracked_transition(method):
             # immutable Household without suspension or Store access. Preserve
             # existing reader revision semantics, but do not reinterpret that
             # pure cached read as a new source adoption/retirement event.
-            if method.__name__ != "async_load" or manager._loaded is not True:
+            if may_touch_store:
                 _retire_source_origins(owner)
         try:
             return await method(manager, *args, **kwargs)
         except BaseException:
-            if owner is not None:
+            if owner is not None and may_touch_store:
                 owner.uncertain = True
                 _retire_lifetimes(owner)
             raise
@@ -167,7 +169,7 @@ def tracked_transition(method):
             if owner is not None:
                 # A swallowed cancel may outlive a shielded file operation.
                 task = asyncio.current_task()
-                if task is not None and task.cancelling():
+                if may_touch_store and task is not None and task.cancelling():
                     owner.uncertain = True
                     _retire_lifetimes(owner)
                 owner.pending -= 1

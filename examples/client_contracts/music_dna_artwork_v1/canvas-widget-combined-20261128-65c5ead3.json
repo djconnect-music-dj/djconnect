@@ -251,12 +251,12 @@
     "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
     "custom_components/djconnect/mood_music_steering.py": "7782cc6e8a11cde74976fb54f490be0e7f952cfce8f2311549e0b71c03e1de2b",
     "custom_components/djconnect/music_canvas.py": "3ee363f25c77b08ee97e90962dacdb182563aba0a0716ba9e688b8676b2a920a",
-    "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
+    "custom_components/djconnect/music_canvas_adapters.py": "4ceac18873341276c23ac1db40189a6b747afeadad4119a6778cdd227622d88e",
     "custom_components/djconnect/music_canvas_assets/Source-Serif-LICENSE.txt": "acb2b8ba7420e412cd26f7d2b05d1692951ea8c6f4118a3a2c903a0f1fff1feb",
     "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
     "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
     "custom_components/djconnect/music_canvas_render.py": "cc8d885b61e2747751e25b6d02b43345996e28108b22b70718412a0e9eb7c190",
-    "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
+    "custom_components/djconnect/music_canvas_runtime.py": "ced16e00a512f01da8fdfab843c8e5ea96420e10f93e2af584bcbcadcdde6261",
     "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
     "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
     "custom_components/djconnect/music_intent.py": "8b04f7b0925d288b29aadf2d70032e76c3f37b3952ad1054f54bfe0bad412960",
@@ -313,7 +313,7 @@
     "custom_components/djconnect/profile_backend.py": "4a573501564da676d9448fcc696fcf33a911a900654f906b01bb231076ee25b2",
     "custom_components/djconnect/profile_context.py": "20cd040046af8276b3314596ff653148c856d3f3a9ed70fe3ad0c73490b6d851",
     "custom_components/djconnect/profile_export.py": "69146e56bfef2bc0983a9499acaa0ff54fa9c9664010d1e75e1c2acae10a316d",
-    "custom_components/djconnect/profile_observation.py": "6f2b7897f68172fb6600f3e0be2197404da880aaac8ab23dcc2abf7826269b1c",
+    "custom_components/djconnect/profile_observation.py": "5f3f7d12edf5e25ec335e3b1ccae99622d17dfa2c132e37777319b575a52b784",
     "custom_components/djconnect/profile_privacy.py": "80a539a327c8d6c4650e0936ea0440800d0b0d8c71aff6c073520f343db77d88",
     "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
     "custom_components/djconnect/prompts/dj_persona.md": "dc9047cbadf58a7d5a89e5555ea93f5ef427c5b0ad79f3018ca57e02c9f61b1a",
@@ -434,9 +434,9 @@
     "source_intent": "personal_music_recommendations",
     "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
     "image_subject_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
-    "image_captured_at": 1795902790.296325,
-    "image_reference_expires_at": 1795924390.296325,
-    "image_expires_at": 1795903690.435163,
+    "image_captured_at": 1795904292.5423539,
+    "image_reference_expires_at": 1795925892.5423539,
+    "image_expires_at": 1795905192.7049341,
     "image_attribution": {
       "provider": "spotify",
       "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -449,7 +449,7 @@
     "enabled": true,
     "generation": 0,
     "clear_requested_at": null,
-    "updated_at": "2026-11-28T21:53:10.305087+00:00",
+    "updated_at": "2026-11-28T22:18:12.552586+00:00",
     "profile": {
       "summary": "Je Music DNA bevat nu 3m luistertijd; 1 recente track(s); 1 artiest(en); genres zoals jazz.",
       "favorite_genres": [
@@ -464,9 +464,9 @@
           "uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
           "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
           "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-          "image_captured_at": 1795902790.296535,
-          "image_reference_expires_at": 1795924390.296535,
-          "image_expires_at": 1795903690.3073196,
+          "image_captured_at": 1795904292.5425885,
+          "image_reference_expires_at": 1795925892.5425885,
+          "image_expires_at": 1795905192.55393,
           "image_attribution": {
             "provider": "spotify",
             "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -543,9 +543,9 @@
           "duration_ms": 180000,
           "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
           "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-          "image_captured_at": 1795902790.296325,
-          "image_reference_expires_at": 1795924390.296325,
-          "image_expires_at": 1795903690.3072326,
+          "image_captured_at": 1795904292.5423539,
+          "image_reference_expires_at": 1795925892.5423539,
+          "image_expires_at": 1795905192.553872,
           "image_attribution": {
             "provider": "spotify",
             "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -568,9 +568,9 @@
             "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
             "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
             "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-            "image_captured_at": 1795902790.296325,
-            "image_reference_expires_at": 1795924390.296325,
-            "image_expires_at": 1795903690.3072326,
+            "image_captured_at": 1795904292.5423539,
+            "image_reference_expires_at": 1795925892.5423539,
+            "image_expires_at": 1795905192.553872,
             "image_attribution": {
               "provider": "spotify",
               "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -592,9 +592,9 @@
             "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
             "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
             "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-            "image_captured_at": 1795902790.296325,
-            "image_reference_expires_at": 1795924390.296325,
-            "image_expires_at": 1795903690.3072326,
+            "image_captured_at": 1795904292.5423539,
+            "image_reference_expires_at": 1795925892.5423539,
+            "image_expires_at": 1795905192.553872,
             "image_attribution": {
               "provider": "spotify",
               "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -616,9 +616,9 @@
             "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
             "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
             "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-            "image_captured_at": 1795902790.296325,
-            "image_reference_expires_at": 1795924390.296325,
-            "image_expires_at": 1795903690.3072326,
+            "image_captured_at": 1795904292.5423539,
+            "image_reference_expires_at": 1795925892.5423539,
+            "image_expires_at": 1795905192.553872,
             "image_attribution": {
               "provider": "spotify",
               "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -640,9 +640,9 @@
             ],
             "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
             "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-            "image_captured_at": 1795902790.296535,
-            "image_reference_expires_at": 1795924390.296535,
-            "image_expires_at": 1795903690.3073196,
+            "image_captured_at": 1795904292.5425885,
+            "image_reference_expires_at": 1795925892.5425885,
+            "image_expires_at": 1795905192.55393,
             "image_attribution": {
               "provider": "spotify",
               "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -662,9 +662,9 @@
             ],
             "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
             "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-            "image_captured_at": 1795902790.296535,
-            "image_reference_expires_at": 1795924390.296535,
-            "image_expires_at": 1795903690.3073196,
+            "image_captured_at": 1795904292.5425885,
+            "image_reference_expires_at": 1795925892.5425885,
+            "image_expires_at": 1795905192.55393,
             "image_attribution": {
               "provider": "spotify",
               "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -684,9 +684,9 @@
             ],
             "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
             "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-            "image_captured_at": 1795902790.296535,
-            "image_reference_expires_at": 1795924390.296535,
-            "image_expires_at": 1795903690.3073196,
+            "image_captured_at": 1795904292.5425885,
+            "image_reference_expires_at": 1795925892.5425885,
+            "image_expires_at": 1795905192.55393,
             "image_attribution": {
               "provider": "spotify",
               "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -697,7 +697,7 @@
       },
       "snapshot_history": [
         {
-          "captured_at": "2026-11-28T21:53:10+00:00",
+          "captured_at": "2026-11-28T22:18:12+00:00",
           "source": "spotify",
           "sources": [
             "spotify_recently_played",
@@ -740,7 +740,7 @@
             "label": "Spotify recent/top profile snapshots",
             "enabled": true,
             "count": 1,
-            "last_updated": "2026-11-28T21:53:10+00:00"
+            "last_updated": "2026-11-28T22:18:12+00:00"
           },
           {
             "id": "recommendation_feedback",
@@ -781,8 +781,8 @@
           "opt_out_preserves_clear": true
         }
       },
-      "last_profile_refresh": "2026-11-28T21:53:10+00:00",
-      "consent_updated_at": "2026-11-28T21:53:10.286255+00:00"
+      "last_profile_refresh": "2026-11-28T22:18:12+00:00",
+      "consent_updated_at": "2026-11-28T22:18:12.529218+00:00"
     },
     "sources": [
       {
@@ -799,7 +799,7 @@
     "harness": "scripts/verification/verify_discovery_artwork_http.py",
     "harness_sha256": "b8498a652d3ba411ae310b1ffbc2a6426a3a3e2c6d6a6c471e88177616bba8cc",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "2000140c4c010907381a0d4838ad4824bcb77cb68e891b19b5795598fdd66e9d",
+    "raw_receipt_sha256": "a996cb36fdcc0df2b3d7b197bd60c89c3472ac3d746246270502ded420a5891c",
     "raw_receipt": {
       "assignment": "DJC-CORE-DISCOVERY-ARTWORK-CONTINUITY-V1-20261012",
       "base": "90fa0463bb40c705c41d4025dc53aee4de514c79",
@@ -992,12 +992,12 @@
         "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
         "custom_components/djconnect/mood_music_steering.py": "7782cc6e8a11cde74976fb54f490be0e7f952cfce8f2311549e0b71c03e1de2b",
         "custom_components/djconnect/music_canvas.py": "3ee363f25c77b08ee97e90962dacdb182563aba0a0716ba9e688b8676b2a920a",
-        "custom_components/djconnect/music_canvas_adapters.py": "714f8f8ce9275e3b9677a424e58591ec31458abfc29e000112d3ff57cda91a4b",
+        "custom_components/djconnect/music_canvas_adapters.py": "4ceac18873341276c23ac1db40189a6b747afeadad4119a6778cdd227622d88e",
         "custom_components/djconnect/music_canvas_assets/Source-Serif-LICENSE.txt": "acb2b8ba7420e412cd26f7d2b05d1692951ea8c6f4118a3a2c903a0f1fff1feb",
         "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
         "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
         "custom_components/djconnect/music_canvas_render.py": "cc8d885b61e2747751e25b6d02b43345996e28108b22b70718412a0e9eb7c190",
-        "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
+        "custom_components/djconnect/music_canvas_runtime.py": "ced16e00a512f01da8fdfab843c8e5ea96420e10f93e2af584bcbcadcdde6261",
         "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
         "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
         "custom_components/djconnect/music_intent.py": "8b04f7b0925d288b29aadf2d70032e76c3f37b3952ad1054f54bfe0bad412960",
@@ -1054,7 +1054,7 @@
         "custom_components/djconnect/profile_backend.py": "4a573501564da676d9448fcc696fcf33a911a900654f906b01bb231076ee25b2",
         "custom_components/djconnect/profile_context.py": "20cd040046af8276b3314596ff653148c856d3f3a9ed70fe3ad0c73490b6d851",
         "custom_components/djconnect/profile_export.py": "69146e56bfef2bc0983a9499acaa0ff54fa9c9664010d1e75e1c2acae10a316d",
-        "custom_components/djconnect/profile_observation.py": "6f2b7897f68172fb6600f3e0be2197404da880aaac8ab23dcc2abf7826269b1c",
+        "custom_components/djconnect/profile_observation.py": "5f3f7d12edf5e25ec335e3b1ccae99622d17dfa2c132e37777319b575a52b784",
         "custom_components/djconnect/profile_privacy.py": "80a539a327c8d6c4650e0936ea0440800d0b0d8c71aff6c073520f343db77d88",
         "custom_components/djconnect/profile_settings.py": "6c16c324d09f58df8d7e96bd75fa3c63a03d0962632275caaa2168e0d4fed1d8",
         "custom_components/djconnect/prompts/dj_persona.md": "dc9047cbadf58a7d5a89e5555ea93f5ef427c5b0ad79f3018ca57e02c9f61b1a",
@@ -1178,7 +1178,7 @@
         "success": true,
         "enabled": true,
         "revision": 1,
-        "generated_at": "2026-11-28T21:53:10.323046+00:00",
+        "generated_at": "2026-11-28T22:18:12.569754+00:00",
         "ttl_seconds": 1800,
         "source": "music_dna",
         "music_dna_key": "profile:artwork-profile",
@@ -1207,7 +1207,7 @@
                   "has_artwork"
                 ],
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
-                "image_expires_at": 1795903690.3233697,
+                "image_expires_at": 1795905192.5700827,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -1239,7 +1239,7 @@
                   "spotify_top_artists"
                 ],
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
-                "image_expires_at": 1795903690.3234296,
+                "image_expires_at": 1795905192.570129,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -1844,7 +1844,7 @@
         "enabled": true,
         "generation": 0,
         "clear_requested_at": null,
-        "updated_at": "2026-11-28T21:53:10.305087+00:00",
+        "updated_at": "2026-11-28T22:18:12.552586+00:00",
         "profile": {
           "summary": "Je Music DNA bevat nu 3m luistertijd; 1 recente track(s); 1 artiest(en); genres zoals jazz.",
           "favorite_genres": [
@@ -1859,9 +1859,9 @@
               "uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
               "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
               "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-              "image_captured_at": 1795902790.296535,
-              "image_reference_expires_at": 1795924390.296535,
-              "image_expires_at": 1795903690.3073196,
+              "image_captured_at": 1795904292.5425885,
+              "image_reference_expires_at": 1795925892.5425885,
+              "image_expires_at": 1795905192.55393,
               "image_attribution": {
                 "provider": "spotify",
                 "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -1938,9 +1938,9 @@
               "duration_ms": 180000,
               "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
               "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-              "image_captured_at": 1795902790.296325,
-              "image_reference_expires_at": 1795924390.296325,
-              "image_expires_at": 1795903690.3072326,
+              "image_captured_at": 1795904292.5423539,
+              "image_reference_expires_at": 1795925892.5423539,
+              "image_expires_at": 1795905192.553872,
               "image_attribution": {
                 "provider": "spotify",
                 "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -1963,9 +1963,9 @@
                 "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
                 "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-                "image_captured_at": 1795902790.296325,
-                "image_reference_expires_at": 1795924390.296325,
-                "image_expires_at": 1795903690.3072326,
+                "image_captured_at": 1795904292.5423539,
+                "image_reference_expires_at": 1795925892.5423539,
+                "image_expires_at": 1795905192.553872,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -1987,9 +1987,9 @@
                 "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
                 "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-                "image_captured_at": 1795902790.296325,
-                "image_reference_expires_at": 1795924390.296325,
-                "image_expires_at": 1795903690.3072326,
+                "image_captured_at": 1795904292.5423539,
+                "image_reference_expires_at": 1795925892.5423539,
+                "image_expires_at": 1795905192.553872,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -2011,9 +2011,9 @@
                 "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
                 "image_subject_uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
-                "image_captured_at": 1795902790.296325,
-                "image_reference_expires_at": 1795924390.296325,
-                "image_expires_at": 1795903690.3072326,
+                "image_captured_at": 1795904292.5423539,
+                "image_reference_expires_at": 1795925892.5423539,
+                "image_expires_at": 1795905192.553872,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -2035,9 +2035,9 @@
                 ],
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
                 "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-                "image_captured_at": 1795902790.296535,
-                "image_reference_expires_at": 1795924390.296535,
-                "image_expires_at": 1795903690.3073196,
+                "image_captured_at": 1795904292.5425885,
+                "image_reference_expires_at": 1795925892.5425885,
+                "image_expires_at": 1795905192.55393,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -2057,9 +2057,9 @@
                 ],
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
                 "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-                "image_captured_at": 1795902790.296535,
-                "image_reference_expires_at": 1795924390.296535,
-                "image_expires_at": 1795903690.3073196,
+                "image_captured_at": 1795904292.5425885,
+                "image_reference_expires_at": 1795925892.5425885,
+                "image_expires_at": 1795905192.55393,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -2079,9 +2079,9 @@
                 ],
                 "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
                 "image_subject_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
-                "image_captured_at": 1795902790.296535,
-                "image_reference_expires_at": 1795924390.296535,
-                "image_expires_at": 1795903690.3073196,
+                "image_captured_at": 1795904292.5425885,
+                "image_reference_expires_at": 1795925892.5425885,
+                "image_expires_at": 1795905192.55393,
                 "image_attribution": {
                   "provider": "spotify",
                   "media_uri": "spotify:artist:CCCCCCCCCCCCCCCCCCCCCC",
@@ -2092,7 +2092,7 @@
           },
           "snapshot_history": [
             {
-              "captured_at": "2026-11-28T21:53:10+00:00",
+              "captured_at": "2026-11-28T22:18:12+00:00",
               "source": "spotify",
               "sources": [
                 "spotify_recently_played",
@@ -2135,7 +2135,7 @@
                 "label": "Spotify recent/top profile snapshots",
                 "enabled": true,
                 "count": 1,
-                "last_updated": "2026-11-28T21:53:10+00:00"
+                "last_updated": "2026-11-28T22:18:12+00:00"
               },
               {
                 "id": "recommendation_feedback",
@@ -2176,8 +2176,8 @@
               "opt_out_preserves_clear": true
             }
           },
-          "last_profile_refresh": "2026-11-28T21:53:10+00:00",
-          "consent_updated_at": "2026-11-28T21:53:10.286255+00:00"
+          "last_profile_refresh": "2026-11-28T22:18:12+00:00",
+          "consent_updated_at": "2026-11-28T22:18:12.529218+00:00"
         },
         "sources": [
           {
@@ -2195,9 +2195,9 @@
         "source_intent": "personal_music_recommendations",
         "image_url": "/api/djconnect/v1/image_proxy/disc-<opaque-redacted>",
         "image_subject_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
-        "image_captured_at": 1795902790.296325,
-        "image_reference_expires_at": 1795924390.296325,
-        "image_expires_at": 1795903690.435163,
+        "image_captured_at": 1795904292.5423539,
+        "image_reference_expires_at": 1795925892.5423539,
+        "image_expires_at": 1795905192.7049341,
         "image_attribution": {
           "provider": "spotify",
           "media_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB",
@@ -2283,7 +2283,7 @@
         }
       }
     },
-    "run_log_sha256": "de1c922fe6164aafa45f899cfe7e80df66fb0dcbefdab768885979a302b5b9c6",
+    "run_log_sha256": "437bd5c2f7c6d1e7476d4775b81bb4cb74f1989b87b18ee1708765de3375babb",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"
   }
