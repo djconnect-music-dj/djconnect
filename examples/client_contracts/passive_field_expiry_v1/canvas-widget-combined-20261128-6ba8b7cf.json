@@ -9,7 +9,7 @@
     "same_binding": true,
     "same_generation": true,
     "same_delivery_sequence": true,
-    "waited_real_seconds": 24.898862648010255,
+    "waited_real_seconds": 24.936823415756226,
     "no_new_backend_observation": true,
     "changed_fields": [
       "as_of",
@@ -23,17 +23,17 @@
     "before": {
       "success": true,
       "contract_version": 1,
-      "grant_id": "Kl2_gSuJ-nm8UbiFMK7FYU8DplRt9aex",
+      "grant_id": "5M-7WflU8XlBzj_H5Xd2r0Zip5JnJehS",
       "passive_session": {
         "schema_version": 3,
         "surface": "widget",
-        "binding_id": "bd796ede8fab0c0dbc7badb5b3595d54",
-        "generation": "3d3d4082e9cfbab4c9d372c1d8b19a97",
-        "session_id": "session-d783a441c7104db9bf9a0528d4e753ad",
+        "binding_id": "9b6e394acfbb69d3ddc66a4e73f6288e",
+        "generation": "88be3440c62d5931bf52a22e7befba4c",
+        "session_id": "session-59fc3a3bf403473c86bce9b2a3ac119f",
         "delivery_sequence": 13,
-        "as_of": "2026-11-28T20:58:32.867636+00:00",
-        "observed_at": "2026-11-28T20:58:32.865661+00:00",
-        "expires_at": "2026-11-28T21:00:32.865661+00:00",
+        "as_of": "2026-11-28T21:45:48.936508+00:00",
+        "observed_at": "2026-11-28T21:45:48.935700+00:00",
+        "expires_at": "2026-11-28T21:47:48.935700+00:00",
         "state": "active",
         "playback_state": "idle",
         "cache_policy": {
@@ -51,17 +51,17 @@
         "persona": "home_dj",
         "navigation": {
           "kind": "open_session",
-          "session_id": "session-d783a441c7104db9bf9a0528d4e753ad"
+          "session_id": "session-59fc3a3bf403473c86bce9b2a3ac119f"
         },
-        "revision": "657cdc1472448acf60844d93c2eaabcf",
+        "revision": "4078ade4a6f9593ceab457896b5b5684",
         "contribution": {
-          "moment_id": "moment-bd8cab091da4cd95017fd7dfdb9ed468",
-          "published_at": "2026-11-28T20:58:32.716761+00:00",
+          "moment_id": "moment-7e401b7fc4cb394c1c8da11f343a9dd6",
+          "published_at": "2026-11-28T21:45:48.823485+00:00",
           "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
           "persona": "home_dj",
           "source_attribution": {},
           "usage_basis": "runtime_authored_direction",
-          "expires_at": "2026-11-28T20:58:57.716761+00:00",
+          "expires_at": "2026-11-28T21:46:13.823485+00:00",
           "rights": {
             "passive_cache": true,
             "os_snapshot": true,
@@ -88,17 +88,17 @@
     "after": {
       "success": true,
       "contract_version": 1,
-      "grant_id": "Kl2_gSuJ-nm8UbiFMK7FYU8DplRt9aex",
+      "grant_id": "5M-7WflU8XlBzj_H5Xd2r0Zip5JnJehS",
       "passive_session": {
         "schema_version": 3,
         "surface": "widget",
-        "binding_id": "bd796ede8fab0c0dbc7badb5b3595d54",
-        "generation": "3d3d4082e9cfbab4c9d372c1d8b19a97",
-        "session_id": "session-d783a441c7104db9bf9a0528d4e753ad",
+        "binding_id": "9b6e394acfbb69d3ddc66a4e73f6288e",
+        "generation": "88be3440c62d5931bf52a22e7befba4c",
+        "session_id": "session-59fc3a3bf403473c86bce9b2a3ac119f",
         "delivery_sequence": 13,
-        "as_of": "2026-11-28T20:58:57.777337+00:00",
-        "observed_at": "2026-11-28T20:58:32.865661+00:00",
-        "expires_at": "2026-11-28T21:00:32.865661+00:00",
+        "as_of": "2026-11-28T21:46:13.884367+00:00",
+        "observed_at": "2026-11-28T21:45:48.935700+00:00",
+        "expires_at": "2026-11-28T21:47:48.935700+00:00",
         "state": "active",
         "playback_state": "idle",
         "cache_policy": {
@@ -116,9 +116,9 @@
         "persona": "home_dj",
         "navigation": {
           "kind": "open_session",
-          "session_id": "session-d783a441c7104db9bf9a0528d4e753ad"
+          "session_id": "session-59fc3a3bf403473c86bce9b2a3ac119f"
         },
-        "revision": "657cdc1472448acf60844d93c2eaabcf",
+        "revision": "4078ade4a6f9593ceab457896b5b5684",
         "contribution": null,
         "now_playing": null,
         "artwork": [],
@@ -180,7 +180,7 @@
       "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
       "custom_components/djconnect/content_deletion_runtime.py": "e030f4894503ec1a290fb4370831ec29a2af5ff5ad3694e6f0b85eeb208d4036",
       "custom_components/djconnect/passive_session.py": "8432d23530ba7c3bc6213d1d0be3dfe2ab5058727e03f833227e8df1f9271409",
-      "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
+      "custom_components/djconnect/music_canvas_render.py": "cc8d885b61e2747751e25b6d02b43345996e28108b22b70718412a0e9eb7c190",
       "custom_components/djconnect/live_impression_research.py": "654bc7416149dcb57222bf41136cc522e570ec46fd3928eaf7fbfa7001fb2543",
       "custom_components/djconnect/help_http.py": "2679e21eec606e47e8d878317c26f9fbc269ec0c82581eba3ae06fa8419ff0b9",
       "custom_components/djconnect/direct_rich_context.py": "9dc29c37d51f620904f172d044ce2bb63e4a5146c10a3f396104a08ada7d239a",
@@ -703,7 +703,7 @@
     "custom_components/djconnect/music_canvas_assets/Source-Serif-LICENSE.txt": "acb2b8ba7420e412cd26f7d2b05d1692951ea8c6f4118a3a2c903a0f1fff1feb",
     "custom_components/djconnect/music_canvas_assets/SourceSerif4-Semibold.ttf": "8b16c167eda4efc1d3fceda28eeeedb673e770330ea82521fc699e08c4cd4391",
     "custom_components/djconnect/music_canvas_http.py": "2e654ffa68f6deb069fa6191ecb366ebe84125c8deed25aaa007b8b626de3bb6",
-    "custom_components/djconnect/music_canvas_render.py": "f6cbbe175fa9f8945547e96e639e65140dca012b82a9934073687afb59ccd141",
+    "custom_components/djconnect/music_canvas_render.py": "cc8d885b61e2747751e25b6d02b43345996e28108b22b70718412a0e9eb7c190",
     "custom_components/djconnect/music_canvas_runtime.py": "8d8dfae9d789be2cc741568ab3d725459c7f545edf654c3f11bf14294a32c44d",
     "custom_components/djconnect/music_discovery.py": "495358961d8ac6cd650fbc6de0b62e92f11b1c602495ea2ab45960faf1ba3cc7",
     "custom_components/djconnect/music_dna.py": "2a156af01df7ea2699808b9a93ffb9e07f0c5c79ce78a62663d623a68e9ba21e",
@@ -879,8 +879,8 @@
     "harness": "scripts/verification/verify_passive_field_expiry_http.py",
     "harness_sha256": "52be88c51b899800f0a8b4d9cd45008720e27d379f807ae3178a9cb5a94967cf",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "ea4e9862dc259cc429e2b45d5d9450f5d4465df53101048e09d53659d83e3bc6",
-    "run_log_sha256": "97e6b9f49354a19e4246a04854322652d94db0cabf24bc687f76dc9971d7c33a",
+    "raw_receipt_sha256": "d0305bd7461d169c2f9a56ba4ce21037bbfd7d586344cdab5464f1fa40981243",
+    "run_log_sha256": "20b17650b81a8ecd1ec1e60a5d436e645b0c57363f0bed9ba708e04a9fd780fe",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"
   }

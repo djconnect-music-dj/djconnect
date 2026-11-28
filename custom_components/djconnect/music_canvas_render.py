@@ -167,7 +167,7 @@ FRAME_MATTE_COLORS = {
     "sand_gold": (201, 175, 134),
     "terracotta": (168, 97, 77),
 }
-MATTE_FRACTIONS = {"small": 0.03, "medium": 0.055, "large": 0.09}
+MATTE_FRACTIONS = {"small": 0.015, "medium": 0.03, "large": 0.055}
 
 
 def compose(content, width, height, composition, matte, track_title=None, matte_size=DEFAULT_MATTE_SIZE):
