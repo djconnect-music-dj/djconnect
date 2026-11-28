@@ -192,7 +192,7 @@
     "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
     "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
     "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-    "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+    "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
     "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
     "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
     "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -397,7 +397,7 @@
     "harness": "scripts/verification/verify_current_track_insight_http.py",
     "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "6f713a5e4945ffb26df75382188a206f2d5a8245bc66e81e04ffba56f7d81d34",
+    "raw_receipt_sha256": "a5bc9ecdb56cc2c2dcf4e338f3246ba219becb7777f6a9ec3fe552736d7cb295",
     "raw_receipt": {
       "schema_version": 1,
       "qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_SYNTHETIC_ONLY",
@@ -567,7 +567,7 @@
         "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
         "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
         "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-        "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+        "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
         "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
         "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
         "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -792,7 +792,7 @@
       "responses": {
         "current": {
           "id": "track_insight_46f2f86799b7612de36684bd",
-          "created_at": "2026-11-28T22:18:12.490381+00:00",
+          "created_at": "2026-11-28T22:36:48.878938+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -859,13 +859,13 @@
             "schema_version": 1,
             "media_identity": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1795904322.4897192,
+            "expires_at": 1795905438.8782961,
             "expires_in": 29
           }
         },
         "on_demand_credit": {
-          "id": "track_insight_851f8f3a0dcd8f951f7d154d",
-          "created_at": "2026-11-28T22:18:12.564915+00:00",
+          "id": "track_insight_5f100bad44f0e81f743a0d65",
+          "created_at": "2026-11-28T22:36:48.932197+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -929,14 +929,14 @@
           },
           "cache": {
             "hit": false,
-            "key": "851f8f3a0dcd8f951f7d154d"
+            "key": "5f100bad44f0e81f743a0d65"
           },
           "subject": {
             "mode": "current",
             "schema_version": 1,
             "media_identity": "spotify:track:BBBBBBBBBBBBBBBBBBBBBB",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1795904322.562444,
+            "expires_at": 1795905438.930423,
             "expires_in": 29
           }
         },

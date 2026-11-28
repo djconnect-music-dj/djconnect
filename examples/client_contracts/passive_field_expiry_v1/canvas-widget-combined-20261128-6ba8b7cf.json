@@ -9,7 +9,7 @@
     "same_binding": true,
     "same_generation": true,
     "same_delivery_sequence": true,
-    "waited_real_seconds": 24.895160484313966,
+    "waited_real_seconds": 24.920248556137086,
     "no_new_backend_observation": true,
     "changed_fields": [
       "as_of",
@@ -23,17 +23,17 @@
     "before": {
       "success": true,
       "contract_version": 1,
-      "grant_id": "z0IpjF6_npPmTgS6jYN7VvOKPxzp97ji",
+      "grant_id": "wyh4xCrCef9JxNnSMfmYLnL6EkEEG7Ky",
       "passive_session": {
         "schema_version": 3,
         "surface": "widget",
-        "binding_id": "844f749f6452fb7d38dc4f74a95ddc93",
-        "generation": "f26bde88bc6b1fcdd9f0ee6c7c5c9f28",
-        "session_id": "session-4f6b04de18ea408fb033c7af1ccb0df2",
+        "binding_id": "cda9e178ce2546a4f4e4f71e0985c76b",
+        "generation": "eb1118c351991fd650f0fc16079ef831",
+        "session_id": "session-dd5fa8b9a4f34c9ba8bc7977eab9ef34",
         "delivery_sequence": 13,
-        "as_of": "2026-11-28T22:18:53.219940+00:00",
-        "observed_at": "2026-11-28T22:18:53.218835+00:00",
-        "expires_at": "2026-11-28T22:20:53.218835+00:00",
+        "as_of": "2026-11-28T22:37:28.397320+00:00",
+        "observed_at": "2026-11-28T22:37:28.396214+00:00",
+        "expires_at": "2026-11-28T22:39:28.396214+00:00",
         "state": "active",
         "playback_state": "idle",
         "cache_policy": {
@@ -51,17 +51,17 @@
         "persona": "home_dj",
         "navigation": {
           "kind": "open_session",
-          "session_id": "session-4f6b04de18ea408fb033c7af1ccb0df2"
+          "session_id": "session-dd5fa8b9a4f34c9ba8bc7977eab9ef34"
         },
-        "revision": "122755c9da25bb4266d5fab7c2522815",
+        "revision": "8c71024b93ca2dc39ee94c5f03e6a77b",
         "contribution": {
-          "moment_id": "moment-24c95aa4f0e63718428eb831b912dba6",
-          "published_at": "2026-11-28T22:18:53.067686+00:00",
+          "moment_id": "moment-6ca8fd87b0345847600906b079a54162",
+          "published_at": "2026-11-28T22:37:28.267727+00:00",
           "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
           "persona": "home_dj",
           "source_attribution": {},
           "usage_basis": "runtime_authored_direction",
-          "expires_at": "2026-11-28T22:19:18.067686+00:00",
+          "expires_at": "2026-11-28T22:37:53.267727+00:00",
           "rights": {
             "passive_cache": true,
             "os_snapshot": true,
@@ -88,17 +88,17 @@
     "after": {
       "success": true,
       "contract_version": 1,
-      "grant_id": "z0IpjF6_npPmTgS6jYN7VvOKPxzp97ji",
+      "grant_id": "wyh4xCrCef9JxNnSMfmYLnL6EkEEG7Ky",
       "passive_session": {
         "schema_version": 3,
         "surface": "widget",
-        "binding_id": "844f749f6452fb7d38dc4f74a95ddc93",
-        "generation": "f26bde88bc6b1fcdd9f0ee6c7c5c9f28",
-        "session_id": "session-4f6b04de18ea408fb033c7af1ccb0df2",
+        "binding_id": "cda9e178ce2546a4f4e4f71e0985c76b",
+        "generation": "eb1118c351991fd650f0fc16079ef831",
+        "session_id": "session-dd5fa8b9a4f34c9ba8bc7977eab9ef34",
         "delivery_sequence": 13,
-        "as_of": "2026-11-28T22:19:18.127696+00:00",
-        "observed_at": "2026-11-28T22:18:53.218835+00:00",
-        "expires_at": "2026-11-28T22:20:53.218835+00:00",
+        "as_of": "2026-11-28T22:37:53.321506+00:00",
+        "observed_at": "2026-11-28T22:37:28.396214+00:00",
+        "expires_at": "2026-11-28T22:39:28.396214+00:00",
         "state": "active",
         "playback_state": "idle",
         "cache_policy": {
@@ -116,9 +116,9 @@
         "persona": "home_dj",
         "navigation": {
           "kind": "open_session",
-          "session_id": "session-4f6b04de18ea408fb033c7af1ccb0df2"
+          "session_id": "session-dd5fa8b9a4f34c9ba8bc7977eab9ef34"
         },
-        "revision": "122755c9da25bb4266d5fab7c2522815",
+        "revision": "8c71024b93ca2dc39ee94c5f03e6a77b",
         "contribution": null,
         "now_playing": null,
         "artwork": [],
@@ -321,7 +321,7 @@
       "custom_components/djconnect/native_widget_transport.py": "35204e33c2329e2c4d744bea4f7c43391a97eb932b586ac3403bdea8356d5e0c",
       "custom_components/djconnect/surface_widget_private_transport.py": "4054e95c362d64bdd76de43bcc692ffea76cd6f1467c5dbfbf2cf5636cf90cdb",
       "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
-      "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+      "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
       "custom_components/djconnect/dark_logo.png": "307bc96e435666b6089d9e16190d3b802a2367f60a56d3db4f77587122a137ca",
       "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
       "custom_components/djconnect/dj_brain_capabilities.py": "c0f1e79f64c1d5d437aa0f114de1ef153037b32049e35428d656f1e01b8a52a9",
@@ -675,7 +675,7 @@
     "custom_components/djconnect/host_wake_runtime.py": "300a5776ebb61e9aa46994e440cd47d18731685ee1164d248f4242fb3775bf16",
     "custom_components/djconnect/host_wake_target_wire.py": "1623491959d48f1f84143d58da27da29a1b59efe2fb0a58db4ad90b67b50aa21",
     "custom_components/djconnect/host_wake_withdrawal.py": "0480ea22f7ddb16432f1fb3bf8ba136e74ad37f0d7be97f4cf46233f96628a23",
-    "custom_components/djconnect/http.py": "bed436d1f163a07120fb30ce41790337b21b497146fca408f201084ee97e3f06",
+    "custom_components/djconnect/http.py": "91203a93481433a7ed11a575f586a07439f12580a8274d60c9bed184db2e18e4",
     "custom_components/djconnect/hybrid_contract.py": "ff1f362c7f750078800f20a5aad147c86628f6a6ad623339d58b7879b4d2419b",
     "custom_components/djconnect/hybrid_ingress_qualification.py": "8e220874b16e7bbb1162261a1e89607a2a6067dca3fa3c820d2cc52ee3232933",
     "custom_components/djconnect/hybrid_local_policy.py": "711c4efc1d9a90bc92c02cb6c06af7c83a4b289cc3c9f34b675a156f099d864a",
@@ -879,8 +879,8 @@
     "harness": "scripts/verification/verify_passive_field_expiry_http.py",
     "harness_sha256": "52be88c51b899800f0a8b4d9cd45008720e27d379f807ae3178a9cb5a94967cf",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "1d36d2507b02c5025a16355a73a7ede81405b8d1a7c2d24e7d785ab279e985cb",
-    "run_log_sha256": "18c2bd3aef1b24ab9fe16e06bed9c6ddd39bea28daa4600cb09f65e6315a3fc8",
+    "raw_receipt_sha256": "240d685ab4693a76af88de0c4550285225519a877bd77b621d59ad531dbbae4c",
+    "run_log_sha256": "bea37cc1231dc6f0c226e2af7f2558ddebd544aad00362aaf1520ee688fcd515",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"
   }
