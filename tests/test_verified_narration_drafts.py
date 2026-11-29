@@ -254,6 +254,66 @@ class VerifiedArtistDraftTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(DialogueError):
             state.reserve(frame, 'expires', 'digest', True)
 
+    async def test_private_playback_reply_readback_is_origin_bound_and_revocable(self):
+        from custom_components.djconnect.ask_dj.dialogue import DialogueError, DialogueState, private_reply_reference
+        from custom_components.djconnect.ask_dj_history import _request_hash
+
+        clock = [100.0]
+        state = DialogueState(clock=lambda: clock[0])
+        scope = 'profile:fixture'
+        origin = 'djconnect-ios-ORIGIN000001'
+        reference = 'efc42bae-f518-4fd2-a98c-b35483a64139'
+        frame = state.frame(scope, 'default', 'g')
+        response = {'success': True, 'history_persisted': False, 'text': 'Original private reply.',
+                    'playback_outcome': {'state': 'observed'}}
+        turn = SimpleNamespace(frame=frame, client_id=reference.upper(), digest='digest',
+            effect_started=True, accepted_playback_narration=True,
+            playback_reply_deadline=123.0, fast_control=True)
+
+        async def admit(*, owner, immediate):
+            await owner()
+            immediate()
+
+        admit.private_playback_origin = (origin, private_reply_reference(turn.client_id))
+        verified = []
+        admit.validate_now = lambda: verified.append('original')
+        future = asyncio.get_running_loop().create_future()
+        future.set_result((response, admit))
+        state.remember_catalogue_read(turn, response, future)
+
+        async def owner():
+            verified.append('caller')
+
+        def current():
+            verified.append('current')
+
+        async def read(profile=scope, device=origin, *, validate_owner=owner):
+            return await state.read_private_playback_reply(profile, device, reference,
+                validate_owner=validate_owner, validate_now=current)
+
+        with self.assertRaisesRegex(DialogueError, 'ask_dj_private_reply_unavailable'):
+            await read(device='djconnect-ios-OTHER0000001')
+        with self.assertRaisesRegex(DialogueError, 'ask_dj_private_reply_unavailable'):
+            await read(profile='profile:other')
+        self.assertFalse(verified)
+        received = await read()
+        self.assertEqual(received, response)
+        self.assertEqual(verified, ['caller', 'current', 'original', 'current'])
+        self.assertNotIn('history_revision', received)
+        received['text'] = 'modified'
+        self.assertEqual((await read())['text'], 'Original private reply.')
+
+        async def withdraw():
+            state.withdraw_content(scope, request_hashes={_request_hash(scope, turn.client_id)},
+                                   turn_ids=frozenset())
+
+        with self.assertRaisesRegex(DialogueError, 'ask_dj_private_reply_unavailable'):
+            await read(validate_owner=withdraw)
+        state.remember_catalogue_read(turn, response, future)
+        clock[0] = 123.0
+        with self.assertRaisesRegex(DialogueError, 'ask_dj_private_reply_unavailable'):
+            await read()
+
     async def test_artist_generation_separates_wire_contract_from_natural_story_in_all_locales(self):
         from tests.test_ask_dj_semantic_reads import id_review_fixture
         f = shared.SharedDialogueTest()

@@ -26,6 +26,7 @@ from .const import (
     API_ASK_DJ_HISTORY_STATE,
     API_ASK_DJ_IDLE_SUGGESTION,
     API_ASK_DJ_MESSAGE,
+    API_ASK_DJ_PRIVATE_REPLY,
     API_BASE,
     API_COMMAND,
     API_IMAGE_PROXY,
@@ -4513,6 +4514,23 @@ class DJConnectAskDjIdleSuggestionView(HomeAssistantView):
             user_id=_request_user_id(request),
         )
         return self.json(result, status_code=status_code)
+
+
+class DJConnectAskDjPrivateReplyView(_DJConnectSessionView):
+    url = API_ASK_DJ_PRIVATE_REPLY
+    name = "api:djconnect:ask_dj_private_reply"
+    requires_auth = False
+
+    async def get(self, request):
+        from .api_handlers import async_handle_ask_dj_private_reply
+
+        query = dict(request.query)
+        if len(query) != len(request.query):
+            return self.json({"success": False, "error": "invalid_ask_dj_private_reply_request"}, 400)
+        result, status = await async_handle_ask_dj_private_reply(
+            self.hass, query, headers=request.headers,
+        )
+        return self.json(result, status_code=status)
 
 
 class DJConnectAskDjHistoryView(_DJConnectSessionView):

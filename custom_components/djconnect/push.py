@@ -294,19 +294,20 @@ async def async_send_ask_dj_device_event(
     user_id: str | None,
     device_id: str,
     client_type: str,
-    history_revision: int,
+    history_revision: int | None,
     needs_confirmation: bool,
     is_current: Callable[[], bool],
     client_message_id: Any = None,
+    private_reply_expires_at: int | None = None,
 ) -> None:
     """Notify only the paired device that requested this committed reply."""
-    if not _device_id_matches_client_type(device_id, client_type) or type(history_revision) is not int or history_revision < 1:
+    if not _device_id_matches_client_type(device_id, client_type):
         return
-    event = EVENT_ASK_DJ_CONFIRM if needs_confirmation else EVENT_ASK_DJ_RESPONSE
-    if not is_current() or not should_send_push(
-        runtime, user_id=user_id, event_type=event, source_device_id=device_id,
-        client_type=client_type, explicit_user_request=True,
-    ).get("send"):
+    if private_reply_expires_at is None:
+        if type(history_revision) is not int or history_revision < 1:
+            return
+    elif (type(private_reply_expires_at) is not int or history_revision is not None
+          or private_reply_expires_at <= int(time.time()) or needs_confirmation):
         return
     # Apple can focus the exact committed reply using its opaque correlation ID.
     # Arbitrary client strings are never copied into this notification.
@@ -314,11 +315,24 @@ async def async_send_ask_dj_device_event(
                    if isinstance(client_message_id, str) and re.fullmatch(
                        r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", client_message_id)
                    else None)
+    if private_reply_expires_at is not None and correlation is None:
+        return
+    event = EVENT_ASK_DJ_CONFIRM if needs_confirmation else EVENT_ASK_DJ_RESPONSE
+    if not is_current() or not should_send_push(
+        runtime, user_id=user_id, event_type=event, source_device_id=device_id,
+        client_type=client_type, explicit_user_request=True,
+    ).get("send"):
+        return
     payload = build_relay_event_payload(runtime, user_id=user_id, event_type=event,
                                        history_revision=history_revision, client_message_id=correlation)
     payload.update(ha_user_hash=_hash_value(user_id), target_device_id=device_id, client_types=[client_type])
     # Older relays reject these event names instead of ignoring the target.
-    payload["event_type"] = "ask_dj_device_confirm" if needs_confirmation else "ask_dj_device_response"
+    if private_reply_expires_at is not None:
+        payload.pop("open_target", None)
+        payload.update(event_type="ask_dj_private_device_response",
+                       private_reply_expires_at=private_reply_expires_at)
+    else:
+        payload["event_type"] = "ask_dj_device_confirm" if needs_confirmation else "ask_dj_device_response"
     try:
         await async_central_post(hass, runtime, "/v1/push/event", payload, retry=False, timeout=5)
     except DJConnectCentralApiError:
@@ -570,14 +584,17 @@ def _registration_payload(
     categories = ["ask_dj"]
     # Watch Moment consent is owned by the separate signed preference operation.
     # Older native hosts omit categories and keep the Ask DJ default.
+    requested = payload.get("categories")
     if client_type in {"ios", "macos"} and "categories" in payload:
-        requested = payload["categories"]
         if not isinstance(requested, list) or len(requested) > 2 or any(
             not isinstance(category, str) or category not in {"ask_dj", "dj_moments_v1"}
             for category in requested
         ):
             return {}
         categories = list(dict.fromkeys(requested))
+    if (payload.get("private_reply_readback") is True and isinstance(requested, list)
+            and "ask_dj" in requested and "ask_dj" in categories):
+        categories.append("ask_dj_private_reply_v1")
     bundle_id = _clean_text(payload.get("app_bundle_id"), 200)
     return {
         "ha_install_id": ensure_ha_install_id(runtime),

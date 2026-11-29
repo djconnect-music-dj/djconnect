@@ -2005,7 +2005,7 @@ class _AskDjMessageRequest:
         except ValueError:
             return (_error_payload("session_context_changed"), 409)
 
-    def _notify_committed_response(self, result, validate_current):
+    def _notify_committed_response(self, result, validate_current, *, private_reply_expires_at=None):
         if self._ha_service_runtime is not None or self._mood_transition is not None:
             return
         create_task = getattr(self.hass, "async_create_background_task", None)
@@ -2024,6 +2024,7 @@ class _AskDjMessageRequest:
             self.hass, self.bound_runtime, user_id=self.user_id, device_id=self.context.device_id,
             client_type=self.client_type, history_revision=result.get("history_revision"),
             client_message_id=self.payload.get("client_message_id"),
+            private_reply_expires_at=private_reply_expires_at,
             needs_confirmation=bool(result.get("confirmation_actions")), is_current=is_current,
         )
         try:
@@ -3197,6 +3198,46 @@ def _safe_int(value: Any) -> int | None:
         return int(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+
+async def async_handle_ask_dj_private_reply(hass, data, *, headers):
+    """Read the original private playback reply without invoking Ask DJ again."""
+    from .ask_dj.dialogue import DialogueError, private_reply_reference
+    from .session_conversation import SessionConversationError
+
+    reference = private_reply_reference(data.get("client_message_id"))
+    if set(data) != {"client_message_id", "client_type", "device_id"} or not reference:
+        return _error_payload("invalid_ask_dj_private_reply_request"), 400
+    identity = {key: data[key] for key in ("client_type", "device_id")}
+    if identity["client_type"] not in {"ios", "macos", "watchos"}:
+        return _error_payload("invalid_client_type"), 400
+
+    async def resolve_owner():
+        return await _session_profile_context(
+            hass, dict(identity), headers=headers, user_id=None, source="ask_dj_private_reply",
+        )
+
+    runtime, context, error, status = await resolve_owner()
+    if error:
+        return error, status
+
+    async def validate_owner():
+        current, owner, failure, _ = await resolve_owner()
+        if failure or current is not runtime or owner.profile_id != context.profile_id:
+            raise SessionConversationError("ask_dj_private_reply_unavailable", 404)
+
+    def validate_now():
+        _conversation_profile_fence(hass, runtime, identity, headers, context)
+
+    try:
+        validate_now()
+        reply = await _history_manager(hass, runtime).dialogue.read_private_playback_reply(
+            "profile:" + context.profile_id, context.device_id, reference,
+            validate_owner=validate_owner, validate_now=validate_now,
+        )
+    except (DialogueError, SessionConversationError):
+        return _error_payload("ask_dj_private_reply_unavailable"), 404
+    return reply, 200
 
 
 async def async_handle_ask_dj_history_payload(hass, data, *, headers=None, user_id=None, history_limit=50):

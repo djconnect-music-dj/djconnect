@@ -1,3 +1,13 @@
+## 2026-11-29 — Private Ask DJ reply notifications
+
+Apple clients that can open the original private playback reply advertise
+`private_reply_readback` with explicit Ask DJ consent. Core sends an opaque
+reply ID to the originating Apple device through the API. The app uses its
+paired identity to read the original reply after a notification tap and
+discards the display at the original deadline. See the
+[Ask DJ dialogue contract](docs/product/ASK_DJ_CONTEXTUAL_DIALOGUE_CONTRACT_V1.md#private-playback-reply-readback).
+Production activation requires separate device evidence.
+
 ## 2026-11-28 — macOS WidgetKit production admission
 
 Extend the existing paired WidgetKit routes to macOS. Core selects the

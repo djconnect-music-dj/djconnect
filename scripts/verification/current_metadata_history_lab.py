@@ -1,8 +1,10 @@
 """Real paired Mac/iPhone/Watch history reads; no native or STT-provider claim."""
 
 from __future__ import annotations
+import asyncio
 import hashlib
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 
@@ -267,6 +269,48 @@ async def run(*, hass, runtime, client, headers, identity, network, output, sour
     history, code = await request("GET", "/ask_dj/history", {"conversation_scope": "profile"})
     assert code == 200 and history["messages"] == [], history
     cases["history_disabled_resume_stays_private_ephemeral"] = "PASS"
+
+    # Seed only the accepted reply at the already-qualified playback boundary.
+    # The route, paired authentication and withdrawal are executed by actual HA.
+    from custom_components.djconnect.ask_dj_history import _request_hash
+
+    scope = "profile:artwork-profile"
+    reply_id = "efc42bae-f518-4fd2-a98c-b35483a64139"
+    dialogue = restored.dialogue
+    frame = dialogue.frame(scope, "private-reply-transport", "fixture")
+    original = {**ephemeral, "client_message_id": reply_id}
+    admission_calls = []
+
+    async def admit(*, owner, immediate):
+        await owner()
+        immediate()
+        admission_calls.append(True)
+
+    admit.validate_now = lambda: None
+    admit.private_playback_origin = (identity["device_id"], reply_id)
+    accepted = asyncio.get_running_loop().create_future()
+    accepted.set_result((original, admit))
+    dialogue.remember_catalogue_read(SimpleNamespace(
+        frame=frame, client_id=reply_id, digest="fixture", fast_control=True,
+        effect_started=True, accepted_playback_narration=True,
+        playback_reply_deadline=dialogue.clock() + 30,
+    ), {**original, "playback_outcome": {"state": "observed"}}, accepted)
+    calls_before = len(network.calls)
+    params = {"client_message_id": reply_id}
+    body, code = await request("GET", "/ask_dj/private_reply", params)
+    assert code == 200 and body == original and "history_revision" not in body
+    for other in (1, 2):
+        body, code = await request("GET", "/ask_dj/private_reply", params, actor=other)
+        assert code == 404 and body["error"] == "ask_dj_private_reply_unavailable"
+    response = await client.get("/api/djconnect/v1/ask_dj/private_reply",
+        params={**identity, **params})
+    assert response.status == 401 and response.headers["Cache-Control"] == "no-store"
+    dialogue.withdraw_content(scope, request_hashes={_request_hash(scope, reply_id)}, turn_ids=frozenset())
+    body, code = await request("GET", "/ask_dj/private_reply", params)
+    assert code == 404 and body["error"] == "ask_dj_private_reply_unavailable"
+    assert admission_calls == [True] and len(network.calls) == calls_before
+    cases["private_reply_http_is_origin_only_revocable_and_side_effect_free"] = "PASS"
+
     assert all(c["method"] == "GET" for c in network.calls), network.calls
     record = {
         "actual_home_assistant": True,
