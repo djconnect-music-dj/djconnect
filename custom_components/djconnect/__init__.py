@@ -3478,7 +3478,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Conservative immediate revocation, before platform unload can yield.
     from .host_wake_withdrawal import invalidate_entry as invalidate_host_wake_entry
     invalidate_host_wake_entry(entry)
-    retire_runtime(hass.data.get(DOMAIN, {}).get(entry.entry_id))
+    domain_data = hass.data.get(DOMAIN, {})
+    retire_runtime(
+        domain_data.get(entry.entry_id),
+        credential_reload=entry.entry_id in domain_data.get(_ENTRY_RELOAD_PRESERVE_KEY, ()),
+    )
     from .profile_observation import invalidate
     invalidate(hass)
     from .visual_director_runtime import withdraw_all

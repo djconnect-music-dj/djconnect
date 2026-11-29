@@ -28,7 +28,7 @@ class PairingRetirement:
             self.revision += 1
 
 
-def retire_runtime(runtime):
+def retire_runtime(runtime, *, credential_reload=False):
     from .direct_rich_context import retire_runtime as retire_direct_rich_context
     retire_direct_rich_context(runtime)
     from .direct_rich_pair import retire_runtime as retire_direct_rich_pair
@@ -42,7 +42,8 @@ def retire_runtime(runtime):
     from .surface_pair_journal import PairRegistration
     registration = getattr(runtime, "surface_pair_registration", None)
     if type(registration) is PairRegistration:
-        registration.retire()
+        if not (credential_reload and registration.suspend_for_credential_reload()):
+            registration.retire()
     fence = getattr(runtime, "surface_registration_retirement", None)
     if type(fence) is PairingRetirement:
         fence.retire()

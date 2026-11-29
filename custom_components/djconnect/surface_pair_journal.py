@@ -15,7 +15,14 @@ import re
 import uuid
 import weakref
 
-from .const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
+from .const import (
+    CONF_API_BASE_URL,
+    CONF_DJCONNECT_INSTALL_TOKEN,
+    CONF_HA_INSTALL_ID,
+    CONF_LAST_DEVICE_STATUS,
+    CONF_LAST_PUSH_STATUS,
+    DEFAULT_API_BASE_URL,
+)
 from .persistence import PersistenceError, persistence_service
 
 _MAX_ROWS = 4096  # Local retained-record resource cap, not an enrollment budget.
@@ -172,13 +179,48 @@ class PairRegistration:
             self.phase = "unavailable"
 
     def retire(self):
-        if self.retired:
+        if self.retired and self.phase != "suspended":
             return
         # No await or scheduling precedes the local delivery fence.
         self.retired = True
         self.phase = "retired"
         self.acknowledgement = None
         self.schedule(self._retire())
+
+    def suspend_for_credential_reload(self):
+        """Close this runtime while preserving the exact ordinary pairing on disk."""
+        from .client_retirement import is_retired_entry
+        from .surface_registration import _coordinates
+
+        entry = self.entry
+        if (self.retired or self.phase != "recorded"
+                or type(self.acknowledgement) is not LocalPairRecord
+                or self.runtime.entry is not entry or entry.disabled_by is not None
+                or is_retired_entry(entry) or self.data is not entry.data
+                or _coordinates(self.runtime, entry) != self.coordinates
+                or self.runtime.surface_registration_retirement is not self.fence
+                or self.fence.retired or self.fence.revision != self.fence_revision):
+            return False
+        previous, current = self.options, entry.options
+        credential_fields = {
+            CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID,
+            "central_api_bootstrap_proof", "bootstrap_proof",
+            "central_api_bootstrap_proof_expires_at", "bootstrap_proof_expires_at",
+        }
+        missing = object()
+        changed = {key for key in previous.keys() | current.keys()
+                   if previous.get(key, missing) != current.get(key, missing)}
+        previous_origin = previous.get(CONF_API_BASE_URL, self.data.get(CONF_API_BASE_URL))
+        current_origin = current.get(CONF_API_BASE_URL, self.data.get(CONF_API_BASE_URL))
+        token = current.get(CONF_DJCONNECT_INSTALL_TOKEN)
+        if (CONF_DJCONNECT_INSTALL_TOKEN not in changed or changed - credential_fields
+                or (previous_origin or DEFAULT_API_BASE_URL) != (current_origin or DEFAULT_API_BASE_URL)
+                or type(token) is not str or re.fullmatch(r"djci_[A-Za-z0-9_-]{43}", token) is None):
+            return False
+        self.retired = True
+        self.phase = "suspended"
+        self.acknowledgement = None
+        return True
 
     async def _retire(self):
         try:
