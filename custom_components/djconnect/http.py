@@ -2949,6 +2949,12 @@ class DJConnectStatusView(HomeAssistantView):
             data.get("device_id"),
             _payload_client_type(data),
         ):
+            from .surface_pair_journal import is_pending_app_pair_status
+            if is_pending_app_pair_status(
+                hass, device_id=data.get("device_id"), client_type=_payload_client_type(data),
+                authorization=request.headers.get("Authorization"),
+            ):
+                return _json_error(self, "not_configured", 503)
             return _json_error(self, "unauthorized", 401)
         from .device_speech import capture as capture_speech_authority
         speech_authority = capture_speech_authority(hass, runtime,

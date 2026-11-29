@@ -84,6 +84,52 @@ class PendingOriginTests(unittest.IsolatedAsyncioTestCase):
         return await self.service.async_in_transaction(lambda tx: tx.fetchall(
             "SELECT auth_generation,state FROM djconnect_surface_pairs"))
 
+    async def test_pending_status_only_matches_the_live_original_until_setup_finishes(self):
+        def status(**changes):
+            params = {"device_id": self.received["device_id"], "client_type": "ios",
+                      "authorization": "Bearer " + self.received["device_token"]}
+            return journal.is_pending_app_pair_status(self.hass, **{**params, **changes})
+
+        self.assertFalse(status())
+        original = self.post()
+        self.assertTrue(status())
+        self.assertFalse(status(authorization="Bearer wrong"))
+        self.assertFalse(status(device_id="djconnect-ios-987654321000"))
+        self.assertFalse(status(client_type="macos"))
+
+        self.handoff(original)
+        self.assertEqual(self.pending, {})
+        self.assertTrue(status())
+        self.assertFalse(status(authorization="Bearer wrong"))
+        entry, _ = self.created()
+        await self.flow.async_on_create_entry({"result": entry})
+        self.assertFalse(status())
+
+    async def test_status_route_retries_original_setup_when_another_runtime_is_loaded(self):
+        from custom_components.djconnect import http
+        self.handoff(self.post())
+        device = self.received["device_id"]
+        token = self.received["device_token"]
+        request = SimpleNamespace(app={"hass": self.hass}, headers={"Authorization": "Bearer " + token},
+                                  json=AsyncMock(return_value={"client_type": "ios", "device_id": device}))
+        with (patch.object(http, "_runtime", return_value=SimpleNamespace()),
+              patch.object(http, "_authorize_runtime_device_request", return_value=False)):
+            view = http.DJConnectStatusView(self.hass)
+            result = await view.post(request)
+            self.assertEqual(result["status_code"] if isinstance(result, dict) else result.status, 503)
+            request.headers["Authorization"] = "Bearer wrong"
+            result = await view.post(request)
+            self.assertEqual(result["status_code"] if isinstance(result, dict) else result.status, 401)
+
+    async def test_abandoned_handoff_is_no_longer_pending(self):
+        original = self.post()
+        self.handoff(original)
+        journal.abandon_pending_flow(self.flow)
+        self.assertFalse(journal.is_pending_app_pair_status(
+            self.hass, device_id=self.received["device_id"], client_type="ios",
+            authorization="Bearer " + self.received["device_token"],
+        ))
+
     async def test_original_created_hook_transfers_once_to_real_SQL_record(self):
         original = self.post()
         self.handoff(original)
