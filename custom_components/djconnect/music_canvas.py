@@ -61,7 +61,7 @@ def validate_request(kind, data):
     need(set(data) == fields)
     need(type(data["contract_version"]) is int and data["contract_version"] == VERSION,
          "canvas_contract_upgrade_required", 426)
-    need(identifier(data["device_id"]) and data["client_type"] in {"ios", "macos"})
+    need(identifier(data["device_id"]) and data["client_type"] in {"ios", "macos", "raspberry_pi"})
     if "binding" in data:
         need(type(data["binding"]) is str and len(data["binding"]) == 64)
     if "operation_id" in data:

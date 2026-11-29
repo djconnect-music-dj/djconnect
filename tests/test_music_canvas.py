@@ -964,6 +964,15 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasDomainTests(unittest.TestCase):
+    def test_pi_uses_canvas_v1_without_a_caller_selected_profile(self):
+        request = update(enabled=True)
+        request.update(device_id="djconnect-raspberry-pi-ABCDEF123456", client_type="raspberry_pi")
+        validate_request("update", request)
+        with self.assertRaises(CanvasError):
+            validate_request("update", {**request, "profile_id": "other"})
+        with self.assertRaises(CanvasError):
+            validate_request("update", {**request, "client_type": "esp32"})
+
     def test_provider_failures_expose_only_actionable_status_codes(self):
         from custom_components.djconnect.music_canvas_render import image_provider_failure
 

@@ -38,7 +38,7 @@ provider/display acceptance remain separate. No install/deployment authorized.
 
 ## Music Canvas v1 — active cross-repository contract
 
-Core owns `docs/product/MUSIC_CANVAS_V1.md` and `docs/technical/MUSIC_CANVAS_V1_CONTRACT.md`. Apple consumes only version-1 capability and paired routes. Profile preferences, image generation, scheduler, device secrets and adapters are Core-owned; no Apple timer/provider or Cast route. Source implementation and physical/provider acceptance are reported separately.
+Core owns `docs/product/MUSIC_CANVAS_V1.md` and `docs/technical/MUSIC_CANVAS_V1_CONTRACT.md`. Apple and Raspberry Pi use the version-1 paired routes with their own device identity. Core owns Profile preferences, image generation, scheduling, device secrets and adapters. Setup and forget require an existing linked HA administrator. Source implementation and physical/provider acceptance are reported separately.
 
 Music Canvas read preferences can include `presentation_overrides`, a map of
 registered screen IDs to `matte` and `show_track_title`. When the read advertises
@@ -52,8 +52,8 @@ a screen entry also accepts optional `matte_size` values `small`, `medium`, or
 `large`. Missing size retains the medium border. Keep the saved size when
 the mat is turned off and apply it again when a mat is selected.
 
-While screen settings are open, Apple observes the optional target
-`preview_revision` on the existing read and reloads the private preview when
+While screen settings are open, clients observe the optional target
+`preview_revision` on the existing read and reload the private preview when
 it changes. An older Core can omit the field.
 
 ## 2026-11-22 — Music Origin Moment v1 consumer contract

@@ -16,6 +16,7 @@ not change the six-axis settings3 contract, playback, VibeScape, or VibeCast.
 | SwitchBot | ADAPT existing switchbot_cloud.upload_art_frame_image with HA registry device_id and image_url |
 | Composition | NEW executor-side image compositor, native target ratio, deterministic matte, no UI/text overlays |
 | Apple | ADAPT existing paired transport, session menu and shared SwiftUI controls; no local preference authority |
+| Raspberry Pi | REUSE the same paired routes from Session on both supported displays; no local preference authority |
 | Legacy | No existing Canvas implementation to retire; AmbientView is not introduced |
 
 Samsung discovery reads the HA SSDP cache for MediaRenderer and the Samsung TV
@@ -54,6 +55,9 @@ All native routes are POST under `/api/djconnect/v1/music_canvas/`, use the
 existing paired bearer/device identity and transport policy, reject unknown
 fields and return private no-store responses. Every request has
 `contract_version:1,device_id,client_type`; no caller-supplied Profile ID.
+The admitted client types are `ios`, `macos` and `raspberry_pi`. Each uses its
+own registered device identity. Setup and forget still require the same linked
+HA administrator on all three clients.
 
 * `read`: returns opaque binding, authoritative revision/preferences, target
   descriptors, per-target observed state, generation availability, and management
