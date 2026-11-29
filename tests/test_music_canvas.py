@@ -309,6 +309,7 @@ class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         runtime.protocol = protocol
         runtime.states = {}
         runtime.next_probe = {}
+        runtime.awaiting_artwork_previews = {}
         await runtime.deliver("owner", config, None, "frame", device, "art.jpg", b"art",
                               lambda: True, "source.jpg")
 
@@ -767,8 +768,10 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
             name = action.args[1]
             if name == "observe":
                 return {"current": {"content_id": shown}}
+            if name == "cleanup":
+                return {"deleted": True}
             if name == "upload":
-                return {"content_id": "new"}
+                return {"content_id": "new" if shown == "old" else "automatic"}
             if name == "select":
                 return {"displayed": False}
             self.assertEqual(name, "preview")
@@ -820,6 +823,18 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(runtime.replacements[pending_key], waiting)
             self.assertNotIn(pending_key, runtime.awaiting_artwork_previews)
             self.assertTrue(runtime.artwork_pending(owner, target))
+
+            runtime.replacements.pop(pending_key)
+            runtime.awaiting_artwork_previews[pending_key] = waiting
+            device["artwork_preview_revision"] = revision
+            async with runtime.effect_lock.for_target(target):
+                device = await runtime.reconcile_samsung_uploads(device, authorized, current_content=shown)
+            await runtime.deliver(owner, profile(state, owner), active, target, device,
+                                  "automatic.jpg", b"automatic image", authorized, "automatic-source.jpg")
+            self.assertFalse(runtime.artwork_pending(owner, target))
+            self.assertNotIn("artwork_preview_revision", state["devices"][target])
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, target, authorized, revision=revision)
 
     async def test_new_track_and_presentation_change_generate_from_new_title(self):
         import time
@@ -951,6 +966,9 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
                 }
                 config["preferences"].update(
                     selected_targets=[target, "tv"], cadence="track", presentation_overrides={},
+                )
+                runtime.awaiting_artwork_previews[owner, "tv"] = canvas.ArtworkReplacement(
+                    str(uuid4()), active.session_id, 0, "manual.jpg", "manual-source.jpg",
                 )
                 generate.reset_mock()
                 generate.side_effect = [b"paper image", b"tv image"]
@@ -1111,12 +1129,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/widget-mint-status-20261129-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/canvas-preview-cadence-20261129-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 361)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/widget-mint-status-actual-ha-matrix-20261129.json").read_text())
+        matrix = json.loads((root/"docs/verification/canvas-preview-cadence-actual-ha-matrix-20261129.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
