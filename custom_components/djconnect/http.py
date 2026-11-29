@@ -77,6 +77,7 @@ from .const import (
     CONF_DEVICE_TOKEN,
     CONF_HA_EXTERNAL_URL,
     CONF_HA_INSTALL_ID,
+    CONF_LAST_DEVICE_STATUS,
     CONF_LOCAL_URL,
     CONF_MAX_AUDIO_BYTES,
     CONF_MUSIC_BACKEND,
@@ -146,7 +147,6 @@ __all__ = ["_last_stale_auth_log", "async_send_push_event"]
 _LOGO_DATA_URI: str | None = None
 VOICE_DEBUG_KEY = "last_voice_debug"
 VOICE_DEBUG_URL = "/api/djconnect/v1/debug/last_voice.wav"
-CONF_LAST_DEVICE_STATUS = "last_device_status"
 
 
 def _read_djconnect_logo_data_uri() -> str:
@@ -1120,30 +1120,40 @@ def _persist_paired_device(
     device_token: str,
     client_type: str | None = None,
 ) -> None:
-    """Persist ESP pairing details so HA restarts keep the real device identity."""
+    """Persist device credentials and retain the recorded pair on a status-only write."""
     entry = getattr(runtime, "entry", None)
     config_entries = getattr(hass, "config_entries", None)
     updater = getattr(config_entries, "async_update_entry", None)
     if entry is None or not callable(updater):
         return
+    from .surface_pair_journal import persist_pair_cache
     from .surface_registration import fence_pairing_change, retire_runtime
+
     fence_pairing_change(runtime, token=device_token, device_id=device_id)
-    previous = {**entry.data, **getattr(entry, "options", {})}
+    stored = dict(entry.data)
+    previous = {**stored, **getattr(entry, "options", {})}
+    paired_client_type = str(client_type or _runtime_client_type(runtime))
     if (previous.get(CONF_DEVICE_ID) != device_id
             or previous.get(CONF_DEVICE_TOKEN) != device_token
-            or previous.get(CONF_CLIENT_TYPE) != str(client_type or _runtime_client_type(runtime))):
+            or previous.get(CONF_CLIENT_TYPE) != paired_client_type):
         retire_runtime(runtime)
-    new_data = dict(getattr(entry, "data", {}) or {})
-    new_data[CONF_DEVICE_ID] = device_id
-    new_data[CONF_DEVICE_TOKEN] = device_token
-    new_data[CONF_CLIENT_TYPE] = str(client_type or _runtime_client_type(runtime))
-    new_data[CONF_LAST_DEVICE_STATUS] = _persistable_device_status(
+    status = _persistable_device_status(
         getattr(runtime, "device_status", {}) or {}
     )
+    status_only = {**stored, CONF_LAST_DEVICE_STATUS: status}
+    new_data = {
+        **status_only,
+        CONF_DEVICE_ID: device_id,
+        CONF_DEVICE_TOKEN: device_token,
+        CONF_CLIENT_TYPE: paired_client_type,
+    }
     cleaned_url = str(local_url or "").strip()
     if cleaned_url:
         new_data[CONF_LOCAL_URL] = cleaned_url
-    updater(entry, data=new_data)
+    if new_data == status_only:
+        persist_pair_cache(runtime, updater, field=CONF_LAST_DEVICE_STATUS, value=status)
+    else:
+        updater(entry, data=new_data)
 
 
 def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
@@ -1153,11 +1163,12 @@ def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
     updater = getattr(config_entries, "async_update_entry", None)
     if entry is None or not callable(updater):
         return
-    new_data = dict(getattr(entry, "data", {}) or {})
-    new_data[CONF_LAST_DEVICE_STATUS] = _persistable_device_status(
-        getattr(runtime, "device_status", {}) or {}
+    from .surface_pair_journal import persist_pair_cache
+
+    persist_pair_cache(
+        runtime, updater, field=CONF_LAST_DEVICE_STATUS,
+        value=_persistable_device_status(getattr(runtime, "device_status", {}) or {}),
     )
-    updater(entry, data=new_data)
 
 
 def _persistable_device_status(status: dict[str, Any]) -> dict[str, Any]:
@@ -2938,6 +2949,12 @@ class DJConnectStatusView(HomeAssistantView):
             data.get("device_id"),
             _payload_client_type(data),
         ):
+            from .surface_pair_journal import is_pending_app_pair_status
+            if is_pending_app_pair_status(
+                hass, device_id=data.get("device_id"), client_type=_payload_client_type(data),
+                authorization=request.headers.get("Authorization"),
+            ):
+                return _json_error(self, "not_configured", 503)
             return _json_error(self, "unauthorized", 401)
         from .device_speech import capture as capture_speech_authority
         speech_authority = capture_speech_authority(hass, runtime,

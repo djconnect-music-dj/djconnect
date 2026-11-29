@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.0-40555-iphone-ipads",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation of build 40555 on the iPhone 17 Pro, iPad Pro and iPad mini.",
+    "authority_record": "Operational after exact Core pull-request authorization for the named assets and merge to protected Core main."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "1e742fda053ccb0d65e871da580c2cfd42c514aa",
+      "version": "4.1.0",
+      "build_number": "40555"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "artifact_id": "807663385",
+      "artifact_sha256": "56277fce8190f3029c9335c62465dbfb8a3a1f385ba703ec627795aa0726883a",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 807663385,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad",
+      "artifact_id": "807663389",
+      "artifact_sha256": "56277fce8190f3029c9335c62465dbfb8a3a1f385ba703ec627795aa0726883a",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 807663389,
+      "signing": "local_developer_provisioning_required"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "artifact_id": "807663386",
+      "artifact_sha256": "56277fce8190f3029c9335c62465dbfb8a3a1f385ba703ec627795aa0726883a",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 807663386,
+      "signing": "local_developer_provisioning_required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "iphone",
+      "ipad",
+      "ipad-mini"
+    ],
+    "iphone_only_route": "APPROVED"
+  }
+}

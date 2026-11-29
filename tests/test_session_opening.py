@@ -62,15 +62,22 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((event.session_id, event.moment_id, event.locale),
                          (session.session_id, moment.moment_id, "nl"))
         self.assertTrue(current())
-        envelope = event.envelope(ha_install_id="ha-test", ha_user_hash="a" * 64,
-                                  device_id="djconnect-watchos-ABCDEF123456")
-        self.assertEqual(set(envelope), {"version", "event_type", "event_id", "ha_install_id",
-                         "ha_user_hash", "device_id", "session_id", "moment_id",
-                         "created_at_ms", "expires_at_ms", "locale"})
-        self.assertEqual(envelope["event_type"], "dj_moment_published")
-        with self.assertRaises(ValueError):
-            event.envelope(ha_install_id="ha-test", ha_user_hash="a" * 64,
-                           device_id="djconnect-ios-ABCDEF123456")
+        for platform in ("ios", "macos", "watchos"):
+            with self.subTest(platform=platform):
+                target = f"djconnect-{platform}-ABCDEF123456"
+                envelope = event.envelope(
+                    ha_install_id="ha-test", ha_user_hash="a" * 64, device_id=target
+                )
+                self.assertEqual(set(envelope), {"version", "event_type", "event_id", "ha_install_id",
+                                 "ha_user_hash", "device_id", "session_id", "moment_id",
+                                 "created_at_ms", "expires_at_ms", "locale"})
+                self.assertEqual(envelope["event_type"], "dj_moment_published")
+                self.assertEqual(envelope["device_id"], target)
+                self.assertEqual(envelope["event_id"], event.event_id)
+                self.assertEqual(envelope["expires_at_ms"], event.expires_at_ms)
+        for target in ("djconnect-raspberry-pi-ABCDEF123456", "djconnect-ios-short"):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                event.envelope(ha_install_id="ha-test", ha_user_hash="a" * 64, device_id=target)
         session.publish_moment(moment)
         self.assertEqual(len(deliveries), 1)
         await self.manager.async_end(owner_profile_id=session.owner_profile_id, session_id=session.session_id)
