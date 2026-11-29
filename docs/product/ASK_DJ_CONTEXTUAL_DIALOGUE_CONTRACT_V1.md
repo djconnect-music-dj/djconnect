@@ -924,5 +924,15 @@ replay cache. The original accepted playback deadline, source and withdrawal
 checks still apply. A missing, expired, withdrawn, ambiguous or evicted reply
 returns `ask_dj_private_reply_unavailable`. The read does not extend the
 deadline, create a history entry or rerun a model, playback or dialogue effect.
-HTTP responses are marked `no-store`. APNs transport and client adoption
-have separate qualification.
+HTTP responses are marked `no-store`.
+
+Apple registers the optional `private_reply_readback: true` only with
+explicit Ask DJ consent on that device. Core derives an internal relay
+capability from both fields. Check the exact current device registration
+and the original deadline before APNs dispatch. The notification carries a
+generic alert, `open_target: "ask_dj_private"`, the opaque UUID and the
+original expiry as Unix seconds. Its APNs expiry matches that deadline.
+The client opens the reply on tap, uses the paired readback and clears the
+temporary presentation on dismissal, withdrawal or expiry. The Watch
+companion uses the Watch's paired identity for that read. APNs transport
+and physical client adoption have separate qualification.
