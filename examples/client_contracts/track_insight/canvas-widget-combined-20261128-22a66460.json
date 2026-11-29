@@ -29,7 +29,7 @@
   "qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_SYNTHETIC_ONLY",
   "source_files_sha256": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
-    "custom_components/djconnect/__init__.py": "b9349e2c71c054e51d815a2325477b9f4d5f267d87dbac8edfa7f811259b7cef",
+    "custom_components/djconnect/__init__.py": "3e43a2a23bdfad445d36ac9a5d13839c44b56942eb0a0368c88ec1a78af9f4b4",
     "custom_components/djconnect/ai_tools.py": "175ac20dc1ebdb535aaec839b6fc8e8fe012ac3c81e0f0f07e1856b692c9f0c8",
     "custom_components/djconnect/album_narration.py": "6bde5f567f521f96b0e685b4f562fc625aab5484ef05bb83ddb3b02bb836f18b",
     "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
@@ -397,14 +397,14 @@
     "harness": "scripts/verification/verify_current_track_insight_http.py",
     "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "fee1aff11baed4b907e3c2869cf895182f5cccde91717f57997d7cd3ecde6e5a",
+    "raw_receipt_sha256": "6ee5fc710797327c29eb3042d9694e767c02f36af4690801812191f3eae01411",
     "raw_receipt": {
       "schema_version": 1,
       "qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_SYNTHETIC_ONLY",
       "ha_sdk_version": "2026.10.0",
       "source_files_sha256": {
         "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
-        "custom_components/djconnect/__init__.py": "b9349e2c71c054e51d815a2325477b9f4d5f267d87dbac8edfa7f811259b7cef",
+        "custom_components/djconnect/__init__.py": "3e43a2a23bdfad445d36ac9a5d13839c44b56942eb0a0368c88ec1a78af9f4b4",
         "custom_components/djconnect/ai_tools.py": "175ac20dc1ebdb535aaec839b6fc8e8fe012ac3c81e0f0f07e1856b692c9f0c8",
         "custom_components/djconnect/album_narration.py": "6bde5f567f521f96b0e685b4f562fc625aab5484ef05bb83ddb3b02bb836f18b",
         "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
@@ -792,7 +792,7 @@
       "responses": {
         "current": {
           "id": "track_insight_46f2f86799b7612de36684bd",
-          "created_at": "2026-11-28T23:02:05.110198+00:00",
+          "created_at": "2026-11-28T23:46:14.579449+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -859,13 +859,13 @@
             "schema_version": 1,
             "media_identity": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1795906955.109119,
+            "expires_at": 1795909604.5788953,
             "expires_in": 29
           }
         },
         "on_demand_credit": {
-          "id": "track_insight_dafa285f2516e22c21e13bf6",
-          "created_at": "2026-11-28T23:02:05.184341+00:00",
+          "id": "track_insight_fb62b45a3eacf461c0ca7d65",
+          "created_at": "2026-11-28T23:46:14.618578+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -929,14 +929,14 @@
           },
           "cache": {
             "hit": false,
-            "key": "dafa285f2516e22c21e13bf6"
+            "key": "fb62b45a3eacf461c0ca7d65"
           },
           "subject": {
             "mode": "current",
             "schema_version": 1,
             "media_identity": "spotify:track:BBBBBBBBBBBBBBBBBBBBBB",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1795906955.1817007,
+            "expires_at": 1795909604.6169865,
             "expires_in": 29
           }
         },

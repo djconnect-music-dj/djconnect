@@ -6,14 +6,14 @@
     "scripts/verification/verify_session_conversation_history_http.py": "f05595c35ab21a2a87c5210ad4ec2d19cec341a7192827bdc7873a064727b068"
   },
   "installed": "NOT_RUN",
-  "raw_receipt_sha256": "cf06184ebddbc86f903d8f30af7544da99b29218e90984798b5e2d7920f5ed2f",
+  "raw_receipt_sha256": "27b7b7fbcf5a209bd105dfe8f0cfd7ca789bc704454b530e42895c351c5491b3",
   "real_provider": "NOT_RUN",
   "receipt": {
     "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
     "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
     "ha_sdk_version": "2026.11.1",
     "source_files_sha256": {
-      "custom_components/djconnect/__init__.py": "b9349e2c71c054e51d815a2325477b9f4d5f267d87dbac8edfa7f811259b7cef",
+      "custom_components/djconnect/__init__.py": "3e43a2a23bdfad445d36ac9a5d13839c44b56942eb0a0368c88ec1a78af9f4b4",
       "custom_components/djconnect/ai_tools.py": "175ac20dc1ebdb535aaec839b6fc8e8fe012ac3c81e0f0f07e1856b692c9f0c8",
       "custom_components/djconnect/album_narration.py": "6bde5f567f521f96b0e685b4f562fc625aab5484ef05bb83ddb3b02bb836f18b",
       "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
@@ -392,9 +392,9 @@
       "fixture_public_reads": 3,
       "live_provider_calls": 0,
       "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
-      "operation_id": "01a22469-88d7-74e3-923b-caf5a2d36add",
-      "moment_id": "moment-2d2139d4388f51ee957d6a735275436a",
-      "entry_id": "entry-ff65477e392a5646af80cf4f1818efc4",
+      "operation_id": "01a22490-aaf2-7599-8bea-2e810e6fe722",
+      "moment_id": "moment-f9338c92c10c512d8f861ad7815f7f95",
+      "entry_id": "entry-cd2dea51c7ac5a92916531543cebbf75",
       "inventory_count": 11,
       "proactive_ledger_unchanged": true,
       "installed_or_physical_acceptance": "NOT_CLAIMED",
@@ -464,7 +464,7 @@
   "source_before_after_equal": true,
   "source_pins": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
-    "custom_components/djconnect/__init__.py": "b9349e2c71c054e51d815a2325477b9f4d5f267d87dbac8edfa7f811259b7cef",
+    "custom_components/djconnect/__init__.py": "3e43a2a23bdfad445d36ac9a5d13839c44b56942eb0a0368c88ec1a78af9f4b4",
     "custom_components/djconnect/ai_tools.py": "175ac20dc1ebdb535aaec839b6fc8e8fe012ac3c81e0f0f07e1856b692c9f0c8",
     "custom_components/djconnect/album_narration.py": "6bde5f567f521f96b0e685b4f562fc625aab5484ef05bb83ddb3b02bb836f18b",
     "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
@@ -831,7 +831,7 @@
     "harness": "scripts/verification/verify_music_origin_http.py",
     "harness_sha256": "d52aed7ea24fc5ebd876caa7e48bd3828346fa81cf9703a01323e673e053ab70",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
-    "raw_receipt_sha256": "cf06184ebddbc86f903d8f30af7544da99b29218e90984798b5e2d7920f5ed2f",
+    "raw_receipt_sha256": "27b7b7fbcf5a209bd105dfe8f0cfd7ca789bc704454b530e42895c351c5491b3",
     "run_log_sha256": "779534f1634a79f6240b052e5936a7ecd49753832f353d7e326df663e505e6b0",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"

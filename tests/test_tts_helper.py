@@ -1006,6 +1006,7 @@ class TtsHelperTest(unittest.TestCase):
             data={
                 self.const.CONF_CLIENT_TYPE: "ios",
                 "last_device_status": {"battery_percent": 10},
+                self.const.CONF_LAST_PUSH_STATUS: {"fixture": {"push_registered": False}},
             },
             options={},
         )
@@ -1030,6 +1031,7 @@ class TtsHelperTest(unittest.TestCase):
         entry.data = {
             **entry.data,
             "last_device_status": {"battery_percent": 85, "last_track": "Song"},
+            self.const.CONF_LAST_PUSH_STATUS: {"fixture": {"push_registered": True}},
         }
 
         asyncio.run(self.integration._async_update_listener(hass, entry))

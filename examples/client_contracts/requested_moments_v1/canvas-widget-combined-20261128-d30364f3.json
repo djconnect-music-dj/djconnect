@@ -7,13 +7,13 @@
   "installed": "NOT_RUN",
   "live_model": "NOT_RUN",
   "native": "NOT_RUN",
-  "raw_receipt_sha256": "b3d4ef9af0a75d3f28a0a5ce97b004b3a4a2d87a56e59c0948377d59a8650c27",
+  "raw_receipt_sha256": "830b68ce9a93ff1dd85748c8afbb171befe459af55bb3394307fa588b1f2aa41",
   "receipt": {
     "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
     "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
     "ha_sdk_version": "2026.11.1",
     "source_files_sha256": {
-      "custom_components/djconnect/__init__.py": "b9349e2c71c054e51d815a2325477b9f4d5f267d87dbac8edfa7f811259b7cef",
+      "custom_components/djconnect/__init__.py": "3e43a2a23bdfad445d36ac9a5d13839c44b56942eb0a0368c88ec1a78af9f4b4",
       "custom_components/djconnect/ai_tools.py": "175ac20dc1ebdb535aaec839b6fc8e8fe012ac3c81e0f0f07e1856b692c9f0c8",
       "custom_components/djconnect/album_narration.py": "6bde5f567f521f96b0e685b4f562fc625aab5484ef05bb83ddb3b02bb836f18b",
       "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
@@ -392,9 +392,9 @@
       "fixture_public_reads": 3,
       "live_provider_calls": 0,
       "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
-      "operation_id": "01a22469-7723-7638-b037-9e0250a39a23",
-      "moment_id": "moment-98d51c7374ab5042b75c30fa90f0bef3",
-      "entry_id": "entry-fd152c53ee2857b0b946ac157f6ddf56",
+      "operation_id": "01a22490-a179-72ec-a774-208a43e30b18",
+      "moment_id": "moment-7e04761994985845b56c6cd2a304a70a",
+      "entry_id": "entry-2d9f39a3067d58a8a7598b4615807e51",
       "inventory_count": 11,
       "proactive_ledger_unchanged": true,
       "installed_or_physical_acceptance": "NOT_CLAIMED"
@@ -403,7 +403,7 @@
   "source_before_after_equal": true,
   "source_pins": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
-    "custom_components/djconnect/__init__.py": "b9349e2c71c054e51d815a2325477b9f4d5f267d87dbac8edfa7f811259b7cef",
+    "custom_components/djconnect/__init__.py": "3e43a2a23bdfad445d36ac9a5d13839c44b56942eb0a0368c88ec1a78af9f4b4",
     "custom_components/djconnect/ai_tools.py": "175ac20dc1ebdb535aaec839b6fc8e8fe012ac3c81e0f0f07e1856b692c9f0c8",
     "custom_components/djconnect/album_narration.py": "6bde5f567f521f96b0e685b4f562fc625aab5484ef05bb83ddb3b02bb836f18b",
     "custom_components/djconnect/announcement_policy.py": "046b5362490e6d581177fe9456473613e164e10fc9baf4739a5b516b8c95bea7",
@@ -770,7 +770,7 @@
     "harness": "scripts/verification/verify_requested_moments_http.py",
     "harness_sha256": "7bd1508824b0d4bdadade97f68a466e14c3d244c30902b22ac89ecc60e3f64cc",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
-    "raw_receipt_sha256": "b3d4ef9af0a75d3f28a0a5ce97b004b3a4a2d87a56e59c0948377d59a8650c27",
+    "raw_receipt_sha256": "830b68ce9a93ff1dd85748c8afbb171befe459af55bb3394307fa588b1f2aa41",
     "run_log_sha256": "555898a698bee22dfbd5b7e5e5ef75f06deefa43b27d951800b11ef586a29854",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"
