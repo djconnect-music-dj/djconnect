@@ -18,6 +18,9 @@ from .transport_delivery import (
     OwnerDeliveryResult,
 )
 
+MOMENTS_READ_OPERATIONS = frozenset({"ask_dj/moments", "ask_dj/moments/status"})
+MOMENTS_ACTION_OPERATIONS = frozenset({"ask_dj/moments/request", "ask_dj/moments/cancel"})
+
 ACTION_OPERATIONS = frozenset(
     {"command", "ask_dj/message", "track_insight", "session/mood", "session/presence", "session/persona", "session/speech/play", "speech/preview",
      "session/persona/reaction", "session/persona/reaction/cancel", "ask_dj/moments/request", "ask_dj/moments/cancel"}
@@ -90,9 +93,10 @@ class PairedAuthority:
 
     client_types = frozenset({"ios", "macos", "watchos"})
 
-    def __init__(self, hass, identity, headers, runtime, context, binding):
+    def __init__(self, hass, identity, headers, runtime, context, binding, *, pi_moments=False):
         self.hass, self.identity, self.headers = hass, identity, headers
         self.runtime, self.context, self.binding = runtime, context, binding
+        self.pi_moments = pi_moments
         self.transport_guard = None
         self.transport_guard_now = None
         self.owner_final_guard = None
@@ -100,7 +104,7 @@ class PairedAuthority:
         self.device = hashlib.sha256(identity["device_id"].encode()).hexdigest()
 
     @classmethod
-    async def resolve(cls, hass, identity, headers):
+    async def resolve(cls, hass, identity, headers, *, pi_moments=False):
         from .request_auth import (
             resolve_runtime,
             authorize_runtime_device_request,
@@ -115,7 +119,8 @@ class PairedAuthority:
             not isinstance(identity, dict)
             or set(identity) != {"device_id", "client_type"}
             or not isinstance(identity.get("client_type"), str)
-            or identity.get("client_type") not in cls.client_types
+            or (identity.get("client_type") not in cls.client_types
+                and not (pi_moments and identity.get("client_type") == "raspberry_pi"))
             or not isinstance(identity.get("device_id"), str)
         ):
             raise OperationError("invalid_identity", 400)
@@ -161,7 +166,7 @@ class PairedAuthority:
                 "grant": grant,
             }
         )
-        authority = cls(hass, dict(identity), dict(headers), runtime, context, binding)
+        authority = cls(hass, dict(identity), dict(headers), runtime, context, binding, pi_moments=pi_moments)
 
         def owner_final_guard():
             from .api_handlers import _conversation_profile_fence
@@ -185,7 +190,8 @@ class PairedAuthority:
         return authority
 
     async def validate(self):
-        current = await self.resolve(self.hass, self.identity, self.headers)
+        scope = {"pi_moments": True} if self.pi_moments else {}
+        current = await self.resolve(self.hass, self.identity, self.headers, **scope)
         if current.runtime is not self.runtime or current.binding != self.binding:
             raise OperationError("operation_context_changed", 403)
         if self.transport_guard is not None:
@@ -367,6 +373,8 @@ class HybridOperations:
         if not isinstance(install_id, str) or not install_id:
             raise OperationError("installation_identity_unavailable", 409)
         from .requested_moment_inventory import capability as moments_capability
+
+        pi = authority.identity["client_type"] == "raspberry_pi"
         return {
             "success": True,
             "contract_version": 1,
@@ -376,9 +384,9 @@ class HybridOperations:
             "server_time_ms": clock,
             "operation_lifetime_ms": 300_000,
             "requires_authenticated_tls": True,
-            "action_operations": sorted(ACTION_OPERATIONS),
-            "http_operations": sorted(HTTP_OPERATIONS),
-            "read_operations": sorted(READ_OPERATIONS),
+            "action_operations": sorted(MOMENTS_ACTION_OPERATIONS if pi else ACTION_OPERATIONS),
+            "http_operations": sorted(MOMENTS_ACTION_OPERATIONS if pi else HTTP_OPERATIONS),
+            "read_operations": sorted(MOMENTS_READ_OPERATIONS if pi else READ_OPERATIONS),
         }
 
     async def read(self, authority, operation, payload):

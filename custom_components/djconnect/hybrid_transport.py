@@ -10,7 +10,13 @@ import secrets
 from aiohttp import WSMsgType, web
 from homeassistant.components.http import HomeAssistantView
 
-from .hybrid_service import OperationError, PairedAuthority, operations
+from .hybrid_service import (
+    MOMENTS_ACTION_OPERATIONS,
+    MOMENTS_READ_OPERATIONS,
+    OperationError,
+    PairedAuthority,
+    operations,
+)
 from .transport_delivery import OwnerDeliveryResult
 from .hybrid_contract import FRAME_LIMIT, bounded_frame
 from .hybrid_local_policy import same_origin, transport_security_policy
@@ -138,7 +144,17 @@ class _HybridHTTP(HomeAssistantView):
         try:
             body = await json_body(request)
             identity = body.pop("identity", None)
-            authority = await PairedAuthority.resolve(self.hass, identity, request.headers)
+            if isinstance(identity, dict) and identity.get("client_type") == "raspberry_pi":
+                operation = body.get("operation")
+                if self.action != "context" and not (
+                    isinstance(operation, str)
+                    and (self.action == "read" and operation in MOMENTS_READ_OPERATIONS
+                         or self.action == "execute" and operation in MOMENTS_ACTION_OPERATIONS)
+                ):
+                    raise OperationError("unsupported_operation", 400)
+                authority = await PairedAuthority.resolve(self.hass, identity, request.headers, pi_moments=True)
+            else:
+                authority = await PairedAuthority.resolve(self.hass, identity, request.headers)
             bind_ingress_guard(self.hass, authority, request)
             manager = operations(self.hass)
             if self.action == "context":

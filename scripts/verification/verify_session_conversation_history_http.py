@@ -100,13 +100,15 @@ async def main(*, qualification_extension=None):
         is_ban_enabled=False,
         use_x_frame_options=True,
     )
-    device_id = "djconnect-ios-ABCDEF123456"
+    client_type = "raspberry_pi" if os.environ.get("DJC_MOMENTS_PI") == "1" else "ios"
+    device_prefix = client_type.replace("_", "-")
+    device_id = f"djconnect-{device_prefix}-ABCDEF123456"
     token = secrets.token_urlsafe(32)
     client_entry = entry(
         "owner-entry",
         {
             "device_id": device_id,
-            "client_type": "ios",
+            "client_type": client_type,
             "music_backend": "later_manual",
             "assist_pipeline_id": "history-fixture-pipeline",
             "profile_id": "profile-a",
@@ -171,7 +173,7 @@ async def main(*, qualification_extension=None):
         fixture_agent_calls.append({"transport":"declared_synthetic_response", "model_or_network_calls":0})
         return {"response":{"speech":{"plain":{"speech":"Dit is een synthetisch antwoord op de geselecteerde bijdrage."}}}}
     runtime = DJConnectRuntime(client_entry, device_token=token)
-    runtime.device_status.update(device_id=device_id, client_type="ios")
+    runtime.device_status.update(device_id=device_id, client_type=client_type)
     history = AskDJHistoryManager(hass)
     runtime.ask_dj_history = history
     storage = ProfilePlatformStorage(hass)
@@ -191,7 +193,7 @@ async def main(*, qualification_extension=None):
         "Other", profile_id="profile-other", default_backend_id="later_manual"
     )
     await storage.async_upsert_device(
-        device_id, "ios", display_name="Synthetic iPhone", linked_profile_id="profile-a"
+        device_id, client_type, display_name="Synthetic paired client", linked_profile_id="profile-a"
     )
     await storage.async_upsert_music_backend(
         "source-spotify", BackendProvider.SPOTIFY_DIRECT, display_name="Synthetic source"
@@ -209,7 +211,7 @@ async def main(*, qualification_extension=None):
     )
     hass.data["djconnect"]["session_runtime_manager"] = manager
     register_http_views(hass)
-    identity = {"device_id": device_id, "client_type": "ios"}
+    identity = {"device_id": device_id, "client_type": client_type}
     headers = {"Authorization": "Bearer " + token, "X-DJConnect-Device-ID": device_id}
     receipts = []
     extension_result = None
