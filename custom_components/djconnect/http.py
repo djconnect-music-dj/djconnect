@@ -4521,18 +4521,16 @@ class DJConnectAskDjPrivateReplyView(_DJConnectSessionView):
     name = "api:djconnect:ask_dj_private_reply"
     requires_auth = False
 
-    def __init__(self, hass):
-        self.hass = hass
-
     async def get(self, request):
         from .api_handlers import async_handle_ask_dj_private_reply
 
+        query = dict(request.query)
+        if len(query) != len(request.query):
+            return self.json({"success": False, "error": "invalid_ask_dj_private_reply_request"}, 400)
         result, status = await async_handle_ask_dj_private_reply(
-            self.hass, dict(request.query), headers=request.headers,
+            self.hass, query, headers=request.headers,
         )
-        return self.json(result, status=status, headers={
-            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-        })
+        return self.json(result, status_code=status)
 
 
 class DJConnectAskDjHistoryView(_DJConnectSessionView):
