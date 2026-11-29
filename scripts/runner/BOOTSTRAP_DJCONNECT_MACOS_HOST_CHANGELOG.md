@@ -6,6 +6,10 @@ This changelog covers only
 compatibility and security changes to the development-host bootstrap independently of
 the DJConnect product release.
 
+## [2.0.32] - 2026-11-29
+
+- Require onboarding 4.5.14 and desired-state 3.3.11 for the updated Pico toolchain.
+
 ## [2.0.31] - 2026-11-19
 
 - Require onboarding 4.5.13 and desired-state 3.3.10 for the organization Core clone.

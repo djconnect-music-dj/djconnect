@@ -1,5 +1,10 @@
 # DJConnect Developer Onboarding Changelog
 
+## 4.5.14 — 2026-11-29
+
+- Update the isolated Pico developer Ruff tool to 0.17.6.
+- Preserve previous onboarding distributions.
+
 ## 4.5.13 — 2026-11-19
 
 - Use the organization repository when cloning DJConnect Core.
