@@ -2005,7 +2005,7 @@ class _AskDjMessageRequest:
         except ValueError:
             return (_error_payload("session_context_changed"), 409)
 
-    def _notify_committed_response(self, result, validate_current):
+    def _notify_committed_response(self, result, validate_current, *, private_reply_expires_at=None):
         if self._ha_service_runtime is not None or self._mood_transition is not None:
             return
         create_task = getattr(self.hass, "async_create_background_task", None)
@@ -2024,6 +2024,7 @@ class _AskDjMessageRequest:
             self.hass, self.bound_runtime, user_id=self.user_id, device_id=self.context.device_id,
             client_type=self.client_type, history_revision=result.get("history_revision"),
             client_message_id=self.payload.get("client_message_id"),
+            private_reply_expires_at=private_reply_expires_at,
             needs_confirmation=bool(result.get("confirmation_actions")), is_current=is_current,
         )
         try:

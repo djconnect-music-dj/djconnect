@@ -188,6 +188,33 @@ class PushTest(unittest.TestCase):
         self.assertEqual(request["json"]["history_revision"], 12)
         self.assertEqual(request["json"]["client_message_id"], kwargs["client_message_id"].lower())
 
+    def test_private_ask_dj_push_has_original_locator_and_no_history_or_content(self):
+        import time
+
+        hass = types.SimpleNamespace(session=FakeSession())
+        runtime = self._runtime()
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime.device_status = {"app_state": "background"}
+        self.push._remember_client_activity(runtime, device, "ios")
+        expiry = int(time.time()) + 60
+        kwargs = dict(user_id=None, device_id=device, client_type="ios", history_revision=None,
+                      needs_confirmation=False, is_current=lambda: True,
+                      client_message_id="E38AA4F3-F86B-4C33-BDBA-A80578C628D7",
+                      private_reply_expires_at=expiry)
+        for invalid in ({"client_message_id": "invalid"}, {"history_revision": 1},
+                        {"private_reply_expires_at": expiry - 120}, {"needs_confirmation": True}):
+            asyncio.run(self.push.async_send_ask_dj_device_event(hass, runtime, **{**kwargs, **invalid}))
+        self.assertFalse(hass.session.calls)
+        asyncio.run(self.push.async_send_ask_dj_device_event(hass, runtime, **kwargs))
+        self.assertEqual(len(hass.session.calls), 1)
+        self.assertEqual(hass.session.calls[0]["json"], {
+            "ha_install_id": self.push.ensure_ha_install_id(runtime),
+            "ha_user_hash": self.push._hash_value(None),
+            "event_type": "ask_dj_private_device_response", "client_types": ["ios"],
+            "client_message_id": kwargs["client_message_id"].lower(), "target_device_id": device,
+            "private_reply_expires_at": expiry,
+        })
+
     def test_register_bootstraps_install_token_with_pairing_proof(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession(), config_entries=types.SimpleNamespace())
         hass.config_entries.async_update_entry = lambda entry, **kwargs: setattr(entry, "options", kwargs["options"])

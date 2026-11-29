@@ -795,7 +795,14 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         future.set_result((deepcopy(response), response_admission))
         history_manager.dialogue.remember_catalogue_read(turn, response, future)
         if new and on_committed_response is not None and response.get("success") and not response.get("deduplicated"):
-            on_committed_response(response, response_now)
+            row = frame.catalogue_replays.get(client_id)
+            if getattr(response_admission, "private_playback_origin", None) and row and row[1] is future:
+                remaining = row[4] - history_manager.dialogue.clock()
+                if remaining > 0:
+                    on_committed_response(response, response_now,
+                        private_reply_expires_at=int(time.time() + min(remaining, 300)))
+            else:
+                on_committed_response(response, response_now)
         if actor is not None:
             from ..guest_conversation import GuestServiceResult
             return GuestServiceResult(response, response_now)
