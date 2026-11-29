@@ -193,6 +193,54 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(restored.current())
         self.assertEqual(await self.rows(), original_rows)
 
+    async def test_install_credential_reload_restores_the_original_widget_consent(self):
+        from custom_components.djconnect.central_api import _persist_install_settings
+        from custom_components.djconnect.direct_rich_pair import capture_pair
+        from custom_components.djconnect.native_widget_consent import read_widget_consent, write_widget_consent
+
+        self.configure_runtime()
+        self.hass.config_entries.async_update_entry = lambda entry, *, options: setattr(entry, "options", options)
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        original_acknowledgement = original.acknowledgement
+        original_rows = await self.rows()
+        device = self.runtime.pairing_device_id
+        headers = {"Authorization": "Bearer " + self.runtime.device_token,
+                   "X-DJConnect-Device-ID": device, "X-DJConnect-Client-Type": "ios"}
+        capture = capture_pair(self.hass, headers, device_id=device, client_type="ios")
+        consent = await write_widget_consent(
+            capture, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
+
+        _persist_install_settings(self.hass, self.runtime, install_id="synthetic-ha", token="djci_" + "A" * 43)
+        retire_runtime(self.runtime, credential_reload=True)
+        self.assertFalse(capture.current())
+        await self.settle(original)
+        self.assertEqual(await self.rows(), original_rows)
+
+        options = self.entry.options
+        self.configure_runtime()
+        self.entry.options = options
+        await async_restore_pair_registration(self.hass, self.runtime)
+        current = capture_pair(self.hass, headers, device_id=device, client_type="ios")
+        self.assertEqual(current.acknowledgement, original_acknowledgement)
+        self.assertEqual(await read_widget_consent(current), consent)
+
+    async def test_credential_reload_with_the_api_origin_changed_retires_the_pair(self):
+        from custom_components.djconnect.const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN
+
+        self.configure_runtime()
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        self.entry.options = {
+            CONF_API_BASE_URL: "https://other.example",
+            CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "A" * 43,
+        }
+        retire_runtime(self.runtime, credential_reload=True)
+        await self.settle(original)
+        self.assertEqual((await self.rows())[0][2], "retired")
+
     async def test_cache_writers_keep_consent_and_fence_original_captures(self):
         from custom_components.djconnect.direct_rich_pair import capture_pair
         from custom_components.djconnect.http import _persist_paired_device
