@@ -13,10 +13,12 @@ from tests import test_native_pair_enrollment as pair_fixture
 from custom_components.djconnect.native_pair_enrollment import KEY
 from custom_components.djconnect.native_pair_retirement import NativePairRetirementJournal
 from custom_components.djconnect.native_installation_runtime import create_installation_service
+from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
 from custom_components.djconnect.surface_push_contract import SurfacePushError
 from custom_components.djconnect.surface_push_wire import canonical
 
 TOKEN = "djci_" + "A" * 43  # Synthetic ordinary credential, never an actual token.
+PROOF = "djcboot_" + "B" * 43
 
 
 class ConfiguredHass(fixture.HassFixture):
@@ -97,6 +99,53 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             service = create_installation_service(self.hass)
             self.assertEqual(service.api_audience, "djc-native-push/1")
             self.assertEqual(list(service._installation.tasks), [])
+
+    async def test_widget_only_bootstraps_ordinary_credential_then_reads_it_back(self):
+        await self.production()
+        self.entry.options.pop("djconnect_install_token")
+        self.save_credential()
+        self.assertEqual(await self.post("bootstrap"), (428, {"error": "native_install_proof_required"}))
+
+        async def issue(hass, runtime, path, body, *, token, retry):
+            self.assertIs(runtime.entry, self.entry)
+            self.assertEqual(path, "/v1/install/token")
+            self.assertIsNone(token)
+            self.assertFalse(retry)
+            self.assertEqual(body["bootstrap_proof"], PROOF)
+            self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
+            self.assertEqual(body["ha_install_id"], "synthetic-ha")
+            return {"success": True, "install_token": TOKEN}
+
+        with patch("custom_components.djconnect.central_api._post_json", side_effect=issue) as exchange:
+            self.assertEqual(await self.post("bootstrap", bootstrap_proof=PROOF),
+                             (409, {"error": "native_installation_pending"}))
+            self.assertEqual((await self.post("bootstrap"))[0], 503)
+            self.save_credential()
+            self.runtime.surface_pair_registration = None
+            await async_restore_pair_registration(self.hass, self.runtime)
+            self.assertEqual(self.runtime.surface_pair_registration.acknowledgement,
+                             self.registration.acknowledgement)
+            self.assertEqual(await self.post("bootstrap"), (200, {"contract_version": 1, "ready": True}))
+            self.assertEqual(exchange.await_count, 1)
+        self.assertFalse(Path(self.key_store.path).exists())
+        self.assertTrue(all(path.endswith("/resolve") for path, _ in self.production_calls))
+
+    async def test_withdrawal_during_widget_install_exchange_prevents_local_save(self):
+        await self.production()
+        self.entry.options.pop("djconnect_install_token")
+        self.save_credential()
+
+        async def issue(*args, **kwargs):
+            self.assertEqual((await self.widget_consent(enabled=False, expected_revision=1))[0], 200)
+            return {"success": True, "install_token": TOKEN}
+
+        with patch("custom_components.djconnect.central_api._post_json", side_effect=issue) as exchange:
+            self.assertEqual(await self.post("bootstrap", bootstrap_proof=PROOF),
+                             (403, {"error": "native_widget_consent_changed"}))
+            self.assertNotIn("djconnect_install_token", self.entry.options)
+            self.assertEqual(await self.post("bootstrap", bootstrap_proof=PROOF),
+                             (403, {"error": "native_widget_consent_required"}))
+            self.assertEqual(exchange.await_count, 1)
 
     async def test_ordinary_original_pair_and_optin_use_new_audience_real_key_and_ack(self):
         await self.production()

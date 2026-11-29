@@ -38,6 +38,17 @@ currentness, original deadlines, one-shot decision and request hash remain.
 Resolve only returns metadata; the token stays in Core custody. No synthetic
 fixture or caller boolean may stand in for any original Core check.
 
+For an original paired app with confirmed WidgetKit consent and no ordinary
+installation bearer, the paired `pair-witness/bootstrap` endpoint returns
+`native_install_proof_required` (428). The app obtains the existing one-use
+ordinary pairing proof from its trusted issuer and submits it once to the same
+paired endpoint. Core rechecks the original pair and consent before exchange
+and before saving to that pair's own ConfigEntry. When Core reports
+`native_installation_pending` (409), the app reads readiness again without the
+proof. Core only reports ready after durable ConfigEntry readback and API resolve.
+This flow leaves visible notification registration and native key admission
+independent.
+
 Production first trust retains the actual challenge, P-256 proof and Apple App
 Attest verification chain. Its trusted server composition selects the genuine
 signed app identifier, build, App Attest environment, launch policy and policy

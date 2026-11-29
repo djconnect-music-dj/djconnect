@@ -12,10 +12,12 @@ import json
 from pathlib import Path
 import re
 import time
+from types import SimpleNamespace
 import uuid
 from weakref import WeakValueDictionary
 
-from .const import CONF_HA_INSTALL_ID, VERSION
+from .central_api import async_ensure_install_token
+from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL, VERSION
 from .direct_rich_pair import capture_pair
 from .direct_rich_wire import one_header
 from .native_pair_retirement import NativePairRetirementJournal
@@ -244,14 +246,42 @@ class NativePairEnrollment:
         require(token is not None, "native_install_credential_unavailable", 503)
         return token
 
-    async def bootstrap(self, headers, *, device_id, client_type):
+    async def bootstrap(self, headers, *, device_id, client_type, bootstrap_proof=None):
         """Provision an origin-bound credential after the ordinary pair settles."""
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
         require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
                 "native_platform_unavailable", 503)
         if self._installation is not None:
-            await self.credential(pair)  # Actual existing metadata, no provisioning/key effect.
+            settings = {**pair.data, **pair.options}
+            if not settings.get(CONF_DJCONNECT_INSTALL_TOKEN):
+                require(_matches(r"[A-Za-z0-9_-]{1,128}", settings.get(CONF_HA_INSTALL_ID))
+                        and settings.get(CONF_API_BASE_URL, DEFAULT_API_BASE_URL) == DEFAULT_API_BASE_URL,
+                        "native_installation_unavailable", 503)
+                await _durable_pair(pair)
+                consent = await read_widget_consent(pair)
+                require(consent.enabled, "native_widget_consent_required", 403)
+                require(bootstrap_proof is not None, "native_install_proof_required", 428)
+                require(_matches(r"djcboot_[A-Za-z0-9_-]{43}", bootstrap_proof), "invalid_request")
+
+                async def authorize():
+                    self._installation.selected()
+                    require(await read_widget_consent(pair) == consent and pair.current(),
+                            "native_widget_consent_changed", 403)
+                    self._installation.selected()
+
+                # The effective playback config can inherit another entry.
+                # Exchange and persist against this pair's original entry only.
+                result = await async_ensure_install_token(self.hass, SimpleNamespace(entry=pair.entry),
+                    bootstrap_proof=bootstrap_proof, device_id=device_id, client_type=client_type,
+                    authorize=authorize)
+                require(result.get("success") is True, "native_install_bootstrap_rejected", 502)
+                # Saving replaces the original options object. Require a fresh
+                # ordinary capture and durable readback before returning ready.
+                if result.get("created"):
+                    raise SurfacePushError("native_installation_pending", 409)
+            await self.credential(pair)
             return {"contract_version": 1, "ready": True}
+        require(bootstrap_proof is None, "invalid_request")
         deadline = self.monotonic() + 10
 
         def guard():
