@@ -40,7 +40,7 @@ def _request_headers(request, path):
             "invalid_request")
 
 
-async def _payload(request, *, limit, fields):
+async def _payload(request, *, limit, fields, optional_fields=frozenset()):
     require(one_header(request.headers, "Content-Type").lower() == "application/json", "invalid_request")
     require(request.content_length is None or request.content_length <= limit, "payload_too_large", 413)
     raw = bytearray()
@@ -49,7 +49,8 @@ async def _payload(request, *, limit, fields):
             raw.extend(chunk)
             require(len(raw) <= limit, "payload_too_large", 413)
     payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
-    require(type(payload) is dict and set(payload) == fields | {"contract_version"}
+    required_fields = fields | {"contract_version"}
+    require(type(payload) is dict and required_fields <= payload.keys() <= required_fields | optional_fields
             and type(payload["contract_version"]) is int
             and payload["contract_version"] == 1, "invalid_request")
     del payload["contract_version"]
@@ -83,7 +84,11 @@ class NativePairEnrollmentView(HomeAssistantView):
                 fields.add("operation_id")
             if self.operation == "register":
                 fields.add("apple_proof")
-            payload = await _payload(request, limit=32_768 if self.operation == "register" else 1024, fields=fields)
+            optional_fields = {"bootstrap_proof"} if self.operation == "bootstrap" else frozenset()
+            payload = await _payload(request, limit=32_768 if self.operation == "register" else 1024,
+                                     fields=fields, optional_fields=optional_fields)
+            if "bootstrap_proof" in payload:
+                require(type(payload["bootstrap_proof"]) is str, "invalid_request")
             result = await getattr(service, self.operation)(request.headers, **payload)
             return _response(result)
         except Exception as error:

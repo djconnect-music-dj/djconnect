@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import logging
 import secrets
 from typing import Any
+from weakref import WeakValueDictionary
 
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -22,6 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 TOKEN_PREFIX = "djci_"
 DEFAULT_TIMEOUT_SECONDS = 10
 MAX_ATTEMPTS = 2
+_INSTALL_ISSUANCE = WeakValueDictionary()
 SECRET_KEY_PARTS = (
     "token",
     "password",
@@ -62,6 +65,7 @@ async def async_ensure_install_token(
     bootstrap_proof: Any = None,
     device_id: Any = None,
     client_type: Any = None,
+    authorize: Callable[[], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
     """Ensure this HA installation has a central API install token."""
     existing = _install_token(runtime)
@@ -71,6 +75,16 @@ async def async_ensure_install_token(
     proof = _clean(bootstrap_proof, 4096)
     if not proof:
         return {"success": False, "error": "missing_bootstrap_proof"}
+    lock = _INSTALL_ISSUANCE.setdefault((id(hass), install_id), asyncio.Lock())
+    async with lock:
+        if authorize is not None:
+            await authorize()
+        if _install_token(runtime):
+            return {"success": True, "created": False}
+        return await _issue_install_token(hass, runtime, install_id, proof, device_id, client_type, authorize)
+
+
+async def _issue_install_token(hass, runtime, install_id, proof, device_id, client_type, authorize):
     payload = {
         "ha_install_id": install_id,
         "integration": "djconnect_hacs",
@@ -99,7 +113,12 @@ async def async_ensure_install_token(
         "/v1/install/token",
         payload,
         token=None,
+        retry=authorize is None,
     )
+    if authorize is not None:
+        await authorize()
+    if _install_token(runtime):
+        return {"success": True, "created": False}
     new_token = _clean(result.get("install_token") or result.get(CONF_DJCONNECT_INSTALL_TOKEN), 4096)
     if not result.get("success") or not _valid_install_token(new_token):
         _LOGGER.info(
