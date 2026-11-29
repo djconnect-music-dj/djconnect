@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-5a5a974c",
-  "generated_at": "2026-11-29T08:38:46Z",
+  "manifest_id": "release-4.1.0-api-worker-286456ce",
+  "generated_at": "2026-11-29T17:15:42Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "Peter authorized the latest API production rollout in Codex thread 01a20e46-be6f-7610-97c7-5bc7c6ccf8b3. Owner Authorization run 46243182138 approved exact API PR #293 head f341405f7821551f5d94ecea77a7a591d3c3cedb.",
+    "authority_record": "The user authorized the API production rollout in the active DJConnect push thread. Central Owner Authorization 46287925547 applies to API PR #295 head 10bad1bdc9fd802c6304d3c405e84eff3de166d1.",
     "approved_statement": "Deploy the qualified API 4.1.0 artifact bound in this manifest using the protected production workflow."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "5a5a974c202a807c37ad897eac995ba68acda598",
-      "tree": "92bb66e2e46d14177762f4b4def6d05f5edc7140",
+      "source_sha": "286456cef6a3c7398a9d2c41645ae65f350b4015",
+      "tree": "0f1c70e9ba2657cebdab2ca8ccaba171a791165f",
       "version": "4.1.0",
-      "validate_run": "46243345893",
-      "artifact_run": "46243509958",
-      "release_evidence_run": "46243510454"
+      "validate_run": "46288020004",
+      "artifact_run": "46288215507",
+      "release_evidence_run": "46288215728"
     }
   ],
   "required_targets": [
@@ -33,17 +33,17 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15303027358",
-      "artifact_sha256": "7354668651b1ec1c6de61bab2c21c9033fd10cd24b72d6cbd80ac1fabe5ee3b6"
+      "artifact_id": "15321445381",
+      "artifact_sha256": "6f9604886bb600d8ea7f069dba086431f12c4ab402f83efc05669717982f1f07"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "68dfa865f57e02f55f0078e1ab327131c87dd849",
-    "cloudflare_deployment_version_id": "2848c5d4-44b3-4f34-b25b-af7af40ab9a0",
+    "source_sha": "5a5a974c202a807c37ad897eac995ba68acda598",
+    "cloudflare_deployment_version_id": "4166532f-e317-4862-9c1a-33f3b69dfcc5",
     "health_check": "PASS",
     "deployment_identity_source": "Protected read-only Cloudflare deployment status at 100% and public health, confirmed before and after reading the D1 ledger.",
-    "read_only_preflight_run": "46243149204",
+    "read_only_preflight_run": "46288431896",
     "read_only_preflight_result": "PASS"
   },
   "next_authorized_action": "Recheck the active production baseline with the protected read-only workflow, dispatch the exact artifact with the protected production workflow, then run separate post-deployment smoke and verify live health.",
