@@ -1947,133 +1947,411 @@ def _assertions_fit(text, quote, *, recording_credit=False):
     return True
 
 
+def _unsupported_quote_patterns(text, quote, patterns):
+    """Reject an event/work modifier that its original quote does not carry."""
+    return any((pattern.search(text) and (not pattern.search(quote)) for pattern in patterns))
+
+
+class _ClaimEvidenceCheck:
+    """Check one answer's exact atomic and whole-sentence source attribution."""
+
+    def __init__(self, *, answer, data, context, research):
+        self.answer = answer
+        self.data = data
+        self.context = context
+        self.research = research
+
+    def check(self):
+        self.sources = self.research.get("sources")
+        if not isinstance(self.sources, list) or not 1 <= len(self.sources) <= MAX_SOURCES:
+            return False
+        self._capture_original_spans()
+        self._capture_selected_credit_spans()
+        self._capture_source_anchors()
+        if not self._capture_claim_segments():
+            return False
+        self.cursor = 0
+        self.factual = False
+        self.checked_ranges = []
+        for check in self.checks:
+            if not self._check_segment(check):
+                return False
+        return self._whole_sentences_fit()
+
+    def _capture_original_spans(self):
+        # Preserve the two original passes and their independent source reads.
+        self.admitted = {
+            span["id"]: span["text"]
+            for source in self.sources
+            if isinstance(source, dict)
+            for span in evidence_spans(source)
+        }
+        self.span_sources = {
+            span["id"]: source
+            for source in self.sources
+            if isinstance(source, dict)
+            for span in evidence_spans(source)
+        }
+
+    def _capture_selected_credit_spans(self):
+        for span in selected_credit_spans(self.context):
+            self.admitted[span["id"]] = span["text"]
+            self.span_sources[span["id"]] = {"claim_scope": "qualified_credit_only"}
+
+    def _capture_source_anchors(self):
+        self.anchors = {
+            anchor
+            for source in self.sources
+            if isinstance(source, dict)
+            for anchor in source.get("source_anchors", [])
+            if isinstance(anchor, str) and anchor.strip()
+        }
+
+    def _mentions(self, text, anchor):
+        return re.search("(?<!\\w)" + re.escape(anchor) + "(?!\\w)", text, re.I) is not None
+
+    def _work_scope_fits(self, sentence, check, anchor):
+        quote = check["quote"]
+        scope = [quote]
+        if (
+            self.span_sources[check["evidence_ids"][0]].get("evidence_schema")
+            == "original_paragraphs_v1"
+        ):
+            # Paragraph context cannot move another sentence's activity/genre
+            # onto this work, even when assessor segments split its name.
+            scope = [part for part in _sentences(quote) if self._mentions(part, anchor)]
+            from ..album_narration import album_pronoun_scope
+
+            scope.extend(album_pronoun_scope(self.context, anchor, quote))
+        return any((self._work_part_fits(sentence, part, anchor) for part in scope))
+
+    def _work_part_fits(self, sentence, part, anchor):
+        return (
+            self._mentions(part, anchor)
+            and _year_end_bounds_fit(sentence, part)
+            and _assertions_fit(
+                sentence, part, recording_credit=_recording_credit_quote(self.context, part)
+            )
+            and (
+                not _unsupported_quote_patterns(sentence, part, _WORK_MODIFIERS)
+            )
+        )
+
+    def _capture_claim_segments(self):
+        self.checks = self.data.get("claim_checks")
+        self.sentences = _sentences(self.answer)
+        self.sentence_ranges = []
+        search_from = 0
+        for sentence in self.sentences:
+            start = self.answer.index(sentence, search_from)
+            self.sentence_ranges.append((start, start + len(sentence), sentence))
+            search_from = start + len(sentence)
+        if not isinstance(self.checks, list) or not 1 <= len(self.checks) <= 24:
+            return False
+        return True
+
+    def _segment_shape(self, check):
+        if (
+            not isinstance(check, dict)
+            or set(check) != {"text", "kind", "evidence_ids", "quote"}
+            or (not isinstance(check["text"], str))
+            or (not 1 <= len(check["text"]) <= 1200)
+            or (not isinstance(check["quote"], str))
+            or (not isinstance(check["kind"], str))
+            or (check["kind"] not in {"fact", "relationship", "dj_appreciation"})
+        ):
+            return False
+        return True
+
+    def _capture_segment_position(self, check):
+        # Only assessor-owned formatting is canonicalized; the original answer
+        # and literal source quotes are never stripped or rewritten.
+        text = check["text"].strip(" \t\r\n")
+        if not text:
+            return None
+        while self.cursor < len(self.answer) and self.answer[self.cursor].isspace():
+            self.cursor += 1
+        if not self.answer.startswith(text, self.cursor):
+            return None
+        end = self.cursor + len(text)
+        # Exact atomic segments cannot cross sentences or omit a connective.
+        containing = next(
+            (
+                s
+                for start, finish, s in self.sentence_ranges
+                if start <= self.cursor and end <= finish
+            ),
+            None,
+        )
+        if containing is None:
+            return None
+        self.cursor = end
+        return (text, containing)
+
+    def _check_segment(self, check):
+        if not self._segment_shape(check):
+            return False
+        position = self._capture_segment_position(check)
+        if position is None:
+            return False
+        text, containing = position
+        ids = check["evidence_ids"]
+        if not self._literal_evidence(check, text, ids):
+            return False
+        self.checked_ranges.append((self.cursor - len(text), self.cursor, check))
+        return self._anchor_scopes(check, text, ids, containing)
+
+    def _literal_evidence(self, check, text, ids):
+        if not isinstance(ids, list) or not all((isinstance(i, str) for i in ids)):
+            return False
+        if check["kind"] == "dj_appreciation":
+            return self._appreciation_scope(check, text, ids)
+        else:
+            return self._factual_scope(check, text, ids)
+
+    def _appreciation_scope(self, check, text, ids):
+        if ids or check["quote"] or _MATERIAL_NOVELTY.search(text):
+            return False
+        return True
+
+    def _factual_scope(self, check, text, ids):
+        if len(ids) != 1 or ids[0] not in self.admitted or check["quote"] != self.admitted[ids[0]]:
+            return False
+        self.factual = True
+        if not _assertions_fit(
+            text,
+            check["quote"],
+            recording_credit=_recording_credit_quote(self.context, check["quote"]),
+        ):
+            return False
+        if _MATERIAL_NOVELTY.search(text) and (not _MATERIAL_NOVELTY.search(check["quote"])):
+            return False
+        return True
+
+    def _anchor_scopes(self, check, text, ids, containing):
+        for anchor in self.anchors:
+            if _answer_mentions_anchor(text, anchor, self.anchors):
+                from ..album_narration import AlbumResearchContext
+
+                if (
+                    check["kind"] == "dj_appreciation"
+                    and type(self.context) is AlbumResearchContext
+                    and (anchor == self.context.identity[2])
+                ):
+                    # Present interest may name its album, without granting fact
+                    # authority. Whole-sentence work/activity/modifier checks
+                    # still require the real source and independent assessment.
+                    continue
+                if not ids or not self._mentions(check["quote"], anchor):
+                    return False
+                # Another biography span cannot qualify this work's role
+                # modifier elsewhere in the SAME answer sentence.
+                if not self._work_scope_fits(containing, check, anchor):
+                    return False
+        return True
+
+    def _whole_sentences_fit(self):
+        # Adjacent segments cannot split a name/verb to evade whole-sentence
+        # work, role or activity bounds. Quotes remain original data.
+        if not self.factual or self.answer[self.cursor :].strip():
+            return False
+        for start, finish, sentence in self.sentence_ranges:
+            if not self._sentence_novelty_fit(start, finish, sentence):
+                return False
+            if not self._sentence_anchors_fit(start, finish, sentence):
+                return False
+        return True
+
+    def _supports_sentence_novelty(self, start, finish, sentence):
+        # A split adjective still needs an actually novelty-bearing source
+        # for the full unchanged sentence.
+        return any(
+            (
+                start <= first
+                and last <= finish
+                and check["evidence_ids"]
+                and _MATERIAL_NOVELTY.search(check["quote"])
+                for first, last, check in self.checked_ranges
+            )
+        )
+
+    def _sentence_novelty_fit(self, start, finish, sentence):
+        if _MATERIAL_NOVELTY.search(sentence):
+            if not self._supports_sentence_novelty(start, finish, sentence):
+                return False
+            from ..album_narration import AlbumResearchContext
+
+            if type(self.context) is AlbumResearchContext:
+                # A pronoun-only recap still concerns this selected album; a
+                # different work's "new" sentence cannot supply its evidence.
+                if not any(
+                    (
+                        start <= first
+                        and last <= finish
+                        and check["evidence_ids"]
+                        and self._work_scope_fits(sentence, check, self.context.identity[2])
+                        for first, last, check in self.checked_ranges
+                    )
+                ):
+                    return False
+        return True
+
+    def _sentence_anchors_fit(self, start, finish, sentence):
+        for anchor in self.anchors:
+            if _answer_mentions_anchor(sentence, anchor, self.anchors):
+                candidates = [
+                    check
+                    for first, last, check in self.checked_ranges
+                    if start <= first and last <= finish and check["evidence_ids"]
+                ]
+                if not any(
+                    (self._work_scope_fits(sentence, check, anchor) for check in candidates)
+                ):
+                    return False
+        return True
+
+
 def claim_evidence_ok(answer, data, context):
     research = context.get('public_music_research', {}) if isinstance(context, dict) else {}
     if research.get('schema_version') not in {2,3}:
         return research.get('schema_version') in {None,1} and 'claim_checks' not in data
-    sources = research.get('sources')
-    if not isinstance(sources, list) or not 1 <= len(sources) <= MAX_SOURCES:
-        return False
-    admitted = {span['id']: span['text'] for source in sources if isinstance(source, dict) for span in evidence_spans(source)}
-    span_sources = {span['id']:source for source in sources if isinstance(source,dict) for span in evidence_spans(source)}
-    for span in selected_credit_spans(context):
-        admitted[span['id']] = span['text']
-        span_sources[span['id']] = {'claim_scope': 'qualified_credit_only'}
-    anchors = {anchor for source in sources if isinstance(source, dict)
-               for anchor in source.get('source_anchors', []) if isinstance(anchor, str) and anchor.strip()}
-    def mentions(text, anchor):
-        return re.search(r'(?<!\w)' + re.escape(anchor) + r'(?!\w)', text, re.I) is not None
-    def work_scope_fits(sentence, check, anchor):
-        quote=check['quote']
-        scope=[quote]
-        if span_sources[check['evidence_ids'][0]].get('evidence_schema')=='original_paragraphs_v1':
-            # Paragraph context cannot move another sentence's activity or
-            # genre onto this work, including when model segments split its name.
-            scope=[part for part in _sentences(quote) if mentions(part,anchor)]
-            from ..album_narration import album_pronoun_scope
-            scope.extend(album_pronoun_scope(context, anchor, quote))
-        return any(mentions(part,anchor) and _year_end_bounds_fit(sentence,part)
-                   and _assertions_fit(sentence,part,
-                   recording_credit=_recording_credit_quote(context,part))
-                   and not any(pattern.search(sentence) and not pattern.search(part)
-                               for pattern in _WORK_MODIFIERS) for part in scope)
-    checks = data.get('claim_checks')
-    sentences = _sentences(answer)
-    sentence_ranges = []
-    search_from = 0
-    for sentence in sentences:
-        start = answer.index(sentence, search_from)
-        sentence_ranges.append((start, start + len(sentence), sentence))
-        search_from = start + len(sentence)
-    if not isinstance(checks, list) or not 1 <= len(checks) <= 24:
-        return False
-    cursor = 0
-    factual = False
-    checked_ranges = []
-    for check in checks:
-        if (not isinstance(check, dict) or set(check) != {'text', 'kind', 'evidence_ids', 'quote'}
-                or not isinstance(check['text'], str) or not 1 <= len(check['text']) <= 1200
-                or not isinstance(check['quote'], str)
-                or not isinstance(check['kind'], str)
-                or check['kind'] not in {'fact', 'relationship', 'dj_appreciation'}):
+    return _ClaimEvidenceCheck(
+        answer=answer, data=data, context=context, research=research,
+    ).check()
+
+
+class _TemporalEvidenceCheck:
+    """Bind every original year occurrence to its own typed event receipt."""
+
+    def __init__(self, *, answer, context, claims):
+        self.answer = answer
+        self.context = context
+        self.claims = claims
+
+    def check(self):
+        self.research = (
+            self.context.get("public_music_research", {}) if isinstance(self.context, dict) else {}
+        )
+        if (
+            not isinstance(self.research, dict)
+            or not isinstance(self.research.get("sources"), list)
+            or len(self.research["sources"]) > MAX_SOURCES
+        ):
             return False
-        # Only formatting owned by the assessor is canonicalized. The original
-        # answer and literal source quotes are never stripped or rewritten.
-        text = check['text'].strip(' \t\r\n')
-        if not text:
+        self._capture_sources()
+        self._capture_anchors()
+        self.accepted = []
+        for claim in self.claims:
+            if not self._accept_claim(claim):
+                return False
+        return self._all_occurrences_bound()
+
+    def _capture_sources(self):
+        self.sources = {
+            source.get("content_hash"): source
+            for source in self.research["sources"]
+            if isinstance(source, dict)
+            and isinstance(source.get("content_hash"), str)
+            and isinstance(source.get("untrusted_excerpt"), str)
+        }
+
+    def _capture_anchors(self):
+        self.anchors = {
+            anchor
+            for source in self.sources.values()
+            for anchor in source.get("source_anchors", [])
+            if isinstance(anchor, str) and anchor.strip()
+        }
+
+    def _accept_claim(self, claim):
+        if isinstance(claim, dict) and claim.get("schema") == "biographical_event_v1":
+            from .biographical_dates import validate
+
+            covered = validate(claim, self.answer, self.research)
+            if covered is None:
+                return False
+            self.accepted.append(covered)
+            return True
+        if not self._legacy_claim_shape(claim):
             return False
-        while cursor < len(answer) and answer[cursor].isspace():
-            cursor += 1
-        if not answer.startswith(text, cursor):
+        self._capture_legacy_claim(claim)
+        if not self._lexical_limits_fit():
             return False
-        end = cursor + len(text)
-        # Exact atomic segments cannot span two distinct sentences or omit a
-        # connective. IDs and quotes prove no semantic completeness by themselves.
-        containing = next((s for start, finish, s in sentence_ranges
-                           if start <= cursor and end <= finish), None)
-        if containing is None:
+        if not self._literal_source_fit():
             return False
-        cursor = end
-        ids = check['evidence_ids']
-        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        if not self._event_anchor_fit():
             return False
-        if check['kind'] == 'dj_appreciation':
-            if ids or check['quote'] or _MATERIAL_NOVELTY.search(text):
-                return False
-        else:
-            if len(ids) != 1 or ids[0] not in admitted or check['quote'] != admitted[ids[0]]:
-                return False
-            factual = True
-            if not _assertions_fit(text, check['quote'],
-                    recording_credit=_recording_credit_quote(context,check['quote'])):
-                return False
-            if _MATERIAL_NOVELTY.search(text) and not _MATERIAL_NOVELTY.search(check['quote']):
-                return False
-        checked_ranges.append((cursor - len(text), cursor, check))
-        for anchor in anchors:
-            if _answer_mentions_anchor(text, anchor, anchors):
-                from ..album_narration import AlbumResearchContext
-                if (check['kind'] == 'dj_appreciation' and type(context) is AlbumResearchContext
-                        and anchor == context.identity[2]):
-                    # Present interest may name its album. This is not fact
-                    # authority: final whole-sentence work/activity/modifier
-                    # checks below still require the real album source, and
-                    # the independent assessor checks every factual modifier.
-                    continue
-                if not ids or not mentions(check['quote'], anchor):
-                    return False
-                # A role modifier elsewhere in the SAME answer sentence cannot
-                # borrow a separate biography span to qualify this work relation.
-                if not work_scope_fits(containing,check,anchor):
-                    return False
-    if not factual or answer[cursor:].strip():
-        return False
-    # Splitting a name or verb between adjacent segments must not evade the
-    # whole-sentence work/role/activity bound. Quotes remain original data.
-    for start, finish, sentence in sentence_ranges:
-        if _MATERIAL_NOVELTY.search(sentence):
-            # Atomic segments may split the adjective from its noun. The full
-            # unchanged sentence still needs an actually novelty-bearing source.
-            if not any(start <= first and last <= finish and check['evidence_ids']
-                       and _MATERIAL_NOVELTY.search(check['quote'])
-                       for first, last, check in checked_ranges):
-                return False
-            from ..album_narration import AlbumResearchContext
-            if type(context) is AlbumResearchContext:
-                # A pronoun-only recap is still about this selected album.
-                # Another work's "new" sentence in the same paragraph cannot
-                # become its evidence merely by omitting the target's name.
-                if not any(start <= first and last <= finish and check['evidence_ids']
-                           and work_scope_fits(sentence,check,context.identity[2])
-                           for first, last, check in checked_ranges):
-                    return False
-        for anchor in anchors:
-            if _answer_mentions_anchor(sentence, anchor, anchors):
-                candidates = [check for first, last, check in checked_ranges
-                              if start <= first and last <= finish and check['evidence_ids']]
-                if not any(work_scope_fits(sentence,check,anchor) for check in candidates):
-                    return False
-    return True
+        if not self._event_scope_fit():
+            return False
+        self.accepted.append((self.sentence, self.year))
+        return True
+
+    def _legacy_claim_shape(self, claim):
+        if (
+            not isinstance(claim, dict)
+            or set(claim) != {"claim", "event_anchor", "year", "source_id", "quote"}
+            or (not all((isinstance(v, str) for v in claim.values())))
+        ):
+            return False
+        return True
+
+    def _capture_legacy_claim(self, claim):
+        self.sentence, self.anchor, self.year, self.source_id, self.quote = (
+            claim[k] for k in ("claim", "event_anchor", "year", "source_id", "quote")
+        )
+        self.source = self.sources.get(self.source_id, {})
+        self.excerpt = self.source.get("untrusted_excerpt", "")
+
+    def _lexical_limits_fit(self):
+        if (
+            not 1 <= len(self.anchor) <= 120
+            or not 1 <= len(self.sentence) <= 1200
+            or (not 1 <= len(self.quote) <= 1200)
+            or (not re.fullmatch("[0-9a-f]{64}", self.source_id))
+            or (not _YEAR.fullmatch(self.year))
+        ):
+            return False
+        return True
+
+    def _literal_source_fit(self):
+        if (
+            self.anchor not in self.source.get("source_anchors", [])
+            or self.sentence not in _sentences(self.answer)
+            or self.quote not in _sentences(self.excerpt)
+            or (self.quote[-1] not in ".!?")
+            or (set(_YEAR.findall(self.quote)) != {self.year})
+        ):
+            return False
+        return True
+
+    def _event_anchor_fit(self):
+        if (
+            not _answer_mentions_anchor(self.sentence, self.anchor, self.anchors)
+            or (
+                len(self.anchor) < 4
+                and (not _answer_mentions_anchor(self.quote, self.anchor, self.anchors))
+            )
+            or (not _year_end_bounds_fit(self.sentence, self.quote))
+            or (not re.search("(?<!\\w)" + re.escape(self.anchor) + "(?!\\w)", self.quote, re.I))
+        ):
+            return False
+        return True
+
+    def _event_scope_fit(self):
+        if _unsupported_quote_patterns(self.sentence, self.quote, _EVENT_ACTIONS):
+            return False
+        if _unsupported_quote_patterns(self.sentence, self.quote, _EVENT_QUALIFIERS):
+            return False
+        return True
+
+    def _all_occurrences_bound(self):
+        return all(
+            (
+                (sentence, year) in self.accepted
+                for sentence in _sentences(self.answer)
+                for year in _YEAR.findall(sentence)
+            )
+        )
 
 
 def temporal_evidence_ok(answer, data, context):
@@ -2090,45 +2368,9 @@ def temporal_evidence_ok(answer, data, context):
     years = list(_YEAR.finditer(answer))
     if not years:
         return claims == []
-    research = context.get('public_music_research', {}) if isinstance(context, dict) else {}
-    if not isinstance(research, dict) or not isinstance(research.get('sources'), list) or len(research['sources']) > MAX_SOURCES:
-        return False
-    sources = {source.get('content_hash'): source
-               for source in research['sources'] if isinstance(source, dict)
-               and isinstance(source.get('content_hash'), str) and isinstance(source.get('untrusted_excerpt'), str)}
-    anchors = {anchor for source in sources.values() for anchor in source.get('source_anchors', [])
-               if isinstance(anchor, str) and anchor.strip()}
-    accepted = []
-    for claim in claims:
-        if isinstance(claim,dict) and claim.get('schema') == 'biographical_event_v1':
-            from .biographical_dates import validate
-            covered=validate(claim,answer,research)
-            if covered is None:
-                return False
-            accepted.append(covered)
-            continue
-        if (not isinstance(claim, dict) or set(claim) != {'claim', 'event_anchor', 'year', 'source_id', 'quote'}
-                or not all(isinstance(v, str) for v in claim.values())):
-            return False
-        sentence, anchor, year, source_id, quote = (claim[k] for k in ('claim', 'event_anchor', 'year', 'source_id', 'quote'))
-        source = sources.get(source_id, {})
-        excerpt = source.get('untrusted_excerpt', '')
-        if (not 1 <= len(anchor) <= 120 or not 1 <= len(sentence) <= 1200 or not 1 <= len(quote) <= 1200
-                or not re.fullmatch(r'[0-9a-f]{64}', source_id) or not _YEAR.fullmatch(year)
-                or anchor not in source.get('source_anchors', [])
-                or sentence not in _sentences(answer) or quote not in _sentences(excerpt)
-                or quote[-1] not in '.!?' or set(_YEAR.findall(quote)) != {year}
-                or not _answer_mentions_anchor(sentence, anchor, anchors)
-                or (len(anchor) < 4 and not _answer_mentions_anchor(quote, anchor, anchors))
-                or not _year_end_bounds_fit(sentence, quote)
-                or not re.search(r'(?<!\w)' + re.escape(anchor) + r'(?!\w)', quote, re.I)
-                or any(pattern.search(sentence) and not pattern.search(quote) for pattern in _EVENT_ACTIONS)
-                or any(pattern.search(sentence) and not pattern.search(quote) for pattern in _EVENT_QUALIFIERS)):
-            return False
-        accepted.append((sentence, year))
-    # Every occurrence must have a receipt; unrelated evidence or an unbound
-    # second date cannot hide behind a supported:true boolean.
-    return all((sentence, year) in accepted for sentence in _sentences(answer) for year in _YEAR.findall(sentence))
+    return _TemporalEvidenceCheck(
+        answer=answer, context=context, claims=claims,
+    ).check()
 
 
 def _assessment_object(response):
