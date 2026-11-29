@@ -580,9 +580,14 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_automatic_speaker_only_new_publication_no_client_replay_or_catchup(self):
         from dataclasses import replace
+        from importlib import import_module
         from unittest.mock import AsyncMock, patch
-        from custom_components.djconnect import hybrid_service, speaker_delivery
         from tests.test_transport_operation_journal import Store
+
+        # Use the same loaded modules as the transport's relative imports.
+        # Other test fixtures can leave stale attributes on the parent package.
+        hybrid_service = import_module('custom_components.djconnect.hybrid_service')
+        speaker_delivery = import_module('custom_components.djconnect.speaker_delivery')
         stack, _, _, calls, _ = self.provider()
         self.runtime.config['dj_announcement_speaker_entity_id'] = 'media_player.owned_speaker'
         self.hass.states = SimpleNamespace(get=lambda _: SimpleNamespace(state='idle', attributes={'supported_features':512}))
@@ -599,19 +604,6 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
         self.hass.async_create_task = schedule
         journal = hybrid_service.HybridOperations(self.hass, Store())
         self.hass.data['djconnect']['hybrid_operation_manager'] = journal
-        original_execute = journal.execute
-        admission_outcomes = []
-
-        async def observe_execute(*args, **kwargs):
-            try:
-                reply, status = await original_execute(*args, **kwargs)
-            except Exception as exc:
-                admission_outcomes.append(getattr(exc, "code", type(exc).__name__))
-                raise
-            admission_outcomes.append((status, reply.get("error")))
-            return reply, status
-
-        journal.execute = observe_execute
         dispatch = AsyncMock()
         self.hass.services = SimpleNamespace(async_call=dispatch)
         try:
@@ -634,8 +626,7 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
                 session.broadcast.publish_moment(next_moment)
                 session.broadcast.publish_moment(next_moment)
                 await asyncio.gather(*tasks)
-                self.assertEqual((len(tasks), dispatch.await_count, len(calls)), (1, 1, 1),
-                    f"Automatic speaker action outcomes: {admission_outcomes!r}")
+                self.assertEqual((len(tasks), dispatch.await_count, len(calls)), (1, 1, 1))
                 authority = await hybrid_service.PairedAuthority.resolve(self.hass, self.f.identity, self.f.headers)
                 denied, status = await speaker_delivery.async_play(self.hass, authority,
                     {**self.f.identity, 'contract_version':3, 'processor':'ha_configured', 'intent':'automatic',
