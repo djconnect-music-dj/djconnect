@@ -5486,9 +5486,9 @@ class WatchMomentPublication:
         """Render the wire only after the delivery owner admits these coordinates."""
         identifiers = (self.event_id, ha_install_id, device_id, self.session_id, self.moment_id)
         if (any(not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", value) for value in identifiers)
-                or not re.fullmatch(r"djconnect-watchos-[A-Za-z0-9]{12}", device_id)
+                or not re.fullmatch(r"djconnect-(?:ios|macos|watchos)-[A-Za-z0-9]{12}", device_id)
                 or not re.fullmatch(r"[a-f0-9]{64}", ha_user_hash)):
-            raise ValueError("invalid Watch Moment target")
+            raise ValueError("invalid Apple Moment target")
         return {
             "version": "djc-watch-moment/1",
             "event_type": "dj_moment_published",
