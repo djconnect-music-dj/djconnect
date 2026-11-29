@@ -825,8 +825,7 @@ class CanvasRuntime:
 
         async def prepare_target(target):
             device = state["devices"].get(target)
-            if (not device or device.get("forgetting")
-                    or (owner, target) in self.awaiting_artwork_previews):
+            if not device or device.get("forgetting"):
                 return None
             if device.get("manual_takeover"):
                 self.claims[target] = owner
@@ -1241,6 +1240,9 @@ class CanvasRuntime:
                 saved = await self.repository.mutate(commit, authorized)
             if replacement:
                 self.awaiting_artwork_previews[owner, target] = replacement
+            else:
+                # A newer automatic delivery supersedes the manual preview.
+                self.awaiting_artwork_previews.pop((owner, target), None)
             self.states[target] = observed
             if (device["adapter"] == "samsung" and observed == "displayed"
                     and len(saved["owned_content"]) == 2 and authorized()):
