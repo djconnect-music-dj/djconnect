@@ -964,6 +964,15 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasDomainTests(unittest.TestCase):
+    def test_pi_uses_canvas_v1_without_a_caller_selected_profile(self):
+        request = update(enabled=True)
+        request.update(device_id="djconnect-raspberry-pi-ABCDEF123456", client_type="raspberry_pi")
+        validate_request("update", request)
+        with self.assertRaises(CanvasError):
+            validate_request("update", {**request, "profile_id": "other"})
+        with self.assertRaises(CanvasError):
+            validate_request("update", {**request, "client_type": "esp32"})
+
     def test_provider_failures_expose_only_actionable_status_codes(self):
         from custom_components.djconnect.music_canvas_render import image_provider_failure
 
@@ -1102,12 +1111,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/canvas-widget-combined-20261128-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/pi-canvas-admission-20261128-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 361)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/canvas-widget-combined-actual-ha-matrix-20261128.json").read_text())
+        matrix = json.loads((root/"docs/verification/pi-canvas-admission-actual-ha-matrix-20261128.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
