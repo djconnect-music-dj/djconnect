@@ -196,10 +196,15 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
     async def test_install_credential_reload_restores_the_original_widget_consent(self):
         from custom_components.djconnect.central_api import _persist_install_settings
         from custom_components.djconnect.direct_rich_pair import capture_pair
+        from custom_components.djconnect.http import _persist_runtime_device_status
         from custom_components.djconnect.native_widget_consent import read_widget_consent, write_widget_consent
 
         self.configure_runtime()
-        self.hass.config_entries.async_update_entry = lambda entry, *, options: setattr(entry, "options", options)
+        def update_entry(entry, **changes):
+            for field, value in changes.items():
+                setattr(entry, field, value)
+
+        self.hass.config_entries.async_update_entry = update_entry
         schedule_pair_registration(self.hass, self.runtime)
         original = self.runtime.surface_pair_registration
         await self.settle(original)
@@ -213,6 +218,8 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
             capture, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
 
         _persist_install_settings(self.hass, self.runtime, install_id="synthetic-ha", token="djci_" + "A" * 43)
+        self.runtime.device_status = {"playback_state": "playing"}
+        _persist_runtime_device_status(self.hass, self.runtime)
         retire_runtime(self.runtime, credential_reload=True)
         self.assertFalse(capture.current())
         await self.settle(original)
@@ -225,6 +232,19 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         current = capture_pair(self.hass, headers, device_id=device, client_type="ios")
         self.assertEqual(current.acknowledgement, original_acknowledgement)
         self.assertEqual(await read_widget_consent(current), consent)
+
+    async def test_credential_reload_with_unrelated_data_changed_retires_the_pair(self):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN
+
+        self.configure_runtime()
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        self.entry.options = {CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "A" * 43}
+        self.entry.data = {**self.entry.data, "profile_id": "changed"}
+        retire_runtime(self.runtime, credential_reload=True)
+        await self.settle(original)
+        self.assertEqual((await self.rows())[0][2], "retired")
 
     async def test_credential_reload_with_the_api_origin_changed_retires_the_pair(self):
         from custom_components.djconnect.const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN

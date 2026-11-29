@@ -196,11 +196,19 @@ class PairRegistration:
         if (self.retired or self.phase != "recorded"
                 or type(self.acknowledgement) is not LocalPairRecord
                 or self.runtime.entry is not entry or entry.disabled_by is not None
-                or is_retired_entry(entry) or self.data is not entry.data
+                or is_retired_entry(entry)
                 or _coordinates(self.runtime, entry) != self.coordinates
                 or self.runtime.surface_registration_retirement is not self.fence
                 or self.fence.retired or self.fence.revision != self.fence_revision):
             return False
+        if self.data is not entry.data:
+            # A status poll can replace the data object after the token was
+            # persisted but before Home Assistant runs the reload listener.
+            status_fields = {CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS}
+            original_data = {key: value for key, value in self.data.items() if key not in status_fields}
+            current_data = {key: value for key, value in entry.data.items() if key not in status_fields}
+            if original_data != current_data:
+                return False
         previous, current = self.options, entry.options
         credential_fields = {
             CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID,
