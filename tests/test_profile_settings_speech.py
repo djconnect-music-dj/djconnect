@@ -580,9 +580,14 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_automatic_speaker_only_new_publication_no_client_replay_or_catchup(self):
         from dataclasses import replace
+        from importlib import import_module
         from unittest.mock import AsyncMock, patch
-        from custom_components.djconnect import hybrid_service, speaker_delivery
         from tests.test_transport_operation_journal import Store
+
+        # Use the same loaded modules as the transport's relative imports.
+        # Other test fixtures can leave stale attributes on the parent package.
+        hybrid_service = import_module('custom_components.djconnect.hybrid_service')
+        speaker_delivery = import_module('custom_components.djconnect.speaker_delivery')
         stack, _, _, calls, _ = self.provider()
         self.runtime.config['dj_announcement_speaker_entity_id'] = 'media_player.owned_speaker'
         self.hass.states = SimpleNamespace(get=lambda _: SimpleNamespace(state='idle', attributes={'supported_features':512}))

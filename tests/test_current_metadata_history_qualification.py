@@ -11,7 +11,7 @@ class CurrentMetadataHistoryQualificationTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
             (
-                root / 'examples/client_contracts/current_metadata_history_v1/ask-dj-reply-correlation-20261129-98b259cd.json'
+                root / 'examples/client_contracts/current_metadata_history_v1/ask-dj-private-reply-20261129-98b259cd.json'
             ).read_text()
         )
         self.assertTrue(proof["source_before_after_equal"])
@@ -22,7 +22,8 @@ class CurrentMetadataHistoryQualificationTests(unittest.TestCase):
         self.assertTrue(receipt["actual_home_assistant"])
         self.assertTrue(receipt["ordinary_pairing"])
         self.assertTrue(receipt["source_unchanged"])
-        self.assertEqual(len(receipt["cases"]), 10)
+        self.assertEqual(len(receipt["cases"]), 11)
+        self.assertEqual(receipt["cases"]["private_reply_http_is_origin_only_revocable_and_side_effect_free"], "PASS")
         self.assertEqual(receipt["cases"]["first_playing_after_paused_anchors_once_even_after_resume"], "PASS")
         self.assertEqual(receipt["cases"]["history_disabled_resume_stays_private_ephemeral"], "PASS")
         self.assertEqual(set(receipt["cases"].values()), {"PASS"})
