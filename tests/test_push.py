@@ -539,6 +539,29 @@ class PushTest(unittest.TestCase):
                     self.assertTrue(result["success"])
                     self.assertEqual(hass.session.calls[-1]["json"]["categories"], categories)
 
+    def test_private_reply_capability_requires_explicit_ask_dj_channel(self) -> None:
+        for platform, bundle in (("ios", "dev.djconnect.ios"), ("macos", "dev.djconnect.mac"),
+                                 ("watchos", "dev.djconnect.ios.watchkitapp")):
+            for channels in (None, [], ["ask_dj"]):
+                with self.subTest(platform=platform, channels=channels):
+                    payload = {
+                        "device_id": f"djconnect-{platform}-ABCDEFGHIJKL",
+                        "client_type": platform,
+                        "push_token": "app-token-for-test",
+                        "push_environment": "development",
+                        "app_bundle_id": bundle,
+                        "private_reply_readback": True,
+                    }
+                    if channels is not None:
+                        payload["categories"] = channels
+                    hass = types.SimpleNamespace(session=FakeSession())
+                    result = asyncio.run(self.push.async_register(
+                        hass, self._runtime(), user_id="original-owner", payload=payload,
+                    ))
+                    self.assertTrue(result["success"])
+                    registered = hass.session.calls[-1]["json"]["categories"]
+                    self.assertEqual("ask_dj_private_reply_v1" in registered, channels == ["ask_dj"])
+
     def test_invalid_explicit_app_channels_do_not_reach_the_relay(self) -> None:
         for categories in (None, "ask_dj", ["walkup"], [{"category": "ask_dj"}]):
             with self.subTest(categories=categories):

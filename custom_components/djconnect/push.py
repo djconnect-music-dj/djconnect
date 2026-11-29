@@ -584,14 +584,17 @@ def _registration_payload(
     categories = ["ask_dj"]
     # Watch Moment consent is owned by the separate signed preference operation.
     # Older native hosts omit categories and keep the Ask DJ default.
+    requested = payload.get("categories")
     if client_type in {"ios", "macos"} and "categories" in payload:
-        requested = payload["categories"]
-        if not isinstance(requested, list) or len(requested) > 3 or any(
-            not isinstance(category, str) or category not in {"ask_dj", "dj_moments_v1", "ask_dj_private_reply_v1"}
+        if not isinstance(requested, list) or len(requested) > 2 or any(
+            not isinstance(category, str) or category not in {"ask_dj", "dj_moments_v1"}
             for category in requested
         ):
             return {}
         categories = list(dict.fromkeys(requested))
+    if (payload.get("private_reply_readback") is True and isinstance(requested, list)
+            and "ask_dj" in requested and "ask_dj" in categories):
+        categories.append("ask_dj_private_reply_v1")
     bundle_id = _clean_text(payload.get("app_bundle_id"), 200)
     return {
         "ha_install_id": ensure_ha_install_id(runtime),
