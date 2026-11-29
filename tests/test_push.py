@@ -167,7 +167,8 @@ class PushTest(unittest.TestCase):
         hass = types.SimpleNamespace(session=TimeoutSession())
         runtime = self._runtime()
         kwargs = dict(user_id=None, device_id="djconnect-ios-ABCDEFGHIJKL", client_type="ios",
-                      history_revision=12, needs_confirmation=True)
+                      history_revision=12, needs_confirmation=True,
+                      client_message_id="E38AA4F3-F86B-4C33-BDBA-A80578C628D7")
         asyncio.run(self.push.async_send_ask_dj_device_event(hass, runtime, **kwargs, is_current=lambda: False))
         self.assertFalse(hass.session.calls)
         runtime.device_status = {"app_state": "active"}
@@ -185,6 +186,7 @@ class PushTest(unittest.TestCase):
         self.assertEqual(request["json"]["ha_user_hash"], self.push._hash_value(None))
         self.assertEqual(request["json"]["event_type"], "ask_dj_device_confirm")
         self.assertEqual(request["json"]["history_revision"], 12)
+        self.assertEqual(request["json"]["client_message_id"], kwargs["client_message_id"].lower())
 
     def test_register_bootstraps_install_token_with_pairing_proof(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession(), config_entries=types.SimpleNamespace())

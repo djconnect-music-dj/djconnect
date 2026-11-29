@@ -2023,6 +2023,7 @@ class _AskDjMessageRequest:
         task = async_send_ask_dj_device_event(
             self.hass, self.bound_runtime, user_id=self.user_id, device_id=self.context.device_id,
             client_type=self.client_type, history_revision=result.get("history_revision"),
+            client_message_id=self.payload.get("client_message_id"),
             needs_confirmation=bool(result.get("confirmation_actions")), is_current=is_current,
         )
         try:
