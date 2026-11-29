@@ -155,7 +155,7 @@ async def qualify(hass, manager, history, request, client):
         active.broadcast.state.playback.item_id, ("backend", "account", "provider", "provider-account"),
         qualified_facts=(fact,))
     device_id = runtime.entry.data["device_id"]
-    identity = {"device_id": device_id, "client_type": "ios"}
+    identity = {"device_id": device_id, "client_type": runtime.entry.data["client_type"]}
     headers = {"Authorization": "Bearer " + runtime.entry.data["device_token"], "X-DJConnect-Device-ID": device_id}
     receipts = []
     async def http(path, body, *, authorized=True):
@@ -170,6 +170,14 @@ async def qualify(hass, manager, history, request, client):
             "contract_version": 1, "operation": operation, "payload": {"contract_version": 1, **payload}})
     context, code = await http("/api/djconnect/v1/transport/context", {"contract_version": 1})
     assert code == 200
+    is_pi = identity["client_type"] == "raspberry_pi"
+    if is_pi:
+        assert set(context["read_operations"]) == {"ask_dj/moments", "ask_dj/moments/status"}
+        assert set(context["http_operations"]) == {"ask_dj/moments/request", "ask_dj/moments/cancel"}
+        _, code = await read("profile/settings", {})
+        assert code == 400
+        _, code = await http("/api/djconnect/v1/transport/operation", {"operation": "command"})
+        assert code == 400
     epoch = operations(hass).journal.epoch
     with patch.object(public_research.PublicFetch, "request", lambda fetch, url, **kw: fixture.fetch(fetch, url, **kw)), \
          patch.object(pipeline, "realize_session_narration", traced_realize), \
@@ -204,6 +212,13 @@ async def qualify(hass, manager, history, request, client):
         denied, code = await http("/api/djconnect/v1/transport/read", {
             "contract_version": 1, "operation": "ask_dj/moments", "payload": {"contract_version": 1, "session_id": sid}}, authorized=False)
         assert code in {401, 403}
+        if is_pi:
+            closed, code = await http("/api/djconnect/v1/transport/operation", {
+                "contract_version": 1, "operation_id": str(uuid.uuid7()), "operation_epoch": epoch,
+                "operation": "ask_dj/moments/cancel", "payload": {"contract_version": 1,
+                    "session_id": sid, "request_operation_id": envelope["operation_id"]}})
+            assert code == 200 and closed["state"] == "accepted_result_unavailable"
+            assert closed["moment_id"] == result["moment"]["moment_id"]
     return {"scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
         "requests": receipts, "fixture_model_calls": len(fixture.calls), "fixture_public_reads": len(fixture.urls),
         "live_provider_calls": 0, "source_vector_sha256": fixture.vector_sha256,

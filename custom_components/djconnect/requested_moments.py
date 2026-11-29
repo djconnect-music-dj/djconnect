@@ -84,7 +84,7 @@ def validate(payload, fields):
         or set(payload) != set(fields) | {"contract_version", "device_id", "client_type"}
         or type(payload.get("contract_version")) is not int
         or payload["contract_version"] != 1
-        or payload.get("client_type") not in {"ios", "macos"}
+        or payload.get("client_type") not in {"ios", "macos", "raspberry_pi"}
         or any(
             not isinstance(payload.get(k), str) or not 0 < len(payload[k]) <= 128 for k in fields
         )

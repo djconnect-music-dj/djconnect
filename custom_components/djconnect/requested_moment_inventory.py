@@ -143,7 +143,7 @@ def capability():
         "read_path": "/api/djconnect/v1/transport/read",
         "operation_path": "/api/djconnect/v1/transport/operation",
         "owner_only": True,
-        "client_types": ["ios", "macos"],
+        "client_types": ["ios", "macos", "raspberry_pi"],
         "language_families": list(LANGUAGES),
         "requires_active_session": True,
         "inventory_has_provider_effects": False,

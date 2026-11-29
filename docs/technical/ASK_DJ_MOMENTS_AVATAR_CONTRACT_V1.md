@@ -21,7 +21,7 @@ The catalogue is deterministic, source-owned, ordered as above and not selected 
 
 ## Transport and inventory
 
-Use the existing authenticated paired Hybrid transport, same installation/operation epoch/UUIDv7 envelope and original PairedAuthority. Native ios/macos only. Add read operations `ask_dj/moments`, `ask_dj/moments/status`; action operations `ask_dj/moments/request`, `ask_dj/moments/cancel`. No route accepts caller Profile/account authority. Inventory is a pure loaded-state read, never a fetch/prewarm. Existing Help and reaction contracts are unchanged.
+Use the existing authenticated paired Hybrid transport, same installation/operation epoch/UUIDv7 envelope and original PairedAuthority. Native ios/macos and paired Raspberry Pi. Pi uses the existing HTTP adapter only, scoped to transport context and the four Moments operations. The existing authenticated TLS or qualified direct-local ingress check applies unchanged. Add read operations `ask_dj/moments`, `ask_dj/moments/status`; action operations `ask_dj/moments/request`, `ask_dj/moments/cancel`. No route accepts caller Profile/account authority. Inventory is a pure loaded-state read, never a fetch/prewarm. Existing Help and reaction contracts are unchanged.
 
 HTTP read adapter: `POST /api/djconnect/v1/transport/read` with `{contract_version:1,operation,payload,identity:{device_id,client_type}}`; same TLS ingress and paired authority. WebSocket uses existing `djconnect/read`. Global `/capabilities` and Hybrid/context advertise `ask_dj_moments`, with the exact read/action operation sets. No dependence on reaction observers or activated speech output.
 

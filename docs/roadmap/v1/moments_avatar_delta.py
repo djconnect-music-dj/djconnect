@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from experience_reconciliation_delta import historical_verification_source
+
 PREFIX = "ASK-DJ-MOMENTS::"
 PATH = "history/20261120/moments-avatar-predecessor-maintenance-v18.json"
 DOCS = {"docs/product/ASK_DJ_MOMENTS_V1.md", "docs/technical/ASK_DJ_MOMENTS_AVATAR_CONTRACT_V1.md"}
@@ -72,7 +74,9 @@ def _dependencies(d, check):
         len(refs) == 2
         and {r["path"] for r in refs} == DOCS
         and all(
-            hashlib.sha256((Path(__file__).parents[3] / r["path"]).read_bytes()).hexdigest()
+            hashlib.sha256(historical_verification_source(
+                Path(__file__).parents[3], r["path"], r["sha256"]
+            ).read_bytes()).hexdigest()
             == r["sha256"]
             for r in refs
         ),

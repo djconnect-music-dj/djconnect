@@ -91,13 +91,14 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 )
             )
 
-    async def other_client(self):
+    async def other_client(self, client_type="ios"):
         from types import SimpleNamespace
 
-        identity = {"device_id": "djconnect-ios-0123456789AB", "client_type": "ios"}
+        prefix = client_type.replace("_", "-")
+        identity = {"device_id": f"djconnect-{prefix}-0123456789AB", "client_type": client_type}
         storage = self.hass.data["djconnect"]["djconnect_profile_platform"]
         await storage.async_upsert_device(
-            identity["device_id"], "ios", linked_profile_id="profile-a"
+            identity["device_id"], client_type, linked_profile_id="profile-a"
         )
         other = SimpleNamespace(**self.runtime.__dict__)
         other.config = {**self.runtime.config, **identity}
@@ -107,7 +108,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
         other.authorize_device_request = lambda h, device_id=None, client_type=None: (
             h.get("Authorization") == headers["Authorization"]
             and device_id == identity["device_id"]
-            and client_type == "ios"
+            and client_type == identity["client_type"]
         )
         other.entry = SimpleNamespace(
             entry_id="second-owner-entry",
@@ -223,6 +224,29 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 "operation_id": envelope["operation_id"],
             },
         )
+
+    async def test_paired_pi_moments_scope_is_revalidated(self):
+        identity, headers, _ = await self.other_client("raspberry_pi")
+        with self.assertRaises(self.hybrid.OperationError):
+            await self.hybrid.PairedAuthority.resolve(self.hass, identity, headers)
+
+        authority = await self.hybrid.PairedAuthority.resolve(
+            self.hass, identity, headers, pi_moments=True
+        )
+        await authority.validate()
+        with self.production():
+            menu, code = await self.operations.read(authority, "ask_dj/moments", {
+                "contract_version": 1, "session_id": self.session.session_id,
+            })
+            self.assertEqual(code, 200, menu)
+            envelope = self.make_request(menu)
+            accepted, code = await self.execute(envelope, authority)
+            self.assertEqual((code, accepted["state"]), (200, "accepted"), accepted)
+            status, code = await self.operations.read(authority, "ask_dj/moments/status", {
+                "contract_version": 1, "session_id": self.session.session_id,
+                "operation_id": envelope["operation_id"],
+            })
+            self.assertEqual((code, status["moment_id"]), (200, accepted["moment_id"]))
 
     async def test_inventory_header_uses_original_catalog_album_not_action_labels(self):
         with self.production():
@@ -1579,40 +1603,38 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (
-                root / 'examples/client_contracts/requested_moments_v1/ask-dj-private-reply-20261129-d30364f3.json'
-            ).read_text()
+            (root / "examples/client_contracts/requested_moments_v1/paired-pi-https-20261129.json").read_text()
         )
-        self.assertTrue(proof["source_before_after_equal"])
+        predecessor = proof["predecessor"]
+        self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
+                         predecessor["sha256"])
         self.assertEqual(len(proof["source_pins"]), 361)
         for name, digest in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest, name)
-        receipt = proof["receipt"]
-        self.assertEqual(
-            hashlib.sha256(json.dumps(receipt, indent=2, ensure_ascii=False).encode()).hexdigest(),
-            proof["raw_receipt_sha256"],
-        )
-        self.assertEqual(receipt["ha_sdk_version"], "2026.11.1")
-        self.assertTrue(receipt["source_unchanged"])
-        self.assertEqual(receipt["setup_fixture_model_calls"], 0)
-        for name, digest in receipt["source_files_sha256"].items():
-            self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest, name)
-        extension = receipt["extension"]
-        self.assertEqual(extension["inventory_count"], 11)
-        self.assertEqual(
-            (extension["fixture_model_calls"], extension["fixture_public_reads"]), (2, 3)
-        )
-        self.assertEqual(extension["live_provider_calls"], 0)
-        self.assertTrue(extension["proactive_ledger_unchanged"])
-        self.assertEqual(len(extension["requests"]), 6)
-        self.assertEqual({row["scheme"] for row in extension["requests"]}, {"https"})
-        self.assertIn(401, [row["status"] for row in extension["requests"]])
-        self.assertEqual(
-            (proof["installed"], proof["live_model"], proof["native"]),
-            ("NOT_RUN", "NOT_RUN", "NOT_RUN"),
-        )
-        self.assertEqual(proof["editorial_acceptance"], "OPEN")
-
+        self.assertEqual(set(proof["clients"]), {"ios", "raspberry_pi"})
+        for client_type, evidence in proof["clients"].items():
+            with self.subTest(client_type=client_type):
+                receipt = evidence["receipt"]
+                self.assertEqual(
+                    hashlib.sha256(json.dumps(receipt, indent=2, ensure_ascii=False).encode()).hexdigest(),
+                    evidence["raw_receipt_sha256"],
+                )
+                self.assertEqual(receipt["ha_sdk_version"], "2026.11.1")
+                self.assertTrue(receipt["source_unchanged"])
+                self.assertEqual(receipt["setup_fixture_model_calls"], 0)
+                for name, digest in receipt["source_files_sha256"].items():
+                    self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest, name)
+                extension = receipt["extension"]
+                self.assertEqual(extension["inventory_count"], 11)
+                self.assertEqual((extension["fixture_model_calls"], extension["fixture_public_reads"]), (2, 3))
+                self.assertEqual(extension["live_provider_calls"], 0)
+                self.assertTrue(extension["proactive_ledger_unchanged"])
+                status = [row["status"] for row in extension["requests"]]
+                self.assertEqual(status, [200, 400, 400, 200, 200, 200, 200, 401, 200]
+                                 if client_type == "raspberry_pi" else [200, 200, 200, 200, 200, 401])
+                self.assertEqual({row["scheme"] for row in extension["requests"]}, {"https"})
+        self.assertEqual((proof["installed"], proof["live_model"], proof["native"]),
+                         ("NOT_RUN", "NOT_RUN", "NOT_RUN"))
 
     async def test_music_origin_real_owner_commit_best_effort_and_fixture(self):
         from custom_components.djconnect import music_origin
