@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.0-40557-ipad-pro-mac-mini",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation of build 40557 on the iPad Pro and Mac mini.",
+    "authority_record": "Operational after exact Core pull-request authorization for the named artifact and merge to protected Core main."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "34bc2e9d89a04517b9ca3a606462fa1ce1a1d0a3",
+      "version": "4.1.0",
+      "build_number": "40557"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad",
+      "artifact_id": "808480252",
+      "artifact_sha256": "218e15abb2ed53c30f15aeb0dc9c4da3f78cb645e5e2c0ddac8d70c25769a5ca",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 808480252,
+      "signing": "local_developer_provisioning_required"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "artifact_id": "808480263",
+      "artifact_sha256": "baade5e0a865ac84ccfe04686a3b634a8a69d20a2075e24d6025e2e66a880f57",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 808480263,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad",
+      "macmini"
+    ]
+  }
+}
