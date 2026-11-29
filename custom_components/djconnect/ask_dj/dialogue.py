@@ -50,6 +50,13 @@ MAX_READ_REPLAY_BYTES = 4 * MAX_RESULT_BYTES
 MAX_READ_RECEIPTS = 256
 
 
+def private_reply_reference(value):
+    """Normalize only the existing opaque UUID format used by Apple clients."""
+    if isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", value):
+        return value.lower()
+    return None
+
+
 class DialogueError(ValueError):
     def __init__(self, code: str, status: int = 409):
         super().__init__(code)
@@ -586,6 +593,29 @@ class DialogueState:
             turn.digest, future if size <= budget else None,
             turn.fast_control, size if size <= budget else 0,
             deadline)
+
+    async def read_private_playback_reply(self, scope, device_id, reference, *, validate_owner, validate_now):
+        """Read an admitted origin-device reply from its existing bounded RAM slot."""
+        matches = []
+        for frame in self.owners.get(scope, {}).values():
+            for identifier, row in frame.catalogue_replays.items():
+                _, future, _, _, deadline = row
+                if future is None or deadline <= self.clock():
+                    continue
+                body, admit = future.result()
+                if getattr(admit, "private_playback_origin", None) == (device_id, reference):
+                    matches.append((frame, identifier, row, body, admit))
+        if len(matches) != 1:
+            raise DialogueError("ask_dj_private_reply_unavailable", 404)
+        frame, identifier, row, body, admit = matches[0]
+        await admit(owner=validate_owner, immediate=validate_now)
+        if (frame.catalogue_replays.get(identifier) is not row
+                or self.clock() >= row[4]
+                or not any(current is frame for current in self.owners.get(scope, {}).values())):
+            raise DialogueError("ask_dj_private_reply_unavailable", 404)
+        admit.validate_now()
+        validate_now()
+        return deepcopy(body)
 
     def complete(self, turn: DialogueTurn, result: dict) -> None:
         frame = turn.frame

@@ -909,3 +909,20 @@ This is candidate source behavior in PR #1409, not an installed runtime claim.
 ## Ask DJ: Moments —20 November2026
 
 Ask DJ: Moments is a separate explicit rich request through the existing paired operation boundary. It creates no extra chat turn. Vraag hierover continues to use the exact accepted original Moment or retained entry; ordinary dialogue/source/processor rights remain required. No selection/status/render regenerates the contribution. See [Moments contract](../technical/ASK_DJ_MOMENTS_AVATAR_CONTRACT_V1.md).
+
+
+## Private playback reply readback
+
+Paired Apple clients may read the original accepted private playback reply with
+`GET /api/djconnect/v1/ask_dj/private_reply` and the ordinary device bearer.
+The query accepts only `device_id`, `client_type` and the existing opaque UUID
+`client_message_id`. Resolve the device and Profile through the existing paired
+owner rules. The same Profile on a different device cannot read the reply.
+
+The response is the original private response held by the bounded dialogue
+replay cache. The original accepted playback deadline, source and withdrawal
+checks still apply. A missing, expired, withdrawn, ambiguous or evicted reply
+returns `ask_dj_private_reply_unavailable`. The read does not extend the
+deadline, create a history entry or rerun a model, playback or dialogue effect.
+HTTP responses are marked `no-store`. APNs transport and client adoption
+have separate qualification.

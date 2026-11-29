@@ -787,6 +787,11 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 raise SessionConversationError('choice_expired', 409)
             joined_now()
         response_admission.validate_now = response_now
+        if (not persist_history and turn.client_device_id and turn.effect_started
+                and turn.accepted_playback_narration and turn.playback_reply_deadline is not None):
+            from .dialogue import private_reply_reference
+            if reference := private_reply_reference(client_id):
+                response_admission.private_playback_origin = (turn.client_device_id, reference)
         future.set_result((deepcopy(response), response_admission))
         history_manager.dialogue.remember_catalogue_read(turn, response, future)
         if new and on_committed_response is not None and response.get("success") and not response.get("deduplicated"):
