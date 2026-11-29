@@ -110,9 +110,9 @@ def validate(plan, previous_validator):
                for path in (ROOT / "custom_components/djconnect").rglob("*")
                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
     successor_proof = json.loads(
-        (ROOT / "docs/verification/pi-canvas-admission-shared-qualification-20261128.json").read_bytes()
+        (ROOT / "docs/verification/widget-credential-reload-shared-qualification-20261129.json").read_bytes()
     )
-    successor = ROOT / "docs/verification/pi-canvas-admission-actual-ha-matrix-20261128.json"
+    successor = ROOT / "docs/verification/widget-credential-reload-actual-ha-matrix-20261129.json"
     successor_matrix = json.loads(successor.read_bytes())
     successor_rows = successor_matrix["results"]
     check(current == successor_matrix["source_pins"] == successor_proof["source_pins"]
@@ -122,7 +122,7 @@ def validate(plan, previous_validator):
           and len(current) == 361 and len(successor_rows) == successor_proof["execution_count"] == 54
           and all(row["exit_code"] == 0 and sha(historical_verification_source(
               ROOT, row["harness"], row["harness_sha256"])) == row["harness_sha256"]
-                  for row in successor_rows), "current Music Canvas exact-source HA requalification")
+                  for row in successor_rows), "current Core exact-source HA requalification")
     proof = loaded["qualification"]
     matrix_path = ROOT / "docs/verification/vibecast-baseline-actual-ha-matrix-20261124.json"
     matrix = json.loads(matrix_path.read_bytes())
