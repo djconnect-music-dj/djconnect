@@ -66,6 +66,7 @@ from .const import (
     CONF_DJCONNECT_INSTALL_TOKEN,
     CONF_HA_EXTERNAL_URL,
     CONF_HA_INSTALL_ID,
+    CONF_LAST_DEVICE_STATUS,
     CONF_LAST_PUSH_STATUS,
     CONF_LOCAL_URL,
     CONF_MUSIC_BACKEND,
@@ -223,7 +224,6 @@ REAL_DJCONNECT_DEVICE_ID_PATTERN = re.compile(
     r"djconnect-(?:lilygo-t-embed-s3|esp32-s3-box-3|lilygo)-[0-9A-Fa-f]{12}"
     r"|djconnect-(?:ios|macos|watchos|raspberry-pi)-[A-Za-z0-9]{12}"
 )
-CONF_LAST_DEVICE_STATUS = "last_device_status"
 APP_PAIRING_PENDING_KEY = "config_flow_app_pairing_pending"
 MUSIC_DISCOVERY_DAILY_PUSH_HOUR = 8
 
@@ -3399,6 +3399,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _register_developer_services(hass, entry, runtime)
 
     await hass.config_entries.async_forward_entry_setups(entry, _platforms_for_runtime(runtime))
+    from .surface_pair_journal import async_restore_pair_registration
+
+    await async_restore_pair_registration(hass, runtime)
     _schedule_retired_provider_reconciliation(hass)
     _LOGGER.info("DJConnect v%s loaded", VERSION)
     return True
@@ -3715,7 +3718,12 @@ def _entry_reload_signature(entry: ConfigEntry) -> tuple[tuple[str, Any], tuple[
             sorted(
                 (str(key), value)
                 for key, value in (values or {}).items()
-                if key not in {CONF_SPOTIFY_REFRESH_TOKEN, CONF_LAST_DEVICE_STATUS, "spotify_scope_evidence"}
+                if key not in {
+                    CONF_SPOTIFY_REFRESH_TOKEN,
+                    CONF_LAST_DEVICE_STATUS,
+                    CONF_LAST_PUSH_STATUS,
+                    "spotify_scope_evidence",
+                }
             )
         )
 

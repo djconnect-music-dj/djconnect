@@ -97,10 +97,10 @@ class NativeWidgetReauthorization:
     def _caller(self, payload, headers):
         from .direct_rich_pair import capture_pair
         from .transport_operations import operation_created_ms
-        require(type(payload) is dict and payload.get("client_type") == "ios", _ERROR, 400)
+        require(type(payload) is dict and payload.get("client_type") in ("ios", "macos"), _ERROR, 400)
         operation_created_ms(payload["operation_id"])
         self._selected()
-        return capture_pair(self.service.hass, headers, device_id=payload["device_id"], client_type="ios")
+        return capture_pair(self.service.hass, headers, device_id=payload["device_id"], client_type=payload["client_type"])
 
     def _original(self, payload, headers):
         pair = self._caller(payload, headers)
@@ -116,7 +116,7 @@ class NativeWidgetReauthorization:
         from .native_pair_retirement import NativePairRetirementJournal
         from .hybrid_service import PairedAuthority
         from .reply_artwork import source_admission
-        from .native_widget_issuer import _jwk, _hash, _operation, _POLICY_EXPIRY
+        from .native_widget_issuer import _jwk, _hash, _operation, widget_target
         from .surface_issuer_wire import DOMAIN, public_key_thumbprint
         from .surface_issuer_owner import IssuerOwnerCapture
         from .surface_issuer_responses import ExpectedIssuerReply
@@ -178,19 +178,17 @@ class NativeWidgetReauthorization:
                     ("expires_at_ms", "apple_evidence_expires_at_ms", "apple_status_expires_at_ms")), _ERROR, 400)
             receipt = dict(receipt)
             paired = await PairedAuthority.resolve(service.hass,
-                {"device_id": payload["device_id"], "client_type": "ios"}, dict(headers))
+                {"device_id": pair.device_id, "client_type": pair.client_type}, dict(headers))
             require(paired.runtime is pair.runtime, _ERROR, 403)
             source, source_current = source_admission(service.hass, paired.runtime, paired.context.profile_id)
             require(source and callable(source_current), _ERROR, 403)
-            expiry = min(now + 28_800_000, _POLICY_EXPIRY,
+            expiry = min(now + 28_800_000,
                 receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"])
             require(now < expiry, _ERROR, 403)
             key = _jwk(spki)
             thumbprint = public_key_thumbprint(key)
-            policy = {"token_role": "widget", "platform": "ios", "apns_environment": "sandbox",
-                "target": {"app_bundle_id": "dev.djconnect.ios",
-                    "extension_bundle_id": "dev.djconnect.ios.track-insight-widget",
-                    "widget_kind": "DJConnectSessionWidget"}, "activity_profile": None,
+            policy = {"token_role": "widget", "platform": pair.client_type, "apns_environment": "sandbox",
+                "target": widget_target(pair.client_type), "activity_profile": None,
                 "external_content_allowed": False, "original_grant_expires_at_ms": expiry,
                 "max_operations": 10000, "max_events": 1000, "max_challenges": 100}
             delegation_id, enrol_operation = str(uuid.uuid4()), _operation(now)

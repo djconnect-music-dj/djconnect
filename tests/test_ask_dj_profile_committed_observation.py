@@ -58,6 +58,27 @@ class CommittedObservationTests(unittest.IsolatedAsyncioTestCase):
         await operation
         self.assertTrue(observation.capture_committed(hass).current())
 
+    async def test_cached_load_in_cancelled_task_does_not_poison_future_reads(self):
+        hass, manager = self.fresh()
+        await manager.async_load()
+        entered = asyncio.Event()
+
+        async def cancelled_reader():
+            try:
+                entered.set()
+                await asyncio.Future()
+            except asyncio.CancelledError:
+                # Teardown may still inspect committed state after receiving cancellation.
+                self.assertIs(await manager.async_load(), manager.household)
+                raise
+
+        reader = asyncio.create_task(cancelled_reader())
+        await entered.wait()
+        reader.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await reader
+        self.assertIsNotNone(observation.capture_committed(hass))
+
     async def test_queued_writer_before_lock_is_visible(self):
         hass, manager = self.fresh()
         await manager.async_load()

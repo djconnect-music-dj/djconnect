@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    CONF_LAST_DEVICE_STATUS,
     CONF_LIKED_PROXY,
     CONF_SPOTIFY_CLIENT_ID,
     CONF_SPOTIFY_REFRESH_TOKEN,
@@ -2838,14 +2839,14 @@ def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
     updater = getattr(config_entries, "async_update_entry", None)
     if entry is None or not callable(updater):
         return
-    data = dict(getattr(entry, "data", {}) or {})
-    previous = data.get("last_device_status")
+    from .surface_pair_journal import persist_pair_cache
+
+    previous = (getattr(entry, "data", {}) or {}).get(CONF_LAST_DEVICE_STATUS)
     persisted = dict(previous) if isinstance(previous, dict) else {}
     persisted.update(
         _persistable_spotify_device_status(getattr(runtime, "device_status", {}) or {})
     )
-    data["last_device_status"] = persisted
-    updater(entry, data=data)
+    persist_pair_cache(runtime, updater, field=CONF_LAST_DEVICE_STATUS, value=persisted)
 
 
 def _persistable_spotify_device_status(status: dict[str, Any]) -> dict[str, Any]:

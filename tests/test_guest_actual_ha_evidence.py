@@ -13,7 +13,7 @@ def sha(path):
 
 class SharedGuestActualHAEvidenceTests(unittest.TestCase):
     def test_full_current_manifest_and_all_executed_adapters_are_bound(self):
-        proof = json.loads((ROOT/'docs/verification/selected-release-shared-qualification-20261126.json').read_text())
+        proof = json.loads((ROOT/'docs/verification/canvas-widget-combined-shared-qualification-20261128.json').read_text())
         actual = {str(p.relative_to(ROOT)):sha(p) for p in (ROOT/'custom_components/djconnect').rglob('*')
                   if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc'}
         self.assertEqual(len(actual), 361)
@@ -28,7 +28,11 @@ class SharedGuestActualHAEvidenceTests(unittest.TestCase):
         self.assertEqual(len({r['harness'] for r in matrix['results']}), 54)
         for row in matrix['results']:
             self.assertEqual(row['exit_code'], 0, row['harness'])
-            self.assertEqual(sha(ROOT/row['harness']), row['harness_sha256'])
+            source = ROOT / row['harness']
+            if sha(source) != row['harness_sha256']:
+                source = (ROOT / 'docs/roadmap/v1/history/20261126/selected-release-predecessor-files'
+                          / row['harness_sha256'] / row['harness'])
+            self.assertEqual(sha(source), row['harness_sha256'])
             self.assertIn('--network', row['command'])
             self.assertEqual(row['command'][row['command'].index('--network')+1], 'none')
         execution = proof['shared_execution']

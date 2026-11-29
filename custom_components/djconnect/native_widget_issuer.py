@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime
 import hashlib
 import json
 import secrets
@@ -24,8 +23,14 @@ from .surface_push_wire import canonical
 _ERROR = "native_widget_issuer_unavailable"
 _ENROL = "/v1/push/native/installation/issuer/enrol"
 _ROLE_DOMAIN = "djc-installation-surface-delegation/1"
-_POLICY_EXPIRY = int(datetime.fromisoformat("2026-12-23T10:00:00+00:00").timestamp() * 1000)
 _OWNERS = WeakKeyDictionary()
+
+
+def widget_target(client_type):
+    require(client_type in ("ios", "macos"), _ERROR, 403)
+    bundle_id = "dev.djconnect.mac" if client_type == "macos" else "dev.djconnect.ios"
+    return {"app_bundle_id": bundle_id, "extension_bundle_id": bundle_id + ".track-insight-widget",
+            "widget_kind": "DJConnectSessionWidget"}
 
 
 def _hash(value):
@@ -110,7 +115,7 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
         first_state = _current(witness)
         first = first_state.original
         try:
-            identity = {"device_id": first.pair.coordinates[0], "client_type": "ios"}
+            identity = {"device_id": first.pair.device_id, "client_type": first.pair.client_type}
             authority = await PairedAuthority.resolve(service.hass, identity, dict(headers))
             await witness.validate()
             require(authority.runtime is first.pair.runtime, _ERROR, 403)
@@ -123,15 +128,13 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
             receipt = dict(witness.receipt)
             # Keep the original verified server-key bounds. Never sign8h first
             # and silently clamp an already signed policy/scope afterward.
-            expiry = min(now + 28_800_000, _POLICY_EXPIRY,
+            expiry = min(now + 28_800_000,
                 receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"])
             require(now < expiry, _ERROR, 403)
             key = _jwk(witness.public_key_spki)
             thumbprint = public_key_thumbprint(key)
-            policy = {"token_role": "widget", "platform": "ios", "apns_environment": "sandbox",
-                "target": {"app_bundle_id": "dev.djconnect.ios",
-                    "extension_bundle_id": "dev.djconnect.ios.track-insight-widget",
-                    "widget_kind": "DJConnectSessionWidget"},
+            policy = {"token_role": "widget", "platform": identity["client_type"], "apns_environment": "sandbox",
+                "target": widget_target(identity["client_type"]),
                 "activity_profile": None, "external_content_allowed": False,
                 "original_grant_expires_at_ms": expiry,
                 "max_operations": 10000, "max_events": 1000, "max_challenges": 100}

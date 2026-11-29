@@ -1,3 +1,11 @@
+## 2026-11-28 — macOS WidgetKit production admission
+
+Extend the existing paired WidgetKit routes to macOS. Core selects the
+destination from the original pair, the API checks its match with
+Apple-attested app identity, and Apple uses the current OS token and the
+signed Mac widget extension. See [installation publisher and first trust](docs/product/NATIVE_INSTALLATION_PUBLISHER_V1.md).
+Verify delivery and rendering on the Mac mini before treating the route as active.
+
 ## 2026-11-26 — VibeCast Party joins by QR on iPhone and iPad
 
 Guests scan the TV QR using DJConnect or Camera and explicitly confirm on iPhone or iPad. Apple removes all Mac guest entry points and pasted invitations. Core removes address/code issuance and redemption and retires its interactive browser guest route. The shared TV renderer shows the QR alone. The receiver consumes the qualified shared renderer and retains the native-open landing. See [native guest UI v1](docs/product/VIBECAST_NATIVE_GUEST_UI_V1.md) and the [guest participation contract](docs/technical/VIBECAST_GUEST_PARTICIPATION_V1.md).
