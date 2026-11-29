@@ -52,16 +52,16 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_watch_handoff_requires_original_retained_publication(self):
         deliveries = []
-        self.manager._watch_moment_delivery = lambda event, current: deliveries.append((event, current))
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
         session = await self.start()
         self.assertEqual(deliveries, [])
         moment = await self.open(session)
         self.assertIsNotNone(moment)
         self.assertIs(await self.open(session), moment)
-        [(event, current)] = deliveries
+        [(event, verify_current)] = deliveries
         self.assertEqual((event.session_id, event.moment_id, event.locale),
                          (session.session_id, moment.moment_id, "nl"))
-        self.assertTrue(current())
+        self.assertTrue(await verify_current())
         for platform in ("ios", "macos", "watchos"):
             with self.subTest(platform=platform):
                 target = f"djconnect-{platform}-ABCDEF123456"
@@ -78,13 +78,46 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         for target in ("djconnect-raspberry-pi-ABCDEF123456", "djconnect-ios-short"):
             with self.subTest(target=target), self.assertRaises(ValueError):
                 event.envelope(ha_install_id="ha-test", ha_user_hash="a" * 64, device_id=target)
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            'other-owner', event.session_id, event.moment_id
+        ))
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            event.owner_profile_id, event.session_id, 'other-moment'
+        ))
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            event.owner_profile_id, 'other-session', event.moment_id
+        ))
+        await self.service.async_in_transaction(lambda tx: tx.execute(
+            "UPDATE djconnect_session_entries SET revoked_at=? WHERE session_id=? AND reference_id=?",
+            (datetime.now(UTC).isoformat(), event.session_id, event.moment_id),
+        ))
+        self.assertIn(moment, session.broadcast.state.dj_moments)
+        self.assertFalse(await verify_current())
         session.publish_moment(moment)
         self.assertEqual(len(deliveries), 1)
         await self.manager.async_end(owner_profile_id=session.owner_profile_id, session_id=session.session_id)
-        self.assertFalse(current())
+        self.assertFalse(await verify_current())
         private_session = await self.start(history=False)
         self.assertIsNotNone(await self.open(private_session))
         self.assertEqual(len(deliveries), 1)
+
+    async def test_watch_handoff_rechecks_runtime_after_storage_verification(self):
+        from unittest.mock import patch
+
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda _, verify: deliveries.append(verify)
+        session = await self.start()
+        self.assertIsNotNone(await self.open(session))
+        [verify_current] = deliveries
+        read = self.repo.async_has_committed_moment
+
+        async def read_then_end(owner, session_id, moment_id):
+            self.assertTrue(await read(owner, session_id, moment_id))
+            await self.manager.async_end(owner_profile_id=owner, session_id=session_id)
+            return True
+
+        with patch.object(self.repo, 'async_has_committed_moment', side_effect=read_then_end):
+            self.assertFalse(await verify_current())
 
     async def test_all_start_choices_are_confirmed_localized_retained_and_reopened_once(self):
         from custom_components.djconnect.session_opening import COPY, MOODS, PERSONAS, PRESENCES

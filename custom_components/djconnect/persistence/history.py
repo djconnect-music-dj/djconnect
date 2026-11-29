@@ -238,6 +238,38 @@ class HistoricalProjectionRepository(PersistenceRepository):
 
         return await self._async_in_transaction(read)
 
+    async def async_has_committed_moment(self, owner: str, session_id: str, moment_id: str) -> bool:
+        """Confirm the original retained publication without reading its content."""
+        def read(tx):
+            return tx.fetchone(
+                """SELECT 1 FROM djconnect_session_acceptances AS acceptance
+                   JOIN djconnect_session_entries AS entry
+                     ON entry.entry_id=acceptance.entry_id
+                     AND entry.session_id=acceptance.session_id
+                     AND entry.kind=acceptance.kind
+                     AND entry.reference_id=acceptance.reference_id
+                   JOIN djconnect_persistent_sessions AS session
+                     ON session.session_id=entry.session_id
+                     AND session.owner_profile_id=entry.owner_profile_id
+                   WHERE acceptance.kind='dj_moment' AND acceptance.session_id=?
+                     AND acceptance.reference_id=? AND entry.owner_profile_id=?
+                     AND session.lifecycle_status='ACTIVE' AND session.history_enabled=1
+                     AND entry.visibility='owner' AND COALESCE(entry.revoked_at,'')=''
+                     AND julianday(entry.retained_until)>julianday('now')
+                     AND NOT EXISTS (
+                         SELECT 1 FROM djconnect_content_tombstones AS tombstone
+                         WHERE tombstone.owner_profile_id=entry.owner_profile_id
+                           AND tombstone.session_id=entry.session_id
+                           AND tombstone.reference_id=entry.reference_id)
+                     AND NOT EXISTS (
+                         SELECT 1 FROM djconnect_history_deletion_targets AS deletion
+                         WHERE deletion.owner_profile_id=entry.owner_profile_id
+                           AND deletion.session_id=entry.session_id)""",
+                (session_id, moment_id, owner),
+            ) is not None
+
+        return await self._async_in_transaction(read)
+
     async def async_requested_moment_entry(self, owner, session_id, operation_id):
         """Original accepted request locator, never a read/model/content grant."""
         def read(tx):

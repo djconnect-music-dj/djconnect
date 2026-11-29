@@ -8317,7 +8317,16 @@ class _QualifiedMomentExpression:
 class SessionRuntimeManager:
     """Own active DJ Session Runtimes for this Home Assistant instance."""
 
-    def __init__(self, persistent_sessions: PersistentSessionRepository | None = None, historical_projections: HistoricalProjectionRepository | None = None, monotonic_source: Callable[[], float] | None = None, *, settings_repository=None, status_samples=None, watch_moment_delivery=None) -> None:
+    def __init__(
+        self,
+        persistent_sessions: PersistentSessionRepository | None = None,
+        historical_projections: HistoricalProjectionRepository | None = None,
+        monotonic_source: Callable[[], float] | None = None,
+        *,
+        settings_repository=None,
+        status_samples=None,
+        watch_moment_delivery: Callable[[WatchMomentPublication, Callable[[], Awaitable[bool]]], None] | None = None,
+    ) -> None:
         self._active_by_profile: dict[str, DJSessionRuntime] = {}
         self._visual_withdrawals: dict[tuple[str, str], tuple[object, Callable]] = {}
         self._visual_ending: set[tuple[str, str]] = set()
@@ -8387,8 +8396,17 @@ class SessionRuntimeManager:
                         and created_at_ms <= now_ms < expires_at_ms
                         and self._monotonic_source() < monotonic_deadline)
 
+            async def verify_current():
+                repository = self._historical_projections
+                if repository is None or not current():
+                    return False
+                retained = await repository.async_has_committed_moment(
+                    event.owner_profile_id, event.session_id, event.moment_id
+                )
+                return retained and self._historical_projections is repository and current()
+
             if current():
-                delivery(event, current)
+                delivery(event, verify_current)
 
         return publish
 
