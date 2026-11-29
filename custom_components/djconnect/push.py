@@ -297,6 +297,7 @@ async def async_send_ask_dj_device_event(
     history_revision: int,
     needs_confirmation: bool,
     is_current: Callable[[], bool],
+    client_message_id: Any = None,
 ) -> None:
     """Notify only the paired device that requested this committed reply."""
     if not _device_id_matches_client_type(device_id, client_type) or type(history_revision) is not int or history_revision < 1:
@@ -307,7 +308,14 @@ async def async_send_ask_dj_device_event(
         client_type=client_type, explicit_user_request=True,
     ).get("send"):
         return
-    payload = build_relay_event_payload(runtime, user_id=user_id, event_type=event, history_revision=history_revision)
+    # Apple can focus the exact committed reply using its opaque correlation ID.
+    # Arbitrary client strings are never copied into this notification.
+    correlation = (client_message_id.lower()
+                   if isinstance(client_message_id, str) and re.fullmatch(
+                       r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", client_message_id)
+                   else None)
+    payload = build_relay_event_payload(runtime, user_id=user_id, event_type=event,
+                                       history_revision=history_revision, client_message_id=correlation)
     payload.update(ha_user_hash=_hash_value(user_id), target_device_id=device_id, client_types=[client_type])
     # Older relays reject these event names instead of ignoring the target.
     payload["event_type"] = "ask_dj_device_confirm" if needs_confirmation else "ask_dj_device_response"
