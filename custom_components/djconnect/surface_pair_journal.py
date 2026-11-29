@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field, replace
 import hashlib
+import hmac
 import json
 import re
 import uuid
@@ -299,6 +300,7 @@ def schedule_pair_registration(hass, runtime):
 _FLOW_OWNER = "_surface_pair_flow_owner"
 _PENDING_ORIGIN = "_surface_pair_original_validation"
 _PENDING_CONTEXTS = "config_flow_app_pairing_pending"
+_HANDOFF_STATUS = "config_flow_app_pairing_handoff_status"
 
 
 def _pair_tuple(data):
@@ -345,7 +347,14 @@ class PendingPairOrigin:
             return False
         self.pairing = flow._pairing
         self.phase = "handoff"
+        waiters = flow.hass.data["djconnect"].setdefault(_HANDOFF_STATUS, weakref.WeakValueDictionary())
+        waiters[self.flow_id] = self
         return True
+
+    def handoff_current(self, flow):
+        return (self.phase == "handoff" and self.owner() is flow
+                and flow.flow_id == self.flow_id and flow._surface_pending_origin is self
+                and flow._pairing is self.pairing and _pair_tuple(self.pairing) == self.coordinates)
 
     def consume_created(self, flow, entry):
         # Consume before any subsequent scheduling/await, including on failure.
@@ -367,6 +376,30 @@ class PendingPairOrigin:
         # The existing scheduler independently requires the exact loaded entry,
         # runtime/auth/data/fence, then checks them across FULL SQL settlement.
         return runtime
+
+
+def is_pending_app_pair_status(hass, *, device_id, client_type, authorization):
+    """Recognize only the exact accepted receipt while its setup flow is pending."""
+    if client_type not in ("ios", "macos", "watchos") or not isinstance(device_id, str):
+        return False
+    if (not isinstance(authorization, str) or not authorization.startswith("Bearer ")
+            or not authorization.isascii() or not 7 < len(authorization) <= 4103
+            or getattr(hass, "is_stopping", False)):
+        return False
+    domain = hass.data.get("djconnect", {})
+    contexts = domain.get(_PENDING_CONTEXTS, {})
+    originals = (context.get(_PENDING_ORIGIN) for context in contexts.values() if type(context) is dict)
+    handoffs = tuple(domain.get(_HANDOFF_STATUS, {}).values())
+    for origin in (*originals, *handoffs):
+        if type(origin) is not PendingPairOrigin or origin.coordinates[:2] != (device_id, client_type):
+            continue
+        flow = origin.owner()
+        token = origin.coordinates[2]
+        if (flow is not None and flow.hass is hass and isinstance(token, str) and token.isascii()
+                and hmac.compare_digest(authorization[7:], token)
+                and (origin.pending_current(flow) or origin.handoff_current(flow))):
+            return True
+    return False
 
 
 def pending_context_for_flow(flow, pending, pair_code):
