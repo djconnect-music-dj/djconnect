@@ -1,4 +1,4 @@
-"""Uncomposed recovery journal. The proposed schema has no production migration."""
+"""Durable compare-and-swap journal for explicit native pair recovery."""
 
 from __future__ import annotations
 
@@ -18,30 +18,6 @@ from .native_pair_recovery_data import (
 )
 from .persistence.service import PersistenceService, PersistenceTransaction
 
-# Required draft storage contract. Installed only in the disposable seam test.
-RECOVERY_JOURNAL_DDL = (
-    (
-        "CREATE TABLE djconnect_native_pair_recovery ("
-        "operation_id TEXT PRIMARY KEY NOT NULL,"
-        "entry_digest TEXT NOT NULL CHECK(length(entry_digest)=64),"
-        "original_generation TEXT NOT NULL,"
-        "challenge_digest TEXT NOT NULL UNIQUE CHECK(length(challenge_digest)=64),"
-        "revision INTEGER NOT NULL CHECK(revision BETWEEN 0 AND 5),"
-        "phase TEXT NOT NULL CHECK(phase IN "
-        "('challenge','confirmed','staged','committing','unknown','committed','aborted','expired')),"
-        "record_json TEXT NOT NULL CHECK(length(record_json) BETWEEN 1 AND 2048))"
-    ),
-    (
-        "CREATE UNIQUE INDEX djconnect_native_pair_one_open_recovery "
-        "ON djconnect_native_pair_recovery(entry_digest) "
-        "WHERE phase NOT IN ('committed','aborted','expired')"
-    ),
-    (
-        "CREATE UNIQUE INDEX djconnect_native_pair_replaced_recovery_generation "
-        "ON djconnect_native_pair_recovery(entry_digest,original_generation) "
-        "WHERE phase='committed'"
-    ),
-)
 _SELECT = (
     "SELECT entry_digest, original_generation, revision, phase, record_json, challenge_digest "
     "FROM djconnect_native_pair_recovery WHERE operation_id=?"

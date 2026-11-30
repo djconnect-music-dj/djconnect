@@ -198,6 +198,26 @@ of Profile and settings, successful ordinary authentication by the new
 credential, denial for the retired credential, one generation across replay
 and WidgetKit remaining off until a fresh choice is committed and read back.
 
+### Committed iOS WidgetKit status readback
+
+The paired HTTPS `POST /api/djconnect/v1/push/native/pair-recovery/widgetkit/status`
+takes a JSON object with exactly `contract_version: 1`, `operation_id`,
+`original_generation` and `binding_digest`. Use the existing iOS device
+identity headers and the replacement ordinary bearer. UUIDs are canonical
+lowercase UUIDv4. The original binding digest is the lowercase hexadecimal
+PairJournal binding.
+
+The success response echoes those four fields and adds `state: "committed"`,
+`replacement_generation` and `credential_sha256`. The latter is the
+lowercase hexadecimal SHA-256 of the exact replacement bearer credential
+without the HTTP authorization scheme. Success requires the terminal recovery
+row for the same HA entry, the matching current replacement generation and
+durable readback from Home Assistant configuration and PairJournal. The
+response carries no credential. Missing, staged, ambiguous or superseded
+operations cannot return a positive receipt. Retries have no write or
+enrollment effect. This endpoint does not implement owner selection, staging
+or commit.
+
 ## Qualification and ownership
 
 Core owns committed pairing/epoch, actual scope and automatic server trigger;

@@ -9,6 +9,8 @@ from homeassistant.components.http import HomeAssistantView
 from .const import API_BASE, DOMAIN
 from .direct_rich_wire import RichError, canonical, one_header
 from .native_pair_enrollment import KEY, NativePairEnrollment
+from .native_pair_recovery_data import RecoveryUnavailable
+from .native_pair_recovery_status import committed_widget_recovery
 from .surface_push_contract import SurfacePushError, require
 
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
@@ -152,9 +154,30 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
             return _failed(error)
 
 
+class NativeWidgetPairRecoveryStatusView(HomeAssistantView):
+    requires_auth = False  # Exact current device bearer and durable replacement ACK.
+    url = API_BASE + "/push/native/pair-recovery/widgetkit/status"
+    name = "api:djconnect:native-pair-recovery:widgetkit:status"
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def post(self, request):
+        try:
+            _request_headers(request, self.url)
+            payload = await _payload(request, limit=1024,
+                                     fields={"operation_id", "original_generation", "binding_digest"})
+            return _response(await committed_widget_recovery(self.hass, request.headers, **payload))
+        except RecoveryUnavailable:
+            return _response({"error": "native_pair_recovery_unavailable"}, 503)
+        except Exception as error:
+            return _failed(error)
+
+
 def native_pair_enrollment_views(hass):
     return [
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
         NativeWidgetConsentView(hass),
+        NativeWidgetPairRecoveryStatusView(hass),
     ]

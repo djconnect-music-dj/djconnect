@@ -85,8 +85,11 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         await self.save_install({**self.service.install_binding(pair), "install_token": "djci_synthetic",
                                  "credential_id": "credential"})
         self.domain[KEY] = self.service
-        self.views = {getattr(view, "operation", "consent"): view
-                      for view in native_pair_enrollment_views(self.hass)}
+        views = native_pair_enrollment_views(self.hass)
+        self.views = {view.operation: view for view in views if hasattr(view, "operation")}
+        self.views["consent"] = next(view for view in views if view.name == "api:djconnect:native-consent:widgetkit")
+        self.views["pair-recovery"] = next(view for view in views
+            if view.name == "api:djconnect:native-pair-recovery:widgetkit:status")
         self.assertEqual(await self.widget_consent(),
                          (200, {"contract_version": 1, "enabled": False, "revision": 0}))
         self.assertEqual((await self.widget_consent(enabled=True, expected_revision=0))[0], 200)
@@ -247,6 +250,68 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.widget_consent(headers=old_headers))[0], 401)
         self.assertEqual(await self.widget_consent(),
                          (200, {"contract_version": 1, "enabled": False, "revision": 0}))
+
+    async def test_recovery_status_reads_exact_durable_replacement(self):
+        from custom_components.djconnect.native_pair_recovery_data import Phase, RecoveryRecord, Scope
+        from custom_components.djconnect.native_pair_recovery_journal import RecoveryJournal
+        from custom_components.djconnect.native_pair_recovery_status import recovery_entry_digest
+
+        original = Scope(self.registration.binding, self.registration.acknowledgement.auth_generation)
+        recovery = RecoveryRecord(str(uuid.uuid4()), original, "a" * 64, 10, 20)
+        journal = RecoveryJournal(self.persistence)
+        entry = recovery_entry_digest(self.entry.entry_id)
+        view = self.views["pair-recovery"]
+
+        async def post(headers=None, **extra):
+            raw = json.dumps({"contract_version": 1, "operation_id": recovery.operation_id,
+                              "original_generation": original.generation,
+                              "binding_digest": original.binding_digest, **extra}).encode()
+            response = await view.post(SimpleNamespace(
+                raw_path=view.url, content=Body(raw), content_length=len(raw),
+                headers=fixtures.Headers({**(headers or self.headers), "Content-Type": "application/json"})))
+            return response.status, json.loads(response.body)
+
+        old_headers = self.headers
+        def current():
+            return True
+
+        known = await journal.reserve(entry, recovery, current=current)
+        self.assertEqual((await post())[0], 403)
+        self.registration.retire()
+        await self.settle()
+
+        new_token = "SYNTHETIC-RECOVERY-REPLACEMENT"
+        self.entry.data = {**self.entry.data, "device_token": new_token}
+        self.runtime.device_token = new_token
+        self.runtime.surface_registration_retirement = fixtures.PairingRetirement()
+        fixtures.schedule_pair_registration(self.hass, self.runtime)
+        self.registration = self.runtime.surface_pair_registration
+        await self.settle()
+        self.headers = fixtures.Headers({**old_headers, "Authorization": "Bearer " + new_token})
+        active = Scope(self.registration.binding, self.registration.acknowledgement.auth_generation)
+        for phase, changes in (
+            (Phase.CONFIRMED, {"confirmation_digest": "b" * 64}),
+            (Phase.STAGED, {"staged_receipt_digest": "c" * 64}),
+            (Phase.COMMITTING, {}),
+            (Phase.COMMITTED, {"replacement": active}),
+        ):
+            recovery = replace(recovery, phase=phase, **changes)
+            known = await journal.advance(entry, known.state, recovery, current=current)
+        self.assertEqual((await post())[0], 503)  # Replacement is not saved yet.
+        self.save_credential()
+        expected = (200, {"contract_version": 1, "operation_id": recovery.operation_id,
+                          "original_generation": original.generation, "binding_digest": original.binding_digest,
+                          "state": "committed", "replacement_generation": active.generation,
+                          "credential_sha256": hashlib.sha256(new_token.encode()).hexdigest()})
+        self.assertEqual(await post(), expected)
+        self.assertEqual(await post(), expected)  # Lost replies do not advance or issue credentials.
+        self.assertEqual((await post(old_headers))[0], 401)
+        self.assertEqual((await post(binding_digest="d" * 64))[0], 503)
+        self.assertEqual(await self.widget_consent(),
+                         (200, {"contract_version": 1, "enabled": False, "revision": 0}))
+        self.registration.retire()
+        await self.settle()
+        self.assertEqual((await post())[0], 503)
 
     async def test_widget_withdrawal_blocks_status_of_a_registered_key(self):
         status, challenge = await self.post("challenge")

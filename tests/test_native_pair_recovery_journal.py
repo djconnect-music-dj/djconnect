@@ -1,4 +1,4 @@
-"""Disposable actual Core SQLite service for the unmounted draft storage seam."""
+"""Disposable actual Core SQLite service for durable pair recovery."""
 
 import asyncio
 from dataclasses import replace
@@ -12,11 +12,9 @@ from custom_components.djconnect.native_pair_recovery_data import (
     RecoveryUnavailable,
 )
 from custom_components.djconnect.native_pair_recovery_journal import (
-    RECOVERY_JOURNAL_DDL,
     RecoveryJournal,
 )
 from custom_components.djconnect.persistence.service import (
-    PersistenceError,
     PersistenceService,
 )
 from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProvider
@@ -62,22 +60,8 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         self.addAsyncCleanup(service.async_close)
         return service
 
-    async def install_test_schema(self):
-        def install(tx):
-            for statement in RECOVERY_JOURNAL_DDL:
-                tx.execute(statement)
-
-        await self.service.async_in_transaction(install, require_full_sync=True)
-        return RecoveryJournal(self.service)
-
-    async def test_existing_schema_is_closed_and_concurrent_claim_has_one_ack(self):
+    async def test_concurrent_claim_has_one_ack(self):
         journal = RecoveryJournal(self.service)
-        readiness = self.service.readiness
-        with self.assertRaises(PersistenceError):
-            await journal.reserve(ENTRY, self.challenge, current=current)
-        self.assertEqual(self.service.readiness, readiness)
-
-        journal = await self.install_test_schema()
         other = RecoveryJournal(await self.open_service())
         results = await asyncio.gather(
             journal.reserve(ENTRY, self.challenge, current=current),
@@ -98,7 +82,7 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
             )
 
     async def test_distinct_operations_for_one_entry_cannot_both_reserve(self):
-        journal = await self.install_test_schema()
+        journal = RecoveryJournal(self.service)
         other = RecoveryJournal(await self.open_service())
         results = await asyncio.gather(
             journal.reserve(ENTRY, self.challenge, current=current),
@@ -124,7 +108,7 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
     async def test_commit_unknown_survives_reopen_without_second_ack_or_credential(
         self,
     ):
-        journal = await self.install_test_schema()
+        journal = RecoveryJournal(self.service)
         reserved = await journal.reserve(ENTRY, self.challenge, current=current)
         confirmed = self.transitions.confirm(
             self.challenge,
@@ -202,7 +186,7 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         )
 
     async def test_final_authority_loss_rolls_back_reserved_row(self):
-        journal = await self.install_test_schema()
+        journal = RecoveryJournal(self.service)
         allowed = iter((True, False))
         with self.assertRaises(PermissionError):
             await journal.reserve(ENTRY, self.challenge, current=lambda: next(allowed))
@@ -211,7 +195,7 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
     async def test_expiry_unlocks_same_original_after_restart_but_retains_replay_history(
         self,
     ):
-        journal = await self.install_test_schema()
+        journal = RecoveryJournal(self.service)
         original = await journal.reserve(ENTRY, self.challenge, current=current)
         self.owner.now = 20
         expired = self.transitions.end_precommit(
@@ -256,7 +240,7 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
     async def test_commit_and_unknown_keep_slot_even_with_forged_precommit_outcome(
         self,
     ):
-        journal = await self.install_test_schema()
+        journal = RecoveryJournal(self.service)
         original = await journal.reserve(ENTRY, self.challenge, current=current)
         confirmed = self.transitions.confirm(
             self.challenge,
