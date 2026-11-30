@@ -137,6 +137,15 @@ once claim. Proposing a handoff neither reserves an existing push child nor
 starts an issuer operation, and evidence stored for it does not restore a
 retired parent or pair.
 
+The internal Core validator retains the handoff UUID, prepare and role scope
+hashes, and a domain-separated intent hash that also includes the warm
+parent's generation. It keeps weak references to the original request and
+owners. Inspection reparses the original envelope and rechecks those owners
+under the existing request deadline before yielding canonical role lookup
+data. The existing prepare path uses the same role scope derivation. Durable
+once storage and authenticated readback on a later request are separate from
+this validator.
+
 ### Custodian and admission
 
 A separately selected authenticated custody channel receives the binding
