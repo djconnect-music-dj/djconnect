@@ -1868,6 +1868,7 @@ def register_http_views(hass: HomeAssistant) -> None:
         from .surface_registration_http import registration_views
         from .direct_rich_http import rich_views
         from .host_wake_http import host_wake_views
+        from .moment_app_proof_http import AppMomentProofView
         from .native_pair_enrollment_http import native_pair_enrollment_views
         from .installation_management import InstallationManagementPrepareView
         from .hybrid_transport import HybridActionsView, HybridContextView, HybridOperationView, HybridOperationStatusView, HybridRecoveryView, HybridReadView
@@ -1886,6 +1887,7 @@ def register_http_views(hass: HomeAssistant) -> None:
             *surface_views(hass),
             *registration_views(hass),
             *host_wake_views(hass),
+            AppMomentProofView(hass),
             *native_pair_enrollment_views(hass),
             *rich_views(hass),
             *transition_views(hass), *participation_views(hass), DisplayLiveView(hass), DisplayShellView(hass),

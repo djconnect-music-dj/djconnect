@@ -180,13 +180,20 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
             await event.sign_core_challenge(**arguments, sign=sign_then_end)
 
     async def test_app_moment_relay_sends_and_rechecks_the_exact_paired_recipient(self):
+        import base64
+        import json
         from types import SimpleNamespace
         import time
         from unittest.mock import patch
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
         from custom_components.djconnect.domain.device.models import Device, DevicePairingState
         from custom_components.djconnect.domain.profile.models import Profile
         from custom_components.djconnect.domain.storage import STORE_KEY
         from custom_components.djconnect.moment_app_relay import AppMomentRelay
+        from custom_components.djconnect.moment_app_proof_http import (
+            AppMomentProducerAuthority, AppMomentProducerEnrollment, AppMomentProofView, CALLBACK_DOMAIN,
+        )
 
         profile = Profile("opening-owner-" + str(self.counter + 1), "Session owner")
         device_id = "djconnect-ios-ABCDEF123456"
@@ -208,20 +215,38 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(b"DJC-MOMENT-CORE-PUBLICATION-V1", transcript)
             return b"s" * 64
 
-        enrollment = SimpleNamespace(audience="test-core", sign=sign)
-        authority = SimpleNamespace(current_enrollment=lambda entry_id, install, origin: enrollment
-            if (entry_id, install, origin) == ("entry", "original-ha", "https://api.djconnect.dev") else None)
+        callback_key = ec.generate_private_key(ec.SECP256R1())
+        spki = callback_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        enrollment = AppMomentProducerEnrollment(
+            "entry", "original-ha", "https://api.djconnect.dev", "test-core", 1,
+            time.time_ns() // 1_000_000 + 60000, spki, sign,
+        )
+        authority = AppMomentProducerAuthority((enrollment,))
         hass.data["djconnect"].update(app_moment_relay=relay, app_moment_producer_authority=authority)
         self.manager._watch_moment_delivery = relay.publish
+        view = AppMomentProofView(hass)
+
+        async def callback(event, challenge, *, valid=True):
+            raw = json.dumps({"event": event, "challenge": challenge, "action": "send",
+                              "deadline_ms": time.time_ns() // 1_000_000 + 3000, "generation": 1}).encode()
+            der = callback_key.sign(CALLBACK_DOMAIN + raw, ec.ECDSA(hashes.SHA256()))
+            r, s = utils.decode_dss_signature(der)
+            encoded = base64.urlsafe_b64encode(r.to_bytes(32, "big") + s.to_bytes(32, "big")).decode().rstrip("=")
+            async def chunks(_size):
+                yield raw if valid else raw + b" "
+            return await view.post(SimpleNamespace(raw_path=view.url, content_length=len(raw),
+                headers={"Content-Type": "application/json", "X-DJConnect-Moment-Callback": encoded},
+                content=SimpleNamespace(iter_chunked=chunks)))
 
         class RelayReply:
             async def __aenter__(inner):
                 event = calls[-1][1]["json"]
-                deadline = time.time_ns() // 1_000_000 + 3000
-                self.assertEqual(await relay.sign_original(authority, enrollment, event, "b" * 43, "send", deadline), b"s" * 64)
+                accepted = await callback(event, "b" * 43)
+                self.assertEqual(accepted.status, 200)
+                self.assertEqual(base64.urlsafe_b64decode(json.loads(accepted.body)["signature"] + "=="), b"s" * 64)
+                self.assertEqual((await callback(event, "c" * 43, valid=False)).status, 403)
                 devices[device_id] = replace(device, binding_generation="b" * 32)
-                with self.assertRaises(PermissionError):
-                    await relay.sign_original(authority, enrollment, event, "c" * 43, "send", deadline)
+                self.assertEqual((await callback(event, "d" * 43)).status, 403)
 
             async def __aexit__(inner, *_error):
                 return None
@@ -230,8 +255,13 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
             calls.append((url, kwargs))
             return RelayReply()
 
-        with patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
-                   return_value=SimpleNamespace(post=post)):
+        def json_response(value, *, headers, status=200):
+            return SimpleNamespace(status=status, headers=headers, body=json.dumps(value).encode())
+
+        with (patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
+                    return_value=SimpleNamespace(post=post)),
+              patch("custom_components.djconnect.moment_app_proof_http.web",
+                    SimpleNamespace(json_response=json_response))):
             session = await self.start()
             self.assertIsNotNone(await self.open(session))
             await asyncio.gather(*tasks)
