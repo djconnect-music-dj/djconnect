@@ -3314,6 +3314,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await async_initialize_persistence(hass)
         from .direct_rich_runtime import setup_service
         setup_service(hass)
+        from .host_wake_signed_host_runtime import async_setup_signed_host_owner
+        await async_setup_signed_host_owner(hass)
         from .native_pair_enrollment import retirement_delivery_service
         native_enrollment = retirement_delivery_service(hass)
         if native_enrollment is not None:

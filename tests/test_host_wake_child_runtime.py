@@ -4,6 +4,9 @@ import base64
 from copy import deepcopy
 from dataclasses import FrozenInstanceError, replace
 import json
+import os
+from pathlib import Path
+import sys
 import time
 from types import SimpleNamespace
 import unittest
@@ -132,6 +135,73 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         attempt = HostWakeAttempt(self.hass, self.headers)
         self.ram_attempts.append(attempt)
         return attempt, {"contract_version": 1, "handoff_id": str(uuid.uuid4()), "prepare": prepare}
+
+    async def test_protected_signed_host_setup_binds_warm_original_and_fences_replacement(self):
+        from custom_components.djconnect import host_wake_signed_host_runtime as signed
+
+        attempt, envelope = await self.live_activity_handoff(
+            requested_environment="sandbox", signed_environment="sandbox",
+        )
+        self.rich.host_wake_signed_host_selector = None
+        raw = canonical(envelope)
+        path = Path(self.temp.name) / "signed-installations.json"
+        row = {
+            **{name: self.sent["scope"][name] for name in signed.ROLE_OWNER_BINDINGS},
+            **self.prepare["target"],
+            "platform": self.prepare["platform"], "apns_environment": "sandbox",
+            "artifact_sha256": "a" * 64, "signed_environment_receipt_sha256": "b" * 64,
+        }
+        file = {
+            "purpose": "host-wake-signed-installations-v1", "revision": 1,
+            "expires_at_ms": time.time_ns() // 1_000_000 + 60000, "installations": [row],
+        }
+
+        def write():
+            path.write_bytes(canonical(file))
+            path.chmod(0o600)
+
+        async def executor(callback, *args):
+            return callback(*args)
+
+        self.hass.async_add_executor_job = executor
+        write()
+        track = MagicMock()
+        event = SimpleNamespace(async_track_time_interval=track)
+        with patch.dict(os.environ, {"DJCONNECT_HOST_WAKE_SIGNED_INSTALLATIONS_FILE": str(path)}), \
+                patch.dict(sys.modules, {"homeassistant.helpers.event": event}):
+            await signed.async_setup_signed_host_owner(self.hass)
+            await signed.async_setup_signed_host_owner(self.hass)
+        track.assert_called_once()
+        owner = self.rich.host_wake_signed_host_owner
+        captured = capture_handoff(attempt, raw)
+        self.assertEqual(json.loads(captured.inspect(raw))["scope"], self.sent["scope"])
+        selector = self.rich.host_wake_signed_host_selector
+        await owner.refresh()
+        self.assertIs(self.rich.host_wake_signed_host_selector, selector)
+
+        # A genuine owner snapshot with the wrong paired subject cannot adopt the parent.
+        file["revision"] = 2
+        row["paired_subject_binding_sha256"] = "c" * 64
+        write()
+        await owner.refresh()
+        with self.assertRaises(RichError) as replaced:
+            captured.inspect(raw)
+        self.assertEqual(replaced.exception.status, 503)
+        replacement = HostWakeAttempt(self.hass, self.headers)
+        self.ram_attempts.append(replacement)
+        with self.assertRaises(RichError) as no_owner:
+            capture_handoff(replacement, raw)
+        self.assertEqual(no_owner.exception.status, 503)
+
+        # Losing the owner file closes the selection. Restoring old bytes cannot reopen it.
+        path.chmod(0o644)
+        await owner.refresh()
+        self.assertIsNone(self.rich.host_wake_signed_host_selector)
+        write()
+        await owner.refresh()
+        self.assertIsNone(self.rich.host_wake_signed_host_selector)
+        self.rich.close()
+        track.return_value.assert_called_once()
 
     async def test_pre_prepare_handoff_binds_existing_scope_without_issuing_or_reserving(self):
         attempt, envelope = await self.live_activity_handoff()

@@ -67,6 +67,16 @@ def _exact(value, keys):
     require(type(value) is dict and value.keys() == keys)
 
 
+def validate_host_target(target, platform, apns_environment):
+    """Validate the shared target shape without conferring signed-host authority."""
+    _exact(target, {"host_bundle_id", "installation_id"})
+    require(type(target["host_bundle_id"]) is str and len(target["host_bundle_id"]) <= 200
+        and _BUNDLE.fullmatch(target["host_bundle_id"]))
+    require(type(target["installation_id"]) is str and IDENTIFIER.fullmatch(target["installation_id"]))
+    require(type(platform) is str and platform in {"ios", "ipados"})
+    require(type(apns_environment) is str and apns_environment in {"sandbox", "production"})
+
+
 def validate(operation, value):
     """Validate exactly one public request, without substituting private DTOs."""
     require(type(operation) is str and operation in OPERATIONS)
@@ -85,13 +95,7 @@ def validate(operation, value):
     if "challenge_id" in extra:
         require(original_uuid(value["challenge_id"]))
     if operation == "prepare":
-        target = value["target"]
-        _exact(target, {"host_bundle_id", "installation_id"})
-        require(type(target["host_bundle_id"]) is str and len(target["host_bundle_id"]) <= 200
-            and _BUNDLE.fullmatch(target["host_bundle_id"]))
-        require(type(target["installation_id"]) is str and IDENTIFIER.fullmatch(target["installation_id"]))
-        require(type(value["platform"]) is str and value["platform"] in {"ios", "ipados"})
-        require(type(value["apns_environment"]) is str and value["apns_environment"] in {"sandbox", "production"})
+        validate_host_target(value["target"], value["platform"], value["apns_environment"])
         decoded_base64(value["native_key_id_b64"], 1, 1024)  # DATA, not an enrolled SDK key.
         require(type(value["native_token_sha256"]) is str and HASH.fullmatch(value["native_token_sha256"]))
     elif operation == "native/complete":

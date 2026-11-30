@@ -165,19 +165,30 @@ class HostWakeAttempt:
             self.close()
             raise RichError("rich_unavailable", 503) from None
 
+ROLE_OWNER_BINDINGS = (
+    "owner_binding", "device_binding", "source_binding", "paired_subject_binding_sha256",
+)
+
+
+def role_owner_bindings(pair: DirectRichPair, original: RichOriginal, context: DirectRichContext) -> dict:
+    """Use only the owning pair, Session and source captures."""
+    return {
+        "owner_binding": original.owner_hash,
+        "device_binding": original.device_hash,
+        "source_binding": digest(["DJC-DIRECT-RICH-SOURCE-V1", dict(context.source)]),
+        "paired_subject_binding_sha256": digest(["DJC-DIRECT-RICH-PAIRED-SUBJECT-V1",
+            pair.acknowledgement.instance_id, pair.acknowledgement.auth_generation,
+            pair.entry.entry_id, pair.device_id, pair.client_type]),
+    }
+
+
 def role_resolve_request(
     prepare: dict, pair: DirectRichPair, original: RichOriginal, context: DirectRichContext,
 ) -> dict:
     """Build the existing private role lookup from the owning Core captures."""
     scope = {key: prepare[key] for key in ("platform", "apns_environment", "native_key_id_b64")}
-    scope.update(
-        target=dict(prepare["target"]), owner_binding=original.owner_hash,
-        device_binding=original.device_hash,
-        source_binding=digest(["DJC-DIRECT-RICH-SOURCE-V1", dict(context.source)]),
-        paired_subject_binding_sha256=digest(["DJC-DIRECT-RICH-PAIRED-SUBJECT-V1",
-            pair.acknowledgement.instance_id, pair.acknowledgement.auth_generation,
-            pair.entry.entry_id, pair.device_id, pair.client_type]),
-    )
+    scope["target"] = dict(prepare["target"])
+    scope.update(role_owner_bindings(pair, original, context))
     return api.request("authorization/resolve", {"version": api.VERSION, "scope": scope})
 
 

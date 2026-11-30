@@ -104,6 +104,8 @@ class DirectRichService:
         # Actual local owner/currentness, not operator/native permission. The
         # independent API validates its own UTC/SQL policy at every effect.
         self.host_wake_original_attestor = self._attest_host_wake_original
+        self.host_wake_signed_host_owner = None
+        self.host_wake_signed_host_selector = None
         from .host_wake_child_runtime import HostWakeChildren
         self.host_wake_children = HostWakeChildren(self)
 
@@ -131,6 +133,8 @@ class DirectRichService:
 
     def close(self):
         self.closed = True
+        if self.host_wake_signed_host_owner is not None:
+            self.host_wake_signed_host_owner.close()
         self.host_wake_children.close()
         for purpose in self.purposes.values():
             purpose.retire()

@@ -155,6 +155,29 @@ data. The existing prepare path uses the same role scope derivation. Durable
 once storage and authenticated readback on a later request are separate from
 this validator.
 
+### Protected Core signed installation selection
+
+An installation can load an independent signed-host snapshot through
+`DJCONNECT_HOST_WAKE_SIGNED_INSTALLATIONS_FILE`. The owning Core process reads
+an absolute owner-only regular file with purpose
+`host-wake-signed-installations-v1`, a strictly increasing `revision`, an
+original `expires_at_ms` and up to 64 `installations`. Each installation binds
+the existing role's `owner_binding`, `device_binding`, `source_binding` and
+`paired_subject_binding_sha256` to the selected host bundle, installation,
+platform, APNs environment, signed artifact digest and environment receipt
+digest. Core resolves these four bindings from the same current pair journal,
+Profile, source and warm display parent that produce its role lookup.
+
+The signed artifact establishes the protected installation's initial signing and
+environment evidence. The independently selected API native policy verifies
+Apple's actual App Attest evidence for any subsequent build admitted under that
+policy. Generating a receipt or pushing a new build carries no automatic
+device consent. Replacement or loss of a signed snapshot closes existing
+handoffs in that Core process. An already observed revision stays closed after
+withdrawal. The protected publisher owns new revisions. The runtime selector
+supplies the existing internal typed handoff with signed-host data, while
+publisher setup, operator readback and native enrollment remain separate steps.
+
 ### Custodian and admission
 
 A separately selected authenticated custody channel receives the binding
