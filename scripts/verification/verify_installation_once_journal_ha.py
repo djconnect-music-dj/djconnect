@@ -40,11 +40,11 @@ class InstallationOnceLab(codec_lab.InstallationDataLab):
         vectors = json.loads((root / "expired-synthetic-records.json").read_text())
         records = vectors["records"]
         service = self.manager._persistent_sessions._persistence
-        assert service.readiness.schema_version == 23
+        assert service.readiness.schema_version == 24
         owner = SyntheticOwner()
         journal = InstallationOnceJournal(service, owner, capacity=2)
         text = records["custody_generation_preparation"]["canonical"]
-        cases = ["actual_loaded_HA_original_persistence_schema19_WAL_no_live_factory"]
+        cases = ["actual_loaded_HA_original_persistence_schema24_WAL_no_live_factory"]
         other = InstallationOnceJournal(service, owner, capacity=2)
         results = await asyncio.gather(journal.async_reserve_generation(text),
             other.async_reserve_generation(text))
