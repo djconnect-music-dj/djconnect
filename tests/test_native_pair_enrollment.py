@@ -284,6 +284,10 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
             capture_pair(self.hass, self.headers, device_id=self.runtime.pairing_device_id, client_type="ios")
         self.assertEqual(await self.widget_consent(enabled=True, expected_revision=0, operation_id=operation), first)
 
+        self.entry.options = {**self.entry.options, "djconnect_install_token": "djci_" + "A" * 43}
+        self.save_credential()
+        self.assertTrue(replacement.suspend_for_credential_reload())
+        self.runtime.surface_registration_retirement = fixtures.PairingRetirement()
         self.runtime.surface_pair_registration = None
         await async_restore_pair_registration(self.hass, self.runtime)
         self.assertEqual(self.runtime.surface_pair_registration.binding, replacement_binding)

@@ -202,7 +202,8 @@ class PairRegistration:
                 or is_retired_entry(entry)
                 or _coordinates(self.runtime, entry) != self.coordinates
                 or self.runtime.surface_registration_retirement is not self.fence
-                or self.fence.retired or self.fence.revision != self.fence_revision):
+                or (self.fence.retired and not self.widget_only)
+                or self.fence.revision != self.fence_revision):
             return False
         if self.data is not entry.data:
             # A status poll can replace the data object after the token was
@@ -323,9 +324,10 @@ async def async_restore_pair_registration(hass, runtime):
         return
     if ack is None:
         from .native_widget_reenrollment import read_widget_epoch
+        from .surface_push_contract import SurfacePushError
         try:
             restored = await read_widget_epoch(record)
-        except (PersistenceError, PermissionError):
+        except (PersistenceError, PermissionError, SurfacePushError):
             return
         if restored is not None:
             record, ack = restored
