@@ -248,6 +248,56 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.widget_consent(),
                          (200, {"contract_version": 1, "enabled": False, "revision": 0}))
 
+    async def test_definitely_retired_widget_explicitly_reenrolls_without_repairing_device(self):
+        from custom_components.djconnect.direct_rich_pair import capture_pair
+        from custom_components.djconnect.direct_rich_wire import RichError
+        from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
+
+        original = self.registration
+        original_binding = original.binding
+        original.retire()
+        await self.settle()
+        self.runtime.surface_registration_retirement.retire()
+        self.entry.options = {**self.entry.options, "ha_install_id": "current-ordinary-install-after-old-row"}
+        self.save_credential()
+        entry_data, entry_options = self.entry.data, self.entry.options
+        previous_token = self.runtime.device_token
+
+        self.assertEqual(await self.widget_consent(),
+                         (409, {"error": "native_widget_registration_revoked"}))
+        self.assertEqual(await self.widget_consent(enabled=False, expected_revision=0),
+                         (409, {"error": "native_widget_registration_revoked"}))
+        self.assertIs(self.runtime.surface_pair_registration, original)
+        operation = str(uuid.uuid4())
+        first = await self.widget_consent(enabled=True, expected_revision=0, operation_id=operation)
+        self.assertEqual(first, (200, {"contract_version": 1, "enabled": True, "revision": 1,
+                                       "operation_id": operation}))
+        self.assertIs(self.entry.data, entry_data)
+        self.assertIs(self.entry.options, entry_options)
+        self.assertEqual(self.runtime.device_token, previous_token)
+        replacement = self.runtime.surface_pair_registration
+        replacement_binding = replacement.binding
+        self.assertTrue(replacement.widget_only)
+        self.assertNotEqual(original_binding, replacement_binding)
+        self.assertIsNone(await original.journal.read_recorded(original_binding, self.entry.entry_id))
+        with self.assertRaises(RichError):
+            capture_pair(self.hass, self.headers, device_id=self.runtime.pairing_device_id, client_type="ios")
+        self.assertEqual(await self.widget_consent(enabled=True, expected_revision=0, operation_id=operation), first)
+
+        self.runtime.surface_pair_registration = None
+        await async_restore_pair_registration(self.hass, self.runtime)
+        self.assertEqual(self.runtime.surface_pair_registration.binding, replacement_binding)
+        self.assertEqual(await self.widget_consent(),
+                         (200, {"contract_version": 1, "enabled": True, "revision": 1}))
+        self.runtime.surface_pair_registration.retire()
+        await self.settle()
+        self.assertEqual(await self.widget_consent(), (409, {"error": "native_widget_registration_revoked"}))
+        self.assertEqual(await self.widget_consent(enabled=True, expected_revision=0, operation_id=operation),
+                         (409, {"error": "native_widget_consent_conflict"}))
+        self.assertEqual((await self.widget_consent(enabled=True, expected_revision=0))[0], 200)
+        self.assertNotEqual(self.runtime.surface_pair_registration.binding, replacement_binding)
+        self.assertIsNone(await original.journal.read_recorded(replacement_binding, self.entry.entry_id))
+
     async def test_widget_withdrawal_blocks_status_of_a_registered_key(self):
         status, challenge = await self.post("challenge")
         self.assertEqual(status, 200)

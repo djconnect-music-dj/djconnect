@@ -134,6 +134,35 @@ until HA-dev selects its private machine authority. A local Core consent
 receipt does not attest an Apple device, authorize any other channel or
 prove provider delivery.
 
+## Definitive retirement and explicit new consent
+
+A paired WidgetKit consent read returns HTTP 409 with
+`{"error":"native_widget_registration_revoked"}` only when the same
+authenticated HA entry has a durably retired current Widget generation and
+no active record. An unavailable, pending, or ambiguous record remains 503.
+An app or Watch can persistently turn only the affected switch off after the
+definitive result.
+
+A new user enable uses the ordinary WidgetKit consent endpoint with
+`enabled:true`, `expected_revision:0`, and a fresh operation UUID. Core
+atomically records a new Widget-only generation and its revision-1 consent
+for that same current pairing. The previous native generation and consent
+stay retired. The ordinary credential, Profile and session history are
+untouched. Restart restores the new recorded generation without granting
+Live Activity authority. The usual first-key, API policy, Apple and
+delivery checks still run on the new generation.
+
+Ordinary Ask DJ and DJ Moments notifications use the exact receipt returned
+by the central APNs registration. Core queries it using the same device's
+own installation credential. Authenticated terminal status adds
+`push_registration_id`, `push_revoked_registration_id`, and the exact
+`push_revoked_categories` to the paired status. Ordinary registration may
+also return that terminal information with HTTP 409 for the same exact
+record. An explicit enable sends `replaces_revoked_registration_id` through
+the ordinary command and only accepts a different centrally acknowledged
+receipt. Pending provisioning or a missing credential or receipt resets
+stale registration status and leaves functional consent unchanged.
+
 ## Qualification and ownership
 
 Core owns committed pairing/epoch, actual scope and automatic server trigger;

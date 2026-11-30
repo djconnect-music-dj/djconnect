@@ -119,8 +119,17 @@ MIGRATIONS = (
 )
 MUSIC_CANVAS_DDL = "CREATE TABLE djconnect_music_canvas (singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL CHECK(length(body)<=262144))"
 MIGRATIONS = (*MIGRATIONS, Migration(23, "0023_music_canvas", hashlib.sha256(MUSIC_CANVAS_DDL.encode()).hexdigest()[:8]))
+NATIVE_WIDGET_EPOCH_DDL = (
+    "CREATE TABLE djconnect_native_widget_epochs ("
+    "ordinary_binding TEXT PRIMARY KEY NOT NULL CHECK(length(ordinary_binding)=64),"
+    "native_binding TEXT UNIQUE NOT NULL REFERENCES djconnect_surface_pairs(binding),"
+    "entry_id TEXT NOT NULL)"
+)
+MIGRATIONS = (*MIGRATIONS, Migration(24, "0024_native_widget_epochs",
+    hashlib.sha256(NATIVE_WIDGET_EPOCH_DDL.encode()).hexdigest()[:8]))
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].version
 REQUIRED_TABLES = {
+    "djconnect_native_widget_epochs": {"ordinary_binding", "native_binding", "entry_id"},
     "djconnect_music_canvas": {"singleton", "body"},
     "djconnect_native_widget_consent": {"local_binding", "operation_id", "enabled", "revision"},
     "djconnect_native_pair_retirements": {"event_id", "local_binding", "origin", "original", "consent_revision", "publisher_origin", "withdrawn", "delivered"},
@@ -522,6 +531,8 @@ def apply_migration(transaction: ProviderTransaction, version: int) -> None:
     elif version == 22:
         transaction.execute(NATIVE_PAIR_RETIREMENT_DDL)
         transaction.execute(NATIVE_WIDGET_CONSENT_DDL)
+    elif version == 24:
+        transaction.execute(NATIVE_WIDGET_EPOCH_DDL)
     timestamp = datetime.now(UTC).isoformat()
     transaction.execute(
         "INSERT OR REPLACE INTO djconnect_schema_metadata "
