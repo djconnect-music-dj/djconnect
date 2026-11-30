@@ -62,6 +62,11 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((event.session_id, event.moment_id, event.locale),
                          (session.session_id, moment.moment_id, "nl"))
         self.assertTrue(await verify_current())
+        self.assertEqual(event.created_at_ms, int(datetime.fromisoformat(moment.created_at).timestamp() * 1000))
+        self.assertEqual(event.expires_at_ms, event.created_at_ms + 300_000)
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            event.owner_profile_id, event.session_id, event.moment_id, occurred_at="2000-01-01T00:00:00+00:00"
+        ))
         for platform in ("ios", "macos", "watchos"):
             with self.subTest(platform=platform):
                 target = f"djconnect-{platform}-ABCDEF123456"
@@ -101,6 +106,22 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(await self.open(private_session))
         self.assertEqual(len(deliveries), 1)
 
+    async def test_watch_handoff_does_not_renew_publication_deadline(self):
+        from unittest.mock import patch
+
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
+        session = await self.start()
+        moment = await self.open(session)
+        [(event, verify_current)] = deliveries
+        self.assertTrue(await verify_current())
+
+        target = 'custom_components.djconnect.session_runtime.time.time_ns'
+        with patch(target, return_value=event.expires_at_ms * 1_000_000):
+            self.assertFalse(await verify_current())
+            session.watch_moment_published(moment)
+        self.assertEqual(len(deliveries), 1)
+
     async def test_watch_handoff_rechecks_runtime_after_storage_verification(self):
         from unittest.mock import patch
 
@@ -111,8 +132,8 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         [verify_current] = deliveries
         read = self.repo.async_has_committed_moment
 
-        async def read_then_end(owner, session_id, moment_id):
-            self.assertTrue(await read(owner, session_id, moment_id))
+        async def read_then_end(owner, session_id, moment_id, *, occurred_at):
+            self.assertTrue(await read(owner, session_id, moment_id, occurred_at=occurred_at))
             await self.manager.async_end(owner_profile_id=owner, session_id=session_id)
             return True
 

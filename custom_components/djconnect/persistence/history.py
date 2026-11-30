@@ -238,7 +238,9 @@ class HistoricalProjectionRepository(PersistenceRepository):
 
         return await self._async_in_transaction(read)
 
-    async def async_has_committed_moment(self, owner: str, session_id: str, moment_id: str) -> bool:
+    async def async_has_committed_moment(
+        self, owner: str, session_id: str, moment_id: str, *, occurred_at: str | None = None
+    ) -> bool:
         """Confirm the original retained publication without reading its content."""
         def read(tx):
             return tx.fetchone(
@@ -253,6 +255,7 @@ class HistoricalProjectionRepository(PersistenceRepository):
                      AND session.owner_profile_id=entry.owner_profile_id
                    WHERE acceptance.kind='dj_moment' AND acceptance.session_id=?
                      AND acceptance.reference_id=? AND entry.owner_profile_id=?
+                     AND (? IS NULL OR entry.occurred_at=?)
                      AND session.lifecycle_status='ACTIVE' AND session.history_enabled=1
                      AND entry.visibility='owner' AND COALESCE(entry.revoked_at,'')=''
                      AND julianday(entry.retained_until)>julianday('now')
@@ -265,7 +268,7 @@ class HistoricalProjectionRepository(PersistenceRepository):
                          SELECT 1 FROM djconnect_history_deletion_targets AS deletion
                          WHERE deletion.owner_profile_id=entry.owner_profile_id
                            AND deletion.session_id=entry.session_id)""",
-                (session_id, moment_id, owner),
+                (session_id, moment_id, owner, occurred_at, occurred_at),
             ) is not None
 
         return await self._async_in_transaction(read)

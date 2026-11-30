@@ -12,7 +12,7 @@ import secrets
 import time
 import weakref
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Awaitable, Callable
 from uuid import uuid4
@@ -8376,11 +8376,19 @@ class SessionRuntimeManager:
             if original is None or original.broadcast is not broadcast:
                 return
             source = self._history_source_contexts.get(original.session_id)
-            created_at_ms = time.time_ns() // 1_000_000
-            # Maximum accepted by the Watch Moment API. Only the original event
-            # may use this deadline, including across a retry or delayed handoff.
+            try:
+                occurred_at = datetime.fromisoformat(moment.created_at)
+                if occurred_at.tzinfo is None:
+                    return
+                created_at_ms = (occurred_at - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
+            except (TypeError, ValueError, OverflowError, OSError):
+                return
+            # The retained occurrence anchors one transport window for all receivers.
             expires_at_ms = created_at_ms + 300_000
-            monotonic_deadline = self._monotonic_source() + 300
+            now_ms = time.time_ns() // 1_000_000
+            if not 0 < created_at_ms <= now_ms < expires_at_ms:
+                return
+            monotonic_deadline = self._monotonic_source() + (expires_at_ms - now_ms) / 1000
             event_id = hashlib.sha256(f"{original.session_id}/{moment.moment_id}".encode()).hexdigest()
             event = WatchMomentPublication(owner_profile_id, original.session_id, moment.moment_id,
                                            event_id, created_at_ms, expires_at_ms, original.locale)
@@ -8401,7 +8409,8 @@ class SessionRuntimeManager:
                 if repository is None or not current():
                     return False
                 retained = await repository.async_has_committed_moment(
-                    event.owner_profile_id, event.session_id, event.moment_id
+                    event.owner_profile_id, event.session_id, event.moment_id,
+                    occurred_at=moment.created_at,
                 )
                 return retained and self._historical_projections is repository and current()
 
