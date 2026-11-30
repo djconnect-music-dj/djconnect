@@ -12,7 +12,7 @@ import secrets
 import time
 import weakref
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Awaitable, Callable
 from uuid import uuid4
@@ -5503,6 +5503,38 @@ class WatchMomentPublication:
             "locale": self.locale,
         }
 
+    async def sign_core_challenge(
+        self, *, audience, challenge, action, deadline_ms, ha_install_id, ha_user_hash, device_id,
+        verify_current, sign,
+    ):
+        """Sign only this occurrence for an independent, registered producer.
+
+        The owner supplies the installed recipient, enrolled signer and the
+        verification closure captured by the original committed publication.
+        """
+        if (not isinstance(audience, str) or not re.fullmatch(r"[!-~]{1,160}", audience)
+                or not isinstance(challenge, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge)
+                or action not in ("send", "status", "cancel")
+                or type(deadline_ms) is not int or deadline_ms > self.expires_at_ms):
+            raise ValueError("invalid Moment challenge")
+        source = self.envelope(ha_install_id=ha_install_id, ha_user_hash=ha_user_hash, device_id=device_id)
+        event_hash = hashlib.sha256(json.dumps(source, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        transcript = json.dumps(
+            ["DJC-MOMENT-CORE-PUBLICATION-V1", audience, event_hash, challenge, action, deadline_ms],
+            separators=(",", ":"),
+        ).encode()
+        remaining = deadline_ms - time.time_ns() // 1_000_000
+        if not 0 < remaining <= 5000:
+            raise PermissionError("Moment challenge expired")
+        async with asyncio.timeout(remaining / 1000):
+            if not await verify_current():
+                raise PermissionError("Moment no longer available")
+            signature = await sign(transcript)
+            if (type(signature) is not bytes or len(signature) != 64 or not await verify_current()
+                    or time.time_ns() // 1_000_000 >= deadline_ms):
+                raise PermissionError("Moment no longer available")
+            return signature
+
 
 class _RuntimeMomentPublication:
     """One publication's captures; Runtime, Planner and Broadcast retain their roles."""
@@ -8317,7 +8349,16 @@ class _QualifiedMomentExpression:
 class SessionRuntimeManager:
     """Own active DJ Session Runtimes for this Home Assistant instance."""
 
-    def __init__(self, persistent_sessions: PersistentSessionRepository | None = None, historical_projections: HistoricalProjectionRepository | None = None, monotonic_source: Callable[[], float] | None = None, *, settings_repository=None, status_samples=None, watch_moment_delivery=None) -> None:
+    def __init__(
+        self,
+        persistent_sessions: PersistentSessionRepository | None = None,
+        historical_projections: HistoricalProjectionRepository | None = None,
+        monotonic_source: Callable[[], float] | None = None,
+        *,
+        settings_repository=None,
+        status_samples=None,
+        watch_moment_delivery: Callable[[WatchMomentPublication, Callable[[], Awaitable[bool]]], None] | None = None,
+    ) -> None:
         self._active_by_profile: dict[str, DJSessionRuntime] = {}
         self._visual_withdrawals: dict[tuple[str, str], tuple[object, Callable]] = {}
         self._visual_ending: set[tuple[str, str]] = set()
@@ -8361,17 +8402,28 @@ class SessionRuntimeManager:
         delivery = self._watch_moment_delivery
         if delivery is None:
             return None
+        handed_off: set[str] = set()
 
         def publish(moment):
             original = self.current_active(owner_profile_id)
-            if original is None or original.broadcast is not broadcast:
+            boundary = broadcast._moment_delivery_boundaries.get(moment.moment_id)
+            if (original is None or original.broadcast is not broadcast or boundary is None
+                    or moment.moment_id in handed_off):
                 return
             source = self._history_source_contexts.get(original.session_id)
-            created_at_ms = time.time_ns() // 1_000_000
-            # Maximum accepted by the Watch Moment API. Only the original event
-            # may use this deadline, including across a retry or delayed handoff.
+            try:
+                occurred_at = datetime.fromisoformat(moment.created_at)
+                if occurred_at.tzinfo is None:
+                    return
+                created_at_ms = (occurred_at - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
+            except (TypeError, ValueError, OverflowError, OSError):
+                return
+            # The retained occurrence anchors one transport window for all receivers.
             expires_at_ms = created_at_ms + 300_000
-            monotonic_deadline = self._monotonic_source() + 300
+            now_ms = time.time_ns() // 1_000_000
+            if not 0 < created_at_ms <= now_ms < expires_at_ms:
+                return
+            monotonic_deadline = self._monotonic_source() + (expires_at_ms - now_ms) / 1000
             event_id = hashlib.sha256(f"{original.session_id}/{moment.moment_id}".encode()).hexdigest()
             event = WatchMomentPublication(owner_profile_id, original.session_id, moment.moment_id,
                                            event_id, created_at_ms, expires_at_ms, original.locale)
@@ -8382,13 +8434,28 @@ class SessionRuntimeManager:
                 return (self._watch_moment_delivery is delivery and active is original
                         and active.publication_context_is_current()
                         and self._history_source_contexts.get(event.session_id) is source
+                        and broadcast._moment_delivery_boundaries.get(event.moment_id) is boundary
+                        and boundary.published_monotonic <= time.monotonic() < boundary.published_monotonic + 300
                         and not broadcast.content_pending and moment.moment_id not in active.deleted_moment_ids
                         and any(item is moment for item in broadcast.state.dj_moments)
                         and created_at_ms <= now_ms < expires_at_ms
                         and self._monotonic_source() < monotonic_deadline)
 
+            async def verify_current():
+                repository = self._historical_projections
+                if repository is None or not current():
+                    return False
+                retained = await repository.async_has_committed_moment(
+                    event.owner_profile_id, event.session_id, event.moment_id,
+                    occurred_at=moment.created_at,
+                )
+                return retained and self._historical_projections is repository and current()
+
             if current():
-                delivery(event, current)
+                # A second callback, including after a clock adjustment or a
+                # lost relay outcome, cannot create a new publication lease.
+                handed_off.add(event.moment_id)
+                delivery(event, verify_current)
 
         return publish
 
@@ -10739,12 +10806,19 @@ def session_runtime_manager(hass: Any) -> SessionRuntimeManager:
             sessions = PersistentSessionRepository(persistence_service(hass))
         except RuntimeError:
             sessions = None
+        moment_relay = None
+        if sessions is not None:
+            from .moment_app_relay import AppMomentRelay
+            moment_relay = AppMomentRelay(hass)
         manager = SessionRuntimeManager(
             sessions,
             HistoricalProjectionRepository(persistence_service(hass)) if sessions is not None else None,
             settings_repository=ProfileDJSettingsRepository(persistence_service(hass)) if sessions is not None else None,
             status_samples=StatusJournal(persistence_service(hass)) if sessions is not None else None,
+            watch_moment_delivery=moment_relay.publish if moment_relay is not None else None,
         )
+        if moment_relay is not None:
+            domain_data["app_moment_relay"] = moment_relay
         domain_data["session_runtime_manager"] = manager
     manager._hass = hass
     return manager

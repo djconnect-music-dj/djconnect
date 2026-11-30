@@ -68,3 +68,23 @@ minimal field set, separate grants, rejected phone/Watch cross-scope and forged
 identity, source/lease expiry/revoke, original cover bytes and absence of provider/
 model/preparation effects on read. Synthetic test identities are never live
 principal, signer or enrollment evidence.
+
+## Registered background read
+
+A live Watch WidgetKit registration may read its original Watch grant using
+`POST /api/djconnect/v1/push/surface/watch-read`. The closed JSON request
+contains `contract_version: 1` and `registration_id`. Authentication uses the
+registration's scoped background credential. An iPhone registration, an app
+bearer or a retired registration cannot use this read.
+
+The response includes the original registration, the minimal Watch projection
+and an optional base64-encoded copy of the already prepared JPEG or PNG cover
+(up to 24,000 bytes). The cover comes from the exact owner and Session and
+retains its original descriptor and deadline. Missing or unauthorized artwork
+is reported as unavailable. The read neither prepares artwork nor grants a
+separate image URL. It fails if the original Watch consent is withdrawn.
+WidgetKit receives a content-free reload signal when the admitted artwork changes.
+
+The read requires a separately authorized Watch WidgetKit registration.
+Source qualification of this read does not activate Watch enrollment or prove
+APNs delivery or background rendering.

@@ -16,12 +16,13 @@ async def run(**kw):
                 for p in sorted((root / 'custom_components/djconnect').rglob('*'))
                 if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc'}
     before_source = pins()
-    manifest_path = Path(os.environ.get(
-        'DJC_PASSIVE_PRODUCT_MANIFEST',
-        root / 'docs/verification/canvas-screen-resume-product-manifest-20261128.json',
-    ))
+    manifest_override = os.environ.get('DJC_PASSIVE_PRODUCT_MANIFEST')
+    manifest_path = (Path(manifest_override) if manifest_override
+                     else root / 'docs/verification/canvas-screen-resume-product-manifest-20261128.json')
     expected_source = json.loads(manifest_path.read_text())
-    assert len(expected_source) == 361 and before_source == expected_source, 'exact current product inventory'
+    if not manifest_override:
+        assert len(expected_source) == 361, 'historical product inventory'
+    assert before_source == expected_source, 'exact current product inventory'
     hass, manager, sid = kw['hass'], kw['manager'], kw['sid']
     client, identity, headers = kw['client'], kw['second_identity'], kw['second_headers']
     await playback_observation_manager(hass).async_stop('profile-a', sid)

@@ -52,16 +52,21 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_watch_handoff_requires_original_retained_publication(self):
         deliveries = []
-        self.manager._watch_moment_delivery = lambda event, current: deliveries.append((event, current))
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
         session = await self.start()
         self.assertEqual(deliveries, [])
         moment = await self.open(session)
         self.assertIsNotNone(moment)
         self.assertIs(await self.open(session), moment)
-        [(event, current)] = deliveries
+        [(event, verify_current)] = deliveries
         self.assertEqual((event.session_id, event.moment_id, event.locale),
                          (session.session_id, moment.moment_id, "nl"))
-        self.assertTrue(current())
+        self.assertTrue(await verify_current())
+        self.assertEqual(event.created_at_ms, int(datetime.fromisoformat(moment.created_at).timestamp() * 1000))
+        self.assertEqual(event.expires_at_ms, event.created_at_ms + 300_000)
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            event.owner_profile_id, event.session_id, event.moment_id, occurred_at="2000-01-01T00:00:00+00:00"
+        ))
         for platform in ("ios", "macos", "watchos"):
             with self.subTest(platform=platform):
                 target = f"djconnect-{platform}-ABCDEF123456"
@@ -78,13 +83,236 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         for target in ("djconnect-raspberry-pi-ABCDEF123456", "djconnect-ios-short"):
             with self.subTest(target=target), self.assertRaises(ValueError):
                 event.envelope(ha_install_id="ha-test", ha_user_hash="a" * 64, device_id=target)
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            'other-owner', event.session_id, event.moment_id
+        ))
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            event.owner_profile_id, event.session_id, 'other-moment'
+        ))
+        self.assertFalse(await self.repo.async_has_committed_moment(
+            event.owner_profile_id, 'other-session', event.moment_id
+        ))
+        await self.service.async_in_transaction(lambda tx: tx.execute(
+            "UPDATE djconnect_session_entries SET revoked_at=? WHERE session_id=? AND reference_id=?",
+            (datetime.now(UTC).isoformat(), event.session_id, event.moment_id),
+        ))
+        self.assertIn(moment, session.broadcast.state.dj_moments)
+        self.assertFalse(await verify_current())
         session.publish_moment(moment)
         self.assertEqual(len(deliveries), 1)
         await self.manager.async_end(owner_profile_id=session.owner_profile_id, session_id=session.session_id)
-        self.assertFalse(current())
+        self.assertFalse(await verify_current())
         private_session = await self.start(history=False)
         self.assertIsNotNone(await self.open(private_session))
         self.assertEqual(len(deliveries), 1)
+
+    async def test_watch_handoff_does_not_renew_publication_deadline(self):
+        from unittest.mock import patch
+
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
+        session = await self.start()
+        moment = await self.open(session)
+        [(event, verify_current)] = deliveries
+        self.assertTrue(await verify_current())
+
+        target = 'custom_components.djconnect.session_runtime.time.time_ns'
+        with patch(target, return_value=event.expires_at_ms * 1_000_000):
+            self.assertFalse(await verify_current())
+            session.watch_moment_published(moment)
+        with patch(target, return_value=(event.created_at_ms + 1_000) * 1_000_000):
+            session.watch_moment_published(moment)
+        self.assertEqual(len(deliveries), 1)
+
+        from custom_components.djconnect import session_runtime
+        captured = session.broadcast._moment_delivery_boundaries[event.moment_id]
+        with patch.object(session_runtime.time, "monotonic", return_value=captured.published_monotonic + 300):
+            self.assertFalse(await verify_current())
+
+    async def test_watch_handoff_rechecks_runtime_after_storage_verification(self):
+        from unittest.mock import patch
+
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda _, verify: deliveries.append(verify)
+        session = await self.start()
+        self.assertIsNotNone(await self.open(session))
+        [verify_current] = deliveries
+        read = self.repo.async_has_committed_moment
+
+        async def read_then_end(owner, session_id, moment_id, *, occurred_at):
+            self.assertTrue(await read(owner, session_id, moment_id, occurred_at=occurred_at))
+            await self.manager.async_end(owner_profile_id=owner, session_id=session_id)
+            return True
+
+        with patch.object(self.repo, 'async_has_committed_moment', side_effect=read_then_end):
+            self.assertFalse(await verify_current())
+
+    async def test_watch_handoff_signs_only_while_original_is_retained(self):
+        from hashlib import sha256
+        import json
+        import time
+
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
+        session = await self.start()
+        self.assertIsNotNone(await self.open(session))
+        [(event, verify_current)] = deliveries
+        installed = dict(ha_install_id="original-ha", ha_user_hash="a" * 64,
+                         device_id="djconnect-ios-ABCDEF123456")
+        deadline = time.time_ns() // 1_000_000 + 3000
+        encoded = json.dumps(event.envelope(**installed), sort_keys=True, separators=(",", ":")).encode()
+        expected = ["DJC-MOMENT-CORE-PUBLICATION-V1", "test-core", sha256(encoded).hexdigest(),
+                    "b" * 43, "send", deadline]
+
+        async def sign(payload):
+            self.assertEqual(json.loads(payload), expected)
+            return b"s" * 64
+
+        async def sign_then_end(payload):
+            await sign(payload)
+            await self.manager.async_end(owner_profile_id=session.owner_profile_id, session_id=session.session_id)
+            return b"s" * 64
+
+        arguments = dict(audience="test-core", challenge="b" * 43, action="send",
+                         deadline_ms=deadline, verify_current=verify_current, **installed)
+        self.assertEqual(await event.sign_core_challenge(**arguments, sign=sign), b"s" * 64)
+        with self.assertRaises(PermissionError):
+            await event.sign_core_challenge(**arguments, sign=sign_then_end)
+
+    async def test_app_moment_relay_sends_and_rechecks_the_exact_paired_recipient(self):
+        import base64
+        from hashlib import sha256
+        import json
+        from types import SimpleNamespace
+        import time
+        from unittest.mock import patch
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        from custom_components.djconnect.domain.device.models import Device, DevicePairingState
+        from custom_components.djconnect.domain.profile.models import Profile
+        from custom_components.djconnect.domain.storage import STORE_KEY
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+        from custom_components.djconnect.moment_app_proof_http import (
+            AppMomentProducerAuthority, AppMomentProducerEnrollment, AppMomentProofView, CALLBACK_DOMAIN,
+        )
+
+        profile = Profile("opening-owner-" + str(self.counter + 1), "Session owner")
+        device_id = "djconnect-ios-ABCDEF123456"
+        device = Device(device_id, "ios", linked_profile_id=profile.profile_id,
+                        pairing_state=DevicePairingState.PAIRED, binding_generation="a" * 32)
+        devices = {device_id: device}
+        storage = SimpleNamespace(household=SimpleNamespace(devices=devices),
+            resolver=lambda: SimpleNamespace(resolve_bound_device=lambda _: profile))
+        entry = SimpleNamespace(entry_id="entry", data={}, options={
+            "ha_install_id": "original-ha", "djconnect_install_token": "djci_" + "a" * 43})
+        runtime = SimpleNamespace(entry=entry, pairing_device_id=device_id)
+        tasks = []
+        hass = SimpleNamespace(data={"djconnect": {"entry": runtime, STORE_KEY: storage}},
+            async_create_task=lambda coroutine: tasks.append(asyncio.create_task(coroutine)))
+        relay = AppMomentRelay(hass)
+        calls = []
+
+        async def sign(transcript):
+            self.assertIn(b"DJC-MOMENT-CORE-PUBLICATION-V1", transcript)
+            return b"s" * 64
+
+        callback_key = ec.generate_private_key(ec.SECP256R1())
+        spki = callback_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        enrollment = AppMomentProducerEnrollment(
+            "entry", "original-ha", "https://api.djconnect.dev", "test-core", 1,
+            time.time_ns() // 1_000_000 + 60000,
+            sha256(entry.options["djconnect_install_token"].encode()).hexdigest(), spki, sign,
+        )
+        authority = AppMomentProducerAuthority((enrollment,))
+        hass.data["djconnect"].update(app_moment_relay=relay, app_moment_producer_authority=authority)
+        self.manager._watch_moment_delivery = relay.publish
+        view = AppMomentProofView(hass)
+
+        async def callback(event, challenge, *, valid=True):
+            raw = json.dumps({"event": event, "challenge": challenge, "action": "send",
+                              "deadline_ms": time.time_ns() // 1_000_000 + 3000, "generation": 1}).encode()
+            der = callback_key.sign(CALLBACK_DOMAIN + raw, ec.ECDSA(hashes.SHA256()))
+            r, s = utils.decode_dss_signature(der)
+            encoded = base64.urlsafe_b64encode(r.to_bytes(32, "big") + s.to_bytes(32, "big")).decode().rstrip("=")
+            async def chunks(_size):
+                yield raw if valid else raw + b" "
+            return await view.post(SimpleNamespace(raw_path=view.url, content_length=len(raw),
+                headers={"Content-Type": "application/json", "X-DJConnect-Moment-Callback": encoded},
+                content=SimpleNamespace(iter_chunked=chunks)))
+
+        class RelayReply:
+            async def __aenter__(inner):
+                event = calls[-1][1]["json"]
+                accepted = await callback(event, "b" * 43)
+                self.assertEqual(accepted.status, 200)
+                self.assertEqual(base64.urlsafe_b64decode(json.loads(accepted.body)["signature"] + "=="), b"s" * 64)
+                self.assertEqual((await callback(event, "c" * 43, valid=False)).status, 403)
+                devices[device_id] = replace(device, binding_generation="b" * 32)
+                self.assertEqual((await callback(event, "d" * 43)).status, 403)
+
+            async def __aexit__(inner, *_error):
+                return None
+
+        def post(url, **kwargs):
+            calls.append((url, kwargs))
+            return RelayReply()
+
+        def json_response(value, *, headers, status=200):
+            return SimpleNamespace(status=status, headers=headers, body=json.dumps(value).encode())
+
+        with (patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
+                    return_value=SimpleNamespace(post=post)),
+              patch("custom_components.djconnect.moment_app_proof_http.web",
+                    SimpleNamespace(json_response=json_response))):
+            session = await self.start()
+            self.assertIsNotNone(await self.open(session))
+            await asyncio.gather(*tasks)
+        [(route, options)] = calls
+        self.assertEqual(route, "https://api.djconnect.dev/v1/push/moments/ios")
+        self.assertFalse(options["allow_redirects"])
+        self.assertEqual(options["json"]["device_id"], device_id)
+        self.assertEqual(relay.pending, {})
+
+    async def test_app_moment_startup_pins_producer_to_exact_installed_credential(self):
+        import base64
+        from hashlib import sha256
+        import json
+        from pathlib import Path
+        import tempfile
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        from custom_components.djconnect.moment_app_producer_runtime import select_app_moment_producer_authority
+
+        core, callback = (ec.generate_private_key(ec.SECP256R1()) for _ in range(2))
+        der = core.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        spki = callback.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        fingerprint = sha256(b"original-installation-credential").hexdigest()
+        row = {"entry_id": "entry", "installation": "installation", "api_origin": "https://api.djconnect.dev",
+               "audience": "test-core", "generation": 1, "expires_at_ms": time.time_ns() // 1_000_000 + 60000,
+               "credential_fingerprint": fingerprint, "core_signing_key_der_b64": base64.b64encode(der).decode(),
+               "callback_public_spki_b64": base64.b64encode(spki).decode()}
+        async def execute(function, *parameters):
+            return function(*parameters)
+        hass = SimpleNamespace(data={}, async_add_executor_job=execute)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "producers.json"
+            path.write_text(json.dumps({"purpose": "app-moment-core-producers-v1", "producers": [row]}))
+            with patch.dict("os.environ", {"DJCONNECT_APP_MOMENT_PRODUCERS_FILE": str(path)}):
+                path.chmod(0o644)
+                await select_app_moment_producer_authority(hass)
+                self.assertNotIn("app_moment_producer_authority", hass.data["djconnect"])
+                path.chmod(0o600)
+                await select_app_moment_producer_authority(hass)
+        authority = hass.data["djconnect"]["app_moment_producer_authority"]
+        self.assertIsNone(authority.current_enrollment("entry", "installation", row["api_origin"], "a" * 64))
+        enrollment = authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint)
+        signature = await enrollment.sign(b"original-proof")
+        core.public_key().verify(utils.encode_dss_signature(
+            int.from_bytes(signature[:32]), int.from_bytes(signature[32:]),
+        ), b"original-proof", ec.ECDSA(hashes.SHA256()))
 
     async def test_all_start_choices_are_confirmed_localized_retained_and_reopened_once(self):
         from custom_components.djconnect.session_opening import COPY, MOODS, PERSONAS, PRESENCES

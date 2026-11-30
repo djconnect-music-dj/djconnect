@@ -95,12 +95,12 @@ class NativeWidgetReauthorization:
         service._installation.selected()
 
     def _caller(self, payload, headers):
-        from .direct_rich_pair import capture_pair
+        from .direct_rich_pair import capture_widget_pair
         from .transport_operations import operation_created_ms
-        require(type(payload) is dict and payload.get("client_type") in ("ios", "macos"), _ERROR, 400)
+        require(type(payload) is dict and payload.get("client_type") in {"ios", "macos", "watchos"}, _ERROR, 400)
         operation_created_ms(payload["operation_id"])
         self._selected()
-        return capture_pair(self.service.hass, headers, device_id=payload["device_id"], client_type=payload["client_type"])
+        return capture_widget_pair(self.service.hass, headers, device_id=payload["device_id"], client_type=payload["client_type"])
 
     def _original(self, payload, headers):
         pair = self._caller(payload, headers)

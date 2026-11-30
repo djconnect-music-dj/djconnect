@@ -84,6 +84,18 @@ class SurfaceBroadcastTests(unittest.IsolatedAsyncioTestCase):
         await self.finish()
         self.assertEqual(len(self.f.calls),2)
 
+    async def test_prepared_cover_change_sends_only_a_reload_signal(self):
+        self.frame['artwork'] = [{'slot': 'now_playing', 'asset_id': 'exact-cover', 'media_revision': 'rev-one'}]
+        self.broadcast.emit('session_flow_updated')
+        await self.finish()
+        self.assertEqual([action for action, _ in self.f.calls], ['register', 'event'])
+        body = self.f.calls[-1][1]
+        self.assertEqual(body['event'], 'widget_reload')
+        self.assertNotIn('exact-cover', repr(body))
+        self.broadcast.emit('session_flow_updated')
+        await self.finish()
+        self.assertEqual(len(self.f.calls), 2)
+
     async def test_retained_read_joins_original_widget_and_explicit_v4_consent(self):
         from custom_components.djconnect.passive_session import SurfaceGrant
 
