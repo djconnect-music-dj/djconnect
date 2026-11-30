@@ -26,6 +26,8 @@ def fingerprint(frame):
         'mood':frame.get('mood'),
         'presence':frame.get('presence'),'persona':frame.get('persona'),
         'music':{k:music.get(k) for k in ('item_id','track','artist','album')},
+        'artwork':[{k: cover.get(k) for k in ('slot', 'asset_id', 'media_revision')}
+            for cover in frame.get('artwork', ())],
         'contribution':{k:contribution.get(k) for k in ('moment_id','text','persona')}}
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 

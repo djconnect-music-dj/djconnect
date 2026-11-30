@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import hmac
+import re
 import weakref
 
 from .direct_rich_wire import DEVICE, RichError, original_uuid, require
@@ -17,6 +18,7 @@ from .surface_pair_journal import LocalPairRecord, PairRegistration
 from .surface_registration import PairingRetirement, _coordinates, _header
 
 _EPOCH = object()
+_WATCH_DEVICE = re.compile(r"djconnect-watchos-[A-Za-z0-9]{12}\Z")
 if "_captures" not in globals():
     _captures = weakref.WeakSet()
 
@@ -96,6 +98,15 @@ class DirectRichPair:
 
 
 def capture_pair(hass, headers, *, device_id, client_type):
+    return _capture_pair(hass, headers, device_id=device_id, client_type=client_type, allow_watch=False)
+
+
+def capture_widget_pair(hass, headers, *, device_id, client_type):
+    """Watch owns WidgetKit enrollment without gaining a Direct Rich surface."""
+    return _capture_pair(hass, headers, device_id=device_id, client_type=client_type, allow_watch=True)
+
+
+def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
     """Lookup only, before the caller's first await. No positive policy result.
 
     The older surface family's retired bit is not an ordinary credential
@@ -110,8 +121,9 @@ def capture_pair(hass, headers, *, device_id, client_type):
         authorization = _header(headers, "Authorization")
     except RegistrationReadError:
         raise RichError("invalid_request", 400) from None
-    require(type(device_id) is str and DEVICE.fullmatch(device_id) is not None
-        and type(client_type) is str and client_type in {"ios", "macos"} and device == device_id
+    pattern = _WATCH_DEVICE if allow_watch and client_type == "watchos" else DEVICE
+    require(type(device_id) is str and pattern.fullmatch(device_id) is not None
+        and type(client_type) is str and device == device_id
         and client == client_type and device.startswith("djconnect-" + client + "-"),
         "unauthorized", 401)
     require(authorization.startswith("Bearer ") and len(authorization) <= 4096,

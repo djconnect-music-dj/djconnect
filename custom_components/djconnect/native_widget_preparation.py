@@ -61,13 +61,13 @@ class NativeWidgetPreparation:
         self.roles[id(registration)] = _OriginalRole(owner, registration, lifecycle)
 
     async def prepare(self, payload, headers):
-        from .direct_rich_pair import capture_pair
+        from .direct_rich_pair import capture_widget_pair
         from .direct_rich_wire import RichError
         self._current()
         identity = {key: payload[key] for key in ("device_id", "client_type")}
-        require(identity["client_type"] in ("ios", "macos"), _ERROR, 403)
+        require(identity["client_type"] in {"ios", "macos", "watchos"}, _ERROR, 403)
         try:
-            pair = capture_pair(self.native.hass, headers, **identity)
+            pair = capture_widget_pair(self.native.hass, headers, **identity)
         except RichError as error:
             from .surface_push_contract import SurfacePushError
             raise SurfacePushError(error.code, error.status) from None

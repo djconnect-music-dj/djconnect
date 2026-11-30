@@ -158,6 +158,34 @@ class PushTest(unittest.TestCase):
         self.assertTrue(accepted["success"])
         self.assertEqual(len(hass.session.calls), 1)
 
+    def test_app_moment_registration_binds_owner_incarnation_without_replacing_ask_dj_identity(self):
+        from hashlib import sha256
+        from custom_components.djconnect.domain.device.models import Device, DevicePairingState
+        from custom_components.djconnect.domain.profile.models import Profile
+        from custom_components.djconnect.domain.storage import STORE_KEY
+
+        runtime = self._runtime()
+        device_id = "djconnect-ios-ABCDEF123456"
+        runtime.pairing_device_id = device_id
+        profile = Profile("session-profile", "Session owner")
+        device = Device(device_id, "ios", linked_profile_id=profile.profile_id,
+                        pairing_state=DevicePairingState.PAIRED, binding_generation="a" * 32)
+        devices = {device_id: device}
+        storage = types.SimpleNamespace(household=types.SimpleNamespace(devices=devices),
+            resolver=lambda: types.SimpleNamespace(resolve_bound_device=lambda _: profile))
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {runtime.entry.entry_id: runtime, STORE_KEY: storage}})
+        request = {"device_id": device_id, "client_type": "ios", "apns_token": "a" * 64,
+                   "push_environment": "production", "app_bundle_id": "dev.djconnect.ios",
+                   "categories": ["ask_dj", "dj_moments_v1"]}
+        result = asyncio.run(self.push.async_register(hass, runtime, user_id=None, payload=request))
+        self.assertTrue(result["success"])
+        sent = hass.session.calls[-1]["json"]
+        self.assertEqual(sent["ha_user_hash"], sha256(b"anonymous").hexdigest())
+        original = sent["moment_owner_hash"]
+        devices[device_id] = Device(device_id, "ios", linked_profile_id=profile.profile_id,
+            pairing_state=DevicePairingState.PAIRED, binding_generation="b" * 32)
+        self.assertNotEqual(self.push.app_moment_recipient_binding(hass, runtime, device_id, "ios"), original)
+
     def test_committed_ask_dj_reply_targets_one_background_device_without_replay(self) -> None:
         class TimeoutSession(FakeSession):
             def post(self, url, **kwargs):

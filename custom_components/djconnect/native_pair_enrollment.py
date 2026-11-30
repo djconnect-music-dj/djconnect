@@ -18,7 +18,7 @@ from weakref import WeakValueDictionary
 
 from .central_api import async_ensure_install_token
 from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL, VERSION
-from .direct_rich_pair import capture_pair
+from .direct_rich_pair import capture_widget_pair
 from .direct_rich_wire import one_header
 from .native_pair_retirement import NativePairRetirementJournal
 from .native_widget_consent import read_widget_consent, write_widget_consent
@@ -248,8 +248,8 @@ class NativePairEnrollment:
 
     async def bootstrap(self, headers, *, device_id, client_type, bootstrap_proof=None):
         """Provision an origin-bound credential after the ordinary pair settles."""
-        pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
-        require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
+        pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        require(client_type == "ios" or (client_type in {"macos", "watchos"} and self._installation is not None),
                 "native_platform_unavailable", 503)
         if self._installation is not None:
             settings = {**pair.data, **pair.options}
@@ -353,9 +353,9 @@ class NativePairEnrollment:
     async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None):
         device_id = one_header(headers, "X-DJConnect-Device-ID")
         client_type = one_header(headers, "X-DJConnect-Client-Type")
-        require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
+        require(client_type == "ios" or (client_type in {"macos", "watchos"} and self._installation is not None),
                 "native_platform_unavailable", 503)
-        pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
         await _durable_pair(pair)
         require(self.hass.data.get("djconnect", {}).get(KEY) is self, "native_pair_changed", 403)
         if operation_id is None:
@@ -410,8 +410,8 @@ class NativePairEnrollment:
             deadline=min(deadline, self.monotonic() + (expiry - now_ms) / 1000))
 
     async def challenge(self, headers, *, device_id, client_type):
-        pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
-        require(client_type == "ios" or (client_type == "macos" and self._installation is not None),
+        pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        require(client_type == "ios" or (client_type in {"macos", "watchos"} and self._installation is not None),
                 "native_platform_unavailable", 503)
         now = self.monotonic()
         for key, pending in tuple(self.pending.items()):
@@ -499,7 +499,7 @@ class NativePairEnrollment:
                 del self.pending[device_id]
 
     def original(self, headers, device_id, client_type, operation_id, *, recoverable):
-        caller = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        caller = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
         deadline, original = self.pending.get(device_id, (0, None))
         require(original is not None and original.recoverable is recoverable
                 and caller.registration is original.pair.registration

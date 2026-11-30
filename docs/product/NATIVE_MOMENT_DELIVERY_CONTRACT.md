@@ -69,6 +69,18 @@ reconnect requires fresh owner authorization and projection. No-store applies
 to all existing Session JSON responses including errors. It does not replace
 authentication or guarantee deletion from an already cached older client.
 
+## Proactive notification source check
+
+The notification handoff follows the original proactive publication. Before
+using it, the sender awaits Core's verifier for that exact owner, Session and
+Moment. The read links the semantic acceptance to the original retained entry
+and requires an active Session and current history authorization. A deleted,
+revoked or expired entry denies the handoff even if it still appears in the
+in-memory Broadcast. The read checks the original runtime fence again after
+storage returns and does not read contribution content or extend its deadline.
+Recipient authorization and current device opt-in remain separate API checks.
+A successful result is not a notification delivery receipt.
+
 ## Actions
 
 Current Moment actions are semantic suggestions. No generic executable Moment

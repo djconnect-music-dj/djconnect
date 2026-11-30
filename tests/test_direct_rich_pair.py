@@ -84,6 +84,34 @@ class DirectRichPairTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('SYNTHETIC', repr(captured))
         self.assertFalse(any(hasattr(captured, name) for name in ('credential', 'permission', 'expires_ms')))
 
+    async def test_watch_pair_capture_is_available_only_to_widget_enrollment(self):
+        watch_id = "djconnect-watchos-ABCDEF123458"
+        watch_entry = SimpleNamespace(entry_id="watch-entry", disabled_by=None,
+            state=SimpleNamespace(value="loaded"), options={}, data={
+                "device_id": watch_id, "client_type": "watchos",
+                "device_token": "SYNTHETIC-WATCH-PAIR", "ha_install_id": "synthetic-ha"})
+        watch = Runtime()
+        watch.entry = watch_entry
+        watch.device_token = watch_entry.data["device_token"]
+        watch.pairing_device_id = watch_id
+        watch.surface_registration_retirement = PairingRetirement()
+        self.entries.append(watch_entry)
+        self.domain[watch_entry.entry_id] = watch
+        schedule_pair_registration(self.hass, watch)
+        registration = watch.surface_pair_registration
+        while registration.tasks:
+            await asyncio.gather(*tuple(registration.tasks))
+        identity = {"device_id": watch_id, "client_type": "watchos"}
+        headers = Headers({"X-DJConnect-Device-ID": watch_id, "X-DJConnect-Client-Type": "watchos",
+            "Authorization": "Bearer " + watch.device_token})
+        captured = pair.capture_widget_pair(self.hass, headers, **identity)
+        self.assertIs(captured.acknowledgement, registration.acknowledgement)
+        self.assertTrue(captured.current())
+        with self.assertRaises(RichError):
+            pair.capture_pair(self.hass, headers, **identity)
+        with self.assertRaises(RichError):
+            pair.capture_widget_pair(self.hass, self.headers, **identity)
+
     async def test_first_central_token_write_cannot_reuse_earlier_durable_pair_ack(self):
         from custom_components.djconnect import central_api
 

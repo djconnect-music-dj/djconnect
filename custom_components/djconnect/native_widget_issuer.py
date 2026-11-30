@@ -27,6 +27,10 @@ _OWNERS = WeakKeyDictionary()
 
 
 def widget_target(client_type):
+    if client_type == "watchos":
+        return {"app_bundle_id": "dev.djconnect.ios.watch",
+                "extension_bundle_id": "dev.djconnect.ios.watch.complications",
+                "widget_kind": "DJConnectComplication"}
     require(client_type in ("ios", "macos"), _ERROR, 403)
     bundle_id = "dev.djconnect.mac" if client_type == "macos" else "dev.djconnect.ios"
     return {"app_bundle_id": bundle_id, "extension_bundle_id": bundle_id + ".track-insight-widget",
