@@ -147,6 +147,38 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.repo, 'async_has_committed_moment', side_effect=read_then_end):
             self.assertFalse(await verify_current())
 
+    async def test_watch_handoff_signs_only_while_original_is_retained(self):
+        from hashlib import sha256
+        import json
+        import time
+
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
+        session = await self.start()
+        self.assertIsNotNone(await self.open(session))
+        [(event, verify_current)] = deliveries
+        installed = dict(ha_install_id="original-ha", ha_user_hash="a" * 64,
+                         device_id="djconnect-ios-ABCDEF123456")
+        deadline = time.time_ns() // 1_000_000 + 3000
+        encoded = json.dumps(event.envelope(**installed), sort_keys=True, separators=(",", ":")).encode()
+        expected = ["DJC-MOMENT-CORE-PUBLICATION-V1", "test-core", sha256(encoded).hexdigest(),
+                    "b" * 43, "send", deadline]
+
+        async def sign(payload):
+            self.assertEqual(json.loads(payload), expected)
+            return b"s" * 64
+
+        async def sign_then_end(payload):
+            await sign(payload)
+            await self.manager.async_end(owner_profile_id=session.owner_profile_id, session_id=session.session_id)
+            return b"s" * 64
+
+        arguments = dict(audience="test-core", challenge="b" * 43, action="send",
+                         deadline_ms=deadline, verify_current=verify_current, **installed)
+        self.assertEqual(await event.sign_core_challenge(**arguments, sign=sign), b"s" * 64)
+        with self.assertRaises(PermissionError):
+            await event.sign_core_challenge(**arguments, sign=sign_then_end)
+
     async def test_all_start_choices_are_confirmed_localized_retained_and_reopened_once(self):
         from custom_components.djconnect.session_opening import COPY, MOODS, PERSONAS, PRESENCES
         for locale in COPY:

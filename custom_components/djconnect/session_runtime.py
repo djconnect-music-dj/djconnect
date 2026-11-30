@@ -5503,6 +5503,38 @@ class WatchMomentPublication:
             "locale": self.locale,
         }
 
+    async def sign_core_challenge(
+        self, *, audience, challenge, action, deadline_ms, ha_install_id, ha_user_hash, device_id,
+        verify_current, sign,
+    ):
+        """Sign only this occurrence for an independent, registered producer.
+
+        The owner supplies the installed recipient, enrolled signer and the
+        verification closure captured by the original committed publication.
+        """
+        if (not isinstance(audience, str) or not re.fullmatch(r"[!-~]{1,160}", audience)
+                or not isinstance(challenge, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge)
+                or action not in ("send", "status", "cancel")
+                or type(deadline_ms) is not int or deadline_ms > self.expires_at_ms):
+            raise ValueError("invalid Moment challenge")
+        source = self.envelope(ha_install_id=ha_install_id, ha_user_hash=ha_user_hash, device_id=device_id)
+        event_hash = hashlib.sha256(json.dumps(source, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        transcript = json.dumps(
+            ["DJC-MOMENT-CORE-PUBLICATION-V1", audience, event_hash, challenge, action, deadline_ms],
+            separators=(",", ":"),
+        ).encode()
+        remaining = deadline_ms - time.time_ns() // 1_000_000
+        if not 0 < remaining <= 5000:
+            raise PermissionError("Moment challenge expired")
+        async with asyncio.timeout(remaining / 1000):
+            if not await verify_current():
+                raise PermissionError("Moment no longer available")
+            signature = await sign(transcript)
+            if (type(signature) is not bytes or len(signature) != 64 or not await verify_current()
+                    or time.time_ns() // 1_000_000 >= deadline_ms):
+                raise PermissionError("Moment no longer available")
+            return signature
+
 
 class _RuntimeMomentPublication:
     """One publication's captures; Runtime, Planner and Broadcast retain their roles."""
