@@ -196,6 +196,50 @@ and effect boundary. A copy of a previous successful inspection, an ended
 request, a replacement task or a closed original display purpose cannot
 supply this readback.
 
+### Authenticated operator readback
+
+Core exposes `POST /api/djconnect/v1/host-wake/operator/consent` for the
+independently selected API operator. It accepts a closed canonical JSON
+request with version `djc-host-wake-operator-consent/1`, audience
+`djconnect-host-wake-operator`, the existing Core installation ID, exact
+API authorization ID, original handoff ID, prepare and scope digests, the
+two original signed-host digests, a fresh 32-byte nonce and an original UTC
+issue/expiry window of at most 30 seconds.
+
+Core verifies an independent per-install P-256 API public key before looking
+up the handoff or reserving the nonce. The API side pins a different P-256
+public key for the Core response. Signatures use SHA-256 ECDSA with canonical
+unpadded base64url IEEE P1363 bytes. The request header is
+`x-djconnect-operator-consent-signature` and the response header is
+`x-djconnect-core-consent-signature`. Signing prepends the distinct
+`DJC-HOST-WAKE-CONSENT-REQUEST-V1` or
+`DJC-HOST-WAKE-CONSENT-RESPONSE-V1` line and a newline to the canonical body.
+The request and response keys are distinct from the ordinary pairing,
+installation bearer, App Attest and existing API operator role credentials.
+
+The signed callback task moves only reviewed request data into a waiting
+original paired task. That original task inspects the actual retained
+handoff, exact paired entry and warm display purpose and signs a response
+only if the original, role scope and selected signed host still match.
+The response binds the exact request digest and nonce, original purpose,
+operation, generation and authorize digest, handoff intent and signed-host
+digests, original display deadline, original handoff deadline and actual
+observation time. The response carries no bearer, SDK key ID, APNs token,
+rich frame, authorization record or native enrollment. A second valid
+callback needs a different nonce and the same original authorization ID.
+Unknown, revoked, expired and replayed requests do not receive a signature.
+
+The owning HA process can load a dedicated installation configuration from the
+owner-only file in `DJCONNECT_HOST_WAKE_OPERATOR_CONSENT_FILE`. Its purpose
+is `host-wake-operator-consent-v1`; it binds `installation_id` to
+`api_verify_spki_b64url` and `core_signing_pkcs8_b64url`. Use independently
+provisioned private custodians and one explicit operator communication path.
+The callback never opens or extends the original paired task. It makes no
+operator authorization, native policy, first-grant record or APNs change.
+Selecting the trusted paired intake and API notification path that holds the
+original request remains a separate production step. No paired caller can
+ask this callback to sign arbitrary consent or create its own operator role.
+
 ### Custodian and admission
 
 A separately selected authenticated custody channel receives the binding

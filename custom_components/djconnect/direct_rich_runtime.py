@@ -110,6 +110,7 @@ class DirectRichService:
         self.host_wake_original_attestor = self._attest_host_wake_original
         self.host_wake_signed_host_owner = None
         self.host_wake_signed_host_selector = None
+        self.host_wake_operator_consent = None
         from .host_wake_child_runtime import HostWakeChildren
         self.host_wake_children = HostWakeChildren(self)
 
@@ -137,6 +138,8 @@ class DirectRichService:
 
     def close(self):
         self.closed = True
+        if self.host_wake_operator_consent is not None:
+            self.host_wake_operator_consent.close()
         if self.host_wake_signed_host_owner is not None:
             self.host_wake_signed_host_owner.close()
         self.host_wake_children.close()

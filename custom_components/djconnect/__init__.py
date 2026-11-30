@@ -1868,6 +1868,7 @@ def register_http_views(hass: HomeAssistant) -> None:
         from .surface_registration_http import registration_views
         from .direct_rich_http import rich_views
         from .host_wake_http import host_wake_views
+        from .host_wake_operator_consent import OperatorConsentView
         from .moment_app_proof_http import AppMomentProofView
         from .native_pair_enrollment_http import native_pair_enrollment_views
         from .installation_management import InstallationManagementPrepareView
@@ -1887,6 +1888,7 @@ def register_http_views(hass: HomeAssistant) -> None:
             *surface_views(hass),
             *registration_views(hass),
             *host_wake_views(hass),
+            OperatorConsentView(hass),
             AppMomentProofView(hass),
             *native_pair_enrollment_views(hass),
             *rich_views(hass),
@@ -3316,6 +3318,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         setup_service(hass)
         from .host_wake_signed_host_runtime import async_setup_signed_host_owner
         await async_setup_signed_host_owner(hass)
+        from .host_wake_operator_consent import async_setup_operator_consent
+        await async_setup_operator_consent(hass)
         from .native_pair_enrollment import retirement_delivery_service
         native_enrollment = retirement_delivery_service(hass)
         if native_enrollment is not None:
