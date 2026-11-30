@@ -284,6 +284,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             captured.facts = ()
             captured.catalog = deepcopy(self.catalog)
             result, status, _ = await self.submit(menu, "artist_story")
+            self.assertEqual(captured.facts, ())
         self.assertEqual((status, result["state"]), (200, "accepted"), result)
         self.assertEqual(lookups, [self.catalog])
         self.assertEqual(result["result"]["moment"]["type"], "artist")
@@ -555,30 +556,22 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((self.calls, self.urls), ([], []))
             self.assertEqual(self.session.broadcast.state.dj_moments, ())
 
-    async def test_plain_text_fallback_is_not_rich_success_or_history(self):
+    async def test_qualified_artist_returns_a_sourced_moment_without_model_enrichment(self):
         async def fallback(*args, narration, **kwargs):
             return narration.seed
 
         with self.production(), patch.object(self.pipeline, "realize_session_narration", fallback):
             menu = await self.menu()
-            result, status, envelope = await self.submit(menu)
-            self.assertEqual((status, result["state"]), (200, "not_found"), result)
-            self.assertIsNone(result["result"])
-            self.assertEqual(self.session.broadcast.state.dj_moments, ())
+            result, status, _ = await self.submit(menu)
+            self.assertEqual((status, result["state"]), (200, "accepted"), result)
+            moment = result["result"]["moment"]
+            self.assertEqual(moment["type"], "artist")
+            self.assertIn("Nora Vale 1", moment["content"])
+            self.assertEqual(moment["source_attribution"]["provider"], self.fact.provider)
             rows = await self.manager._historical_projections.async_entry_records(
                 "profile-a", self.session.session_id
             )
-            self.assertFalse(any(x["kind"] == "dj_moment" for x in rows))
-            self.emit(
-                "not-found",
-                {"inventory": menu, "request_envelope": envelope, "not_found_response": result},
-            )
-            if output := os.getenv("DJC_AVATAR_FAILURE_FIXTURE_OUTPUT"):
-                Path(output).write_text(
-                    json.dumps(
-                        {"request_envelope": envelope, "not_found_response": result}, indent=2
-                    )
-                )
+            self.assertTrue(any(x["kind"] == "dj_moment" for x in rows))
 
     async def test_settings_change_withdraws_pending_without_history(self):
         async def change():
@@ -1098,14 +1091,47 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
         )
         self.session = self.manager.current_active("profile-a")
         self.manager._intra_track_opportunities["profile-a"].qualified_facts = (self.fact,)
-        with self.production():
+        with self.production(), patch(
+            "custom_components.djconnect.session_facts.SessionFactsResolver.resolve",
+            side_effect=AssertionError("Album evidence must not depend on a recording lookup"),
+        ) as recording_lookup:
             menu = await self.menu()
+            captured = self.hass.data["djconnect"]["requested_moments"].captures[
+                menu["subject_context"]["subject_ref"]
+            ]
+            captured.facts = ()
+            captured.catalog = {**self.catalog, "artist_ids": [album.artist_id]}
             result, status, _ = await self.submit(menu, "album_story")
             self.assertEqual((status, result["state"]), (200, "accepted"), result)
             self.assertEqual(result["result"]["moment"]["type"], "album")
             self.assertEqual(result["result"]["moment"]["content"], self.answer)
             self.assertEqual(len(album.calls), 2)
             self.assertTrue(result["entry_id"])
+            recording_lookup.assert_not_called()
+
+    async def test_album_uses_release_year_when_online_story_is_unavailable(self):
+        async def fallback(*args, narration, **kwargs):
+            return narration.seed
+
+        await self.manager.async_update_allowed_capability_intents(
+            owner_profile_id="profile-a",
+            session_id=self.session.session_id,
+            allowed_capability_intents=frozenset({"album_story"}),
+        )
+        self.session = self.manager.current_active("profile-a")
+        self.manager._intra_track_opportunities["profile-a"].qualified_facts = ()
+        with self.production(), patch.object(self.pipeline, "realize_session_narration", fallback):
+            menu = await self.menu()
+            captured = self.hass.data["djconnect"]["requested_moments"].captures[
+                menu["subject_context"]["subject_ref"]
+            ]
+            captured.catalog = {**self.catalog, "release_date": "2010", "release_date_precision": "year"}
+            result, status, _ = await self.submit(menu, "album_story")
+            self.assertEqual((status, result["state"]), (200, "accepted"), result)
+            moment = result["result"]["moment"]
+            self.assertEqual(moment["type"], "album")
+            self.assertIn("2010", moment["content"])
+            self.assertEqual(moment["source_attribution"]["provider"], "Spotify")
 
     async def test_published_shared_producer_and_recommendation_keep_exact_prior_context(self):
         from custom_components.djconnect.session_facts import recording_facts
@@ -1368,7 +1394,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, 404, late)
             self.assertEqual(len(self.calls), 2)
 
-    async def test_temporary_model_failure_is_not_a_no_found_story(self):
+    async def test_temporary_model_failure_keeps_the_qualified_artist_fact(self):
         async def unavailable(*args, **kwargs):
             raise TimeoutError("declared offline fixture timeout")
 
@@ -1377,15 +1403,12 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             patch.object(self.pipeline, "call_conversation_process_with_agent_retry", unavailable),
         ):
             menu = await self.menu()
-            result, status, envelope = await self.submit(menu)
-            self.assertEqual((status, result["state"]), (200, "temporarily_unavailable"), result)
-            self.assertEqual(result["operation_receipt"]["phase"], "rejected")
-            self.assertIsNone(result["result"])
-            self.assertEqual(self.session.broadcast.state.dj_moments, ())
-            self.emit(
-                "temporary-failure",
-                {"inventory": menu, "request_envelope": envelope, "failure_response": result},
-            )
+            result, status, _ = await self.submit(menu)
+            self.assertEqual((status, result["state"]), (200, "accepted"), result)
+            self.assertEqual(result["operation_receipt"]["phase"], "confirmed")
+            moment = result["result"]["moment"]
+            self.assertIn("Nora Vale 1", moment["content"])
+            self.assertEqual(moment["source_attribution"]["provider"], self.fact.provider)
 
     async def test_shared_musicbrainz_backoff_is_temporary_not_missing_facts(self):
         from types import SimpleNamespace

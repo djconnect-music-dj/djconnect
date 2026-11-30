@@ -686,8 +686,7 @@ class SpotifyBackendTest(unittest.TestCase):
         calls = []
         async def request(method, path):
             calls.append((method,path))
-            return {"artists":[{"id":"A"*22,"genres":["synth-pop"]},
-                               {"id":"Z"*22,"genres":["unrelated"]}]}
+            return {"id":"A"*22,"genres":["synth-pop"]}
         backend._request = request
         observed = self._genre_observation()
         async def scenario():
@@ -699,7 +698,7 @@ class SpotifyBackendTest(unittest.TestCase):
             self.assertEqual(first["genres"],["synth-pop"])
             self.assertEqual(first["genre_source_expires_at"],100+self.backend.LISTENING_PROFILE_CACHE_TTL_SECONDS)
         asyncio.run(scenario())
-        self.assertEqual(calls,[("GET","/artists?ids="+"A"*22)])
+        self.assertEqual(calls,[("GET","/artists/"+"A"*22)])
         self.assertFalse(hasattr(runtime,"last_playback"))
         self.assertFalse(hasattr(runtime,"memory"))
 
@@ -782,7 +781,7 @@ class SpotifyBackendTest(unittest.TestCase):
         artist_id = "Z"*22
         async def request(method, path):
             calls.append((method, path))
-            return {"artists": [{"id": artist_id, "genres": ["ambient"]}]}
+            return {"id": artist_id, "genres": ["ambient"]}
         backend._request = request
         ttl = self.backend.LISTENING_PROFILE_CACHE_TTL_SECONDS
         async def scenario():

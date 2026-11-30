@@ -675,15 +675,17 @@ def _genre_bodies(genre: str, title: str, artist: str) -> list[str]:
     ]
 
 
-def _genre_current_source(evidence, media_identity):
+def _genre_current_source(evidence, media_identity, *, allow_paused=False):
     return (isinstance(evidence, dict) and evidence.get("source") == "spotify_playback_status"
-            and evidence.get("backend") == "spotify_direct" and evidence.get("is_playing") is True
+            and evidence.get("backend") == "spotify_direct"
+            and (evidence.get("is_playing") is True or (allow_paused
+                and evidence.get("is_playing") is False and evidence.get("playback_state") == "paused"))
             and evidence.get("media_identity") == media_identity
             and re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", media_identity))
 
 
-def _genre_observation_matches(evidence, media_identity, title, artist):
-    return (_genre_current_source(evidence, media_identity)
+def _genre_observation_matches(evidence, media_identity, title, artist, *, allow_paused=False):
+    return (_genre_current_source(evidence, media_identity, allow_paused=allow_paused)
             and evidence.get("title") == title and evidence.get("artist") == artist
             and label(title, 160) == title and label(artist, 160) == artist)
 
@@ -699,9 +701,10 @@ def _genre_artist_fields_valid(ids, genres):
             and isinstance(genres, (list, tuple)) and 0 < len(genres) <= 10)
 
 
-def observed_genre_facts(evidence: Any, *, media_identity: str, title: str, artist: str) -> tuple[QualifiedSessionFact, ...]:
+def observed_genre_facts(evidence: Any, *, media_identity: str, title: str, artist: str,
+                         allow_paused=False) -> tuple[QualifiedSessionFact, ...]:
     """Reuse exact-ID current status evidence, never a name-search genre guess."""
-    if not _genre_observation_matches(evidence, media_identity, title, artist):
+    if not _genre_observation_matches(evidence, media_identity, title, artist, allow_paused=allow_paused):
         return ()
     ids, genres = evidence.get("artist_ids"), evidence.get("genres")
     now, deadline = time.monotonic(), evidence.get("genre_source_expires_at")

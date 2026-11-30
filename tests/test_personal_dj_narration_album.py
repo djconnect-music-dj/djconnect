@@ -319,7 +319,7 @@ class AlbumNarrationTest(unittest.IsolatedAsyncioTestCase):
                         await self.base.manager.async_update_playback_projection(owner_profile_id='profile-a',
                             session_id=active.session_id,state='playing',media_identity='spotify:track:'+'Z'*22,
                             title='Other recording',artist='Other artist',duration_ms=300000,position_ms=0)
-                    return {'artists':[{'id':self.artist_id,'genres':['synth-pop']}]}
+                    return {'id':self.artist_id,'genres':['synth-pop']}
                 pool = (self.base.fact,)*6 if mode == 'full-pool' else (self.base.fact,)
                 resolver = type('Resolver',(),{'resolve':AsyncMock(return_value=pool)})()
                 current_result = replace(result,duration_ms=10000) if mode == 'short' else result
@@ -344,7 +344,7 @@ class AlbumNarrationTest(unittest.IsolatedAsyncioTestCase):
                         published = self.base.manager.current_active('profile-a').broadcast.state.dj_moments
                         self.assertEqual([m.moment_type.value for m in published],['genre'])
                         self.assertEqual(expressions,['album_release','genre_context'])
-                        self.assertEqual(requests,[('GET','/artists?ids='+self.artist_id)])
+                        self.assertEqual(requests,[('GET','/artists/'+self.artist_id)])
                     else:
                         self.assertEqual(self.base.manager.current_active('profile-a').broadcast.state.dj_moments,())
                         self.assertEqual(len(requests),0 if mode == 'full-pool' else 1)

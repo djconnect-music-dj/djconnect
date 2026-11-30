@@ -780,7 +780,7 @@ class SpotifyBackend:
             catalog={key: playback[key] for key in ("uri", "title", "artist", "album_name", "album_uri", "release_date", "release_date_precision", "isrc", "artist_ids", "artist_credits") if key in playback},
         )
 
-    async def async_observe_current_genres(self, observed: SpotifyPlaybackObservation, *, authorize) -> dict[str, Any]:
+    async def async_observe_current_genres(self, observed: SpotifyPlaybackObservation, *, authorize, allow_paused=False) -> dict[str, Any]:
         """Bounded exact-artist evidence beside catalog facts; no playback or AI read.
 
         Artist genres describe catalog context, never measured recording audio.
@@ -789,7 +789,9 @@ class SpotifyBackend:
         if not isinstance(observed, SpotifyPlaybackObservation) or not callable(authorize):
             return {}
         catalog = observed.catalog
-        if (observed.is_playing is not True or observed.state != "playing"
+        playing = observed.is_playing is True and observed.state == "playing"
+        paused = allow_paused and observed.is_playing is False and observed.state == "paused"
+        if (not (playing or paused)
                 or not isinstance(catalog, dict)
                 or not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", observed.media_identity)
                 or catalog.get("uri") != observed.media_identity
@@ -821,7 +823,7 @@ class SpotifyBackend:
         if not current() or (runtime_scope(self.runtime), credential_cache_scope(self.runtime)) != scope:
             return {}
         return {"source": "spotify_playback_status", "backend": "spotify_direct",
-                "is_playing": True, "media_identity": observed.media_identity,
+                "is_playing": playing, "playback_state": observed.state, "media_identity": observed.media_identity,
                 "title": observed.title, "artist": observed.artist,
                 "artist_ids": playback["artist_ids"], "genres": playback.get("genres", []),
                 "genre_source_expires_at": playback.get("_artist_genres_expires_monotonic")}
@@ -973,6 +975,9 @@ class SpotifyBackend:
             return
 
         async def load():
+            if len(artist_ids) == 1 and re.fullmatch(r"[A-Za-z0-9]{22}", artist_ids[0]):
+                artist = await self._request("GET", f"/artists/{artist_ids[0]}")
+                return {"artists": [artist]}
             return await self._request("GET", f"/artists?ids={','.join(artist_ids)}")
 
         try:
