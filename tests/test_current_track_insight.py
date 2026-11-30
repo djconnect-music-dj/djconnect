@@ -244,8 +244,8 @@ class CurrentTrackInsightTests(IsolatedAsyncioTestCase):
             self.assertEqual(method, "GET")
             if path == "/me/player":
                 return value
-            self.assertEqual(path, "/artists?ids=" + artist_id)
-            return {"artists": [{"id": artist_id, "genres": ["synthpop"]}]}
+            self.assertEqual(path, "/artists/" + artist_id)
+            return {"id": artist_id, "genres": ["synthpop"]}
         with patch.object(self.spotify.SpotifyBackend, "_request", request):
             result = await self.analyze()
         self.assertEqual(result["track"]["genres"], ["synthpop"])
