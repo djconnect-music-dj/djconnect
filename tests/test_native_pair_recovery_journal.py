@@ -45,7 +45,8 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "djconnect.sqlite3"
         self.service = await self.open_service()
-        self.transitions = RecoveryTransitions(SyntheticOwner())
+        self.owner = SyntheticOwner()
+        self.transitions = RecoveryTransitions(self.owner)
         self.challenge = self.transitions.issue(
             OPERATION,
             ORIGINAL,
@@ -87,7 +88,12 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         with self.assertRaises(RecoveryUnavailable):
             await other.reserve(
                 ENTRY,
-                replace(self.challenge, operation_id=SECOND_OPERATION, original=OTHER),
+                replace(
+                    self.challenge,
+                    operation_id=SECOND_OPERATION,
+                    original=OTHER,
+                    challenge_digest="2" * 64,
+                ),
                 current=current,
             )
 
@@ -98,7 +104,12 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
             journal.reserve(ENTRY, self.challenge, current=current),
             other.reserve(
                 ENTRY,
-                replace(self.challenge, operation_id=SECOND_OPERATION, original=OTHER),
+                replace(
+                    self.challenge,
+                    operation_id=SECOND_OPERATION,
+                    original=OTHER,
+                    challenge_digest="2" * 64,
+                ),
                 current=current,
             ),
             return_exceptions=True,
@@ -169,7 +180,12 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         with self.assertRaises(RecoveryUnavailable):
             await reopened_again.reserve(
                 ENTRY,
-                replace(self.challenge, operation_id=SECOND_OPERATION, original=OTHER),
+                replace(
+                    self.challenge,
+                    operation_id=SECOND_OPERATION,
+                    original=OTHER,
+                    challenge_digest="2" * 64,
+                ),
                 current=current,
             )
         completion = self.transitions.read_committed(
@@ -191,3 +207,95 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             await journal.reserve(ENTRY, self.challenge, current=lambda: next(allowed))
         self.assertIsNone(await journal.read(ENTRY, OPERATION, current=current))
+
+    async def test_expiry_unlocks_same_original_after_restart_but_retains_replay_history(
+        self,
+    ):
+        journal = await self.install_test_schema()
+        original = await journal.reserve(ENTRY, self.challenge, current=current)
+        self.owner.now = 20
+        expired = self.transitions.end_precommit(
+            self.challenge,
+            target=Phase.EXPIRED,
+            terminal_proof=(Phase.EXPIRED, None),
+        )
+        first_terminal = await journal.advance(
+            ENTRY, original.state, expired, current=current
+        )
+        self.assertTrue(first_terminal.advanced)
+        await self.service.async_close()
+
+        reopened = RecoveryJournal(await self.open_service())
+        old_replay = await reopened.reserve(ENTRY, self.challenge, current=current)
+        self.assertEqual(old_replay.state, first_terminal.state)
+        self.assertFalse(old_replay.advanced)
+        self.assertFalse(
+            (
+                await reopened.advance(ENTRY, original.state, expired, current=current)
+            ).advanced
+        )
+        reused_challenge = replace(self.challenge, operation_id=SECOND_OPERATION)
+        with self.assertRaises(RecoveryUnavailable):
+            await reopened.reserve(ENTRY, reused_challenge, current=current)
+        fresh = self.transitions.issue(
+            SECOND_OPERATION,
+            ORIGINAL,
+            "2" * 64,
+            issued_ms=20,
+            deadline_ms=30,
+            owner_proof="owner",
+        )
+        self.assertTrue(
+            (await reopened.reserve(ENTRY, fresh, current=current)).advanced
+        )
+        self.assertIs(
+            (await reopened.read(ENTRY, OPERATION, current=current)).record.phase,
+            Phase.EXPIRED,
+        )
+
+    async def test_commit_and_unknown_keep_slot_even_with_forged_precommit_outcome(
+        self,
+    ):
+        journal = await self.install_test_schema()
+        original = await journal.reserve(ENTRY, self.challenge, current=current)
+        confirmed = self.transitions.confirm(
+            self.challenge,
+            challenge_digest=CHALLENGE,
+            confirmation_digest=CONFIRMATION,
+            app_proof=("app", CONFIRMATION),
+        )
+        staged = self.transitions.stage(
+            confirmed, receipt_digest=RECEIPT, receipt_proof=("staged", RECEIPT)
+        )
+        acknowledged = await journal.advance(
+            ENTRY, original.state, confirmed, current=current
+        )
+        acknowledged = await journal.advance(
+            ENTRY, acknowledged.state, staged, current=current
+        )
+        committing = self.transitions.begin_commit(staged, fence_proof="current-fence")
+        acknowledged = await journal.advance(
+            ENTRY, acknowledged.state, committing, current=current
+        )
+        for record in (committing, self.transitions.mark_unknown(committing)):
+            if record.phase is Phase.UNKNOWN:
+                acknowledged = await journal.advance(
+                    ENTRY, acknowledged.state, record, current=current
+                )
+            with self.assertRaises(RecoveryUnavailable):
+                await journal.advance(
+                    ENTRY,
+                    acknowledged.state,
+                    replace(record, phase=Phase.EXPIRED),
+                    current=current,
+                )
+            with self.assertRaises(RecoveryUnavailable):
+                await journal.reserve(
+                    ENTRY,
+                    replace(
+                        self.challenge,
+                        operation_id=SECOND_OPERATION,
+                        challenge_digest="2" * 64,
+                    ),
+                    current=current,
+                )

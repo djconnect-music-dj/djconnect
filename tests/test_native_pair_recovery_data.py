@@ -33,6 +33,14 @@ class SyntheticOwner:
             raise PermissionError("synthetic_original_closed")
         return self.now
 
+    def attest_precommit_end(self, original, target, proof):
+        if original.original != self.current or proof != (
+            target,
+            original.staged_receipt_digest,
+        ):
+            raise PermissionError("synthetic_precommit_end_unconfirmed")
+        return self.now
+
     def attest_committed(self, original, replacement, proof):
         if (original.operation_id, replacement, proof) != (
             OPERATION,
@@ -139,3 +147,42 @@ class RecoveryTests(unittest.TestCase):
             self.read(committed, replacement=OTHER)
         with self.assertRaises(PermissionError):
             self.read(committed, proof="old-credential")
+
+    def test_precommit_end_requires_original_clock_and_staged_retirement_proof(self):
+        challenge = self.issue()
+        with self.assertRaises(RecoveryUnavailable):
+            self.recovery.end_precommit(
+                challenge, target=Phase.EXPIRED, terminal_proof=(Phase.EXPIRED, None)
+            )
+        self.owner.now = 20
+        expired = self.recovery.end_precommit(
+            challenge, target=Phase.EXPIRED, terminal_proof=(Phase.EXPIRED, None)
+        )
+        with self.assertRaises(RecoveryUnavailable):
+            self.confirm(expired)
+
+        self.owner.now = 19
+        staged = self.stage(self.confirm(challenge))
+        with self.assertRaises(PermissionError):
+            self.recovery.end_precommit(
+                staged, target=Phase.ABORTED, terminal_proof=(Phase.ABORTED, None)
+            )
+        aborted = self.recovery.end_precommit(
+            staged, target=Phase.ABORTED, terminal_proof=(Phase.ABORTED, RECEIPT)
+        )
+        self.assertEqual(aborted.staged_receipt_digest, RECEIPT)
+        self.owner.current = OTHER
+        with self.assertRaises(PermissionError):
+            self.recovery.end_precommit(
+                staged, target=Phase.ABORTED, terminal_proof=(Phase.ABORTED, RECEIPT)
+            )
+
+    def test_commit_capable_state_cannot_release_slot_through_expiry_or_abort(self):
+        committing = self.begin(self.stage(self.confirm(self.issue())))
+        self.owner.now = 25
+        for state in (committing, self.recovery.mark_unknown(committing)):
+            for target in (Phase.ABORTED, Phase.EXPIRED):
+                with self.assertRaises(RecoveryUnavailable):
+                    self.recovery.end_precommit(
+                        state, target=target, terminal_proof=(target, RECEIPT)
+                    )

@@ -26,6 +26,12 @@ class Phase(Enum):
     COMMITTING = "committing"
     UNKNOWN = "unknown"
     COMMITTED = "committed"
+    ABORTED = "aborted"
+    EXPIRED = "expired"
+
+
+PRECOMMIT = (Phase.CHALLENGE, Phase.CONFIRMED, Phase.STAGED)
+PRECOMMIT_TERMINAL = (Phase.ABORTED, Phase.EXPIRED)
 
 
 def _require(condition: bool) -> None:
@@ -79,6 +85,17 @@ class RecoveryOwner(Protocol):
         entry, credential and retired native scope still match. STAGED proves
         durable app receipt. COMMITTING attests the current original fence.
         No proof is retained by this module.
+        """
+        ...
+
+    def attest_precommit_end(
+        self, original: RecoveryRecord, target: Phase, proof: object
+    ) -> int:
+        """Prove unchanged original pairing, no commit and no usable staged credential.
+
+        Verify exact durable settlement (including a revoked/fenced staged
+        credential, when present), authoritative cancellation or original
+        clock expiry, and return original-clock UTC ms.
         """
         ...
 
@@ -172,6 +189,16 @@ class RecoveryTransitions:
     ) -> RecoveryRecord:
         _require(record.phase is Phase.STAGED)
         return self._within_window(replace(record, phase=Phase.COMMITTING), fence_proof)
+
+    def end_precommit(
+        self, record: RecoveryRecord, *, target: Phase, terminal_proof: object
+    ) -> RecoveryRecord:
+        _require(record.phase in PRECOMMIT and target in PRECOMMIT_TERMINAL)
+        now = self._owner.attest_precommit_end(record, target, terminal_proof)
+        _require(type(now) is int and now >= record.issued_ms)
+        if target is Phase.EXPIRED:
+            _require(now >= record.deadline_ms)
+        return replace(record, phase=target)
 
     @staticmethod
     def mark_unknown(record: RecoveryRecord) -> RecoveryRecord:

@@ -7,6 +7,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 
 from .native_pair_recovery_data import (
+    PRECOMMIT,
+    PRECOMMIT_TERMINAL,
     Phase,
     RecoveryRecord,
     Scope,
@@ -23,19 +25,25 @@ RECOVERY_JOURNAL_DDL = (
         "operation_id TEXT PRIMARY KEY NOT NULL,"
         "entry_digest TEXT NOT NULL CHECK(length(entry_digest)=64),"
         "original_generation TEXT NOT NULL,"
+        "challenge_digest TEXT NOT NULL UNIQUE CHECK(length(challenge_digest)=64),"
         "revision INTEGER NOT NULL CHECK(revision BETWEEN 0 AND 5),"
         "phase TEXT NOT NULL CHECK(phase IN "
-        "('challenge','confirmed','staged','committing','unknown','committed')),"
-        "record_json TEXT NOT NULL CHECK(length(record_json) BETWEEN 1 AND 2048),"
-        "UNIQUE(entry_digest,original_generation))"
+        "('challenge','confirmed','staged','committing','unknown','committed','aborted','expired')),"
+        "record_json TEXT NOT NULL CHECK(length(record_json) BETWEEN 1 AND 2048))"
     ),
     (
         "CREATE UNIQUE INDEX djconnect_native_pair_one_open_recovery "
-        "ON djconnect_native_pair_recovery(entry_digest) WHERE phase<>'committed'"
+        "ON djconnect_native_pair_recovery(entry_digest) "
+        "WHERE phase NOT IN ('committed','aborted','expired')"
+    ),
+    (
+        "CREATE UNIQUE INDEX djconnect_native_pair_replaced_recovery_generation "
+        "ON djconnect_native_pair_recovery(entry_digest,original_generation) "
+        "WHERE phase='committed'"
     ),
 )
 _SELECT = (
-    "SELECT entry_digest, original_generation, revision, phase, record_json "
+    "SELECT entry_digest, original_generation, revision, phase, record_json, challenge_digest "
     "FROM djconnect_native_pair_recovery WHERE operation_id=?"
 )
 _EDGES = {
@@ -58,6 +66,30 @@ class JournalResult:
     advanced: bool  # Duplicate read never gets a second transition ACK.
 
 
+def _has_receipts(record: RecoveryRecord) -> bool:
+    if record.phase in PRECOMMIT_TERMINAL:
+        return (
+            record.confirmation_digest is None
+            and record.staged_receipt_digest is None
+            or _digest(record.confirmation_digest)
+            and (
+                record.staged_receipt_digest is None
+                or _digest(record.staged_receipt_digest)
+            )
+        )
+    has_confirmation = record.phase is not Phase.CHALLENGE
+    has_staged = record.phase not in (Phase.CHALLENGE, Phase.CONFIRMED)
+    return (
+        _digest(record.confirmation_digest)
+        if has_confirmation
+        else record.confirmation_digest is None
+    ) and (
+        _digest(record.staged_receipt_digest)
+        if has_staged
+        else record.staged_receipt_digest is None
+    )
+
+
 def _encode(record: RecoveryRecord) -> str:
     _require(
         type(record) is RecoveryRecord
@@ -67,16 +99,7 @@ def _encode(record: RecoveryRecord) -> str:
         and type(record.issued_ms) is int
         and type(record.deadline_ms) is int
         and 0 <= record.issued_ms < record.deadline_ms
-        and (
-            record.confirmation_digest is None
-            if record.phase is Phase.CHALLENGE
-            else _digest(record.confirmation_digest)
-        )
-        and (
-            record.staged_receipt_digest is None
-            if record.phase in (Phase.CHALLENGE, Phase.CONFIRMED)
-            else _digest(record.staged_receipt_digest)
-        )
+        and _has_receipts(record)
         and (
             type(record.replacement) is Scope
             if record.phase is Phase.COMMITTED
@@ -89,7 +112,7 @@ def _encode(record: RecoveryRecord) -> str:
 
 
 def _decode(operation_id: str, row: tuple) -> JournalState:
-    _, generation, revision, phase, encoded = row
+    _, generation, revision, phase, encoded, challenge_digest = row
     values = json.loads(encoded)
     values["original"] = Scope(**values["original"])
     if values["replacement"] is not None:
@@ -100,13 +123,16 @@ def _decode(operation_id: str, row: tuple) -> JournalState:
         record.operation_id == operation_id
         and record.original.generation == generation
         and record.phase.value == phase
+        and record.challenge_digest == challenge_digest
         and _encode(record) == encoded
     )
     return JournalState(revision, record)
 
 
 def _valid_edge(expected: RecoveryRecord, candidate: RecoveryRecord) -> bool:
-    if (
+    if expected.phase in PRECOMMIT and candidate.phase in PRECOMMIT_TERMINAL:
+        fields = ()
+    elif (
         expected.phase in (Phase.COMMITTING, Phase.UNKNOWN)
         and candidate.phase is Phase.COMMITTED
     ):
@@ -170,16 +196,19 @@ class RecoveryJournal:
                 return JournalResult(state, advanced=False)
             conflict = tx.fetchone(
                 "SELECT 1 FROM djconnect_native_pair_recovery "
-                "WHERE entry_digest=? AND (phase<>'committed' OR original_generation=?)",
-                (entry_digest, record.original.generation),
+                "WHERE challenge_digest=? OR (entry_digest=? AND "
+                "(phase NOT IN ('committed','aborted','expired') "
+                "OR (phase='committed' AND original_generation=?)))",
+                (record.challenge_digest, entry_digest, record.original.generation),
             )
             _require(conflict is None)
             tx.execute(
-                "INSERT INTO djconnect_native_pair_recovery VALUES (?,?,?,0,?,?)",
+                "INSERT INTO djconnect_native_pair_recovery VALUES (?,?,?,?,0,?,?)",
                 (
                     record.operation_id,
                     entry_digest,
                     record.original.generation,
+                    record.challenge_digest,
                     record.phase.value,
                     encoded,
                 ),
