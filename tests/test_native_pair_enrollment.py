@@ -289,8 +289,23 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.runtime.surface_pair_registration.binding, replacement_binding)
         self.assertEqual(await self.widget_consent(),
                          (200, {"contract_version": 1, "enabled": True, "revision": 1}))
-        self.runtime.surface_pair_registration.retire()
-        await self.settle()
+        restored = self.runtime.surface_pair_registration
+        release_retirement = asyncio.Event()
+        journal_retire = restored.journal.retire
+
+        async def delay_journal_retirement(*arguments):
+            await release_retirement.wait()
+            await journal_retire(*arguments)
+
+        with patch.object(restored.journal, "retire", side_effect=delay_journal_retirement):
+            restored.retire()
+            tasks = tuple(restored.tasks)
+            try:
+                self.assertEqual((await self.widget_consent())[0], 503)
+                self.assertIs(self.runtime.surface_pair_registration, restored)
+            finally:
+                release_retirement.set()
+                await asyncio.gather(*tasks)
         self.assertEqual(await self.widget_consent(), (409, {"error": "native_widget_registration_revoked"}))
         self.assertEqual(await self.widget_consent(enabled=True, expected_revision=0, operation_id=operation),
                          (409, {"error": "native_widget_consent_conflict"}))

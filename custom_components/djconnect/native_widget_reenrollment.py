@@ -107,6 +107,8 @@ async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expe
     def resolve(tx):
         epoch = _last_widget_epoch(tx, ordinary)
         if epoch is not None and epoch[2] == "recorded":
+            require(not (type(previous) is PairRegistration and previous.binding == epoch[0] and previous.retired),
+                    "native_widget_registration_unavailable", 503)
             return _widget_record(ordinary, epoch, _store_identity(tx))[0], None
         require(tx.fetchone(
             "SELECT 1 FROM djconnect_surface_pairs WHERE entry_id=? AND state='recorded'", (entry.entry_id,),
