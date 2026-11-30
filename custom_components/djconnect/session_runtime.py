@@ -8370,10 +8370,13 @@ class SessionRuntimeManager:
         delivery = self._watch_moment_delivery
         if delivery is None:
             return None
+        handed_off: set[str] = set()
 
         def publish(moment):
             original = self.current_active(owner_profile_id)
-            if original is None or original.broadcast is not broadcast:
+            boundary = broadcast._moment_delivery_boundaries.get(moment.moment_id)
+            if (original is None or original.broadcast is not broadcast or boundary is None
+                    or moment.moment_id in handed_off):
                 return
             source = self._history_source_contexts.get(original.session_id)
             try:
@@ -8399,6 +8402,8 @@ class SessionRuntimeManager:
                 return (self._watch_moment_delivery is delivery and active is original
                         and active.publication_context_is_current()
                         and self._history_source_contexts.get(event.session_id) is source
+                        and broadcast._moment_delivery_boundaries.get(event.moment_id) is boundary
+                        and boundary.published_monotonic <= time.monotonic() < boundary.published_monotonic + 300
                         and not broadcast.content_pending and moment.moment_id not in active.deleted_moment_ids
                         and any(item is moment for item in broadcast.state.dj_moments)
                         and created_at_ms <= now_ms < expires_at_ms
@@ -8415,6 +8420,9 @@ class SessionRuntimeManager:
                 return retained and self._historical_projections is repository and current()
 
             if current():
+                # A second callback, including after a clock adjustment or a
+                # lost relay outcome, cannot create a new publication lease.
+                handed_off.add(event.moment_id)
                 delivery(event, verify_current)
 
         return publish

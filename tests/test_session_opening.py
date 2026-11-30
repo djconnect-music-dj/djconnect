@@ -120,7 +120,14 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         with patch(target, return_value=event.expires_at_ms * 1_000_000):
             self.assertFalse(await verify_current())
             session.watch_moment_published(moment)
+        with patch(target, return_value=(event.created_at_ms + 1_000) * 1_000_000):
+            session.watch_moment_published(moment)
         self.assertEqual(len(deliveries), 1)
+
+        from custom_components.djconnect import session_runtime
+        captured = session.broadcast._moment_delivery_boundaries[event.moment_id]
+        with patch.object(session_runtime.time, "monotonic", return_value=captured.published_monotonic + 300):
+            self.assertFalse(await verify_current())
 
     async def test_watch_handoff_rechecks_runtime_after_storage_verification(self):
         from unittest.mock import patch
