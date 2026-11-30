@@ -391,7 +391,7 @@ class SurfacePushRegistry:
                 "cache_policy": "private,no-store",
             }
 
-    def read(self, registration_id, credential):
+    def read(self, registration_id, credential, *, watch_widget=False):
         self._require_open()
         require(
             type(registration_id) is str and type(credential) is str,
@@ -400,7 +400,8 @@ class SurfacePushRegistry:
         )
         row = self._entries.get(registration_id)
         require(
-            row is not None and hmac.compare_digest(row.read_secret, credential),
+            row is not None and hmac.compare_digest(row.read_secret, credential)
+            and (row.metadata["platform"] == "watchos") == watch_widget,
             "surface_read_unauthorized",
             401,
         )

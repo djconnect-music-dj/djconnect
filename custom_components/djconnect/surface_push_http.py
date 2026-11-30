@@ -73,7 +73,7 @@ def validate(kind, data):
         from .transport_operations import operation_created_ms
         operation_created_ms(data["operation_id"])
         return None
-    expected = ({"contract_version","registration_id"} if kind=="read" else
+    expected = ({"contract_version","registration_id"} if kind in {"read", "watch-read"} else
         COMMON | ({"registration_id"} if kind=="status" else
             {"operation_id","expected_registration"} if kind=="revoke" else set()))
     require(type(data) is dict and set(data)==expected and type(data["contract_version"]) is int
@@ -99,11 +99,12 @@ async def handle(hass, kind, data, headers):
         require(type(pool) is NativeWidgetPreparation and pool.surface is service,
                 "native_widget_preparation_unavailable", 503)
         return await service.run(pool.prepare(data, headers)), 200
-    if kind=="read":
+    if kind in {"read", "watch-read"}:
         authorization = headers.get("Authorization","")
         require(type(authorization) is str and re.fullmatch(r"Bearer djcsurface_[A-Za-z0-9_-]{43}",authorization),
             "surface_read_unauthorized",401)
-        return service.registry.read(data["registration_id"],authorization[7:]),200
+        read = service.read_watch_widget if kind == "watch-read" else service.registry.read
+        return read(data["registration_id"], authorization[7:]), 200
     if kind == "retained-read":
         authorization = headers.get("Authorization", "")
         require(type(authorization) is str
@@ -182,5 +183,5 @@ class SurfacePushView(HomeAssistantView):
 
 def surface_views(hass):
     return [SurfacePushView(hass, kind) for kind in (
-        "context", "register", "revoke", "status", "read", "retained-authorize", "retained-read",
+        "context", "register", "revoke", "status", "read", "watch-read", "retained-authorize", "retained-read",
         "widget/prepare")]

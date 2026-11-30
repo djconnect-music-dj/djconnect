@@ -1,6 +1,9 @@
 """Real service task ownership and Runtime teardown, synthetic purpose/relay."""
 import asyncio
+import base64
+from dataclasses import replace
 import hashlib
+import json
 from types import SimpleNamespace
 import unittest
 
@@ -8,6 +11,7 @@ from tests import test_bulletin_runtime as runtime_fixture
 from tests import test_surface_push_registry as registry_fixture
 from custom_components.djconnect.surface_push_service import SurfacePushService
 from custom_components.djconnect.surface_push_contract import SurfacePushError
+from custom_components.djconnect.surface_push_wire import canonical
 
 
 class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -35,6 +39,41 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.service._purposes)
         self.assertFalse(self.tasks)
         self.assertFalse(self.fixture.calls)
+
+    async def test_watch_background_read_is_own_target_with_original_cover_and_withdrawal(self):
+        fixture = self.fixture
+        active = self.runtime.active
+        target = {"app_bundle_id": "dev.djconnect.ios.watch",
+            "extension_bundle_id": "dev.djconnect.ios.watch.complications", "widget_kind": "DJConnectComplication"}
+        policy = {**json.loads(fixture.purpose.policy_json), "platform": "watchos", "target": target}
+        purpose = replace(fixture.purpose, policy_json=canonical(policy))
+        frame = {"scope": "paired_watch_widget_v1", "surface": "watch_widget",
+            "artwork": [{"asset_id": "track-cover"}], "mood": {"value": "groove"}}
+        admission = replace(fixture.admission, purpose=purpose, active_session=lambda: active,
+            projection=lambda: frame)
+        intent = fixture.intent(platform="watchos", client_type="watchos",
+            device_id="djconnect-watchos-ABCDEF123456", target={"instance_id": "stack-widget", **target},
+            consent={**fixture.payload["consent"], "locked_display": True})
+        result = await fixture.registry.register(intent, admission)
+        registration = result["registration"]["registration_id"]
+        credential = result["background_read"]["credential"]
+        body = b"original prepared image fixture"
+        self.hass.data = {"djconnect": {"session_images": SimpleNamespace(closed=False, assets={
+            ("other-owner", active.session_id, ("one",)): {"asset_id": "track-cover", "body": b"other owner"},
+            (active.owner_profile_id, active.session_id, ("two",)): {"asset_id": "track-cover",
+                "body": body, "mime": "image/jpeg", "historical": False, "authority": lambda: True},
+        })}}
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
+            fixture.registry.read(registration, credential)
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
+            self.service.read_watch_widget(registration, "ordinary-watch-token")
+        read = self.service.read_watch_widget(registration, credential)
+        self.assertEqual(read["passive_session"], frame)
+        self.assertEqual(base64.b64decode(read["artwork_b64"]), body)
+        self.assertEqual(read["cache_policy"], "private,no-store")
+        fixture.valid = False
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_withdrawn"):
+            self.service.read_watch_widget(registration, credential)
 
     async def test_close_cancels_owned_operation_without_late_read_grant(self):
         entered = asyncio.Event()

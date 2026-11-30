@@ -7,6 +7,8 @@ and disappears at unload/restart. HTTP cannot import a credential into it.
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 from contextlib import suppress
 import secrets
 import time
@@ -120,6 +122,34 @@ class SurfacePushService:
         project()
         return grant, project
 
+    def read_watch_widget(self, registration_id, credential):
+        """Deliver only the original registered Watch projection and its prepared cover."""
+        result = self.registry.read(registration_id, credential, watch_widget=True)
+        row = self.registry._entries[registration_id]
+        frame = result["passive_session"]
+        require(frame.get("scope") == "paired_watch_widget_v1"
+            and row.metadata["consent"]["locked_display"], "surface_read_withdrawn", 403)
+        active = row.admission.active_session()
+        require(active is not None, "surface_read_withdrawn", 403)
+        images = self.hass.data.get("djconnect", {}).get("session_images")
+        artwork = frame["artwork"]
+        image = None
+        if artwork and images is not None and not images.closed:
+            descriptor = artwork[0]
+            for key, asset in images.assets.items():
+                if (key[:2] == (active.owner_profile_id, active.session_id)
+                        and not asset["historical"] and asset["asset_id"] == descriptor["asset_id"]
+                        and asset["authority"]()):
+                    body = asset["body"]
+                    if type(body) is bytes and 0 < len(body) <= 24_000 and asset["mime"] in {"image/jpeg", "image/png"}:
+                        image = base64.b64encode(body).decode("ascii")
+                    break
+        require(row.live(self.registry.journal.now_ms()), "surface_read_withdrawn", 403)
+        if artwork and image is None:
+            from .passive_session import status
+            frame = {**frame, "artwork": [], "artwork_status": status("asset_not_supported")}
+        return {**result, "passive_session": frame, "artwork_b64": image}
+
     def widget_signal_frame(self, row):
         if row.retained_read is not None:
             try:
@@ -171,6 +201,18 @@ class SurfacePushService:
         purpose = self._purposes.get((authority.owner,authority.device,authority.binding,active.session_id))
         require(type(purpose) is SurfacePurposeCredential and any(purpose is p for p in purposes),
             "surface_purpose_unavailable",503)
+        watch = identity["client_type"] == "watchos"
+        grant_key = (entry.entry_id, "watch_widget")
+        watch_grant = active.broadcast.passive_grants.get(grant_key) if watch else None
+        if watch:
+            policy = json.loads(purpose.policy_json)
+            require(policy["platform"] == "watchos" and policy["token_role"] == "widget"
+                and policy["target"] == {"app_bundle_id": "dev.djconnect.ios.watch",
+                    "extension_bundle_id": "dev.djconnect.ios.watch.complications",
+                    "widget_kind": "DJConnectComplication"}
+                and watch_grant is not None and watch_grant.projection_version == 1
+                and watch_grant.locked_display and watch_grant.authority(),
+                "surface_watch_consent_required", 403)
         withdrawn = False
         def current():
             nonlocal withdrawn
@@ -183,6 +225,8 @@ class SurfacePushService:
                         or latest is None or latest.session_id!=active.session_id
                         or latest.broadcast is not original[2] or latest.runtime_state.value!="active"
                         or not source_guard()
+                        or (watch and (latest.broadcast.passive_grants.get(grant_key) is not watch_grant
+                            or not watch_grant.authority()))
                         or self._purposes.get((authority.owner,authority.device,authority.binding,active.session_id)) is not purpose):
                     raise PermissionError
                 authority.validate_now()
@@ -197,10 +241,12 @@ class SurfacePushService:
         def frame():
             latest = self.manager.current_active(profile.profile_id)
             require(current() and latest is not None,"surface_read_withdrawn",403)
-            result = projection(latest,grant,registry=None,owner=profile.profile_id)
-            # No ordinary image route/app bearer is exported to extensions.
-            # Background images require their own exact asset-scoped route.
-            result["artwork"] = []
+            if watch:
+                result = projection(latest, watch_grant, registry=data.get("session_images"), owner=profile.profile_id)
+            else:
+                result = projection(latest, grant, registry=None, owner=profile.profile_id)
+                # No ordinary image route/app bearer is exported to extensions.
+                result["artwork"] = []
             require(current(),"surface_read_withdrawn",403)
             return result
         result = SurfaceAdmission(authority.owner,authority.device,authority.binding,
