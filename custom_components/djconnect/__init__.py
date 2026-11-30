@@ -2040,15 +2040,10 @@ def _restore_runtime(hass: HomeAssistant, entry: ConfigEntry) -> DJConnectRuntim
         )
     cached_push_status = entry.data.get(CONF_LAST_PUSH_STATUS)
     if isinstance(cached_push_status, dict):
-        runtime.push_status = {
-            str(key): {
-                "push_registered": bool(value.get("push_registered")),
-                "push_environment": value.get("push_environment"),
-                "last_push_error": value.get("last_push_error"),
-            }
-            for key, value in cached_push_status.items()
-            if isinstance(value, dict)
-        }
+        from .push import stored_push_status
+
+        runtime.push_status = {str(key): stored_push_status(value) for key, value in cached_push_status.items()
+                               if isinstance(value, dict)}
     if entry.data.get(CONF_SPOTIFY_REFRESH_TOKEN):
         runtime.latest_spotify_refresh_token = entry.data[CONF_SPOTIFY_REFRESH_TOKEN]
     if entry.data.get(CONF_DEVICE_TOKEN):
