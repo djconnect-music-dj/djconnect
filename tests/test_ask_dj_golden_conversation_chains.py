@@ -93,6 +93,51 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len([m for m in history["messages"] if m["role"] == "assistant"]), 5)
         self.assertEqual(f.prompts, [])
 
+    async def test_common_music_questions_answer_directly_without_provider_or_playback(self):
+        questions = (
+            ("Wat is een ostinato?", ("patroon", "terugkomt"), 1),
+            ("Wat is het verschil tussen een single en een album? Leg het in één zin uit.",
+             ("hoofdnummer", "verzameling"), 1),
+            ("Leg in twee zinnen uit wat een walking bass is, zonder iets af te spelen.",
+             ("baslijn", "akkoorden"), 2),
+            ("Leg in één zin uit wat een syncope is in muziek, zonder iets af te spelen.",
+             ("accent", "zwakke tel"), 1),
+            ("Noem in één zin het verschil tussen een backbeat en een offbeat. Speel niets af.",
+             ("twee en vier", "tussen"), 1),
+        )
+        for index, (question, markers, sentences) in enumerate(questions):
+            with self.subTest(question=question):
+                result, status = await self.f.request(question, identifier=f"golden-definition-{index}", language="nl")
+                self.assertEqual(status, 200, result)
+                self.assertEqual(result["action"], "none")
+                self.assertEqual(result["intent"]["intent"], "ask_music_info")
+                self.assertFalse(result.get("playback_actions"))
+                self.assertEqual(result["conversation"]["metrics"]["agent_calls"], 0)
+                self.assertEqual(result["conversation"]["metrics"]["lookup_calls"], 0)
+                self.assertEqual(result["text"].count("."), sentences)
+                for marker in markers:
+                    self.assertIn(marker, result["text"])
+                self.assertNotIn("?", result["text"])
+
+    def test_common_music_definition_requires_one_qualified_question(self):
+        from custom_components.djconnect.ask_dj.music_definitions import answer
+
+        for locale, question, expected in (
+            ("en", "Explain briefly what an ostinato is in music.", "musical pattern"),
+            ("nl", "Wat betekent een ostinato in de muziek?", "muzikaal patroon"),
+            ("de", "Was ist ein Ostinato?", "musikalisches Muster"),
+            ("fr", "Qu’est-ce qu’un ostinato ?", "motif musical"),
+            ("es", "¿Qué es un ostinato?", "patrón musical"),
+        ):
+            with self.subTest(locale=locale):
+                self.assertIn(expected, answer(question, locale))
+        for request in (
+            "Speel Canto Ostinato",
+            "Wat is een ostinato? Speel het huidige album af.",
+            "Noem iets over de single en het album van deadmau5.",
+        ):
+            self.assertIsNone(answer(request, "nl"))
+
     async def test_named_artist_wishes_use_real_spotify_owner_and_one_dispatch_per_turn(self):
         from urllib.parse import parse_qs, urlsplit
         from unittest.mock import AsyncMock
@@ -130,8 +175,8 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
                     if path == "/me/player":
                         return Response({"is_playing": True, "item": track, "progress_ms": 0,
                                          "device": {"id": "output-a", "name": "Selected output", "is_active": True}})
-                    if path == "/artists":
-                        return Response({"artists": []})
+                    if path == "/artists/" + selected["id"]:
+                        return Response(artist)
                     if path == "/me/tracks/contains":
                         return Response([False])
                 if (method, path) == ("PUT", "/me/player/play"):
