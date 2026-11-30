@@ -75,6 +75,21 @@ class PushTest(unittest.TestCase):
             entry=types.SimpleNamespace(entry_id="entry-1", data={}, options=options)
         )
 
+    def test_status_drops_cached_registration_without_this_pair_install_credential(self):
+        hass = types.SimpleNamespace(session=FakeSession())
+        runtime = self._runtime(token=None)
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime.push_status = {device + "|ios": {
+            "push_registered": True, "push_environment": "sandbox", "last_push_error": None,
+        }}
+        status = asyncio.run(self.push.async_status(
+            hass, runtime, user_id=None, device_id=device, client_type="ios",
+        ))
+        self.assertEqual(status, {"push_supported": False, "push_registered": False,
+                                 "push_environment": "sandbox", "last_push_error": "missing_install_token"})
+        self.assertEqual(hass.session.calls, [])
+        self.assertTrue(runtime.push_status[device + "|ios"]["push_registered"])
+
     def test_disabled_without_relay_config_does_not_raise(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession())
         runtime = self._runtime(token=None)

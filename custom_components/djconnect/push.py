@@ -235,11 +235,19 @@ async def async_status(
     del user_id
     _remember_client_activity(runtime, device_id, client_type)
     status = _status_for(runtime, device_id, client_type)
+    supported = _push_supported(runtime, client_type)
+    cached_registration = bool(status.get("push_registered"))
+    error = _clean_text(status.get("last_push_error"), 120) or None
+    if cached_registration and _clean_client_type(client_type) in SUPPORTED_CLIENT_TYPES and not supported:
+        # A legacy local ACK cannot authorize delivery after this paired
+        # entry has lost its own API credential. This is recoverable, not
+        # evidence that APNs or the user withdrew a notification category.
+        error = "missing_install_token"
     return {
-        "push_supported": _push_supported(runtime, client_type),
-        "push_registered": bool(status.get("push_registered")),
+        "push_supported": supported,
+        "push_registered": cached_registration and supported,
         "push_environment": status.get("push_environment"),
-        "last_push_error": _clean_text(status.get("last_push_error"), 120) or None,
+        "last_push_error": error,
     }
 
 
@@ -285,7 +293,7 @@ async def async_bootstrap(
     return {
         "success": False,
         "push_supported": _clean_client_type(cleaned.get("client_type")) in SUPPORTED_CLIENT_TYPES,
-        "push_registered": bool(status.get("push_registered")),
+        "push_registered": bool(status.get("push_registered")) and central_api_configured(runtime),
         "push_environment": response_environment,
         "error": "bootstrap_proof_unavailable",
         "last_push_error": "bootstrap_proof_unavailable",
