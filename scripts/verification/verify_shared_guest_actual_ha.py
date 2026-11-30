@@ -27,6 +27,7 @@ async def qualify(hass, manager, history, request, client, *, party_request_gold
     from custom_components.djconnect.conversation import DJConnectConversationAgent
     from custom_components.djconnect.guest_conversation import current_guest
     from custom_components.djconnect.guest_requests import current_request
+    from custom_components.djconnect.display_admission import DisplayAdmissionError
     from custom_components.djconnect.profile_context import profile_storage
     from custom_components.djconnect.domain.music_account import MusicAccountKind
     from custom_components.djconnect.spotify_backend import SpotifyBackend
@@ -171,7 +172,7 @@ async def qualify(hass, manager, history, request, client, *, party_request_gold
             model_calls.append('qualified_fixture_transport')
             return {'response':{'speech':{'plain':{'speech':'A synthetic unsupported music explanation.'}}}}
         with patch.object(pipeline, '_call_conversation_process_transport', model):
-            general = await agent.async_process(user('What is a tritone?'))
+            general = await agent.async_process(user('What is an ostinato?'))
         speech = general.response.as_dict()['speech']['plain']['speech']
         assert 'couldn’t verify enough source information' in speech, speech
         assert not model_calls  # No evidence must be rejected before model spend.

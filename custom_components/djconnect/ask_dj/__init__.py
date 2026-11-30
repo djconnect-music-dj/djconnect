@@ -179,9 +179,10 @@ class _AskDjRequestAttempt:
         return await self._selected_result_response()
 
     async def _direct_request_response(self):
+        from ..guest_conversation import current_guest
         from .music_definitions import answer as music_definition
 
-        if self.action_request is None:
+        if self.action_request is None and current_guest.get() is None:
             language = self.turn.style.get("language") if self.turn is not None else self.payload.get("language")
             if definition := music_definition(self.text, language):
                 return _core_answer(
