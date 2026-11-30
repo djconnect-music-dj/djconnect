@@ -55,8 +55,13 @@ class HostWakeView(HomeAssistantView):
                     raw.extend(chunk)
                     require(len(raw) <= BODY_BYTES, "rich_body_too_large", 413)
             attempt.check_body_budget()
-            payload = parse(self.operation, bytes(raw))
-            body = await execute(attempt, self.operation, payload)
+            if self.operation == "handoff":
+                broker = attempt.service.host_wake_operator_consent
+                require(broker is not None, "rich_unavailable", 503)
+                body = await broker.hold(attempt, bytes(raw), notify=True)
+            else:
+                payload = parse(self.operation, bytes(raw))
+                body = await execute(attempt, self.operation, payload)
             attempt.check()
             if asyncio.current_task().cancelling():
                 raise asyncio.CancelledError
@@ -74,4 +79,4 @@ class HostWakeView(HomeAssistantView):
 
 
 def host_wake_views(hass):
-    return [HostWakeView(hass, operation) for operation in sorted(OPERATIONS)]
+    return [HostWakeView(hass, operation) for operation in sorted(OPERATIONS | {"handoff"})]

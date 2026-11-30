@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import uuid
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from aiohttp import web
@@ -14,6 +15,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
+from multidict import CIMultiDict
 
 from tests import test_host_wake_child_runtime as fixture
 from tests.test_http_voice_helpers import install_http_stubs
@@ -31,11 +33,13 @@ class OperatorConsentTests(fixture.HostWakeChildRuntimeTests):
         super().setUpClass()
         install_http_stubs()
         cls.port = importlib.import_module("custom_components.djconnect.host_wake_operator_consent")
+        cls.paired_http = importlib.import_module("custom_components.djconnect.host_wake_http")
 
-    async def activate_fixture_keys(self):
-        real_response = patch.object(self.port, "web", web)
-        real_response.start()
-        self.addCleanup(real_response.stop)
+    async def activate_fixture_keys(self, *, intake=False):
+        for module in (self.port, self.paired_http):
+            real_response = patch.object(module, "web", web)
+            real_response.start()
+            self.addCleanup(real_response.stop)
         self.api_key = ec.generate_private_key(ec.SECP256R1())
         self.core_key = ec.generate_private_key(ec.SECP256R1())
         self.installation_id = self.entry.data["ha_install_id"]
@@ -44,6 +48,7 @@ class OperatorConsentTests(fixture.HostWakeChildRuntimeTests):
         path = Path(self.temp.name) / "operator-consent.json"
         path.write_bytes(canonical({"purpose": "host-wake-operator-consent-v1",
             "installation_id": self.installation_id,
+            **({"api_intake_origin": "https://protected-api.synthetic.invalid"} if intake else {}),
             "api_verify_spki_b64url": encoded(self.api_key.public_key().public_bytes(
                 serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)),
             "core_signing_pkcs8_b64url": encoded(self.core_key.private_bytes(
@@ -98,14 +103,21 @@ class OperatorConsentTests(fixture.HostWakeChildRuntimeTests):
     def signed(self, packet, *, key=None):
         data = canonical(packet)
         key = self.api_key if key is None else key
-        raw = key.sign(b"DJC-HOST-WAKE-CONSENT-REQUEST-V1\n" + data, ec.ECDSA(hashes.SHA256()))
+        signature = self.signature(key, b"DJC-HOST-WAKE-CONSENT-REQUEST-V1\n", data)
+        return data, {"Content-Type": "application/json", self.port.wire.REQUEST_SIGNATURE: signature}
+
+    @staticmethod
+    def signature(key, domain, body):
+        raw = key.sign(domain + body, ec.ECDSA(hashes.SHA256()))
         r, s = decode_dss_signature(raw)
-        return data, {"Content-Type": "application/json", self.port.wire.REQUEST_SIGNATURE:
-            encoded(r.to_bytes(32, "big") + s.to_bytes(32, "big"))}
+        return encoded(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
 
     def client(self):
         router = web.Application()
         router.router.add_post(self.port.wire.PATH, self.port.OperatorConsentView(self.hass).post)
+        for operation in ("handoff", "prepare"):
+            paired_view = self.paired_http.HostWakeView(self.hass, operation)
+            router.router.add_post(paired_view.url, paired_view.post)
         return TestClient(TestServer(router))
 
     async def test_real_http_signed_response_uses_exact_owner_task_and_rejects_replay(self):
@@ -166,6 +178,117 @@ class OperatorConsentTests(fixture.HostWakeChildRuntimeTests):
             self.assertEqual((await client.post(wire.PATH, data=retired, headers=signed)).status, 403)
         await self.stop_holder(task)
         self.assertEqual(self.broker.pending, {})
+
+    async def test_paired_intake_notifies_protected_scheduler_and_needs_independent_ready_role(self):
+        await self.activate_fixture_keys(intake=True)
+        seed, handoff = await self.live_activity_handoff()
+        seed.close()
+        prepare = handoff["prepare"]
+        parent = self.rich.purposes[prepare["purpose_id"]]
+        scope = role_resolve_request(prepare, parent.context.pair, parent.original, parent.context)["scope"]
+        wire, api = self.port.wire, self.port.api
+        actor_id = "synthetic-approved-operator-role"
+        queued = asyncio.Event()
+        outgoing = []
+        reading = []
+        factory = self
+
+        class Reply:
+            status = 202
+
+            def __init__(self, value):
+                self.payload = canonical(value)
+                self.headers = CIMultiDict({"Content-Type": "application/json", wire.REQUEST_SIGNATURE:
+                    factory.signature(factory.api_key, b"DJC-HOST-WAKE-CONSENT-INTENT-ACK-V1\n", self.payload)})
+                self.content = self
+
+            async def iter_chunked(self, _):
+                yield self.payload
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_):
+                pass
+
+        class Session:
+            def __init__(self, **options):
+                factory.assertFalse(options["trust_env"])
+                factory.assertFalse(options["auto_decompress"])
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_):
+                queued.set()
+
+            def post(self, url, *, data, headers, allow_redirects, timeout):
+                factory.assertEqual(url, "https://protected-api.synthetic.invalid" + wire.INTAKE_PATH)
+                factory.assertFalse(allow_redirects)
+                factory.assertLessEqual(timeout.total, 5)
+                factory.assertNotIn("Authorization", headers)
+                signature = base64.urlsafe_b64decode(headers[wire.RESPONSE_SIGNATURE] + "==")
+                der = encode_dss_signature(int.from_bytes(signature[:32], "big"),
+                    int.from_bytes(signature[32:], "big"))
+                factory.core_key.public_key().verify(der, b"DJC-HOST-WAKE-CONSENT-INTENT-V1\n" + data,
+                    ec.ECDSA(hashes.SHA256()))
+                value = json.loads(data)
+                factory.assertEqual(value["role_scope"], scope)
+                factory.assertEqual(value["handoff_id"], handoff["handoff_id"])
+                factory.assertEqual(value["scope_sha256"], digest(scope))
+                factory.assertEqual(value["original_generation"], parent.generation)
+                factory.assertEqual(value["original_authorize_request_sha256"], parent.original.request_hash)
+                outgoing.append(value)
+                return Reply({"version": wire.VERSION, "audience": wire.AUDIENCE,
+                    "intent_request_sha256": sha256(data).hexdigest(), "nonce": value["nonce"],
+                    "handoff_id": handoff["handoff_id"], "authorization_id": actor_id,
+                    "accepted_at_ms": wire.utc_ms()})
+
+        async def lookup(channel, route, body):
+            channel._current()  # The separate existing install-auth read owns the paired task.
+            self.assertEqual(route, "authorization/resolve")
+            sent = json.loads(body)
+            self.assertEqual(sent["scope"], scope)
+            reading.append(route)
+            channel.close()
+            if len(reading) == 1:
+                return 503, canonical({"version": api.VERSION, "success": False,
+                    "error": "host_wake_authorization_unavailable"})
+            return 200, canonical({**self.role, "authorization_id": actor_id,
+                "request_sha256": api.request_hash(route, sent), "scope_sha256": digest(scope)})
+
+        isolated = SimpleNamespace(ClientSession=Session, ClientTimeout=lambda **args: SimpleNamespace(**args),
+            DummyCookieJar=object)
+        paired = {**self.headers, "Content-Type": "application/json"}
+        async with self.client() as client:
+            with patch.object(self.port, "aiohttp", isolated), patch.object(self.port.HostWakeApiChannel, "post", lookup), \
+                    patch.object(self.port, "_PROBE_DELAYS", (.025, .04)):
+                pending = asyncio.create_task(client.post(wire.PAIRED_PATH, data=canonical(handoff), headers=paired))
+                self.addAsyncCleanup(self.stop_holder, pending)
+                await asyncio.wait_for(queued.wait(), 2)
+                self.assertEqual(len(outgoing), 1)
+                self.assertEqual(reading, [])
+                self.assertFalse(pending.done())
+                premature = self.paired_http.HostWakeView(self.hass, "prepare").url
+                reply = await client.post(premature, data=canonical(prepare), headers=paired)
+                self.assertEqual(reply.status, 403)
+                self.assertFalse(self.rich.host_wake_children.children)
+                request, signed_headers = self.signed(self.packet(handoff, scope, authorization_id=actor_id))
+                consent = await client.post(wire.PATH, data=request, headers=signed_headers)
+                self.assertEqual(consent.status, 200)
+                ready = await asyncio.wait_for(pending, 2)
+                self.assertEqual(ready.status, 200)
+                self.assertEqual(await ready.json(), {"contract_version": 1, "handoff_id": handoff["handoff_id"],
+                    "prepare_request_sha256": fixture.request_sha256("prepare", prepare), "state": "role_ready"})
+        self.assertEqual(reading, ["authorization/resolve", "authorization/resolve"])
+        real_prepare = fixture.HostWakeAttempt(self.hass, self.headers)
+        self.ram_attempts.append(real_prepare)
+        real_prepare.bind_parent("prepare", prepare)
+        self.assertEqual(self.broker.preparation_authorization(real_prepare, prepare), actor_id)
+        with self.assertRaises(RichError):
+            self.broker.preparation_authorization(real_prepare, {**prepare, "native_token_sha256": "f" * 64})
+        self.assertEqual(await self.service.async_in_transaction(lambda tx: tx.fetchone(
+            "SELECT count(*) FROM djconnect_host_wake_children")), (0,))
 
     async def test_original_resource_timeout_closes_pending_and_never_reserves_a_child(self):
         await self.activate_fixture_keys()

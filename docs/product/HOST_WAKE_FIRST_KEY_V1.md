@@ -236,9 +236,45 @@ is `host-wake-operator-consent-v1`; it binds `installation_id` to
 provisioned private custodians and one explicit operator communication path.
 The callback never opens or extends the original paired task. It makes no
 operator authorization, native policy, first-grant record or APNs change.
-Selecting the trusted paired intake and API notification path that holds the
-original request remains a separate production step. No paired caller can
-ask this callback to sign arbitrary consent or create its own operator role.
+No paired caller can ask this callback to sign arbitrary consent or create
+its own operator role.
+
+### Paired notification and role readiness
+
+`POST /api/djconnect/v1/session/rich/push/handoff` accepts the closed paired
+handoff above and captures the actual paired lifetime before reading its body.
+With an explicitly provisioned `api_intake_origin` in the same owner file,
+Core sends one signed intent to that fixed HTTPS origin's
+`/v1/push/host-app-wake/operator/consent-intents` path. The endpoint is not
+derived from the device, request body, redirect or ordinary API origin.
+The enclosing Core task retains its original 30-second ceiling throughout.
+It never retries a lost notification or opens a second handoff for that
+same display purpose.
+
+The intent is the existing version and audience with exact installation and
+handoff IDs, prepare and scope digests, the exact closed role scope as data,
+original purpose, operation and generation, original authorize digest,
+selected signed-host digests, intent digest, fresh nonce, original handoff
+deadline and observed time. Core signs it with the original response key and
+the `DJC-HOST-WAKE-CONSENT-INTENT-V1` domain. The protected operator intake
+validates that per-install key and exact assignment before consuming the
+nonce and accepting a job. Its canonical signed 202 acknowledgement carries
+version, audience, exact intent digest, nonce, handoff ID, independently
+selected authorization ID and acceptance time. The ACK uses the
+`DJC-HOST-WAKE-CONSENT-INTENT-ACK-V1` domain and the separate API request key.
+Both domains are followed by a newline before the canonical JSON.
+
+The acknowledgement admits the queue only. After an authenticated readback,
+Core performs a bounded independent `authorization/resolve` read using the
+existing paired installation credential. That read must confirm the same
+operator authorization ID and exact scope with a current native policy or
+enrolled key. Core can otherwise return pending or a closed error and never
+claims readiness from its own signature. A handoff-managed original rejects
+prepare before readiness and accepts only the original matched prepare digest
+and independent operator authorization. Its ordinary prepare checks that
+authorization again before issuer work. Already independently pre-approved
+flows use their existing prepare route. Runtime keys, operator assignment,
+private queues and physical acceptance remain separate deployment gates.
 
 ### Custodian and admission
 
