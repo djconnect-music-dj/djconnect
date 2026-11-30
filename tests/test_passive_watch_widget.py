@@ -64,6 +64,24 @@ class WatchWidgetProjectionTests(unittest.TestCase):
 
 
 class WatchWidgetRequestTests(unittest.IsolatedAsyncioTestCase):
+    async def test_conditional_disable_is_only_admitted_for_the_original_watch_scope(self):
+        from custom_components.djconnect import passive_session as passive
+
+        base = {'contract_version': 1, 'device_id': 'djconnect-watchos-ABCDEF123456',
+                'client_type': 'watchos', 'session_id': 'original-session', 'surface': 'watch_widget',
+                'projection_version': 1, 'enabled': False, 'os_snapshot_cache': True,
+                'locked_display': True, 'expected_grant_id': 'A' * 32}
+        self.assertTrue(passive._surface_contract(base, True))
+        self.assertIs(passive.capability()['watch_widget']['conditional_disable'], True)
+        for changes in ({'enabled': True}, {'contract_version': True}, {'expected_grant_id': 'A' * 31},
+                {'expected_grant_id': '!' * 32}, {'expected_grant_id': None},
+                {'client_type': 'ios', 'surface': 'widget'}, {'client_type': 'ios', 'surface': 'live_activity'}):
+            with self.subTest(changes=changes):
+                self.assertFalse(passive._surface_contract({**base, **changes}, True))
+        read = {key: value for key, value in base.items()
+                if key not in {'enabled', 'os_snapshot_cache', 'locked_display'}}
+        self.assertFalse(passive._surface_contract({**read, 'grant_id': 'A' * 32}, False))
+
     async def test_cross_scope_and_missing_locked_consent_fail_before_live_owner_lookup(self):
         from tests.test_http_voice_helpers import install_http_stubs
         install_http_stubs()
