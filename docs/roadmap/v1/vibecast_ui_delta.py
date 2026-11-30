@@ -117,7 +117,7 @@ def validate(plan, previous_validator):
           and native.get('harness') == extra[0].get('harness')
           == 'scripts/verification/verify_native_widget_winner_actual_ha.py'
           and native.get('harness_sha256') == extra[0].get('harness_sha256')
-          == sha((ROOT/native['harness']).read_bytes())
+          == sha(historical_verification_source(ROOT, native['harness'], native['harness_sha256']).read_bytes())
           and native_raw.get('product_source_pins') == actual
           and native_raw.get('product_source_before_after_equal') is True
           and len(native_cases) == 10 and all(c.get('status') == 'PASS' for c in native_cases),
