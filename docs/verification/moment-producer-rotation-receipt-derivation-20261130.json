@@ -1,0 +1,651 @@
+{
+  "mode": "moment-producer-rotation",
+  "source_before_after_equal": true,
+  "product_files": 361,
+  "all54_executions_success": true,
+  "bindings": [
+    {
+      "test": "test_artist_collections_qualification.ArtistCollectionsQualificationTests.test_original_paired_http_offer_proof_matches_current_source",
+      "predecessor": "examples/client_contracts/artist_collections_v1/combined-push-20261130-aa49e678.json",
+      "predecessor_sha256": "37255b388d80342db1b6aadf59362c05712ccf3ca1c7520033dc0dfe46ac391f",
+      "current": "examples/client_contracts/artist_collections_v1/moment-producer-rotation-20261130-aa49e678.json",
+      "current_sha256": "61668562aa3cef639c93270627e6b5ae628429aa0ffe29d33b9530e9da25f44a",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recording_production.RecordingProductionTests.test_current_actual_ha_receipt_binds_all_products_without_quality_or_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/combined-push-20261130-f6f8c4d8.json",
+      "predecessor_sha256": "fb0f1d5091e71dcda2479b9d51d0b25431c2bc4138f6ad4829bc01ffa6154bd0",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/moment-producer-rotation-20261130-f6f8c4d8.json",
+      "current_sha256": "d9bfcb5b5ab003aa35bddd4e6739222dd273f16215da983490fbdd38a9f801c9",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_manual_speech_contract.BulletinManualSpeechContractTests.test_actual_paired_manual_use_denial_and_withdrawal_join_current_source",
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/combined-push-20261130-279bd2dc.json",
+      "predecessor_sha256": "ae567d971d4cc1640ef68c4475b464462cf6f49886e68eb6f34a23d60ad7a6b0",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/moment-producer-rotation-20261130-279bd2dc.json",
+      "current_sha256": "3c7ab74f6b82417f68c04d0a64d49c33ce9ee2de520a3e04ffc84f17c777dc89",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_late_confirmation_contract.ForYouLateConfirmationContractTests.test_original_source_sample_confirms_same_mix_without_second_dispatch",
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/combined-push-20261130-8b5dc650.json",
+      "predecessor_sha256": "bc9bc8a923e0de1ba88a10b34f493e1ecd6a6ce9cdb7fe83e4a3dec000580c88",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/moment-producer-rotation-20261130-8b5dc650.json",
+      "current_sha256": "60a59000dfd36d4bdeb2b36d527421d5b83a58029706a1731e0a59554b899d3c",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_management.ManagementGrammarTests.test_original_actual_HA_receipt_binds_current_source_and_boundaries",
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/combined-push-20261130-0c47be5d.json",
+      "predecessor_sha256": "e8ae5fb652e43f8b8c3514b6e21d373c5fdc31a451c2be56a1d57ca53f02fee8",
+      "current": "examples/client_contracts/installation_management_preparation_v1/moment-producer-rotation-20261130-0c47be5d.json",
+      "current_sha256": "21ee79feb928c7426b325da4c52ff41b94b37db85e6d98d1dcca24bda38729e9",
+      "field_provenance": {
+        "actual_HA_auth_users_tokens_middleware": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "native_or_push_acceptance": "actual raw field",
+        "provider_or_device_effect": "actual raw field",
+        "real_service_key_or_custody_effect": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_live_impression.LiveImpressionTest.test_tracked_actual_ha_http_receipt_binds_final_source_and_declared_fixture_scope",
+      "predecessor": "examples/client_contracts/live_impression_v1/combined-push-20261130-6ec59f7d.json",
+      "predecessor_sha256": "6bf3a24c1705244ec933e93a8cda47c0b3daee1ad938f91e4001a5bf6c6f4aa9",
+      "current": "examples/client_contracts/live_impression_v1/moment-producer-rotation-20261130-6ec59f7d.json",
+      "current_sha256": "36f02feb77966c2b20ed4c2c968a4c13a5784634c1753df0f5aab0c352bcf6e6",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "raw_selected_file_count": "actual raw selected-file count",
+        "raw_selected_product_count": "actual raw selected-product count",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_passive_field_expiry_contract.PassiveFieldExpiryContractTests.test_actual_original_frame_survives_only_shorter_field_expiry",
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/combined-push-20261130-6ba8b7cf.json",
+      "predecessor_sha256": "96296c220ff1c014c2ba2095003778d4a71588b7e7621df0bdcbadf461d80b04",
+      "current": "examples/client_contracts/passive_field_expiry_v1/moment-producer-rotation-20261130-6ba8b7cf.json",
+      "current_sha256": "073667fad51c987213f15b480132c124a23e2ceb47743b28cf57083e04fcb44b",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_profile_spotify_reconnect_qualification.ProfileSpotifyReconnectQualificationTests.test_current_source_has_profile_owned_callback_and_shared_caller_proof",
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/combined-push-20261130-0464d3ed.json",
+      "predecessor_sha256": "af53064326542ee3b044c0685dceeaae96bb9cfb71b1d39e7bb74a28979254c9",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/moment-producer-rotation-20261130-0464d3ed.json",
+      "current_sha256": "fe3c9a17fbc271fc5d6fb5e77c3cacb312287debb226ab5016f90fa73e5648f0",
+      "field_provenance": {
+        "canonical_view_probe": "actual independent authority-view probe",
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_first_play.FirstPlayWireEvidenceTests.test_current_for_you_source_and_frozen_legacy_first_play_evidence_are_distinct",
+      "predecessor": "examples/client_contracts/session_for_you_v1/combined-push-20261130-930e45a2.json",
+      "predecessor_sha256": "339f3a25a443477b815cdceb28e0401126213425d5dcebdc355da2f6da5afb72",
+      "current": "examples/client_contracts/session_for_you_v1/moment-producer-rotation-20261130-930e45a2.json",
+      "current_sha256": "1e0366eea14703b0dbaf52359b4f3866cfb058cd004e0b1737ca2b14db6c5f5c",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_volume_action_errors.SpotifyVolumeActionErrorTests.test_actual_paired_ha_volume_receipt_binds_the_current_product_and_verifier",
+      "predecessor": "examples/client_contracts/spotify_volume_v1/combined-push-20261130-8da8bb8d.json",
+      "predecessor_sha256": "c0a4760467b723cd7d46ecc3160dd7c3912f749e3844c7e51feb647714e31938",
+      "current": "examples/client_contracts/spotify_volume_v1/moment-producer-rotation-20261130-8da8bb8d.json",
+      "current_sha256": "bb442dc686cd18706bd5e35638bedda1cf6708900ad946a7cf39cc9659c6501e",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_band_story.BandStoryActualHAEvidenceTests.test_current_source_and_original_ha_receipt_are_exact_and_not_editorial_acceptance",
+      "predecessor": "examples/client_contracts/band_members_story_v1/combined-push-20261130-d8b24b29.json",
+      "predecessor_sha256": "4c1899dfcd565ff99fb3a70d30b73d65270ada3a59a300a0c3b0f4bda1e48d21",
+      "current": "examples/client_contracts/band_members_story_v1/moment-producer-rotation-20261130-d8b24b29.json",
+      "current_sha256": "1047fd54c4e93cb55a1007113755d538f657da1d86acea99aa8a7644f3473785",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_question_continuity.QuestionContinuityTests.test_current_actual_ha_proof_keeps_all_dates_choices_and_conflicts_bound",
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/combined-push-20261130-efc4221d.json",
+      "predecessor_sha256": "f7e269fc59db63a96a6bcea9935dd6a936f90310d3e187b3a589b6f035ea2ff4",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/moment-producer-rotation-20261130-efc4221d.json",
+      "current_sha256": "b6ae142f8c227792a802f4e1efe681d22b8c8ec0817e93022733a308eb496436",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_history_deletion_api.PairedHistoryDeleteTests.test_actual_ha_wire_fixture_binds_current_source_without_claiming_installation",
+      "predecessor": "examples/client_contracts/session_conversation_history/combined-push-20261130-04cf842e.json",
+      "predecessor_sha256": "3dd7b8a975831af77e052a42e3361b0171780289c0b2a6721409f6655b1feff4",
+      "current": "examples/client_contracts/session_conversation_history/moment-producer-rotation-20261130-04cf842e.json",
+      "current_sha256": "fa6c4c0861d3c6c86b62d2b25ae9eee42d03aa03ee2d95069295524d6b2775f9",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_once_journal.OriginalActualOnceProofTests.test_current_HA_originals_and_parent_missing_journal_remain_exact",
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/combined-push-20261130-d7ff76da.json",
+      "predecessor_sha256": "23d719dcefaca717ff0ec07b284c75e774df4ede2a05ff56d7082f2b99d9a5c7",
+      "current": "examples/client_contracts/installation_once_metadata_v1/moment-producer-rotation-20261130-d7ff76da.json",
+      "current_sha256": "b7e6e86295b5663be3e9ea1153c2250acf141d2eb7f85957c1473778f5b72223",
+      "field_provenance": {
+        "actual_key_or_sign_effect": "actual raw field",
+        "cases": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "preceding_installation_codec_cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_installation_principal_data.InstallationPrincipalDataTests.test_actual_HA_original_codec_and_same_final_harness_parent_RED_remain_exact",
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/combined-push-20261130-64ab9cf1.json",
+      "predecessor_sha256": "3f6c6f1b51b18a9a24c03d5687d8280a1cfa022d48d46803aa9a27d2c7e0b0b9",
+      "current": "examples/client_contracts/installation_principal_data_v1/moment-producer-rotation-20261130-64ab9cf1.json",
+      "current_sha256": "32474b662d0f4c4772b89d79428b42bb94bf388e1c04970950844d0d7c8037b4",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "registry_CAS_or_once_or_signer_qualification": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_observation_contract.PassiveObservationContractTests.test_original_grant_frames_and_nonrenewing_reads_match_current_source",
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/combined-push-20261130-17960ce6.json",
+      "predecessor_sha256": "ab6e4bcafde98003819eeead872267e73506b4d8ee3bd7bfb17587118a7e20be",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/moment-producer-rotation-20261130-17960ce6.json",
+      "current_sha256": "53354be887d56308dee0448621e683e171e3bb363c6332fbbcb883016e60e1ed",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_persona_story_actual_ha.PersonaStoryActualHATest.test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace",
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/combined-push-20261130-ef5df2b2.json",
+      "predecessor_sha256": "addb7ebc632f23c8783b763e434324a17b2d0ab3f47e00a0c0180797e9ef288d",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/moment-producer-rotation-20261130-ef5df2b2.json",
+      "current_sha256": "1d9303881847fe6fd06c84e2ba2a962ceeb7d7743424dbded237cacb18932d2a",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_settings_confirmation.SettingsConfirmationTests.test_actual_ha_fixture_pins_source_and_declares_native_install_boundary",
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/combined-push-20261130-fc590876.json",
+      "predecessor_sha256": "23444a1ca4840b7ffacec3e3c12aed7008df7010097731fb937305fc01425d2b",
+      "current": "examples/client_contracts/settings_confirmation_v1/moment-producer-rotation-20261130-fc590876.json",
+      "current_sha256": "339b8a3156d580c8be4156e7da3ef8e293701cc82662ef4d46b15529326ff477",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_push_context_v3.OriginalClockActualHAProofTests.test_new_v3_actual_fixture_matches_current_product_and_harness",
+      "predecessor": "examples/client_contracts/surface_push_v1/combined-push-20261130-c3a825b4.json",
+      "predecessor_sha256": "0ebaff55ad0b810e8d2e22efca9b6ca1a70a0d454e162b8cce8ba0e20e5f0d38",
+      "current": "examples/client_contracts/surface_push_v1/moment-producer-rotation-20261130-c3a825b4.json",
+      "current_sha256": "daf3d25999308fc2544b4c9fd94a2c6fa83b4d6ff97ff488d8e14d7b25dde712",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_source_origin.SourceOriginActualProofTests.test_current_source_joins_original_actual_HA_and_same_harness_parent_failure",
+      "predecessor": "examples/client_contracts/source_origin_v1/combined-push-20261130-0f1af7c7.json",
+      "predecessor_sha256": "b606db3772ac8e2909b7ff65fbecdb6d0f78957b2a28969388a27f81eb38130c",
+      "current": "examples/client_contracts/source_origin_v1/moment-producer-rotation-20261130-0f1af7c7.json",
+      "current_sha256": "afab227ef612cd4ee63f0f842d3d15ee52b709bea659bc6eab45aa6fd4602423",
+      "field_provenance": {
+        "af201_native_mapping": "actual raw field",
+        "cases": "actual raw field",
+        "installed_native_provider": "actual raw field",
+        "source_origin_DATA_only": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_ask_dj_help_live_observation.HelpObservationTests.test_original_actual_ha_wire_binds_all_current_products_without_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/combined-push-20261130-6c1d4a34.json",
+      "predecessor_sha256": "aaf82e0e8dcf9aa1f85ab764515410d4d007b5addf5b11e5cd7668e07985caf0",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/moment-producer-rotation-20261130-6c1d4a34.json",
+      "current_sha256": "50aa55adc3a713b6fbbc41911e6694f4917c1d5f5d4bf36c27d0b617f117e05a",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "installed_native_audio_or_physical_acceptance": "actual raw field",
+        "model_calls": "actual raw field",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_hashes": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_current_metadata_history_qualification.CurrentMetadataHistoryQualificationTests.test_current_source_has_real_paired_cross_device_store_proof",
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/combined-push-20261130-98b259cd.json",
+      "predecessor_sha256": "795c30b5361e171b06dd9a700f7bd6fa0e72b5a4d747699a4ce9fbbb1b1f9608",
+      "current": "examples/client_contracts/current_metadata_history_v1/moment-producer-rotation-20261130-98b259cd.json",
+      "current_sha256": "e3182ac677e7cc136a1a98e129c7592660df152f124e70d9e614dbc37e4e2b7b",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_original_ha_fixture_matches_the_current_producer_and_harness",
+      "predecessor": "examples/client_contracts/session_for_you_v1/combined-push-20261130-cc896eb3.json",
+      "predecessor_sha256": "f2998ccd94a5919d33dfefdf98c02ca41de53cc512d6282fe34e6f356c0d0d36",
+      "current": "examples/client_contracts/session_for_you_v1/moment-producer-rotation-20261130-cc896eb3.json",
+      "current_sha256": "e38b1968cb1428288d11ca4bcd8f818f1061a404bc7881a4248dd44415c3af14",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.refresh_examples",
+        "fixture_only": "declared network-none synthetic fixture inputs",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_output_readback_proof_is_exact_and_keeps_unconfirmed_effects_closed",
+      "predecessor": "examples/client_contracts/session_for_you_v1/combined-push-20261130-c8527e8f.json",
+      "predecessor_sha256": "10a1e91e619330d946b4274818b2c6ba7f35c4b93f5db4a6cfcdea48926cc844",
+      "current": "examples/client_contracts/session_for_you_v1/moment-producer-rotation-20261130-c8527e8f.json",
+      "current_sha256": "d88ff14700eb949e952f1108932803fdcbdc40872580d6ee42911db0410053be",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.output_readback_examples",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_progress_qualification.PassiveProgressQualificationTests.test_actual_http_receipt_is_bound_to_current_source_and_harnesses",
+      "predecessor": "examples/client_contracts/passive_progress_v3/combined-push-20261130-b0749363.json",
+      "predecessor_sha256": "08b50eac674d8816b99b795524e20cd151dea814b0b10abcabc2eeba9f420213",
+      "current": "examples/client_contracts/passive_progress_v3/moment-producer-rotation-20261130-b0749363.json",
+      "current_sha256": "f3dcaabba1c118cf14c6d0355f184e063b260e07d6707c0a6c50bbffbe8797b7",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_queue_forecast.QueueProjectionTests.test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open",
+      "predecessor": "examples/client_contracts/session_forecast_v1/combined-push-20261130-9c140be1.json",
+      "predecessor_sha256": "67660fb5c2efc976a14aae84069d5c4627d4aa4080c1b542ff3d659576eee9ee",
+      "current": "examples/client_contracts/session_forecast_v1/moment-producer-rotation-20261130-9c140be1.json",
+      "current_sha256": "ccd8849d5ec8fb3441b5a4d33ab4ddbed2d37ba1703e540bc3d834273471d30f",
+      "field_provenance": {
+        "HA_dev_writes": "actual raw field",
+        "cases": "actual raw field",
+        "native_acceptance": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "stale_results": "actual raw field",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_session_private_catalogue_qualification.SessionPrivateCatalogueQualificationTests.test_actual_original_session_wire_omits_partial_history_objects",
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/combined-push-20261130-e5f5356d.json",
+      "predecessor_sha256": "2297dc2700994a8c21c934c905e3e158ad24c6d127ca962a400e055cb6b4202b",
+      "current": "examples/client_contracts/session_private_catalogue_v1/moment-producer-rotation-20261130-e5f5356d.json",
+      "current_sha256": "5416145d4cc93895e9a52deb3525a3e453dd7f0bd7a23d56c21546582d18c254",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_widget_adoption.WidgetActualHAContractTests.test_original_actual_ha_widget_source_join_preserves_closed_acceptance_boundary",
+      "predecessor": "examples/client_contracts/surface_push_v1/combined-push-20261130-c3a825b4.json",
+      "predecessor_sha256": "0ebaff55ad0b810e8d2e22efca9b6ca1a70a0d454e162b8cce8ba0e20e5f0d38",
+      "current": "examples/client_contracts/surface_push_v1/moment-producer-rotation-20261130-c3a825b4.json",
+      "current_sha256": "daf3d25999308fc2544b4c9fd94a2c6fa83b4d6ff97ff488d8e14d7b25dde712",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_visual_director_contract.VisualDirectorContractTests.test_actual_registered_wire_pins_current_producer_and_declares_boundary",
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/combined-push-20261130-23245091.json",
+      "predecessor_sha256": "7f3763b446f530411d48af0e0966f1c992b04b5acd64b42c108f44734464f4ba",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/moment-producer-rotation-20261130-23245091.json",
+      "current_sha256": "8d043460b8b316bc075ff7bc51dc167fa86ab275e0cb9258996471bb8ec8af03",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recent_presentation.RecentDisplayHistoryTests.test_current_actual_ha_original_receipt_matches_display_and_all_products",
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/combined-push-20261130-7c51686a.json",
+      "predecessor_sha256": "1508dbb0087036747132f5d63299e4d7ac4f422b9e5d78d7a19317023e68f917",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/moment-producer-rotation-20261130-7c51686a.json",
+      "current_sha256": "c49a0e7da24bca6d8c816700a92829aadfdb658387dc5c7c60c22636d491c7a3",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_contract.BulletinWireContractTests.test_actual_wire_pins_current_source_and_original_admissions_without_native_claim",
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/combined-push-20261130-8661943f.json",
+      "predecessor_sha256": "e8612a2a2dcc86dfa1c747bd60f715b4ad62b1f24b8454947313c980baa4e23e",
+      "current": "examples/client_contracts/dj_bulletin_v1/moment-producer-rotation-20261130-8661943f.json",
+      "current_sha256": "7b8100cf93f2ed842ef9962aee4d0a8a8f5e12acadfe2053c52c195577dacd2e",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_content_deletion_api.PairedContentDeleteTests.test_actual_wire_fixture_source_and_receipt_bindings",
+      "predecessor": "examples/client_contracts/session_conversation_history/combined-push-20261130-8831a0c3.json",
+      "predecessor_sha256": "509fefb5d658ef3cbfa09d0fce7a8c0112a4266af73e7b97e0c272e50c44ca2f",
+      "current": "examples/client_contracts/session_conversation_history/moment-producer-rotation-20261130-8831a0c3.json",
+      "current_sha256": "bf5e111a8a5a59f17488679dbfd3479cc9e3b0bf50fedfdb2c9306403151e638",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_current_track_insight.CurrentTrackInsightTests.test_actual_ha_current_fixture_binds_current_source_without_install_or_model_claim",
+      "predecessor": "examples/client_contracts/track_insight/combined-push-20261130-22a66460.json",
+      "predecessor_sha256": "467dd52b0c490967a8e1475fa43e7a41c341d429817b8137c51f3e04c97b930d",
+      "current": "examples/client_contracts/track_insight/moment-producer-rotation-20261130-22a66460.json",
+      "current_sha256": "40ab947494978ece37561c98b8915a08b9d4fc23d2b508d877ff9890d6b41890",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "harness_sha256": "executed harness bytes",
+        "installed": "actual raw field",
+        "model_provider_calls": "actual raw field",
+        "model_reply_fixture_calls": "actual raw field",
+        "native": "actual raw field",
+        "qualification": "actual raw field",
+        "source_files_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_actual_host_wake_HTTP_Broadcast_SQL_originals_bind_current_source",
+      "predecessor": "examples/client_contracts/direct_rich_v1/combined-push-20261130-16605d51.json",
+      "predecessor_sha256": "3e94788b786461920a03762ac02f993c10755586d7c7c8c0c150a17ed923b82d",
+      "current": "examples/client_contracts/direct_rich_v1/moment-producer-rotation-20261130-16605d51.json",
+      "current_sha256": "79d5bea8ff7c20b9789e5b976c342a099dcdfd3c0291334a500a32deb8feafaf",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "host_wake_runtime": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_original_actual_HTTP_SQL_and_asset_proof_matches_entire_current_product",
+      "predecessor": "examples/client_contracts/direct_rich_v1/combined-push-20261130-262c786e.json",
+      "predecessor_sha256": "47a48b5dc499ac0c35a8c37978c8802b19a981486eec1013c5c72cd1bea60133",
+      "current": "examples/client_contracts/direct_rich_v1/moment-producer-rotation-20261130-262c786e.json",
+      "current_sha256": "49420e87dccef6c1bab3f92aa3442b31cfb30aac162de5504cbe498691de97d7",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "ha_credentials_issued": "actual raw field",
+        "host_wake_management": "actual raw field",
+        "model_calls": "actual raw field",
+        "ordinary_pairing": "actual raw field",
+        "original_prepared_covers": "actual raw field",
+        "read_reissues": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_discovery_context_qualification.DiscoveryContextQualificationTests.test_current_source_has_actual_original_card_transport_and_diagnosis_evidence",
+      "predecessor": "examples/client_contracts/discovery_context_v1/combined-push-20261130-d097706b.json",
+      "predecessor_sha256": "35cd9f0dc7c082e3e45bb4358f908fe0b5678ca8398c6d867e4cb0ea0c02f761",
+      "current": "examples/client_contracts/discovery_context_v1/moment-producer-rotation-20261130-d097706b.json",
+      "current_sha256": "7917183ced8f42ee8cb61b448ac3900a9ca314c62f182554c48480ca0547c167",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_custody_once.CustodyOriginalHaProofTests.test_actual_HA_original_source_and_harness_remain_exact_metadata_only",
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/combined-push-20261130-90957e06.json",
+      "predecessor_sha256": "ccf5e2e816131f7ed9e61e2857d9d48ebf2ecd33b6306186c729191ae5343b11",
+      "current": "examples/client_contracts/installation_custody_once_v1/moment-producer-rotation-20261130-90957e06.json",
+      "current_sha256": "a999b3e4de3a2e0894e7320b1a1e49b10126064c67034bf1403054056fb14f2b",
+      "field_provenance": {
+        "actual_key_generation_signing_registry_provider_or_native_effect": "actual raw field",
+        "cases": "actual raw field",
+        "preceding_installation_once_cases": "actual raw field",
+        "source_sha256": "entire361 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_announcement_contract.AnnouncementContractTests.test_current_producer_and_manual_replay_match_original_actual_ha",
+      "predecessor": "examples/client_contracts/music_announcement_v1/combined-push-20261130-cccb64fe.json",
+      "predecessor_sha256": "b4647a24ca34f82ce54b7001efa02c9519c5486ace967c8209aed0dcfe95467d",
+      "current": "examples/client_contracts/music_announcement_v1/moment-producer-rotation-20261130-cccb64fe.json",
+      "current_sha256": "349f366136bb844c526169744bf7d3e8f23ac015f12d84d824682386a6344dcc",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_music_dna_artwork.MusicDNAArtworkTest.test_actual_ha_fixture_binds_current_producer_and_original_clocks",
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/combined-push-20261130-65c5ead3.json",
+      "predecessor_sha256": "87bb31ed8e472dbc14448cb707c16a511a3aa171200816b880f9b32446001b0e",
+      "current": "examples/client_contracts/music_dna_artwork_v1/moment-producer-rotation-20261130-65c5ead3.json",
+      "current_sha256": "eb260832bb22b3aae09d881eea281e212f75a2992d0981d092540d5334a652e0",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "installed": "actual raw field",
+        "integration_source_hashes": "entire361 candidate product manifest verified before and after actual executions",
+        "live_spotify": "actual raw field",
+        "music_dna_exact_album": "actual raw field",
+        "music_dna_profile": "actual raw field",
+        "native": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_retained_qualification.PassiveRetainedQualificationTests.test_current_receipt_binds_original_purpose_and_all_product_bytes",
+      "predecessor": "examples/client_contracts/passive_retained_v1/combined-push-20261130-bdf4b770.json",
+      "predecessor_sha256": "1e00a712e6d214c934c203e5d86c1bcf5c70b6a91762c84f8f4e6416b33a50a2",
+      "current": "examples/client_contracts/passive_retained_v1/moment-producer-rotation-20261130-bdf4b770.json",
+      "current_sha256": "c9f079ae18e05285aa05b2769be436d36b3ee709a3b62fdb996e948306d57549",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_start_dna.OriginalDnaHTTPContractTests.test_actual_cached_offer_keeps_original_committed_basis_and_lease",
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/combined-push-20261130-d262f072.json",
+      "predecessor_sha256": "6b53d309fd7323841f0463db9f9b8422a5f23b95ad0646668b6ae02334adb07b",
+      "current": "examples/client_contracts/for_you_original_dna_v1/moment-producer-rotation-20261130-d262f072.json",
+      "current_sha256": "4e93dac5f259c710f6269b16ff6a34262815a22fb2b8a40fd97659b8969be8d9",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_scope_qualification.SpotifyScopeQualificationTests.test_actual_callback_configflow_refresh_and_store_bind_current_source",
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/combined-push-20261130-cdcb1b5b.json",
+      "predecessor_sha256": "008c63eb8957491eecdc6f9689e09f9a3875c7c5ec472e0d771d131beed8f0e2",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/moment-producer-rotation-20261130-cdcb1b5b.json",
+      "current_sha256": "8d9dce397214f2e2443501225a2a826991ab4d6a6efd4f5d62782fdea4fde442",
+      "field_provenance": {
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_registration.PassiveRegistrationTests.test_actual_HA_fixture_joins_exact_product_and_closed_acceptance",
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/combined-push-20261130-9fdac8f1.json",
+      "predecessor_sha256": "ac2711d6b0e8dde6134fe0c34f7e8f6ef23162c19b75e86154a96ccf6fefe8c4",
+      "current": "examples/client_contracts/passive_surface_registration_v1/moment-producer-rotation-20261130-9fdac8f1.json",
+      "current_sha256": "7bc7bc4b200e052ac3cf988020e3d5e623f07a34b70a85643c247f908acc9b3b",
+      "field_provenance": {
+        "actual_temporary_entry_rotation_failed_await_ABA_stays_retired": "actual raw field",
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "model_calls": "actual raw field",
+        "positive_purpose_commit_native_installed_provider": "actual raw field",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_hashes": "entire361 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_origin.MusicOriginActualHAProofTest.test_actual_origin_and_freeform_receipt_bind_current_source",
+      "predecessor": "examples/client_contracts/music_origin_v1/combined-push-20261130-15edebf2.json",
+      "predecessor_sha256": "7cfbe4aa3c0d107511d546ad415ef1bbef36c5c183463d337f0781c57cdf4406",
+      "current": "examples/client_contracts/music_origin_v1/moment-producer-rotation-20261130-15edebf2.json",
+      "current_sha256": "569fc5addf27e3e414878f10fa882ec39fdd3e91fc71d8b07a9ac85b757b6fb6",
+      "field_provenance": {
+        "editorial": "explicit unqualified editorial boundary",
+        "harness_pins": "actual executed current harness/helper map",
+        "installed": "explicit unexecuted provider/device boundary",
+        "raw_receipt_sha256": "canonical actual raw receipt without trailing newline",
+        "real_provider": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full361 manifest comparison",
+        "source_pins": "entire361 candidate product manifest verified before and after actual executions"
+      }
+    }
+  ]
+}

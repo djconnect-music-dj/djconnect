@@ -1603,7 +1603,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/paired-original-moment-https-20261129.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/paired-moment-producer-rotation-https-20261130.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
