@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class AnnouncementContractTests(unittest.TestCase):
     def test_current_producer_and_manual_replay_match_original_actual_ha(self):
-        record = json.loads((ROOT/'examples/client_contracts/music_announcement_v1/combined-push-20261130-cccb64fe.json').read_text())
+        record = json.loads((ROOT/'examples/client_contracts/music_announcement_v1/moment-producer-rotation-20261130-cccb64fe.json').read_text())
         self.assertTrue(record['source_before_after_equal'])
         self.assertEqual(len(record['source_pins']), 364)
         for name, digest in record['source_pins'].items():

@@ -273,7 +273,7 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["json"]["device_id"], device_id)
         self.assertEqual(relay.pending, {})
 
-    async def test_app_moment_startup_pins_producer_to_exact_installed_credential(self):
+    async def test_app_moment_assignment_rotates_without_reviving_an_old_producer(self):
         import base64
         from hashlib import sha256
         import json
@@ -281,7 +281,7 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         import tempfile
         import time
         from types import SimpleNamespace
-        from unittest.mock import patch
+        from unittest.mock import Mock, patch
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import ec, utils
         from custom_components.djconnect.moment_app_producer_runtime import select_app_moment_producer_authority
@@ -290,23 +290,93 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         der = core.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
         spki = callback.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
         fingerprint = sha256(b"original-installation-credential").hexdigest()
+        deadline = time.time_ns() // 1_000_000 + 60000
         row = {"entry_id": "entry", "installation": "installation", "api_origin": "https://api.djconnect.dev",
-               "audience": "test-core", "generation": 1, "expires_at_ms": time.time_ns() // 1_000_000 + 60000,
+               "audience": "test-core", "generation": 1, "expires_at_ms": deadline,
                "credential_fingerprint": fingerprint, "core_signing_key_der_b64": base64.b64encode(der).decode(),
                "callback_public_spki_b64": base64.b64encode(spki).decode()}
+        peer_row = {**row, "entry_id": "peer", "installation": "peer-installation"}
         async def execute(function, *parameters):
             return function(*parameters)
-        hass = SimpleNamespace(data={}, async_add_executor_job=execute)
+        hass = SimpleNamespace(data={}, async_add_executor_job=execute, is_stopping=False)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "producers.json"
-            path.write_text(json.dumps({"purpose": "app-moment-core-producers-v1", "producers": [row]}))
-            with patch.dict("os.environ", {"DJCONNECT_APP_MOMENT_PRODUCERS_FILE": str(path)}):
+
+            def replace_assignment(*producers):
+                next_file = path.with_suffix(".new")
+                next_file.write_text(json.dumps({"purpose": "app-moment-core-producers-v1", "producers": producers}))
+                next_file.chmod(0o600)
+                next_file.replace(path)
+
+            replace_assignment(row, peer_row)
+            timer = Mock()
+            with (
+                patch.dict("os.environ", {"DJCONNECT_APP_MOMENT_PRODUCERS_FILE": str(path)}),
+                patch.dict("sys.modules", {"homeassistant.helpers.event": SimpleNamespace(async_track_time_interval=timer)}),
+            ):
                 path.chmod(0o644)
                 await select_app_moment_producer_authority(hass)
-                self.assertNotIn("app_moment_producer_authority", hass.data["djconnect"])
+                domain = hass.data["djconnect"]
+                key = "app_moment_producer_authority"
+                self.assertNotIn(key, domain)
+                timer.assert_called_once()
+                refresh = timer.call_args.args[1]
                 path.chmod(0o600)
-                await select_app_moment_producer_authority(hass)
-        authority = hass.data["djconnect"]["app_moment_producer_authority"]
+                await refresh(None)
+                original = domain[key]
+                replace_assignment(row, peer_row)
+                await refresh(None)
+                self.assertIs(original, domain[key])
+
+                def current(producer):
+                    return domain[key].current_enrollment(
+                        producer["entry_id"], producer["installation"], producer["api_origin"], fingerprint,
+                    )
+
+                peer = current(peer_row)
+                self.assertIsNotNone(peer)
+                second = {**row, "generation": 2}
+                replace_assignment(second, peer_row)
+                await refresh(None)
+                self.assertIsNot(original, domain[key])
+                self.assertEqual(current(row).generation, 2)
+                self.assertIs(current(peer_row), peer)
+
+                expired = {**row, "generation": 3, "expires_at_ms": deadline - 120000}
+                replace_assignment(expired, peer_row)
+                await refresh(None)
+                self.assertIsNone(current(row))
+                self.assertIs(current(peer_row), peer)
+
+                for retired in (row, second, {**expired, "expires_at_ms": deadline}):
+                    replace_assignment(retired, peer_row)
+                    await refresh(None)
+                    self.assertIsNone(current(row))
+                    self.assertIs(current(peer_row), peer)
+
+                fourth = {**row, "generation": 4}
+                replace_assignment(fourth, peer_row)
+                await refresh(None)
+                self.assertEqual(current(row).generation, 4)
+                replace_assignment(peer_row)
+                await refresh(None)
+                self.assertIsNone(current(row))
+                self.assertIs(current(peer_row), peer)
+                replace_assignment(fourth, peer_row)
+                await refresh(None)
+                self.assertIsNone(current(row))
+                self.assertIs(current(peer_row), peer)
+
+                replace_assignment({**expired, "callback_public_spki_b64": "invalid"}, peer_row)
+                await refresh(None)
+                self.assertNotIn(key, domain)
+                replace_assignment(peer_row)
+                await refresh(None)
+                self.assertNotIn(key, domain)
+                replace_assignment({**row, "generation": 5}, {**peer_row, "generation": 2})
+                await refresh(None)
+                authority = domain[key]
+        self.assertEqual(authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint).generation, 5)
         self.assertIsNone(authority.current_enrollment("entry", "installation", row["api_origin"], "a" * 64))
         enrollment = authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint)
         signature = await enrollment.sign(b"original-proof")
