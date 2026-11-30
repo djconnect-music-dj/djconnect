@@ -64,7 +64,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
             is_current()
             publications.append((response["history_revision"], response["assistant_message"]["id"]))
 
-        payload = {"client_message_id": "reply-push-regression", "text": "What is an ostinato?"}
+        payload = {"client_message_id": "reply-push-regression", "text": "What is an ostinato? Give a short example."}
         options = dict(profile_id="profile-a", history_manager=self.history, delegate=delegate,
                        validate_owner=owner, on_committed_response=committed)
         result = await service.async_exchange(self.hass, self.runtime, payload, **options)
@@ -95,7 +95,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         async def delegate(*args):
             return {'success': True, 'text': 'Synthetic local answer.'}
         identifier = 'post-save-withdrawal-' + change
-        payload = {'client_message_id': identifier, 'text': 'What is an ostinato?',
+        payload = {'client_message_id': identifier, 'text': 'What is an ostinato? Give a short example.',
                    'conversation_context': {'session_id': live.session_id}}
         with patch.object(service, 'query_service', return_value=query), patch.object(repository, 'async_append_entries', append):
             task = asyncio.create_task(service.async_exchange(self.hass, self.runtime, payload,
@@ -140,7 +140,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         session = await self.fixture.manager.async_update_presence(owner_profile_id='profile-a',
             session_id=session.session_id, selected_presence='music_only', expected_revision=0)
         before = session.broadcast.state.dj_moments, session.presence_ledger.total_published
-        answer, status = await self.request('What is an ostinato?', identifier='avatar-music-only',
+        answer, status = await self.request('What is an ostinato? Give a short example.', identifier='avatar-music-only',
             context={'session_id': session.session_id}, audio_response='never')
         self.assertEqual(status, 200, answer)
         self.assertTrue(answer['success'])
@@ -163,7 +163,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
             await release.wait()
             raise AssertionError('cancelled external model work must not deliver')
         with patch.object(self.pipeline, '_call_conversation_process_transport', pending):
-            request = asyncio.create_task(self.request('What is an ostinato?',
+            request = asyncio.create_task(self.request('What is an ostinato? Give a short example.',
                 identifier='avatar-cancelled', context={'session_id': session.session_id}))
             try:
                 await asyncio.wait_for(entered.wait(), 2)
@@ -184,7 +184,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         old, moment, reference = await self.selected_credit()
         await self.fixture.manager.async_end(owner_profile_id='profile-a', session_id=old.session_id)
         live = await self.fixture.manager.async_start(owner_profile_id='profile-a', locale='en')
-        independent, status = await self.request('What is an ostinato?', identifier='independent-live',
+        independent, status = await self.request('What is an ostinato? Give a short example.', identifier='independent-live',
             context={'session_id': live.session_id})
         self.assertEqual(status, 200, independent)
         dependent, status = await self.request('Who is Brian Eno?', identifier='dependent-old',
@@ -282,7 +282,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
     async def test_explicit_provider_gender_selects_exact_voice_without_shared_setting_write(self):
         from types import SimpleNamespace
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request("What is an ostinato?", identifier="qualified-gender")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="qualified-gender")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "female"}
         stack, entity, pipeline, calls, processor = self.generic_tts()
@@ -352,7 +352,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
     async def test_gender_metadata_change_during_synthesis_discards_pending_audio(self):
         from types import SimpleNamespace
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request("What is an ostinato?", identifier="gender-race")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="gender-race")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "female"}
         stack, entity, pipeline, calls, processor = self.generic_tts()
@@ -398,7 +398,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_generic_ha_provider_uses_selected_pipeline_exact_text_mp3_cache_and_no_extra_turn(self):
         from custom_components.djconnect import session_speech
-        answer, status = await self.request("What is an ostinato?", identifier="generic-tts")
+        answer, status = await self.request("What is an ostinato? Give a short example.", identifier="generic-tts")
         self.assertEqual(status, 200, answer)
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
@@ -425,7 +425,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         from types import SimpleNamespace
         from custom_components.djconnect import session_speech
         session, _, _ = await self.selected_credit()
-        answer, _ = await self.request("What is an ostinato?", identifier="session-voice-choice",
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="session-voice-choice",
                                        context={"session_id": session.session_id})
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
@@ -481,7 +481,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(all(v["gender"] is None for v in inventory))
             with self.assertRaisesRegex(processor.ProcessorUnavailable, "no_matching_voice"):
                 processor.configured_processor(self.hass, {}, "en", "default", selected_voice="79")
-        answer, _ = await self.request("What is an ostinato?", identifier="invalid-voice-choice")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="invalid-voice-choice")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
         for value in (None, True, "", " x", "x" * 129, "x\n"):
@@ -510,7 +510,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_provider_default_without_voice_id_prepares_private_exact_reply_audio(self):
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request('What is an ostinato?',identifier='null-default-voice')
+        answer, _ = await self.request('What is an ostinato? Give a short example.',identifier='null-default-voice')
         stack, entity, pipeline, calls, processor = self.generic_tts(voice_id='',inventory=False)
         entity.default_options = {}
         with stack:
@@ -568,7 +568,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_generic_provider_options_change_fences_pending_and_cached_audio(self):
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request("What is an ostinato?", identifier="generic-change")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="generic-change")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
         stack, entity, pipeline, calls, processor = self.generic_tts()
@@ -596,7 +596,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_configured_cloud_provider_speaks_exact_authorized_catalog_reply(self):
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request("What is an ostinato?", identifier="generic-catalog")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="generic-catalog")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
         stack, entity, pipeline, calls, processor = self.generic_tts()
@@ -619,7 +619,9 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         from custom_components.djconnect.session_conversation import query_service
         session = await self.fixture.manager.async_start(owner_profile_id="profile-a", locale="en", selected_mood="groove")
         context = {"session_id": session.session_id}
-        first, _ = await self.request("What is an ostinato?", identifier="retained-generic", context=context)
+        # This comparison needs an accepted model reply as well as a legacy reply.
+        with patch("custom_components.djconnect.ask_dj.music_definitions.answer", return_value=None):
+            first, _ = await self.request("What is an ostinato?", identifier="retained-generic", context=context)
         second, _ = await self.request("What is a musical drone?", identifier="retained-legacy", context=context)
         # Simulate an actual old history record lacking the newly accepted provenance.
         for message in self.history._data["users"]["profile:profile-a"]["messages"]:
@@ -657,7 +659,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_runtime_tts_failure_has_safe_instruction_then_status_and_explicit_recovery(self):
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request("What is an ostinato?", identifier="tts-failure-feedback")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="tts-failure-feedback")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
         read = {**self.identity, "contract_version": 1}
@@ -712,7 +714,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
 
     async def _check_unavailable_speech_keeps_text(self, language):
         from custom_components.djconnect import session_speech
-        answer, _ = await self.request("Wat is een ostinato?" if language == "nl" else "What is an ostinato?", identifier="tts-disconnect", language=language)
+        answer, _ = await self.request("Wat is een ostinato? Geef een kort voorbeeld." if language == "nl" else "What is an ostinato? Give a short example.", identifier="tts-disconnect", language=language)
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
         stack, entity, pipeline, calls, processor = self.generic_tts()
@@ -765,7 +767,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
             headers.get("Authorization") == "Bearer synthetic-beta-token" and device_id == beta_id and client_type == "ios")
         self.hass.data["djconnect"]["beta-owner"] = beta
         await self.handlers.profile_storage(self.hass).async_upsert_device(beta_id, "ios", linked_profile_id="profile-a")
-        answer, _ = await self.request("What is an ostinato?", identifier="tts-cross-device")
+        answer, _ = await self.request("What is an ostinato? Give a short example.", identifier="tts-cross-device")
         payload = {**self.identity, "contract_version": 1, "reference": answer["session_speech"]["reference"],
                    "processor": "ha_configured", "voice_preference": "default"}
         stack, entity, pipeline, calls, processor = self.generic_tts()

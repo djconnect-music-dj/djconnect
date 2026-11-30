@@ -764,9 +764,12 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                         {"request_envelope": envelope, "accepted_http_response": result}, indent=2
                     )
                 )
-            wrong, status, _ = await self.submit(menu, "artist_story")
-            self.assertEqual(wrong["state"], "not_found", wrong)
-            self.assertIsNone(wrong["result"])
+            artist, status, _ = await self.submit(menu, "artist_story")
+            self.assertEqual((status, artist["state"]), (200, "accepted"), artist)
+            self.assertEqual(artist["result"]["moment"]["type"], "artist")
+            self.assertIsNone(artist["result"]["moment"].get("live_impression"))
+            self.assertEqual(artist["result"]["session_media"], [])
+            self.assertEqual(artist["result"]["moment"]["source_attribution"]["url"], self.fact.source_url)
 
     async def test_private_bulletin_reuses_collector_builder_limits_at_music_only_and_receipt_history(
         self,

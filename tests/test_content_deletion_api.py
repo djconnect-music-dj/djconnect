@@ -185,7 +185,7 @@ class PairedContentDeleteTests(unittest.IsolatedAsyncioTestCase):
             return {'speech': {'plain': {'speech': 'Synthetic delayed answer.'}}}
         original = 'synthetic-delayed-original'
         with patch.object(self.f.pipeline, '_call_conversation_process_transport', pending):
-            task = asyncio.create_task(self.f.request('What is an ostinato?', identifier=original))
+            task = asyncio.create_task(self.f.request('What is an ostinato? Give a short example.', identifier=original))
             try:
                 await asyncio.wait_for(entered.wait(), 2)
                 preview, status = await self.prepare({'kind': 'request', 'session_id': '', 'target_id': original})

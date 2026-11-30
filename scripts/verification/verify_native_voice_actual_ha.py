@@ -48,7 +48,7 @@ async def qualify(hass, manager, history, request, client):
         assert kwargs.get('allow_agent_fallback') is False
         calls.append({'agent': data['agent_id'], 'fallback': False})
         return {'response': {'speech': {'plain': {'speech': 'A synthetic compact music explanation.'}}}}
-    def user(device=devices[0], text='What is an ostinato?', conv='native-conversation', context=None):
+    def user(device=devices[0], text='What is a tritone?', conv='native-conversation', context=None):
         return conversation.ConversationInput(text=text, language='en',
             conversation_id=conv, context=context or Context(), device_id=device.id,
             satellite_id=None, agent_id='conversation.djconnect_dj')
