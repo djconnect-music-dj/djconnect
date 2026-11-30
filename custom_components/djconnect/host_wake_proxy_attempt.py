@@ -9,13 +9,13 @@ import asyncio
 from dataclasses import dataclass
 from fractions import Fraction
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 import weakref
 
 from .direct_rich_pair import capture_pair
 from .direct_rich_runtime import KEY, DirectRichService, _binding
 from . import host_wake_api_wire as api
-from .direct_rich_wire import RichError, canonical, digest, one_header, original_uuid, require
+from .direct_rich_wire import HASH, RichError, canonical, digest, one_header, original_uuid, require
 from .host_wake_proxy_wire import decode_json, decoded_base64, request_sha256, validate
 
 if TYPE_CHECKING:
@@ -187,13 +187,45 @@ def _parse(raw: bytes) -> tuple[str, dict]:
     require(type(value["contract_version"]) is int and value["contract_version"] == 1)
     handoff_id, prepare = value["handoff_id"], validate("prepare", value["prepare"])
     require(original_uuid(handoff_id) and handoff_id != prepare["operation_id"])
-    require(prepare["surface"] == "live_activity" and prepare["apns_environment"] == "production")
+    require(prepare["surface"] == "live_activity")
     decoded_base64(prepare["native_key_id_b64"], 32, 32)
     return handoff_id, prepare
 
 
-def _intent_hash(handoff_id: str, prepare_hash: str, scope_hash: str, generation: str) -> str:
-    return digest(["DJC-HOST-WAKE-PRE-PREPARE-INTENT-V1", handoff_id, prepare_hash, scope_hash, generation])
+@dataclass(frozen=True, slots=True, repr=False)
+class SignedHostSelection:
+    """Data returned by the independent signed-installation custody owner."""
+
+    host_bundle_id: str
+    installation_id: str
+    platform: Literal["ios", "ipados"]
+    apns_environment: Literal["sandbox", "production"]
+    artifact_sha256: str
+    signed_environment_receipt_sha256: str
+
+
+def _signed_host_binding(attempt: HostWakeAttempt, prepare: dict, selector) -> str:
+    require(callable(selector), "rich_unavailable", 503)
+    # Pass original ownership to the independent selector, without the client's candidate fields.
+    try:
+        value = selector(attempt)
+    except Exception:
+        raise RichError("rich_unavailable", 503) from None
+    attempt.check()
+    require(getattr(attempt.service, "host_wake_signed_host_selector", None) is selector
+        and type(value) is SignedHostSelection,
+        "rich_unavailable", 503)
+    coordinates = (value.host_bundle_id, value.installation_id, value.platform, value.apns_environment)
+    target = prepare["target"]
+    require(coordinates == (target["host_bundle_id"], target["installation_id"], prepare["platform"],
+        prepare["apns_environment"]), "rich_not_allowed", 403)
+    evidence = value.artifact_sha256, value.signed_environment_receipt_sha256
+    require(all(type(item) is str and HASH.fullmatch(item) for item in evidence), "rich_unavailable", 503)
+    return digest(["DJC-HOST-WAKE-SIGNED-HOST-V1", *coordinates, *evidence])
+
+
+def _intent_hash(handoff_id: str, prepare_hash: str, scope_hash: str, generation: str, host: str) -> str:
+    return digest(["DJC-HOST-WAKE-PRE-PREPARE-INTENT-V1", handoff_id, prepare_hash, scope_hash, generation, host])
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -204,10 +236,12 @@ class HostWakeHandoff:
     prepare_request_sha256: str
     role_scope_sha256: str
     intent_sha256: str
+    signed_host_sha256: str
     _attempt: weakref.ReferenceType[HostWakeAttempt]
     _pair: weakref.ReferenceType[DirectRichPair]
     _parent: weakref.ReferenceType[_Purpose]
     _context: weakref.ReferenceType[DirectRichContext]
+    _selector: weakref.ReferenceType
 
     def inspect(self, raw: bytes) -> bytes:
         """Recheck the same original request and return canonical role input data."""
@@ -221,10 +255,15 @@ class HostWakeHandoff:
         prepare_hash = request_sha256("prepare", prepare)
         require(handoff_id == self.handoff_id and prepare_hash == self.prepare_request_sha256,
             "rich_not_allowed", 403)
+        selector = self._selector()
+        require(selector is not None and getattr(attempt.service, "host_wake_signed_host_selector", None) is selector,
+            "rich_unavailable", 503)
+        signed_host = _signed_host_binding(attempt, prepare, selector)
         sent = role_resolve_request(prepare, attempt.pair, attempt.parent.original, attempt.context)
         scope_hash = digest(sent["scope"])
-        require(scope_hash == self.role_scope_sha256 and self.intent_sha256 ==
-            _intent_hash(handoff_id, prepare_hash, scope_hash, attempt.parent.generation), "rich_not_allowed", 403)
+        require(signed_host == self.signed_host_sha256 and scope_hash == self.role_scope_sha256
+            and self.intent_sha256 == _intent_hash(handoff_id, prepare_hash, scope_hash,
+            attempt.parent.generation, signed_host), "rich_not_allowed", 403)
         attempt.check()
         return canonical(sent)
 
@@ -235,9 +274,15 @@ def capture_handoff(attempt: HostWakeAttempt, raw: bytes) -> HostWakeHandoff:
     attempt.check_body_budget()
     handoff_id, prepare = _parse(raw)
     parent = attempt.bind_parent("prepare", prepare)
+    selector = getattr(attempt.service, "host_wake_signed_host_selector", None)
+    signed_host = _signed_host_binding(attempt, prepare, selector)
+    try:
+        owner = weakref.ref(selector)
+    except TypeError:
+        raise RichError("rich_unavailable", 503) from None
     sent = role_resolve_request(prepare, attempt.pair, parent.original, attempt.context)
     prepare_hash, scope_hash = request_sha256("prepare", prepare), digest(sent["scope"])
     attempt.check()
     return HostWakeHandoff(handoff_id, prepare_hash, scope_hash,
-        _intent_hash(handoff_id, prepare_hash, scope_hash, parent.generation),
-        weakref.ref(attempt), weakref.ref(attempt.pair), weakref.ref(parent), weakref.ref(attempt.context))
+        _intent_hash(handoff_id, prepare_hash, scope_hash, parent.generation, signed_host), signed_host,
+        weakref.ref(attempt), weakref.ref(attempt.pair), weakref.ref(parent), weakref.ref(attempt.context), owner)

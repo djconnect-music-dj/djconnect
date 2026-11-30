@@ -2,7 +2,7 @@
 import asyncio
 import base64
 from copy import deepcopy
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 import json
 import time
 from types import SimpleNamespace
@@ -15,7 +15,7 @@ from tests import test_host_wake_api as http_fixture
 from custom_components.djconnect.direct_rich_wire import RichError, canonical, digest
 from custom_components.djconnect import host_wake_api_wire as api
 from custom_components.djconnect import host_wake_api as transport
-from custom_components.djconnect.host_wake_proxy_attempt import HostWakeAttempt, capture_handoff
+from custom_components.djconnect.host_wake_proxy_attempt import HostWakeAttempt, SignedHostSelection, capture_handoff
 from custom_components.djconnect.host_wake_proxy_wire import request_sha256
 
 
@@ -118,13 +118,17 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         self.assertEqual(await self.service.async_in_transaction(lambda tx: tx.fetchone(
             "SELECT phase,consumed_attempts FROM djconnect_host_wake_children")), ("initial_reserved", 1))
 
-    async def live_activity_handoff(self):
+    async def live_activity_handoff(self, *, requested_environment="production", signed_environment="production"):
         display = {key: self.prepare[key] for key in ("contract_version", "device_id", "client_type", "session_id")}
         display.update(surface="live_activity", operation_id=str(uuid.uuid4()), enabled=True,
             os_snapshot_cache=True, locked_display=True)
         result = await self.rich.authorize(display, self.headers, (time.time(), time.monotonic()))
         prepare = {**self.prepare, "surface": "live_activity", "purpose_id": result["purpose_id"],
-            "apns_environment": "production"}
+            "apns_environment": requested_environment}
+        self.signed_host = SignedHostSelection(**self.prepare["target"], platform=self.prepare["platform"],
+            apns_environment=signed_environment, artifact_sha256="a" * 64,
+            signed_environment_receipt_sha256="b" * 64)
+        self.rich.host_wake_signed_host_selector = lambda original: self.signed_host
         attempt = HostWakeAttempt(self.hass, self.headers)
         self.ram_attempts.append(attempt)
         return attempt, {"contract_version": 1, "handoff_id": str(uuid.uuid4()), "prepare": prepare}
@@ -141,8 +145,12 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         prepare_hash = request_sha256("prepare", envelope["prepare"])
         self.assertEqual(captured.prepare_request_sha256, prepare_hash)
         self.assertEqual(captured.role_scope_sha256, digest(expected))
+        self.assertEqual(captured.signed_host_sha256, digest(["DJC-HOST-WAKE-SIGNED-HOST-V1",
+            expected["target"]["host_bundle_id"], expected["target"]["installation_id"], expected["platform"],
+            expected["apns_environment"], self.signed_host.artifact_sha256, self.signed_host.signed_environment_receipt_sha256]))
         self.assertEqual(captured.intent_sha256, digest(["DJC-HOST-WAKE-PRE-PREPARE-INTENT-V1",
-            envelope["handoff_id"], prepare_hash, digest(expected), attempt.parent.generation]))
+            envelope["handoff_id"], prepare_hash, digest(expected), attempt.parent.generation,
+            captured.signed_host_sha256]))
         with self.assertRaises(FrozenInstanceError):
             captured.handoff_id = str(uuid.uuid4())
         self.assertEqual(self.rich.host_wake_children.children, {})
@@ -156,7 +164,7 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
                 canonical({**envelope, "contract_version": True}),
                 canonical({**envelope, "handoff_id": prepare["operation_id"]}),
                 canonical({**envelope, "prepare": {**prepare, "operator_approved": True}}),
-                canonical({**envelope, "prepare": {**prepare, "apns_environment": "sandbox"}}),
+                canonical({**envelope, "prepare": {**prepare, "app_attest_environment": "development"}}),
                 canonical({**envelope, "prepare": {**prepare, "native_key_id_b64": "AA=="}})):
             with self.assertRaises(RichError) as rejected:
                 capture_handoff(attempt, invalid)
@@ -171,6 +179,33 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
             self.assertEqual(rebound.exception.status, 403)
         with self.assertRaises(RichError):
             capture_handoff(attempt, raw)
+
+    async def test_pre_prepare_handoff_uses_only_the_independently_approved_environment(self):
+        attempt, envelope = await self.live_activity_handoff(requested_environment="sandbox",
+            signed_environment="sandbox")
+        raw = canonical(envelope)
+        captured = capture_handoff(attempt, raw)
+        self.assertEqual(json.loads(captured.inspect(raw))["scope"]["apns_environment"], "sandbox")
+
+        replacement = HostWakeAttempt(self.hass, self.headers)
+        self.ram_attempts.append(replacement)
+        switched = canonical({**envelope, "prepare": {**envelope["prepare"], "apns_environment": "production"}})
+        with self.assertRaises(RichError) as mismatch:
+            capture_handoff(replacement, switched)
+        self.assertEqual(mismatch.exception.status, 403)
+
+        self.signed_host = replace(self.signed_host, artifact_sha256="c" * 64)
+        with self.assertRaises(RichError) as artifact_changed:
+            captured.inspect(raw)
+        self.assertEqual(artifact_changed.exception.status, 403)
+
+        del self.rich.host_wake_signed_host_selector
+        new_attempt = HostWakeAttempt(self.hass, self.headers)
+        self.ram_attempts.append(new_attempt)
+        with self.assertRaises(RichError) as unavailable:
+            capture_handoff(new_attempt, raw)
+        self.assertEqual(unavailable.exception.status, 503)
+        self.assertFalse(attempt.parent.closed)
 
     async def test_pre_prepare_handoff_cannot_outlive_pair_or_original_request(self):
         attempt, envelope = await self.live_activity_handoff()

@@ -119,9 +119,14 @@ complete intended existing `prepare` body and a distinct once-only handoff
 UUID. The handoff request consists of integer `contract_version: 1`,
 `handoff_id` as a canonical version 4 UUID distinct from the prepare operation
 ID, and `prepare` using that existing closed body. Reject unknown or duplicate
-fields. Its positive scope is
-`live_activity`, platform `ios` or `ipados`, and APNs `production`. The SDK
-identifier is canonical standard Base64 of exactly 32 bytes. The APNs value
+fields. Its positive scope is `live_activity`, platform `ios` or `ipados`, and
+the APNs environment selected by the independent approval for that signed
+installation. An approved internal build may use APNs `sandbox` on production
+HA-dev. The signed `aps-environment` entitlement is the APNs input, with
+`development` corresponding to `sandbox`. API receiving must serve the same
+selected environment. App Attest environment and launch category are separate
+evidence. The SDK identifier is canonical standard Base64 of exactly 32
+bytes. The APNs value
 is the SHA-256 of the original token bytes. The device posts no raw APNs
 token, Apple key material, entitlement assertion or operator fields.
 
@@ -138,9 +143,13 @@ starts an issuer operation, and evidence stored for it does not restore a
 retired parent or pair.
 
 The internal Core validator retains the handoff UUID, prepare and role scope
-hashes, and a domain-separated intent hash that also includes the warm
-parent's generation. It keeps weak references to the original request and
-owners. Inspection reparses the original envelope and rechecks those owners
+hashes, signed artifact and environment receipt binding, and a domain-separated
+intent hash that also includes the warm parent's generation. The configured
+signed-installation owner receives the original Core capture and selects the
+approved target, installation, platform and APNs environment independently
+of the incoming body. Exact mismatch, missing selection or replacement of
+the selected owner closes this validation. It keeps weak references to the
+original request and owners. Inspection reparses the envelope and rechecks them
 under the existing request deadline before yielding canonical role lookup
 data. The existing prepare path uses the same role scope derivation. Durable
 once storage and authenticated readback on a later request are separate from
