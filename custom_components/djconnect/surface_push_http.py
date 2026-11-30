@@ -40,7 +40,7 @@ def validate(kind, data):
     if kind == "widget/prepare":
         require(type(data) is dict and set(data) == COMMON | {"operation_id"}
             and type(data["contract_version"]) is int and data["contract_version"] == 1
-            and data["client_type"] == "ios", "invalid_request")
+            and data["client_type"] in ("ios", "watchos"), "invalid_request")
         for key in COMMON - {"contract_version"}:
             require(type(data[key]) is str and IDENTIFIER.fullmatch(data[key]), "invalid_request")
         from .transport_operations import operation_created_ms
