@@ -91,6 +91,14 @@
       "file": "tests/test_requested_moments.py",
       "method": "test_music_origin_equivalent_freeform_uses_same_producer_without_playback"
     },
+    "common_music_definition_answers": {
+      "file": "tests/test_ask_dj_golden_conversation_chains.py",
+      "method": "test_common_music_questions_answer_directly_without_provider_or_playback"
+    },
+    "common_music_definition_bounds": {
+      "file": "tests/test_ask_dj_golden_conversation_chains.py",
+      "method": "test_common_music_definition_requires_one_qualified_question"
+    },
     "requested_moment_source_quality_matrix": {
       "file": "tests/test_requested_moments.py",
       "method": "test_golden_requested_artist_album_genre_across_persona_mood_and_language"

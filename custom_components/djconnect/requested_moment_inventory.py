@@ -466,11 +466,11 @@ def feedback(active, state, *, reason=None):
         return BULLETIN_REASONS[reason][LANGUAGES.index(language(active))]
     copies = {
         "not_found": (
-            "I couldn’t find a well-supported contribution about this subject.",
-            "Ik kon geen goed onderbouwde bijdrage over dit onderwerp vinden.",
-            "Ich konnte keinen gut belegten Beitrag zu diesem Thema finden.",
-            "Je n’ai pas trouvé de contribution bien étayée sur ce sujet.",
-            "No he encontrado una aportación bien documentada sobre este tema.",
+            "I can’t confirm that detail. Ask me another question about the music, or choose another Moment.",
+            "Over dat detail weet ik het niet zeker. Stel me een andere vraag over de muziek of kies een ander Moment.",
+            "Bei diesem Detail bin ich mir nicht sicher. Frag mich etwas anderes zur Musik oder wähle einen anderen Moment.",
+            "Je ne suis pas sûr de ce détail. Pose-moi une autre question sur la musique ou choisis un autre Moment.",
+            "No tengo certeza sobre ese detalle. Hazme otra pregunta sobre la música o elige otro Momento.",
         ),
         "temporarily_unavailable": (
             "Searching is unavailable for a moment. Please try again later.",
