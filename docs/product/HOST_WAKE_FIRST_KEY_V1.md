@@ -97,3 +97,116 @@ The first-key source, Core routes, actual receiving composition, native SDK
 execution, provider receipt and installed user acceptance each retain their
 own normal review, protected delivery and qualification. Synthetic operators,
 keys or callbacks qualify no real native or provider action.
+
+## Proposed production custody handoff before first prepare
+
+Core already authenticates the installation to API `authorization/resolve`
+using its existing installation credential. That operation only reads one
+current operator role and its matching native policy or enrolled key. Core's
+`prepare` reserves the original push child before that lookup. An unavailable
+lookup cannot be recovered by sending another prepare for that parent with a
+new operation ID. A new installation therefore needs a separate handoff before
+its first prepare. This design is pending selection of a production custodian
+and agreement across Core, API and Apple.
+
+### Request and correlation
+
+The Apple first-key owner generates the key before a Core Session is needed.
+For initial production Live Activity enrollment, the same owner then keeps
+the genuine SDK identifier, current host APNs token digest and an ordinary
+paired connection. After authorizing a current display parent, it retains the
+complete intended existing `prepare` body and a distinct once-only handoff
+UUID. The handoff request consists of integer `contract_version: 1`,
+`handoff_id` as a canonical version 4 UUID distinct from the prepare operation
+ID, and `prepare` using that existing closed body. Reject unknown or duplicate
+fields. Its positive scope is `live_activity`, platform `ios` or `ipados`, and
+the APNs environment selected by the independent approval for that signed
+installation. An approved internal build may use APNs `sandbox` on production
+HA-dev. The signed `aps-environment` entitlement is the APNs input, with
+`development` corresponding to `sandbox`. API receiving must serve the same
+selected environment. App Attest environment and launch category are separate
+evidence. The SDK identifier is canonical standard Base64 of exactly 32
+bytes. The APNs value
+is the SHA-256 of the original token bytes. The device posts no raw APNs
+token, Apple key material, entitlement assertion or operator fields.
+
+Core must capture the actual ordinary pair and original request lifetime
+before body IO, then bind the intended prepare to the existing warm display
+parent. It derives the same closed `RoleScope` used by `authorization/resolve`
+from the exact pair journal acknowledgement, linked owner, device and current
+configured provider binding. Core and deployment custody supply their own
+installation identity, principal record and policy hashes. The retained
+handoff binds the handoff UUID, existing `request_sha256("prepare", prepare)`,
+canonical role scope hash and the exact current Core originals. It has a separate bounded
+once claim. Proposing a handoff neither reserves an existing push child nor
+starts an issuer operation, and evidence stored for it does not restore a
+retired parent or pair.
+
+The internal Core validator retains the handoff UUID, prepare and role scope
+hashes, signed artifact and environment receipt binding, and a domain-separated
+intent hash that also includes the warm parent's generation. The configured
+signed-installation owner receives the original Core capture and selects the
+approved target, installation, platform and APNs environment independently
+of the incoming body. Exact mismatch, missing selection or replacement of
+the selected owner closes this validation. It keeps weak references to the
+original request and owners. Inspection reparses the envelope and rechecks them
+under the existing request deadline before yielding canonical role lookup
+data. The existing prepare path uses the same role scope derivation. Durable
+once storage and authenticated readback on a later request are separate from
+this validator.
+
+### Custodian and admission
+
+A separately selected authenticated custody channel receives the binding
+data under the exact current Core installation. API custody resolves the
+installation credential to its actual record. The operator authenticates
+independently, verifies the selected signed host artifact and environment
+receipt, then applies the existing HMAC-only `operator/authorize` and
+`operator/native-policy` contracts if policy permits. App Attest and APNs
+environments stay separate. The policy's installation, target, native key
+identifier and four role bindings must match the original handoff. Operator
+IDs, key references, policy hashes, deadlines and approved signing identities
+remain server-side. A paired caller's proposal and a structurally valid SDK
+identifier provide no operator authority or native verification. A failure
+or ambiguity in existing role lookup provides no proof that a new grant may
+be created.
+
+The reply carries integer `contract_version: 1`, `handoff_id`,
+`prepare_request_sha256` and `state` as one of `pending`, `refused`, `expired`
+or `role_ready`. It is tied to the exact handoff, pair generation, display
+parent and prepare digest. Role-ready requires readback of the unique matching
+API role and native policy. A separately authenticated request may observe the
+same handoff while the original parent is still current. It cannot grant a fresh
+window. Core verifies the actual existing API role again in ordinary prepare.
+The first prepare uses the retained original body; a changed device, pairing,
+provider, host installation, environment, key or token digest cannot reuse a
+ready result. Existing pre-approved clients retain the existing seven-route
+workflow. The existing R31 challenge, one-time native proof, distinct
+registration receipt and content-free wake remain the only actual admission
+path. Losing the original Apple or Core custody closes the handoff.
+
+The selected custodian must be able to recheck the original Core handoff
+at its approval boundary. Its publishing and admission scheme must keep a
+handoff-managed grant distinguishable from an independently pre-approved grant,
+including while the operator authorization exists but its native policy is
+pending. Core must require the retained handoff for that first prepare. If the
+parent or pair closes before readiness, the operator withdraws any provisional
+grant using its existing authenticated withdrawal port. Later sessions use
+their own current display parent through the existing prepare and API policy
+checks only after the first enrollment genuinely succeeds.
+
+### Qualification boundary
+
+Approval may be asynchronous only within the genuine original owner windows.
+Core and Apple enforce their respective original local deadlines, and the
+operator and API enforce their own UTC deadlines. No received timestamp or
+retry grants a new lifetime. A bounded authenticated status read must not
+create grants, reopen a consumed attempt or return a credential. Core code
+can reuse the existing prepare codec and role scope derivation. Shipping an
+active handoff additionally requires the selected operator ingress, protected
+signed-installation receipt source, exact Core-API principal binding and
+cross-repository qualification. Cover mismatched scope and token digest,
+ambiguous policies, duplicate submissions, cancellation, original-parent
+withdrawal while approval is pending, unchanged clients with an existing
+grant and real first attestation through physical APNs receipt. This proposal
+does not provision a production target, key, operator channel or clock bound.

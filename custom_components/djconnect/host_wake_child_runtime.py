@@ -207,6 +207,7 @@ class _Child:
         The retained response is not clock/enrollment/positive admission.
         """
         from .host_wake_api import HostWakeApiChannel
+        from .host_wake_proxy_attempt import role_resolve_request
         from .host_wake_proxy_wire import decode_json
 
         task = self._claim()
@@ -214,15 +215,7 @@ class _Child:
         try:
             require(not self.reserved, "rich_purpose_consumed", 409)
             context, pair = self.context, self.initial_attempt.pair
-            scope = {key: deepcopy(self._prepare[key]) for key in
-                ("target", "platform", "apns_environment", "native_key_id_b64")}
-            scope.update(owner_binding=self.reservation.parent.owner_hash,
-                device_binding=self.reservation.parent.device_hash,
-                source_binding=digest(["DJC-DIRECT-RICH-SOURCE-V1", dict(context.source)]),
-                paired_subject_binding_sha256=digest(["DJC-DIRECT-RICH-PAIRED-SUBJECT-V1",
-                    pair.acknowledgement.instance_id, pair.acknowledgement.auth_generation,
-                    pair.entry.entry_id, pair.device_id, pair.client_type]))
-            sent = {"version": api.VERSION, "scope": scope}
+            sent = role_resolve_request(self._prepare, pair, self.reservation.parent, context)
             role_hash = api.request_hash("authorization/resolve", sent)
             channel = HostWakeApiChannel(self.initial_attempt)
             await self.reserve(role_request_hash=role_hash, attempt_id=str(uuid.uuid4()))
