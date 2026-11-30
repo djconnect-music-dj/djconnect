@@ -94,6 +94,27 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         self.assertEqual(await self.service.async_in_transaction(lambda tx: tx.fetchone(
             "SELECT phase,consumed_attempts FROM djconnect_host_wake_children")), ("initial_reserved", 1))
 
+    async def test_unavailable_role_spends_first_prepare_without_touching_display_parent(self):
+        child = self.capture_child()
+        session, http = self.resolver_HTTP({"version": api.VERSION, "success": False,
+            "error": "host_wake_authorization_unavailable"})
+        session.reply.status = 503
+        with http, self.assertRaises(RichError) as unavailable:
+            await child.resolve()
+        self.assertEqual((unavailable.exception.code, unavailable.exception.status), ("rich_unavailable", 503))
+        self.assertTrue(child.closed)
+        self.assertIsNone(child._resolved_role)
+        self.assertTrue(self.rich._purpose_current(self.parent))
+
+        renewed = {**self.prepare, "operation_id": str(uuid.uuid4())}
+        with self.assertRaises(RichError) as consumed:
+            self.capture_child(renewed)
+        self.assertEqual((consumed.exception.code, consumed.exception.status), ("rich_purpose_consumed", 409))
+        self.assertEqual([url for url, _ in session.calls], [
+            "https://synthetic.invalid/v1/push/host-app-wake/authorization/resolve"])
+        self.assertEqual(await self.service.async_in_transaction(lambda tx: tx.fetchone(
+            "SELECT phase,consumed_attempts FROM djconnect_host_wake_children")), ("initial_reserved", 1))
+
     async def test_competing_resolve_cannot_retire_original_prepare(self):
         child = self.capture_child()
         session, http = self.resolver_HTTP(self.role)
