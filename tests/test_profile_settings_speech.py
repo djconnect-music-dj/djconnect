@@ -52,7 +52,7 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
         return result
 
     async def contribution(self):
-        answer, status = await self.f.request('What is an ostinato?', identifier='shared-voice-source')
+        answer, status = await self.f.request('What is an ostinato? Give a short example.', identifier='shared-voice-source')
         self.assertEqual(status, 200, answer)
         return {**self.f.identity, 'contract_version': 3, 'processor': 'ha_configured',
                 'intent': 'manual', 'target': 'local',
@@ -86,7 +86,7 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
         stack, entity, pipeline, calls, _ = self.provider()
         with stack:
             await self.choose('cedar', extra={'persona': 'festival_dj', 'mood': 'party'})
-            answer, status = await self.f.request('What is an ostinato?', identifier='shared-style',
+            answer, status = await self.f.request('What is an ostinato? Give a short example.', identifier='shared-style',
                 mood=0, dj_persona='club_dj', speech_contract_version=3, audio_response='always')
             self.assertEqual(status, 200, answer)
             style = answer['conversation']['style']
@@ -293,7 +293,7 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.selected_mood, '')
         stack, _, _, _, _ = self.provider()
         with stack:
-            answer, status = await self.f.request('What is an ostinato?', identifier='unknown-mood-legacy',
+            answer, status = await self.f.request('What is an ostinato? Give a short example.', identifier='unknown-mood-legacy',
                 context={'session_id': session.session_id}, speech_contract_version=1)
             self.assertEqual(status, 200, answer)
             payload = {**self.f.identity, 'contract_version': 1, 'processor': 'ha_configured',
@@ -845,7 +845,7 @@ class SharedSettingsSpeechTests(unittest.IsolatedAsyncioTestCase):
         with stack:
             await self.choose('cedar',extra={'announcement_output':'both'})
             active,_,reference=await self.f.selected_credit()
-            answer,status=await self.f.request('What is an ostinato?',identifier='retained-not-a-moment',
+            answer,status=await self.f.request('What is an ostinato? Give a short example.',identifier='retained-not-a-moment',
                 context={'session_id':active.session_id})
             self.assertEqual(status,200,answer)
             await self.f.fixture.manager.async_end(owner_profile_id='profile-a',session_id=active.session_id)

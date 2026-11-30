@@ -816,7 +816,9 @@ class SpotifyBackend:
         scope = (runtime_scope(self.runtime), credential_cache_scope(self.runtime))
         playback = {"artist_ids": list(ids)}
         try:
-            await asyncio.wait_for(self._enrich_playback_artist_genres(playback), timeout=3)
+            lookup = (self._enrich_playback_artist_genres(playback, single_artist_endpoint=True)
+                      if allow_paused else self._enrich_playback_artist_genres(playback))
+            await asyncio.wait_for(lookup, timeout=3)
         except Exception:
             # Optional evidence cannot buy a different provider/model fallback.
             return {}
@@ -954,7 +956,7 @@ class SpotifyBackend:
         return {"title": str(item["title"])[:256], "artist": str(item["artist"])[:256], "artwork_url": str(item.get("image_url") or ""),
                 "expires_at": datetime.fromtimestamp(time.time() + remaining, UTC).isoformat()}
 
-    async def _enrich_playback_artist_genres(self, playback: dict[str, Any]) -> None:
+    async def _enrich_playback_artist_genres(self, playback: dict[str, Any], *, single_artist_endpoint=False) -> None:
         artist_ids = [
             str(artist_id or "").strip()
             for artist_id in (playback.get("artist_ids") or [])
@@ -962,7 +964,8 @@ class SpotifyBackend:
         ][:10]
         if not artist_ids:
             return
-        cache_key = "artists:" + ",".join(sorted(set(artist_ids)))
+        cache_prefix = "artist:" if single_artist_endpoint else "artists:"
+        cache_key = cache_prefix + ",".join(sorted(set(artist_ids)))
         backoff_key = self._scoped_cache_key(f"{cache_key}:error_backoff")
         cache = getattr(self.runtime, "backend_cache", None)
         if cache is None:
@@ -975,7 +978,7 @@ class SpotifyBackend:
             return
 
         async def load():
-            if len(artist_ids) == 1 and re.fullmatch(r"[A-Za-z0-9]{22}", artist_ids[0]):
+            if single_artist_endpoint:
                 artist = await self._request("GET", f"/artists/{artist_ids[0]}")
                 return {"artists": [artist]}
             return await self._request("GET", f"/artists?ids={','.join(artist_ids)}")

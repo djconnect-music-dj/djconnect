@@ -175,8 +175,8 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
                     if path == "/me/player":
                         return Response({"is_playing": True, "item": track, "progress_ms": 0,
                                          "device": {"id": "output-a", "name": "Selected output", "is_active": True}})
-                    if path == "/artists/" + selected["id"]:
-                        return Response(artist)
+                    if path == "/artists":
+                        return Response({"artists": []})
                     if path == "/me/tracks/contains":
                         return Response([False])
                 if (method, path) == ("PUT", "/me/player/play"):

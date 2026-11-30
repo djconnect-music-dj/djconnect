@@ -46,12 +46,11 @@ class DiscoverNarrativeTests(unittest.TestCase):
         )
 
         async def request(method, path):
-            artists = [{"id": key, "genres": [genre]} for key in (ids if returned is None else returned)]
-            if len(ids) == 1:
-                self.assertEqual((method, path), ("GET", f"/artists/{ids[0]}"))
-                return artists[0] if artists else {}
             self.assertEqual((method, path), ("GET", f"/artists?ids={','.join(ids)}"))
-            return {"artists": artists}
+            return {"artists": [
+                {"id": key, "genres": [genre]}
+                for key in (ids if returned is None else returned)
+            ]}
 
         backend._request = request
         if ids:
