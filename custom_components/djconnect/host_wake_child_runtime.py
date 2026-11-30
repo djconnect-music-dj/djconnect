@@ -305,7 +305,7 @@ class _Child:
         api.original(original)
         return original
 
-    async def prepare(self, *, attest_original):
+    async def prepare(self, *, attest_original, expected_authorization_id=None):
         """Actual resolve -> issuer ACK -> prepared SQL ACK -> original RAM.
 
         Only the owning qualified composition may supply the required
@@ -323,7 +323,12 @@ class _Child:
                 and not self.reserved, "rich_unavailable", 503)
             self._owner_attestation = attest_original
             self.current()  # Genuine original attestation BEFORE the first await.
-            await self.resolve()
+            role = await self.resolve()
+            if expected_authorization_id is not None:
+                broker = self.registry.service.host_wake_operator_consent
+                require(broker is not None and role["authorization_id"] == expected_authorization_id
+                    and broker.preparation_authorization(self.initial_attempt, self._prepare) == expected_authorization_id,
+                    "rich_not_allowed", 403)
             await self.seal_resolved(original=self._resolved_original())
             claim = await self.begin_issuer()
             self.capture_withdrawal()  # Original negative authority BEFORE issuer IO.

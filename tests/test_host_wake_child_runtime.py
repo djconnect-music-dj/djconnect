@@ -3,7 +3,11 @@ import asyncio
 import base64
 from copy import deepcopy
 from dataclasses import FrozenInstanceError, replace
+from fractions import Fraction
 import json
+import os
+from pathlib import Path
+import sys
 import time
 from types import SimpleNamespace
 import unittest
@@ -133,6 +137,73 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         self.ram_attempts.append(attempt)
         return attempt, {"contract_version": 1, "handoff_id": str(uuid.uuid4()), "prepare": prepare}
 
+    async def test_protected_signed_host_setup_binds_warm_original_and_fences_replacement(self):
+        from custom_components.djconnect import host_wake_signed_host_runtime as signed
+
+        attempt, envelope = await self.live_activity_handoff(
+            requested_environment="sandbox", signed_environment="sandbox",
+        )
+        self.rich.host_wake_signed_host_selector = None
+        raw = canonical(envelope)
+        path = Path(self.temp.name) / "signed-installations.json"
+        row = {
+            **{name: self.sent["scope"][name] for name in signed.ROLE_OWNER_BINDINGS},
+            **self.prepare["target"],
+            "platform": self.prepare["platform"], "apns_environment": "sandbox",
+            "artifact_sha256": "a" * 64, "signed_environment_receipt_sha256": "b" * 64,
+        }
+        file = {
+            "purpose": "host-wake-signed-installations-v1", "revision": 1,
+            "expires_at_ms": time.time_ns() // 1_000_000 + 60000, "installations": [row],
+        }
+
+        def write():
+            path.write_bytes(canonical(file))
+            path.chmod(0o600)
+
+        async def executor(callback, *args):
+            return callback(*args)
+
+        self.hass.async_add_executor_job = executor
+        write()
+        track = MagicMock()
+        event = SimpleNamespace(async_track_time_interval=track)
+        with patch.dict(os.environ, {"DJCONNECT_HOST_WAKE_SIGNED_INSTALLATIONS_FILE": str(path)}), \
+                patch.dict(sys.modules, {"homeassistant.helpers.event": event}):
+            await signed.async_setup_signed_host_owner(self.hass)
+            await signed.async_setup_signed_host_owner(self.hass)
+        track.assert_called_once()
+        owner = self.rich.host_wake_signed_host_owner
+        captured = capture_handoff(attempt, raw)
+        self.assertEqual(json.loads(captured.inspect(raw))["scope"], self.sent["scope"])
+        selector = self.rich.host_wake_signed_host_selector
+        await owner.refresh()
+        self.assertIs(self.rich.host_wake_signed_host_selector, selector)
+
+        # A genuine owner snapshot with the wrong paired subject cannot adopt the parent.
+        file["revision"] = 2
+        row["paired_subject_binding_sha256"] = "c" * 64
+        write()
+        await owner.refresh()
+        with self.assertRaises(RichError) as replaced:
+            captured.inspect(raw)
+        self.assertEqual(replaced.exception.status, 503)
+        replacement = HostWakeAttempt(self.hass, self.headers)
+        self.ram_attempts.append(replacement)
+        with self.assertRaises(RichError) as no_owner:
+            capture_handoff(replacement, raw)
+        self.assertEqual(no_owner.exception.status, 503)
+
+        # Losing the owner file closes the selection. Restoring old bytes cannot reopen it.
+        path.chmod(0o644)
+        await owner.refresh()
+        self.assertIsNone(self.rich.host_wake_signed_host_selector)
+        write()
+        await owner.refresh()
+        self.assertIsNone(self.rich.host_wake_signed_host_selector)
+        self.rich.close()
+        track.return_value.assert_called_once()
+
     async def test_pre_prepare_handoff_binds_existing_scope_without_issuing_or_reserving(self):
         attempt, envelope = await self.live_activity_handoff()
         with patch.object(transport.HostWakeApiChannel, "post") as post:
@@ -156,6 +227,51 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         self.assertEqual(self.rich.host_wake_children.children, {})
         self.assertEqual(await self.service.async_in_transaction(lambda tx: tx.fetchone(
             "SELECT count(*) FROM djconnect_host_wake_children")), (0,))
+
+    async def test_consent_witness_inspects_only_the_original_live_parent_under_same_task(self):
+        attempt, envelope = await self.live_activity_handoff()
+        raw = canonical(envelope)
+        handoff = capture_handoff(attempt, raw)
+        parent = attempt.parent
+        with patch.object(transport.HostWakeApiChannel, "post") as post:
+            witness = handoff.inspect_current_consent(raw)
+            post.assert_not_called()
+        self.assertIs(witness.original, parent.original)
+        self.assertEqual(witness.original.surface, "live_activity")
+        self.assertEqual(witness.original_generation, parent.generation)
+        self.assertEqual(witness.display_profile, parent.profile)
+        self.assertEqual(witness.handoff_id, handoff.handoff_id)
+        self.assertEqual(witness.prepare_request_sha256, handoff.prepare_request_sha256)
+        self.assertEqual(witness.intent_sha256, handoff.intent_sha256)
+        self.assertEqual(witness.role_scope_sha256, digest(json.loads(witness.role_lookup)["scope"]))
+        self.assertEqual(witness.signed_host, self.signed_host)
+        original_cutoff = witness.request_expires_at_ms
+        self.assertLessEqual(original_cutoff, parent.original.expires_ms)
+        self.assertLessEqual(original_cutoff, (Fraction(attempt.wall) + 30) * 1000)
+        self.assertEqual(handoff.inspect_current_consent(raw).request_expires_at_ms, original_cutoff)
+        self.assertNotIn(envelope["prepare"]["native_key_id_b64"], repr(witness))
+        self.assertEqual(self.rich.host_wake_children.children, {})
+        # An unrelated task cannot adopt this original, even with its body.
+        async def wrong_task():
+            with self.assertRaises(RichError):
+                handoff.inspect_current_consent(raw)
+        await asyncio.create_task(wrong_task())
+        self.assertFalse(parent.closed)
+        with self.assertRaises(RichError):
+            handoff.inspect_current_consent(raw)
+
+    async def test_consent_witness_stops_at_original_parent_or_signed_host_withdrawal(self):
+        attempt, envelope = await self.live_activity_handoff()
+        raw = canonical(envelope)
+        handoff = capture_handoff(attempt, raw)
+        witness = handoff.inspect_current_consent(raw)
+        self.signed_host = replace(self.signed_host, signed_environment_receipt_sha256="c" * 64)
+        with self.assertRaises(RichError):
+            handoff.inspect_current_consent(raw)
+        self.signed_host = witness.signed_host
+        attempt.parent.retire()
+        with self.assertRaises(RichError):
+            handoff.inspect_current_consent(raw)
 
     async def test_pre_prepare_handoff_rejects_malformed_or_rebound_intents(self):
         attempt, envelope = await self.live_activity_handoff()

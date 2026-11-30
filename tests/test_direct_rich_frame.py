@@ -1,5 +1,7 @@
 """Actual Session projection plus complete original image container controls."""
+import asyncio
 import base64
+import hashlib
 from fractions import Fraction
 import io
 import struct
@@ -9,6 +11,7 @@ import zlib
 
 from tests import test_direct_rich_runtime as runtime_fixture
 from custom_components.djconnect import direct_rich_frame as frame
+from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, ACTIVITY_VERSION, RichError, canonical, parse
 
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
@@ -92,6 +95,65 @@ class DirectRichFrameTests(runtime_fixture.DirectRichRuntimeTests):
         from custom_components.djconnect.direct_rich_wire import RichError
         with self.assertRaises(RichError):
             frame._original_bytes(registry, descriptor)
+
+    async def test_activity_clock_preserves_original_contribution_and_prepared_asset_across_playback_refresh(self):
+        from custom_components.djconnect import session_artwork
+        from custom_components.djconnect.passive_session import stamp
+
+        active = self.active
+        context = active.knowledge_engine.assemble_session_direction_context(
+            active.session_direction, active.session_start_strategy, active.selected_mood, active.performance_memory)
+        moment = active.moment_engine.create_session_update(
+            session_id=active.session_id, selected_mood=active.selected_mood, persona=active.dj_persona,
+            locale=active.locale, session_direction=active.session_direction, knowledge_context=context)
+        self.assertTrue(await self.manager._async_persist_moment(active, moment))
+        active.publish_moment(moment)
+        track = 'A' * 22
+        source = 'https://open.spotify.com/track/' + track
+        playback = dict(owner_profile_id='synthetic-owner', session_id=active.session_id,
+            state='playing', media_identity='spotify:track:' + track, title='Synthetic', artist='Synthetic')
+        await self.manager.async_update_playback_projection(**playback)
+        mono, wall = frame.time.monotonic(), frame.time.time()
+        _, witness = session_artwork._decode_prepared(PNG)
+        asset = {'historical': False, 'deadline': mono + 30, 'captured_monotonic': mono,
+            'authority': lambda: True, 'delivery_scope': lambda: (True, False), 'asset_id': 'Z' * 32,
+            'body': PNG, 'mime': 'image/png', '_direct_rich_bytes': witness,
+            'projection': {'artwork': {'state': 'ready', 'subject': {'provider': 'spotify', 'type': 'track', 'uri': 'spotify:track:' + track},
+                'role': 'cover', 'usage_basis': 'spotify_temporary_owner_display', 'source_url': source,
+                'attribution': {'provider': 'Spotify', 'mark': 'spotify', 'url': source},
+                'expires_at': stamp(wall + 100), 'captured_at': stamp(wall),
+                'media_revision': 'a' * 24, 'alt_text': {lang: 'Cover' for lang in ('en', 'nl', 'de', 'fr', 'es')},
+                'width': 1, 'height': 1}}}
+        self.domain['session_images'] = SimpleNamespace(closed=False,
+            assets={('synthetic-owner', active.session_id, ()): asset})
+        profile = {"contract_version": ACTIVITY_VERSION, "profile_id": ACTIVITY_PROFILE}
+        issued = await self.authorize({**self.request, **profile, "surface": "live_activity", "locked_display": True})
+        first = issued['activity_clock']
+        self.assertEqual(issued['frame']['contribution']['text'], moment.content)
+        self.assertGreater(first['contribution_deadline_offset_ms'], 0)
+        self.assertEqual(issued['frame']['artwork_status'], {'state': 'available', 'reason': 'qualified'})
+        cover, = issued['frame']['artwork']
+        self.assertEqual(cover['bytes_sha256'], hashlib.sha256(PNG).hexdigest())
+        bound, = first['artwork_deadline_offsets']
+        self.assertEqual(bound['asset_id'], cover['asset_id'])
+        self.assertGreater(bound['deadline_offset_ms'], 0)
+        self.assertLessEqual(bound['deadline_offset_ms'], 30000)
+        self.assertLess(bound['deadline_offset_ms'], first['now_playing_deadline_offset_ms'])
+        asset_request = parse('asset', canonical({**profile, 'purpose_id': issued['purpose_id'],
+            'frame_id': issued['frame']['frame_id'], 'asset_id': cover['asset_id']}))
+        self.assertEqual(self.read(issued, asset=True, **asset_request), (PNG, 'image/png'))
+        with self.assertRaises(RichError) as legacy:
+            self.read(issued, asset=True, frame_id=asset_request['frame_id'], asset_id=asset_request['asset_id'])
+        self.assertEqual(legacy.exception.status, 401)
+        await asyncio.sleep(.006)
+        self.assertFalse(await self.manager.async_update_playback_projection(**playback))
+        updated = self.read(issued, **profile)['activity_clock']
+        self.assertGreater(updated['now_playing_deadline_offset_ms'], first['now_playing_deadline_offset_ms'])
+        self.assertEqual(updated['contribution_deadline_offset_ms'], first['contribution_deadline_offset_ms'])
+        self.assertEqual(updated['artwork_deadline_offsets'], first['artwork_deadline_offsets'])
+        with self.assertRaises(RichError) as changed:
+            self.read(issued, asset=True, **asset_request)
+        self.assertEqual(changed.exception.code, 'rich_frame_changed')
 
     async def test_out_of_schema_optional_projection_is_omitted_without_truncating_or_blocking_frame(self):
         await self.manager.async_update_playback_projection(owner_profile_id='synthetic-owner',

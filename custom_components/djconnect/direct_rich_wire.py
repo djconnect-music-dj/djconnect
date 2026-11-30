@@ -12,6 +12,8 @@ import uuid
 
 VERSION = 1
 PROFILE = "djconnect-direct-rich-v1"
+ACTIVITY_VERSION = 2
+ACTIVITY_PROFILE = "djconnect-direct-rich-activity-v1"
 BASE = "/api/djconnect/v1/session/rich"
 REQUEST_BYTES = 8192
 RESPONSE_BYTES = 16384
@@ -114,9 +116,17 @@ def validate(kind, value):
         if kind in {"status", "withdraw"} else {"contract_version", "purpose_id"}
         if kind == "read" else {"contract_version", "purpose_id", "frame_id", "asset_id"}
         if kind == "asset" else None)
-    require(expected is not None and type(value) is dict and set(value) == expected)
+    require(expected is not None and type(value) is dict)
     domain(value)
-    require(type(value["contract_version"]) is int and value["contract_version"] == VERSION)
+    version = value.get("contract_version")
+    require(type(version) is int and version in {VERSION, ACTIVITY_VERSION})
+    if version == ACTIVITY_VERSION:
+        require(kind in {"authorize", "read", "asset"}
+            and set(value) == expected | {"profile_id"} and value["profile_id"] == ACTIVITY_PROFILE)
+        if kind == "authorize":
+            require(value["surface"] == "live_activity")
+    else:
+        require(set(value) == expected)
     if kind in {"authorize", "status", "withdraw"}:
         device = value["device_id"]
         require(type(device) is str and DEVICE.fullmatch(device) is not None)

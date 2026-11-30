@@ -14,12 +14,15 @@ import time
 import uuid
 import weakref
 
+from .direct_rich_activity_clock import original_offsets
 from .direct_rich_context import capture_context
 from .direct_rich_frame import final_current, project, utc_ms
 from .direct_rich_output import valid
 from .direct_rich_pair import capture_pair
 from .direct_rich_store import RichOriginal, RichPurposeJournal, owner_hash, session_hash
-from .direct_rich_wire import PROFILE, PURPOSE_MS, RichError, canonical, credential, digest, require
+from .direct_rich_wire import (
+    ACTIVITY_PROFILE, ACTIVITY_VERSION, PROFILE, PURPOSE_MS, RichError, canonical, credential, digest, require,
+)
 
 KEY = "direct_rich_service"
 MAX_PURPOSES = 32
@@ -33,6 +36,7 @@ class _Purpose:
     wall_start: float
     mono_start: float
     mono_end: Fraction
+    profile: str = PROFILE
     read_secret: str = ""
     asset_secret: str = ""
     pending: object = None
@@ -104,6 +108,9 @@ class DirectRichService:
         # Actual local owner/currentness, not operator/native permission. The
         # independent API validates its own UTC/SQL policy at every effect.
         self.host_wake_original_attestor = self._attest_host_wake_original
+        self.host_wake_signed_host_owner = None
+        self.host_wake_signed_host_selector = None
+        self.host_wake_operator_consent = None
         from .host_wake_child_runtime import HostWakeChildren
         self.host_wake_children = HostWakeChildren(self)
 
@@ -131,6 +138,10 @@ class DirectRichService:
 
     def close(self):
         self.closed = True
+        if self.host_wake_operator_consent is not None:
+            self.host_wake_operator_consent.close()
+        if self.host_wake_signed_host_owner is not None:
+            self.host_wake_signed_host_owner.close()
         self.host_wake_children.close()
         for purpose in self.purposes.values():
             purpose.retire()
@@ -164,6 +175,16 @@ class DirectRichService:
             "purpose_id": original.purpose_id, "surface": original.surface, "state": "active",
             "purpose_issued_at_ms": original.issued_ms, "purpose_expires_at_ms": original.expires_ms,
             "frame": frame}
+
+    @staticmethod
+    def _encode_frame(purpose, attempt, result, kind):
+        require(valid(kind, result), "rich_frame_unavailable", 503)
+        if purpose.profile == ACTIVITY_PROFILE:
+            result.update(contract_version=ACTIVITY_VERSION, profile_id=ACTIVITY_PROFILE,
+                activity_clock=original_offsets(purpose, attempt, result["frame"]))
+        encoded = canonical(result)
+        require(len(encoded) <= 16384, "rich_frame_unavailable", 503)
+        return encoded
 
     def _negative_fence(self, payload, headers, *, exact_operation):
         """Genuine original pair may always close its known RAM scope first.
@@ -204,6 +225,8 @@ class DirectRichService:
             finally:
                 pair.retire()
             raise RichError("rich_not_allowed", 403)
+        profile = payload.get("profile_id", PROFILE)
+        require(profile == PROFILE or (profile == ACTIVITY_PROFILE and payload["surface"] == "live_activity"))
         wall, mono = captured
         context = capture_context(self.hass, headers, device_id=payload["device_id"],
             client_type=payload["client_type"], session_id=payload["session_id"])
@@ -216,7 +239,7 @@ class DirectRichService:
             digest(payload), utc_ms(wall, upper=True),
             int((Fraction(wall) * 1000 + PURPOSE_MS).__floor__()))
         purpose = _Purpose(original, str(uuid.uuid4()), context, wall, mono,
-            Fraction(mono) + Fraction(PURPOSE_MS, 1000), pending=asyncio.current_task())
+            Fraction(mono) + Fraction(PURPOSE_MS, 1000), profile=profile, pending=asyncio.current_task())
         self.purposes[original.purpose_id] = purpose
         self.scopes[scope] = purpose  # Original pending latch before the first await.
         context.on_retire = purpose.retire
@@ -236,9 +259,8 @@ class DirectRichService:
             purpose.asset_secret = "djcrichasset_" + secrets.token_urlsafe(32)
             result = self._response(purpose, payload, frame)
             result.update(read_credential=purpose.read_secret, asset_credential=purpose.asset_secret)
-            encoded = canonical(result)
-            require(valid("authorize_response", result) and len(encoded) <= 16384
-                and current() and final_current(attempt, frame), "rich_frame_unavailable", 503)
+            encoded = self._encode_frame(purpose, attempt, result, "authorize_response")
+            require(current() and final_current(attempt, frame), "rich_frame_unavailable", 503)
             if asyncio.current_task().cancelling():
                 raise asyncio.CancelledError
             purpose.issued, purpose.pending = True, None
@@ -258,7 +280,8 @@ class DirectRichService:
         secret = credential(headers, "asset" if asset else "read")
         purpose = self.purposes.get(payload["purpose_id"])
         expected = purpose.asset_secret if purpose is not None and asset else purpose.read_secret if purpose else ""
-        require(bool(expected) and hmac.compare_digest(secret, expected), "unauthorized", 401)
+        require(bool(expected) and hmac.compare_digest(secret, expected)
+            and payload.get("profile_id", PROFILE) == purpose.profile, "unauthorized", 401)
         require(self._purpose_current(purpose) and purpose.issued, "rich_not_allowed", 403)
         attempt = purpose.context.attempt()
         try:
@@ -267,11 +290,12 @@ class DirectRichService:
             if asset:
                 require(payload["frame_id"] == frame["frame_id"], "rich_frame_changed", 409)
                 require(payload["asset_id"] in assets, "rich_asset_unavailable", 404)
+                if purpose.profile == ACTIVITY_PROFILE:
+                    original_offsets(purpose, attempt, frame)
                 result = assets[payload["asset_id"]]
             else:
                 result = self._response(purpose, payload, frame)
-                encoded = canonical(result)
-                require(valid("read_response", result) and len(encoded) <= 16384, "rich_frame_unavailable", 503)
+                encoded = self._encode_frame(purpose, attempt, result, "read_response")
             require(self._purpose_current(purpose) and final_current(attempt, frame), "rich_frame_unavailable", 503)
             if asyncio.current_task().cancelling():
                 raise asyncio.CancelledError

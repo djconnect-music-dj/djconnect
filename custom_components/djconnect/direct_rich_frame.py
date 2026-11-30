@@ -182,12 +182,16 @@ def complete_image(body, mime):
         return False
     return _complete_jpeg(body)
 
+def _original_asset(registry, descriptor):
+    matches = [a for a in registry.assets.values() if a.get("asset_id") == descriptor["asset_id"]]
+    require(len(matches) == 1, "rich_asset_unavailable", 404)
+    return matches[0]
+
+
 def _original_bytes(registry, descriptor):
     """Only an existing unique prepared asset, never an image URL lookup."""
     from .session_artwork import _PreparedBytes
-    matches = [a for a in registry.assets.values() if a.get("asset_id") == descriptor["asset_id"]]
-    require(len(matches) == 1, "rich_asset_unavailable", 404)
-    asset = matches[0]
+    asset = _original_asset(registry, descriptor)
     body, mime = asset["body"], asset["mime"]
     witness = asset.get("_direct_rich_bytes")
     require(type(witness) is _PreparedBytes and witness.body is body

@@ -155,6 +155,127 @@ data. The existing prepare path uses the same role scope derivation. Durable
 once storage and authenticated readback on a later request are separate from
 this validator.
 
+### Protected Core signed installation selection
+
+An installation can load an independent signed-host snapshot through
+`DJCONNECT_HOST_WAKE_SIGNED_INSTALLATIONS_FILE`. The owning Core process reads
+an absolute owner-only regular file with purpose
+`host-wake-signed-installations-v1`, a strictly increasing `revision`, an
+original `expires_at_ms` and up to 64 `installations`. Each installation binds
+the existing role's `owner_binding`, `device_binding`, `source_binding` and
+`paired_subject_binding_sha256` to the selected host bundle, installation,
+platform, APNs environment, signed artifact digest and environment receipt
+digest. Core resolves these four bindings from the same current pair journal,
+Profile, source and warm display parent that produce its role lookup.
+
+The signed artifact establishes the protected installation's initial signing and
+environment evidence. The independently selected API native policy verifies
+Apple's actual App Attest evidence for any subsequent build admitted under that
+policy. Generating a receipt or pushing a new build carries no automatic
+device consent. Replacement or loss of a signed snapshot closes existing
+handoffs in that Core process. An already observed revision stays closed after
+withdrawal. The protected publisher owns new revisions. The runtime selector
+supplies the existing internal typed handoff with signed-host data, while
+publisher setup, operator readback and native enrollment remain separate steps.
+
+### Current Core consent witness
+
+The owner-side handoff inspector can read the actual issued display original
+and its immutable generation, display profile, intent and role-scope hashes,
+the exact prepared role lookup and the independently selected signed-host
+evidence. The witness is private in-process data available only through the
+same original paired task. It has no affirmative wire constructor. It retains
+the original authorize request digest and uses the original display generation
+as its identity. This Core contract has no separate numeric consent revision.
+
+The request's reported UTC ceiling is the earlier of the original display
+deadline and the original handoff request's 30-second deadline. It does not
+replace Core's independent monotonic check or the signed-host owner's own
+expiry. The protected operator must obtain a fresh inspection at its decision
+and effect boundary. A copy of a previous successful inspection, an ended
+request, a replacement task or a closed original display purpose cannot
+supply this readback.
+
+### Authenticated operator readback
+
+Core exposes `POST /api/djconnect/v1/host-wake/operator/consent` for the
+independently selected API operator. It accepts a closed canonical JSON
+request with version `djc-host-wake-operator-consent/1`, audience
+`djconnect-host-wake-operator`, the existing Core installation ID, exact
+API authorization ID, original handoff ID, prepare and scope digests, the
+two original signed-host digests, a fresh 32-byte nonce and an original UTC
+issue/expiry window of at most 30 seconds.
+
+Core verifies an independent per-install P-256 API public key before looking
+up the handoff or reserving the nonce. The API side pins a different P-256
+public key for the Core response. Signatures use SHA-256 ECDSA with canonical
+unpadded base64url IEEE P1363 bytes. The request header is
+`x-djconnect-operator-consent-signature` and the response header is
+`x-djconnect-core-consent-signature`. Signing prepends the distinct
+`DJC-HOST-WAKE-CONSENT-REQUEST-V1` or
+`DJC-HOST-WAKE-CONSENT-RESPONSE-V1` line and a newline to the canonical body.
+The request and response keys are distinct from the ordinary pairing,
+installation bearer, App Attest and existing API operator role credentials.
+
+The signed callback task moves only reviewed request data into a waiting
+original paired task. That original task inspects the actual retained
+handoff, exact paired entry and warm display purpose and signs a response
+only if the original, role scope and selected signed host still match.
+The response binds the exact request digest and nonce, original purpose,
+operation, generation and authorize digest, handoff intent and signed-host
+digests, original display deadline, original handoff deadline and actual
+observation time. The response carries no bearer, SDK key ID, APNs token,
+rich frame, authorization record or native enrollment. A second valid
+callback needs a different nonce and the same original authorization ID.
+Unknown, revoked, expired and replayed requests do not receive a signature.
+
+The owning HA process can load a dedicated installation configuration from the
+owner-only file in `DJCONNECT_HOST_WAKE_OPERATOR_CONSENT_FILE`. Its purpose
+is `host-wake-operator-consent-v1`; it binds `installation_id` to
+`api_verify_spki_b64url` and `core_signing_pkcs8_b64url`. Use independently
+provisioned private custodians and one explicit operator communication path.
+The callback never opens or extends the original paired task. It makes no
+operator authorization, native policy, first-grant record or APNs change.
+No paired caller can ask this callback to sign arbitrary consent or create
+its own operator role.
+
+### Paired notification and role readiness
+
+`POST /api/djconnect/v1/session/rich/push/handoff` accepts the closed paired
+handoff above and captures the actual paired lifetime before reading its body.
+With an explicitly provisioned `api_intake_origin` in the same owner file,
+Core sends one signed intent to that fixed HTTPS origin's
+`/v1/push/host-app-wake/operator/consent-intents` path. The endpoint is not
+derived from the device, request body, redirect or ordinary API origin.
+The enclosing Core task retains its original 30-second ceiling throughout.
+It never retries a lost notification or opens a second handoff for that
+same display purpose.
+
+The intent is the existing version and audience with exact installation and
+handoff IDs, prepare and scope digests, the exact closed role scope as data,
+original purpose, operation and generation, original authorize digest,
+selected signed-host digests, intent digest, fresh nonce, original handoff
+deadline and observed time. Core signs it with the original response key and
+the `DJC-HOST-WAKE-CONSENT-INTENT-V1` domain. The protected operator intake
+validates that per-install key and exact assignment before consuming the
+nonce and accepting a job. Its canonical signed 202 acknowledgement carries
+version, audience, exact intent digest, nonce, handoff ID, independently
+selected authorization ID and acceptance time. The ACK uses the
+`DJC-HOST-WAKE-CONSENT-INTENT-ACK-V1` domain and the separate API request key.
+Both domains are followed by a newline before the canonical JSON.
+
+The acknowledgement admits the queue only. After an authenticated readback,
+Core performs a bounded independent `authorization/resolve` read using the
+existing paired installation credential. That read must confirm the same
+operator authorization ID and exact scope with a current native policy or
+enrolled key. Core can otherwise return pending or a closed error and never
+claims readiness from its own signature. A handoff-managed original rejects
+prepare before readiness and accepts only the original matched prepare digest
+and independent operator authorization. Its ordinary prepare checks that
+authorization again before issuer work. Already independently pre-approved
+flows use their existing prepare route. Runtime keys, operator assignment,
+private queues and physical acceptance remain separate deployment gates.
+
 ### Custodian and admission
 
 A separately selected authenticated custody channel receives the binding

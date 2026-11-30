@@ -350,8 +350,10 @@ async def execute(attempt, operation, payload):
     if operation == "prepare":
         owner = _OriginalAttestation(registry.service)
         attempt.bind_parent(operation, payload)
+        broker = attempt.service.host_wake_operator_consent
+        expected = broker.preparation_authorization(attempt, payload) if broker is not None else None
         child = registry.capture(attempt, payload)
-        return await child.prepare(attest_original=owner)
+        return await child.prepare(attest_original=owner, expected_authorization_id=expected)
     if operation in {"status", "withdraw", "native/status"}:
         child = registry.children.get(payload["purpose_id"])
         if operation == "status" and child is not None and not child.closed:
