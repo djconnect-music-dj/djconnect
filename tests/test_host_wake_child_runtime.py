@@ -3,6 +3,7 @@ import asyncio
 import base64
 from copy import deepcopy
 from dataclasses import FrozenInstanceError, replace
+from fractions import Fraction
 import json
 import os
 from pathlib import Path
@@ -226,6 +227,51 @@ class HostWakeChildRuntimeTests(fixture.HostWakeChildStoreTests):
         self.assertEqual(self.rich.host_wake_children.children, {})
         self.assertEqual(await self.service.async_in_transaction(lambda tx: tx.fetchone(
             "SELECT count(*) FROM djconnect_host_wake_children")), (0,))
+
+    async def test_consent_witness_inspects_only_the_original_live_parent_under_same_task(self):
+        attempt, envelope = await self.live_activity_handoff()
+        raw = canonical(envelope)
+        handoff = capture_handoff(attempt, raw)
+        parent = attempt.parent
+        with patch.object(transport.HostWakeApiChannel, "post") as post:
+            witness = handoff.inspect_current_consent(raw)
+            post.assert_not_called()
+        self.assertIs(witness.original, parent.original)
+        self.assertEqual(witness.original.surface, "live_activity")
+        self.assertEqual(witness.original_generation, parent.generation)
+        self.assertEqual(witness.display_profile, parent.profile)
+        self.assertEqual(witness.handoff_id, handoff.handoff_id)
+        self.assertEqual(witness.prepare_request_sha256, handoff.prepare_request_sha256)
+        self.assertEqual(witness.intent_sha256, handoff.intent_sha256)
+        self.assertEqual(witness.role_scope_sha256, digest(json.loads(witness.role_lookup)["scope"]))
+        self.assertEqual(witness.signed_host, self.signed_host)
+        original_cutoff = witness.request_expires_at_ms
+        self.assertLessEqual(original_cutoff, parent.original.expires_ms)
+        self.assertLessEqual(original_cutoff, (Fraction(attempt.wall) + 30) * 1000)
+        self.assertEqual(handoff.inspect_current_consent(raw).request_expires_at_ms, original_cutoff)
+        self.assertNotIn(envelope["prepare"]["native_key_id_b64"], repr(witness))
+        self.assertEqual(self.rich.host_wake_children.children, {})
+        # An unrelated task cannot adopt this original, even with its body.
+        async def wrong_task():
+            with self.assertRaises(RichError):
+                handoff.inspect_current_consent(raw)
+        await asyncio.create_task(wrong_task())
+        self.assertFalse(parent.closed)
+        with self.assertRaises(RichError):
+            handoff.inspect_current_consent(raw)
+
+    async def test_consent_witness_stops_at_original_parent_or_signed_host_withdrawal(self):
+        attempt, envelope = await self.live_activity_handoff()
+        raw = canonical(envelope)
+        handoff = capture_handoff(attempt, raw)
+        witness = handoff.inspect_current_consent(raw)
+        self.signed_host = replace(self.signed_host, signed_environment_receipt_sha256="c" * 64)
+        with self.assertRaises(RichError):
+            handoff.inspect_current_consent(raw)
+        self.signed_host = witness.signed_host
+        attempt.parent.retire()
+        with self.assertRaises(RichError):
+            handoff.inspect_current_consent(raw)
 
     async def test_pre_prepare_handoff_rejects_malformed_or_rebound_intents(self):
         attempt, envelope = await self.live_activity_handoff()

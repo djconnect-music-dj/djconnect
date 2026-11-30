@@ -178,6 +178,24 @@ withdrawal. The protected publisher owns new revisions. The runtime selector
 supplies the existing internal typed handoff with signed-host data, while
 publisher setup, operator readback and native enrollment remain separate steps.
 
+### Current Core consent witness
+
+The owner-side handoff inspector can read the actual issued display original
+and its immutable generation, display profile, intent and role-scope hashes,
+the exact prepared role lookup and the independently selected signed-host
+evidence. The witness is private in-process data available only through the
+same original paired task. It has no affirmative wire constructor. It retains
+the original authorize request digest and uses the original display generation
+as its identity. This Core contract has no separate numeric consent revision.
+
+The request's reported UTC ceiling is the earlier of the original display
+deadline and the original handoff request's 30-second deadline. It does not
+replace Core's independent monotonic check or the signed-host owner's own
+expiry. The protected operator must obtain a fresh inspection at its decision
+and effect boundary. A copy of a previous successful inspection, an ended
+request, a replacement task or a closed original display purpose cannot
+supply this readback.
+
 ### Custodian and admission
 
 A separately selected authenticated custody channel receives the binding

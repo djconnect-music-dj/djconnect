@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from fractions import Fraction
+from math import floor
 import time
 from typing import TYPE_CHECKING, Literal
 import weakref
@@ -215,7 +216,7 @@ class SignedHostSelection:
     signed_environment_receipt_sha256: str
 
 
-def _signed_host_binding(attempt: HostWakeAttempt, prepare: dict, selector) -> str:
+def _signed_host_binding(attempt: HostWakeAttempt, prepare: dict, selector) -> tuple[str, SignedHostSelection]:
     require(callable(selector), "rich_unavailable", 503)
     # Pass original ownership to the independent selector, without the client's candidate fields.
     try:
@@ -232,11 +233,27 @@ def _signed_host_binding(attempt: HostWakeAttempt, prepare: dict, selector) -> s
         prepare["apns_environment"]), "rich_not_allowed", 403)
     evidence = value.artifact_sha256, value.signed_environment_receipt_sha256
     require(all(type(item) is str and HASH.fullmatch(item) for item in evidence), "rich_unavailable", 503)
-    return digest(["DJC-HOST-WAKE-SIGNED-HOST-V1", *coordinates, *evidence])
+    return digest(["DJC-HOST-WAKE-SIGNED-HOST-V1", *coordinates, *evidence]), value
 
 
 def _intent_hash(handoff_id: str, prepare_hash: str, scope_hash: str, generation: str, host: str) -> str:
     return digest(["DJC-HOST-WAKE-PRE-PREPARE-INTENT-V1", handoff_id, prepare_hash, scope_hash, generation, host])
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class HostWakeConsentWitness:
+    """Owning-Core data, usable only from a fresh fenced handoff inspection."""
+
+    original: RichOriginal
+    original_generation: str
+    display_profile: str
+    request_expires_at_ms: int
+    handoff_id: str
+    prepare_request_sha256: str
+    role_scope_sha256: str
+    intent_sha256: str
+    signed_host: SignedHostSelection
+    role_lookup: bytes
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -256,6 +273,14 @@ class HostWakeHandoff:
 
     def inspect(self, raw: bytes) -> bytes:
         """Recheck the same original request and return canonical role input data."""
+        return self.inspect_current_consent(raw).role_lookup
+
+    def inspect_current_consent(self, raw: bytes) -> HostWakeConsentWitness:
+        """Read only the current original pair and parent from the owning task.
+
+        The protected operator must re-read this witness at each effect. It
+        carries neither an operator authorization nor a replacement lifetime.
+        """
         attempt = self._attempt()
         require(attempt is not None, "rich_unavailable", 503)
         attempt.check()
@@ -269,14 +294,21 @@ class HostWakeHandoff:
         selector = self._selector()
         require(selector is not None and getattr(attempt.service, "host_wake_signed_host_selector", None) is selector,
             "rich_unavailable", 503)
-        signed_host = _signed_host_binding(attempt, prepare, selector)
-        sent = role_resolve_request(prepare, attempt.pair, attempt.parent.original, attempt.context)
+        signed_host, selection = _signed_host_binding(attempt, prepare, selector)
+        parent = attempt.parent
+        sent = role_resolve_request(prepare, attempt.pair, parent.original, attempt.context)
         scope_hash = digest(sent["scope"])
         require(signed_host == self.signed_host_sha256 and scope_hash == self.role_scope_sha256
             and self.intent_sha256 == _intent_hash(handoff_id, prepare_hash, scope_hash,
-            attempt.parent.generation, signed_host), "rich_not_allowed", 403)
+            parent.generation, signed_host), "rich_not_allowed", 403)
+        role_lookup = canonical(sent)
+        request_expires_at_ms = min(parent.original.expires_ms,
+            floor((Fraction(attempt.wall) + 30) * 1000))
         attempt.check()
-        return canonical(sent)
+        require(Fraction(attempt.last_wall) * 1000 < request_expires_at_ms, "rich_unavailable", 503)
+        return HostWakeConsentWitness(parent.original, parent.generation, parent.profile,
+            request_expires_at_ms, handoff_id, prepare_hash, scope_hash,
+            self.intent_sha256, selection, role_lookup)
 
 
 def capture_handoff(attempt: HostWakeAttempt, raw: bytes) -> HostWakeHandoff:
@@ -286,7 +318,7 @@ def capture_handoff(attempt: HostWakeAttempt, raw: bytes) -> HostWakeHandoff:
     handoff_id, prepare = _parse(raw)
     parent = attempt.bind_parent("prepare", prepare)
     selector = getattr(attempt.service, "host_wake_signed_host_selector", None)
-    signed_host = _signed_host_binding(attempt, prepare, selector)
+    signed_host, _ = _signed_host_binding(attempt, prepare, selector)
     try:
         owner = weakref.ref(selector)
     except TypeError:
