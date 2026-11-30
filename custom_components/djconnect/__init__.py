@@ -2001,11 +2001,13 @@ def register_http_views(hass: HomeAssistant) -> None:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    from .moment_app_producer_runtime import select_app_moment_producer_authority
     from .profile_observation import bootstrap_from_integration_setup
     from .native_widget_runtime import select_from_runtime
 
     bootstrap_from_integration_setup(hass)
     await select_from_runtime(hass)
+    await select_app_moment_producer_authority(hass)
     register_http_views(hass)
     return True
 

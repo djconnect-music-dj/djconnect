@@ -24,6 +24,13 @@ def _event_hash(event):
     return hashlib.sha256(json.dumps(event, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _enrollment(authority, runtime, transport):
+    origin, installation, bearer = transport
+    return authority.current_enrollment(
+        runtime.entry.entry_id, installation, origin, hashlib.sha256(bearer.encode()).hexdigest(),
+    )
+
+
 def _transport(runtime):
     entry = runtime.entry
     conf = {**entry.data, **entry.options}
@@ -86,7 +93,7 @@ class AppMomentRelay:
         transport = _transport(runtime)
         if binding is None or transport is None:
             return
-        enrollment = authority.current_enrollment(runtime.entry.entry_id, transport[1], transport[0])
+        enrollment = _enrollment(authority, runtime, transport)
         if enrollment is None:
             return
         event = publication.envelope(ha_install_id=transport[1], ha_user_hash=binding, device_id=device.device_id)
@@ -104,9 +111,7 @@ class AppMomentRelay:
                 and domain.get("app_moment_relay") is self
                 and domain.get("app_moment_producer_authority") is authority
                 and _transport(pending.runtime) == pending.transport
-                and authority.current_enrollment(
-                    pending.runtime.entry.entry_id, pending.transport[1], pending.transport[0],
-                ) is pending.enrollment
+                and _enrollment(authority, pending.runtime, pending.transport) is pending.enrollment
                 and app_moment_recipient_binding(
                     self.hass, pending.runtime, pending.device, pending.platform,
                     owner_profile_id=pending.publication.owner_profile_id,

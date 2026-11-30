@@ -181,6 +181,7 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_app_moment_relay_sends_and_rechecks_the_exact_paired_recipient(self):
         import base64
+        from hashlib import sha256
         import json
         from types import SimpleNamespace
         import time
@@ -219,7 +220,8 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         spki = callback_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
         enrollment = AppMomentProducerEnrollment(
             "entry", "original-ha", "https://api.djconnect.dev", "test-core", 1,
-            time.time_ns() // 1_000_000 + 60000, spki, sign,
+            time.time_ns() // 1_000_000 + 60000,
+            sha256(entry.options["djconnect_install_token"].encode()).hexdigest(), spki, sign,
         )
         authority = AppMomentProducerAuthority((enrollment,))
         hass.data["djconnect"].update(app_moment_relay=relay, app_moment_producer_authority=authority)
@@ -270,6 +272,47 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(options["allow_redirects"])
         self.assertEqual(options["json"]["device_id"], device_id)
         self.assertEqual(relay.pending, {})
+
+    async def test_app_moment_startup_pins_producer_to_exact_installed_credential(self):
+        import base64
+        from hashlib import sha256
+        import json
+        from pathlib import Path
+        import tempfile
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        from custom_components.djconnect.moment_app_producer_runtime import select_app_moment_producer_authority
+
+        core, callback = (ec.generate_private_key(ec.SECP256R1()) for _ in range(2))
+        der = core.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        spki = callback.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+        fingerprint = sha256(b"original-installation-credential").hexdigest()
+        row = {"entry_id": "entry", "installation": "installation", "api_origin": "https://api.djconnect.dev",
+               "audience": "test-core", "generation": 1, "expires_at_ms": time.time_ns() // 1_000_000 + 60000,
+               "credential_fingerprint": fingerprint, "core_signing_key_der_b64": base64.b64encode(der).decode(),
+               "callback_public_spki_b64": base64.b64encode(spki).decode()}
+        async def execute(function, *parameters):
+            return function(*parameters)
+        hass = SimpleNamespace(data={}, async_add_executor_job=execute)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "producers.json"
+            path.write_text(json.dumps({"purpose": "app-moment-core-producers-v1", "producers": [row]}))
+            with patch.dict("os.environ", {"DJCONNECT_APP_MOMENT_PRODUCERS_FILE": str(path)}):
+                path.chmod(0o644)
+                await select_app_moment_producer_authority(hass)
+                self.assertNotIn("app_moment_producer_authority", hass.data["djconnect"])
+                path.chmod(0o600)
+                await select_app_moment_producer_authority(hass)
+        authority = hass.data["djconnect"]["app_moment_producer_authority"]
+        self.assertIsNone(authority.current_enrollment("entry", "installation", row["api_origin"], "a" * 64))
+        enrollment = authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint)
+        signature = await enrollment.sign(b"original-proof")
+        core.public_key().verify(utils.encode_dss_signature(
+            int.from_bytes(signature[:32]), int.from_bytes(signature[32:]),
+        ), b"original-proof", ec.ECDSA(hashes.SHA256()))
 
     async def test_all_start_choices_are_confirmed_localized_retained_and_reopened_once(self):
         from custom_components.djconnect.session_opening import COPY, MOODS, PERSONAS, PRESENCES

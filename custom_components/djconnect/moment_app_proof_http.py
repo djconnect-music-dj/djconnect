@@ -29,19 +29,27 @@ class AppMomentProducerEnrollment:
     audience: str
     generation: int
     expires_at_ms: int
+    credential_fingerprint: str = field(repr=False)
     callback_public_spki: bytes = field(repr=False)
     sign: object = field(repr=False)
     _callback_key: object = field(init=False, repr=False)
+    _deadline: float = field(init=False, repr=False)
 
     def __post_init__(self):
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import ec
 
         key = serialization.load_der_public_key(self.callback_public_spki)
+        remaining = self.expires_at_ms - time.time_ns() // 1_000_000
         if (not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1)
-                or not callable(self.sign) or type(self.generation) is not int or self.generation <= 0):
+                or not callable(self.sign) or type(self.generation) is not int or self.generation <= 0
+                or remaining <= 0 or not re.fullmatch(r"[a-f0-9]{64}", self.credential_fingerprint)):
             raise ValueError("Invalid Moment producer enrollment")
         object.__setattr__(self, "_callback_key", key)
+        object.__setattr__(self, "_deadline", time.monotonic() + remaining / 1000)
+
+    def is_current(self):
+        return time.time_ns() // 1_000_000 < self.expires_at_ms and time.monotonic() < self._deadline
 
     def admits_callback(self, raw, signature):
         from cryptography.exceptions import InvalidSignature
@@ -68,9 +76,9 @@ class AppMomentProducerAuthority:
         if len(self._by_entry) != len(original) or len(self._by_install) != len(original):
             raise ValueError("Ambiguous Moment producer enrollment")
 
-    def current_enrollment(self, entry_id, installation, api_origin):
+    def current_enrollment(self, entry_id, installation, api_origin, credential_fingerprint):
         item = self._by_entry.get((entry_id, installation, api_origin))
-        return item if item is not None and item.expires_at_ms > time.time_ns() // 1_000_000 else None
+        return item if item is not None and item.is_current() and item.credential_fingerprint == credential_fingerprint else None
 
     async def sign_callback(self, relay, raw, signature):
         if not isinstance(signature, str) or not re.fullmatch(r"[A-Za-z0-9_-]{86}", signature):
@@ -82,7 +90,7 @@ class AppMomentProducerAuthority:
                 or not isinstance(payload["event"].get("ha_install_id"), str)):
             raise PermissionError("Moment callback unavailable")
         item = self._by_install.get((payload["event"]["ha_install_id"], payload["generation"]))
-        if (item is None or payload["deadline_ms"] > item.expires_at_ms
+        if (item is None or not item.is_current() or payload["deadline_ms"] > item.expires_at_ms
                 or not item.admits_callback(raw, signature)):
             raise PermissionError("Moment callback unavailable")
         return await relay.sign_original(
