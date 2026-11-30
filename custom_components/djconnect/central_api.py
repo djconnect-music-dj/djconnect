@@ -189,6 +189,12 @@ async def _post_json(
                 success = 200 <= int(getattr(response, "status", 0)) < 300 and data.get("success", True)
                 if success:
                     return {"success": True, "status": int(getattr(response, "status", 0)), **data}
+                if (path == "/v1/push/register" and token and response.status == 409
+                        and data.get("error") == "push_registration_revoked"
+                        and data.get("state") == "revoked"):
+                    return {"success": False, "status": 409, "error": "push_registration_revoked",
+                            "id": data.get("id"), "state": "revoked",
+                            "affected_categories": data.get("affected_categories")}
                 last_error = _clean(data.get("error") or getattr(response, "status", ""), 120)
                 _LOGGER.info(
                     "DJConnect central API request result: path=%s status=%s "

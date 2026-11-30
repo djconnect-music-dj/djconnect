@@ -19,7 +19,7 @@ from weakref import WeakValueDictionary
 from .central_api import async_ensure_install_token
 from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL, VERSION
 from .direct_rich_pair import capture_widget_pair
-from .direct_rich_wire import one_header
+from .direct_rich_wire import RichError, one_header
 from .native_pair_retirement import NativePairRetirementJournal
 from .native_widget_consent import read_widget_consent, write_widget_consent
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceError, PersistenceService
@@ -355,7 +355,19 @@ class NativePairEnrollment:
         client_type = one_header(headers, "X-DJConnect-Client-Type")
         require(client_type == "ios" or (client_type in {"macos", "watchos"} and self._installation is not None),
                 "native_platform_unavailable", 503)
-        pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        try:
+            pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        except RichError as error:
+            if error.code != "rich_unavailable":
+                raise
+            from .native_widget_reenrollment import enroll_or_restore_widget
+            result = await enroll_or_restore_widget(
+                self.hass, headers, enabled=enabled, operation_id=operation_id, expected_revision=expected_revision,
+                service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self,
+            )
+            if result is not None:
+                return {**result.wire(), "operation_id": operation_id}
+            pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
         await _durable_pair(pair)
         require(self.hass.data.get("djconnect", {}).get(KEY) is self, "native_pair_changed", 403)
         if operation_id is None:

@@ -75,6 +75,110 @@ class PushTest(unittest.TestCase):
             entry=types.SimpleNamespace(entry_id="entry-1", data={}, options=options)
         )
 
+    def test_status_drops_cached_registration_without_this_pair_install_credential(self):
+        hass = types.SimpleNamespace(session=FakeSession())
+        runtime = self._runtime(token=None)
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime.push_status = {device + "|ios": {
+            "push_registered": True, "push_environment": "sandbox", "last_push_error": None,
+        }}
+        status = asyncio.run(self.push.async_status(
+            hass, runtime, user_id=None, device_id=device, client_type="ios",
+        ))
+        self.assertEqual(status, {"push_supported": False, "push_registered": False,
+                                 "push_environment": "sandbox", "last_push_error": "missing_install_token"})
+        self.assertEqual(hass.session.calls, [])
+        self.assertTrue(runtime.push_status[device + "|ios"]["push_registered"])
+
+    def test_only_exact_relay_revocation_clears_selected_categories_and_requires_replacement(self):
+        runtime = self._runtime()
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="ios")
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}},
+                                     config_entries=types.SimpleNamespace())
+        hass.config_entries.async_update_entry = lambda entry, **kw: setattr(entry, "data", kw["data"])
+        payload = {"device_id": device, "client_type": "ios", "push_environment": "sandbox",
+                   "push_token": "a" * 64, "categories": ["ask_dj"]}
+        status_args = dict(user_id=None, device_id=device, client_type="ios")
+
+        async def scenario():
+            hass.session.response = FakeResponse(data={"success": True, "id": "reg-original"})
+            reply = await self.push.async_register(hass, runtime, user_id=None, payload=payload)
+            self.assertEqual(reply["push_registration_id"], "reg-original")
+            saved = runtime.entry.data["last_push_status"][device + "|ios"]
+            self.assertEqual(self.push.stored_push_status(saved)["registration_id"], "reg-original")
+            for bad in (
+                {"ok": True, "state": "unknown", "affected_categories": []},
+                {"ok": True, "state": "revoked", "affected_categories": ["widgetkit"]},
+                {"ok": True, "state": "revoked", "affected_categories": ["ask_dj", "ask_dj"]},
+            ):
+                runtime.push_registration_probe = None
+                hass.session.response = FakeResponse(data=bad)
+                result = await self.push.async_status(hass, runtime, **status_args)
+                self.assertNotIn("push_revoked_categories", result)
+                self.assertTrue(result["push_registered"])
+            runtime.push_registration_probe = None
+            hass.session.response = FakeResponse(data={"ok": True, "state": "revoked",
+                                                       "affected_categories": ["ask_dj"]})
+            result = await self.push.async_status(hass, runtime, **status_args)
+            self.assertEqual(result["push_revoked_categories"], ["ask_dj"])
+            self.assertEqual(result["push_revoked_registration_id"], "reg-original")
+            self.assertFalse(result["push_registered"])
+            relay = hass.session.calls[-1]
+            self.assertTrue(relay["url"].endswith("/v1/push/registration/status"))
+            self.assertEqual(relay["json"], {"ha_install_id": "ha-install-1", "device_id": device,
+                                             "client_type": "ios", "registration_id": "reg-original"})
+            self.assertEqual(relay["headers"]["Authorization"], "Bearer djci_test_install_token")
+            calls = len(hass.session.calls)
+            self.assertEqual((await self.push.async_register(hass, runtime, user_id=None,
+                                                            payload=payload))["error"], "push_registration_revoked")
+            self.assertEqual(len(hass.session.calls), calls)
+            mismatch = {**payload, "replaces_revoked_registration_id": "old-other"}
+            self.assertEqual((await self.push.async_register(hass, runtime, user_id=None,
+                                                            payload=mismatch))["error"],
+                             "push_registration_replacement_mismatch")
+            self.assertEqual(len(hass.session.calls), calls)
+            hass.session.response = FakeResponse(data={"success": True, "id": "reg-replacement"})
+            retry = {**payload, "replaces_revoked_registration_id": "reg-original"}
+            refreshed = await self.push.async_register(hass, runtime, user_id=None, payload=retry)
+            self.assertEqual(refreshed["push_registration_id"], "reg-replacement")
+            self.assertEqual(hass.session.calls[-1]["json"]["replaces_revoked_registration_id"], "reg-original")
+            saved = runtime.entry.data["last_push_status"][device + "|ios"]
+            self.assertNotIn("revoked_categories", saved)
+            self.assertEqual(self.push.stored_push_status(saved)["registration_id"], "reg-replacement")
+
+        asyncio.run(scenario())
+
+    def test_legacy_cached_registration_adopts_only_authenticated_exact_tombstone(self):
+        runtime = self._runtime()
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="ios")
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}})
+        payload = {"device_id": device, "client_type": "ios", "push_environment": "sandbox",
+                   "push_token": "a" * 64, "categories": ["ask_dj"]}
+
+        async def scenario():
+            self.push._remember_status(runtime, device, "ios", registered=True)
+            old = await self.push.async_status(hass, runtime, user_id=None, device_id=device, client_type="ios")
+            self.assertFalse(old["push_registered"])
+            self.assertEqual(old["last_push_error"], "push_registration_receipt_required")
+            self.assertNotIn("push_revoked_categories", old)
+            revoked = {"error": "push_registration_revoked", "id": "reg-original",
+                       "state": "revoked", "affected_categories": ["ask_dj"]}
+
+            hass.session.response = FakeResponse(status=401, data=revoked)
+            rejected = await self.push.async_register(hass, runtime, user_id=None, payload=payload)
+            self.assertFalse(rejected["success"])
+            self.assertNotIn("push_revoked_categories", rejected)
+
+            hass.session.response = FakeResponse(status=409, data=revoked)
+            rejected = await self.push.async_register(hass, runtime, user_id=None, payload=payload)
+            self.assertEqual(rejected["push_revoked_registration_id"], "reg-original")
+            self.assertEqual(rejected["push_revoked_categories"], ["ask_dj"])
+            self.assertFalse(rejected["push_registered"])
+
+        asyncio.run(scenario())
+
     def test_disabled_without_relay_config_does_not_raise(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession())
         runtime = self._runtime(token=None)

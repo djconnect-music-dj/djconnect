@@ -1129,12 +1129,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/live-activity-handoff-verification-20261130-actual-ha.json").read_text())
-        self.assertEqual(len(proof["source_pins"]), 364)
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/apple-push-recovery-verification-20261130-actual-ha.json").read_text())
+        self.assertEqual(len(proof["source_pins"]), 365)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/live-activity-handoff-verification-actual-ha-matrix-20261130.json").read_text())
+        matrix = json.loads((root/"docs/verification/apple-push-recovery-verification-actual-ha-matrix-20261130.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
@@ -1346,7 +1346,7 @@ class CanvasPersistenceTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(module, "CURRENT_SCHEMA_VERSION", 22), \
                  patch.object(module, "MIGRATIONS", schema.MIGRATIONS[:22]), \
                  patch.object(module, "REQUIRED_TABLES", {k: v for k, v in schema.REQUIRED_TABLES.items()
-                                                        if k != "djconnect_music_canvas"}):
+                                                        if k not in {"djconnect_music_canvas", "djconnect_native_widget_epochs"}}):
                 await previous.async_initialize()
             await previous.async_in_transaction(lambda tx: tx.execute(
                 "INSERT INTO djconnect_profile_dj_settings VALUES (?,?,?,?,?)",
@@ -1356,7 +1356,7 @@ class CanvasPersistenceTests(unittest.IsolatedAsyncioTestCase):
                 tx.fetchall("SELECT * FROM djconnect_schema_migrations ORDER BY schema_version")))
             await previous.async_close()
             current = PersistenceService(path, SQLitePersistenceProvider())
-            self.assertEqual((await current.async_initialize()).schema_version, 23)
+            self.assertEqual((await current.async_initialize()).schema_version, schema.CURRENT_SCHEMA_VERSION)
             after = await current.async_in_transaction(lambda tx: (
                 tx.fetchall("SELECT * FROM djconnect_profile_dj_settings"),
                 tx.fetchall("SELECT * FROM djconnect_schema_migrations ORDER BY schema_version")))

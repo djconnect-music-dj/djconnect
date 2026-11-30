@@ -151,6 +151,7 @@ def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
     require(type(registration) is PairRegistration and type(persistence) is PersistenceService
         and registration.hass is hass and registration.runtime is runtime
         and registration.entry is entry and registration.phase == "recorded"
+        and (allow_watch or not registration.widget_only)
         and registration.current() and not registration.retired
         and type(registration.fence) is PairingRetirement,
         "rich_unavailable", 503)

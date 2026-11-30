@@ -22,6 +22,8 @@ from .const import (
     CONF_CENTRAL_API_BOOTSTRAP_PROOF,
     CONF_CLIENT_TYPE,
     CONF_DEVICE_ID,
+    CONF_DJCONNECT_INSTALL_TOKEN,
+    CONF_HA_INSTALL_ID,
     CONF_LAST_PUSH_STATUS,
     DOMAIN,
 )
@@ -50,6 +52,10 @@ RATE_LIMIT_WINDOW_SECONDS = 30
 RATE_LIMIT_BURST_SECONDS = 10 * 60
 RATE_LIMIT_BURST_MAX = 5
 RECENT_ACTIVE_SECONDS = 30
+_REGISTRATION_STATUS_INTERVAL_SECONDS = 30
+_ORDINARY_CATEGORIES = frozenset({"ask_dj", "dj_moments_v1"})
+_UNCHANGED_RECEIPT = object()
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -65,6 +71,18 @@ async def async_register(
     if not cleaned:
         _log_registration_failure(runtime, payload, "invalid_push_registration")
         return {"success": False, "error": "invalid_push_registration"}
+    current_status = _status_for(runtime, cleaned["device_id"], cleaned["client_type"])
+    original_id = _registration_id(current_status.get("registration_id"))
+    revoked = _revoked_categories(current_status.get("revoked_categories"))
+    if "replaces_revoked_registration_id" in payload:
+        requested_replacement = _registration_id(payload["replaces_revoked_registration_id"])
+        if not (requested_replacement and requested_replacement == original_id
+                and revoked and set(revoked).intersection(cleaned["categories"])):
+            return {"success": False, "error": "push_registration_replacement_mismatch"}
+        cleaned["replaces_revoked_registration_id"] = requested_replacement
+    elif revoked and set(revoked).intersection(cleaned["categories"]):
+        return {"success": False, "error": "push_registration_revoked",
+                **_registration_status_fields(current_status)}
     incoming_proof = _clean_text(
         payload.get(CONF_CENTRAL_API_BOOTSTRAP_PROOF) or payload.get("bootstrap_proof"),
         4096,
@@ -140,8 +158,26 @@ async def async_register(
         binding = app_moment_recipient_binding(hass, runtime, cleaned["device_id"], cleaned["client_type"])
         if binding is not None:
             cleaned["moment_owner_hash"] = binding
+    owner = _capture_registration_scope(hass, runtime, cleaned["device_id"], cleaned["client_type"])
     result = await _post_relay(hass, runtime, "/v1/push/register", cleaned)
     response_environment = _response_environment(cleaned.get("apns_environment"))
+    new_id = _registration_id(result.get("id"))
+    terminal = _revoked_categories(result.get("affected_categories"))
+    if (owner is not None and owner()
+            and result.get("status") == 409 and result.get("error") == "push_registration_revoked"
+            and result.get("state") == "revoked" and new_id and terminal
+            and (not original_id or original_id == new_id)):
+        _remember_status(runtime, cleaned["device_id"], cleaned["client_type"], registered=False,
+                         environment=response_environment, error="push_registration_revoked",
+                         registration_id=new_id)
+        status = _status_for(runtime, cleaned["device_id"], cleaned["client_type"])
+        status["revoked_categories"] = sorted(set(terminal) | set(_revoked_categories(status.get("revoked_categories"))))
+        _persist_push_status(hass, runtime)
+        return {"success": False, "error": "push_registration_revoked", "push_registered": False,
+                **_registration_status_fields(status)}
+    if "replaces_revoked_registration_id" in cleaned and result.get("success") and (
+            not new_id or new_id == original_id):
+        result = {"success": False, "error": "push_registration_replacement_unconfirmed"}
     if result.get("success"):
         _remember_status(
             runtime,
@@ -150,6 +186,7 @@ async def async_register(
             registered=True,
             environment=response_environment,
             error=None,
+            registration_id=new_id if new_id else _UNCHANGED_RECEIPT,
         )
     else:
         error = _clean_text(result.get("error"), 120) or None
@@ -169,6 +206,7 @@ async def async_register(
         "push_registered": bool(result.get("success")),
         "push_environment": response_environment or _response_environment(result.get("push_environment")),
         "last_push_error": _clean_text(result.get("error"), 120) or None,
+        **({"push_registration_id": new_id} if result.get("success") and new_id else {}),
     }
 
 
@@ -212,6 +250,7 @@ async def async_unregister(
             registered=False,
             environment=response_environment,
             error=None,
+            registration_id=None,
         )
         _persist_push_status(hass, runtime)
     return {
@@ -235,12 +274,121 @@ async def async_status(
     del user_id
     _remember_client_activity(runtime, device_id, client_type)
     status = _status_for(runtime, device_id, client_type)
+    supported = _push_supported(runtime, client_type)
+    if supported:
+        await _refresh_registration_status(hass, runtime, device_id, client_type, status)
+        status = _status_for(runtime, device_id, client_type)
+    cached_registration = bool(status.get("push_registered"))
+    error = _clean_text(status.get("last_push_error"), 120) or None
+    if cached_registration and _clean_client_type(client_type) in SUPPORTED_CLIENT_TYPES and not supported:
+        # A legacy local ACK cannot authorize delivery after this paired
+        # entry has lost its own API credential. It can provision again
+        # without withdrawing its independently set notification choices.
+        error = "missing_install_token"
+    elif cached_registration and supported and not _registration_id(status.get("registration_id")) and (
+            _capture_registration_scope(hass, runtime, device_id, client_type) is not None):
+        # Upgrade an old local success through the normal paired registration
+        # so we have a real central receipt to check. This does not opt out.
+        cached_registration = False
+        error = "push_registration_receipt_required"
     return {
-        "push_supported": _push_supported(runtime, client_type),
-        "push_registered": bool(status.get("push_registered")),
+        "push_supported": supported,
+        "push_registered": cached_registration and supported,
         "push_environment": status.get("push_environment"),
-        "last_push_error": _clean_text(status.get("last_push_error"), 120) or None,
+        "last_push_error": error,
+        **(_registration_status_fields(status) if supported else {}),
     }
+
+
+def _registration_id(value):
+    if type(value) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+        return value
+    return None
+
+
+def _revoked_categories(value):
+    if (type(value) is list and 0 < len(value) <= len(_ORDINARY_CATEGORIES)
+            and all(type(category) is str and category in _ORDINARY_CATEGORIES for category in value)
+            and len(value) == len(set(value))):
+        return list(value)
+    return []
+
+
+def _registration_status_fields(status):
+    registration_id = _registration_id(status.get("registration_id"))
+    revoked = _revoked_categories(status.get("revoked_categories"))
+    if not registration_id:
+        return {}
+    if revoked:
+        return {"push_registration_id": registration_id, "push_revoked_registration_id": registration_id,
+                "push_revoked_categories": revoked}
+    return {"push_registration_id": registration_id} if status.get("push_registered") else {}
+
+
+def _capture_registration_scope(hass, runtime, device_id, client_type):
+    entry = getattr(runtime, "entry", None)
+    if entry is None or not _device_id_matches_client_type(device_id, client_type):
+        return None
+    domain = getattr(hass, "data", {}).get(DOMAIN, {})
+    if domain.get(entry.entry_id) is not runtime:
+        return None
+    entry_data, entry_options = entry.data, entry.options
+    config = {**entry_data, **entry_options}
+    if (config.get(CONF_DEVICE_ID) != device_id or config.get(CONF_CLIENT_TYPE) != client_type
+            or not config.get(CONF_DJCONNECT_INSTALL_TOKEN) or not config.get(CONF_HA_INSTALL_ID)):
+        return None
+    key = _status_key(device_id, client_type)
+
+    def receipt_ref():
+        statuses = getattr(runtime, "push_status", None)
+        return statuses.get(key) if isinstance(statuses, dict) else None
+
+    status = receipt_ref()
+
+    def current():
+        return (getattr(hass, "data", {}).get(DOMAIN) is domain
+                and domain.get(entry.entry_id) is runtime and runtime.entry is entry
+                and entry.data is entry_data and entry.options is entry_options
+                and receipt_ref() is status)
+    return current
+
+
+async def _refresh_registration_status(hass, runtime, device_id, client_type, status):
+    registration_id = _registration_id(status.get("registration_id"))
+    owner = _capture_registration_scope(hass, runtime, device_id, client_type)
+    if owner is None or not registration_id:
+        return
+    install_id = ensure_ha_install_id(runtime)
+    previous = getattr(runtime, "push_registration_probe", None)
+    now = time.monotonic()
+    if previous and previous[0] == registration_id and now - previous[1] < _REGISTRATION_STATUS_INTERVAL_SECONDS:
+        return
+    runtime.push_registration_probe = (registration_id, now)
+    try:
+        result = await async_central_post(
+            hass, runtime, "/v1/push/registration/status",
+            {"ha_install_id": install_id, "device_id": device_id,
+             "client_type": client_type, "registration_id": registration_id},
+            timeout=4, retry=False,
+        )
+    except DJConnectCentralApiError:
+        return
+    if not owner():
+        return
+    if not result.get("success") or result.get("ok") is not True:
+        return
+    existing = _revoked_categories(status.get("revoked_categories"))
+    if result.get("state") == "active" and result.get("affected_categories") == [] and not existing:
+        status["push_registered"] = True
+        status["last_push_error"] = None
+        _persist_push_status(hass, runtime)
+    elif result.get("state") == "revoked":
+        revoked = _revoked_categories(result.get("affected_categories"))
+        if revoked:
+            status["revoked_categories"] = sorted(set(revoked) | set(existing))
+            status["push_registered"] = False
+            status["last_push_error"] = "push_registration_revoked"
+            _persist_push_status(hass, runtime)
 
 
 async def async_bootstrap(
@@ -285,7 +433,7 @@ async def async_bootstrap(
     return {
         "success": False,
         "push_supported": _clean_client_type(cleaned.get("client_type")) in SUPPORTED_CLIENT_TYPES,
-        "push_registered": bool(status.get("push_registered")),
+        "push_registered": bool(status.get("push_registered")) and central_api_configured(runtime),
         "push_environment": response_environment,
         "error": "bootstrap_proof_unavailable",
         "last_push_error": "bootstrap_proof_unavailable",
@@ -691,17 +839,43 @@ def _remember_status(
     registered: bool,
     environment: Any = None,
     error: Any = None,
+    registration_id: Any = _UNCHANGED_RECEIPT,
 ) -> None:
     statuses = getattr(runtime, "push_status", None)
     if not isinstance(statuses, dict):
         statuses = {}
         setattr(runtime, "push_status", statuses)
     key = _status_key(device_id, client_type)
+    previous = statuses.get(key, {})
+    old_id = _registration_id(previous.get("registration_id"))
+    receipt = old_id if registration_id is _UNCHANGED_RECEIPT else _registration_id(registration_id)
     statuses[key] = {
         "push_registered": bool(registered),
         "push_environment": _clean_text(environment, 32) or None,
         "last_push_error": _clean_text(error, 120) or None,
     }
+
+    if receipt:
+        statuses[key]["registration_id"] = receipt
+        revoked = _revoked_categories(previous.get("revoked_categories")) if receipt == old_id else []
+        if revoked:
+            statuses[key]["revoked_categories"] = revoked
+
+
+def stored_push_status(item):
+    """Decode only token-free per-pair status and any own opaque receipt."""
+    result = {
+        "push_registered": bool(item.get("push_registered")),
+        "push_environment": _clean_text(item.get("push_environment"), 32) or None,
+        "last_push_error": _clean_text(item.get("last_push_error"), 120) or None,
+    }
+    receipt = _registration_id(item.get("registration_id"))
+    if receipt:
+        result["registration_id"] = receipt
+        revoked = _revoked_categories(item.get("revoked_categories"))
+        if revoked:
+            result["revoked_categories"] = revoked
+    return result
 
 
 def _persist_push_status(hass: Any, runtime: Any) -> None:
@@ -711,15 +885,7 @@ def _persist_push_status(hass: Any, runtime: Any) -> None:
     statuses = getattr(runtime, "push_status", None)
     if entry is None or not callable(updater) or not isinstance(statuses, dict):
         return
-    safe_statuses = {
-        str(key): {
-            "push_registered": bool(item.get("push_registered")),
-            "push_environment": _clean_text(item.get("push_environment"), 32) or None,
-            "last_push_error": _clean_text(item.get("last_push_error"), 120) or None,
-        }
-        for key, item in statuses.items()
-        if isinstance(item, dict)
-    }
+    safe_statuses = {str(key): stored_push_status(item) for key, item in statuses.items() if isinstance(item, dict)}
     data = dict(getattr(entry, "data", {}) or {})
     if data.get(CONF_LAST_PUSH_STATUS) == safe_statuses:
         return
