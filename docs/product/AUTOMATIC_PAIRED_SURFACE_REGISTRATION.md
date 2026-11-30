@@ -134,6 +134,70 @@ until HA-dev selects its private machine authority. A local Core consent
 receipt does not attest an Apple device, authorize any other channel or
 prove provider delivery.
 
+## Proposed recovery for an existing Apple pairing
+
+This draft covers explicit repair when ordinary iOS/iPadOS pairing still works
+and Core can prove that the original native pairing record is terminally
+retired. Normal pairing and push enrollment keep their existing automatic
+flow. Restart, HTTP 503, missing metadata, an unknown commit or pending
+withdrawal cannot initiate repair.
+
+1. An authenticated Home Assistant owner selects the existing DJConnect
+   ConfigEntry. Core verifies a uniquely bound, enabled, loaded entry for the
+   same device and client type as the ordinary pairing. It captures the exact
+   original entry, credential generation, HA installation and terminal
+   native record. Core issues an unpredictable single-use challenge with a
+   bounded lifetime. A Profile role, previous pairing code, app installation
+   ID or approval for another device cannot substitute for owner selection.
+2. The user explicitly confirms in the same app while it authenticates with
+   the original paired credential and supplies that challenge. Core
+   compares the captured coordinates before staging and again at commit.
+   Reject ambiguous matches, challenge reuse and changes to the installation,
+   entry, device, client type or credential generation, including changes
+   away and back. Reserve the original operation durably before staging a
+   replacement. An identical replay reads that operation, and different
+   input cannot join or replace it.
+3. Stage a fresh Core-generated credential in protected storage. The app
+   confirms durable receipt before commit. Until commit, the original
+   credential continues to authenticate ordinary operations and the staged
+   credential can authenticate only its original receipt confirmation and
+   operation status. Keep credential bytes out of operation receipts, logs
+   and API payloads. Definitively failed or expired staging leaves the
+   ordinary pairing intact.
+4. Synchronously fence the original native generation and all its queued
+   enrollment, publication and read work before the first commit await.
+   Replace the ordinary credential on the same entry. Preserve the app
+   installation identity, ConfigEntry, Profile/backend binding, settings
+   and server-side history. The old native row remains terminal. Require
+   authoritative durable readback of the replacement entry binding and a
+   fresh server-owned pairing generation before declaring success. Local
+   fencing and verified provider-side withdrawal are separate outcomes.
+5. After a lost reply, the same app reads only the original operation's
+   outcome using its staged or committed credential. The old credential may
+   read pending status while current. After replacement it cannot obtain the
+   new credential or a positive outcome. After restart, reconcile the same
+   pending operation against authoritative durable evidence. An unknown or
+   partial outcome leaves native work closed and creates neither a second
+   generation nor a new challenge. An acknowledged replacement uses the
+   ordinary automatic enrollment flow. WidgetKit starts off at revision 0
+   and requires a fresh explicit in-app opt-in before first-key work. Other
+   channels retain separate authorization and inherit no retired grant.
+
+Core and Apple must select the authenticated owner/app handoff, challenge
+domain and lifetime, staged credential custody and delivery, and durable
+commit/readback adapter joining Home Assistant configuration and the native
+pair journal. API ownership must verify exact withdrawal and admission for
+the old and new generations. No status, consent GET, existing `/pair` retry
+or HA restart creates a replacement generation.
+
+Qualification needs owner-only and app-only rejection, cross-device challenge
+use, expired or conflicting confirmation, concurrent repairs, credential
+change before confirmation, stale native callbacks, lost replies before and
+after commit and restart at each durable write boundary. Assert preservation
+of Profile and settings, successful ordinary authentication by the new
+credential, denial for the retired credential, one generation across replay
+and WidgetKit remaining off until a fresh choice is committed and read back.
+
 ## Qualification and ownership
 
 Core owns committed pairing/epoch, actual scope and automatic server trigger;
