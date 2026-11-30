@@ -340,6 +340,44 @@ async def qualify(hass, manager, history, request, client):
         await raw('push/surface/register', {'contract_version': 1, **identities[1], 'session_id': sid}, 1, 409)
         assert len(calls) == count
         case('native_registration_without_actual_v3_context_target_inputs_remains_closed')
+        consent_path = 'push/native/consent/widgetkit'
+        versioned_headers = {**headers[1], 'X-DJConnect-Widget-Consent-Contract': '2'}
+
+        async def consent_read():
+            response = await client.get('/api/djconnect/v1/' + consent_path, headers=versioned_headers)
+            payload = await response.json()
+            assert response.headers['Cache-Control'] == 'no-store'
+            assert response.status == 200 and payload['contract_version'] == 2, (response.status, payload.get('error'))
+            http_evidence.append({'path': consent_path, 'status': response.status, 'contract_version': 2})
+            return payload
+
+        original_consent = await consent_read()
+        epoch = original_consent['consent_epoch']
+        intent = {'contract_version': 2, 'enabled': False, 'operation_id': str(uuid.uuid4()),
+                  'expected_revision': original_consent['revision'], 'expected_epoch': epoch}
+
+        async def consent_write(body, expected_status):
+            response = await client.post('/api/djconnect/v1/' + consent_path, headers=versioned_headers, json=body)
+            payload = await response.json()
+            assert response.headers['Cache-Control'] == 'no-store'
+            assert response.status == expected_status, (response.status, payload.get('error'))
+            http_evidence.append({'path': consent_path, 'status': response.status,
+                                  'contract_version': 2, 'error': payload.get('error')})
+            return payload
+
+        rejection = await consent_write({**intent, 'expected_epoch': '0' * 64}, 409)
+        assert rejection['error'] == 'native_widget_consent_epoch_changed'
+        assert purpose.is_current() and await consent_read() == original_consent
+        accepted = await consent_write(intent, 200)
+        assert accepted == {**original_consent, 'enabled': False, 'revision': intent['expected_revision'] + 1,
+                            'operation_id': intent['operation_id']}
+        assert await consent_write(intent, 200) == accepted
+        assert await consent_read() == {key: value for key, value in accepted.items() if key != 'operation_id'}
+        rejected_legacy = await raw(consent_path, {'contract_version': 1, 'enabled': True,
+            'operation_id': str(uuid.uuid4()), 'expected_revision': accepted['revision']}, 1, 409)
+        assert rejected_legacy['error'] == 'native_widget_consent_epoch_required'
+        assert await consent_read() == {key: value for key, value in accepted.items() if key != 'operation_id'}
+        case('actual_HTTP_widget_consent_epoch_fences_stale_writes_and_acknowledges_original_retry')
         native.stop_retirement_delivery()
         await close_surface_service(hass)
         assert not surface._purposes and surface.closed

@@ -261,6 +261,13 @@ class PairRegistration:
             self.phase = "unavailable" if not self.retired else self.phase
 
 
+def local_pair_binding(entry_id, coordinates):
+    """Private ordinary journal coordinate; never a normative signed digest."""
+    return hashlib.sha256(b"DJC-LOCAL-PAIR-JOURNAL-V1\n" + json.dumps(
+        [entry_id, *coordinates[:4]], ensure_ascii=True,
+        separators=(",", ":")).encode()).hexdigest()
+
+
 def _capture_registration(hass, runtime):
     from .surface_registration import PairingRetirement, _coordinates
     entry = getattr(runtime, "entry", None)
@@ -282,10 +289,7 @@ def _capture_registration(hass, runtime):
         journal = PairJournal(persistence_service(hass))
     except RuntimeError:
         return  # Ordinary pairing remains independent of push availability.
-    # This is a private journal key, NOT the normative signed pair digest.
-    binding = hashlib.sha256(b"DJC-LOCAL-PAIR-JOURNAL-V1\n" + json.dumps(
-        [entry.entry_id, *coordinates[:4]], ensure_ascii=True,
-        separators=(",", ":")).encode()).hexdigest()
+    binding = local_pair_binding(entry.entry_id, coordinates)
     fence = runtime.surface_registration_retirement
     # Ordinary pairing can be recorded after assignment fenced the earlier
     # passive family. Only changes after this capture retire this record.

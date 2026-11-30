@@ -203,6 +203,102 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
                 content=Body(raw), content_length=len(raw)))
         return response.status, json.loads(response.body)
 
+    async def widget_consent_v2(self, *, enabled=None, expected_revision=None, expected_epoch=None,
+                                operation_id=None, extra_headers=None):
+        view = self.views["consent"]
+        headers = fixtures.Headers({**self.headers, "X-DJConnect-Widget-Consent-Contract": "2", **(extra_headers or {})})
+        if enabled is None:
+            response = await view.get(SimpleNamespace(raw_path=view.url, headers=headers, can_read_body=False))
+        else:
+            value = {"contract_version": 2, "enabled": enabled, "operation_id": operation_id or str(uuid.uuid4()),
+                     "expected_revision": expected_revision, "expected_epoch": expected_epoch}
+            raw = json.dumps(value).encode()
+            response = await view.post(SimpleNamespace(raw_path=view.url,
+                headers=fixtures.Headers({**headers, "Content-Type": "application/json"}),
+                content=Body(raw), content_length=len(raw)))
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        return response.status, json.loads(response.body)
+
+    async def retire_widget_for_v2(self):
+        original = self.runtime.surface_pair_registration
+        original.retire()
+        await self.settle()
+        self.runtime.surface_registration_retirement.retire()
+        status, terminal = await self.widget_consent_v2()
+        self.assertEqual(status, 409)
+        self.assertEqual(set(terminal), {"error", "contract_version", "consent_epoch"})
+        self.assertEqual(terminal["error"], "native_widget_registration_revoked")
+        self.assertEqual(terminal["contract_version"], 2)
+        self.assertRegex(terminal["consent_epoch"], "^[a-f0-9]{64}$")
+        return original, terminal["consent_epoch"]
+
+    async def test_widget_v2_retirement_rejects_delayed_intent_and_preserves_exact_pending_acceptance(self):
+        _, old = await self.widget_consent_v2()
+        old_epoch = old["consent_epoch"]
+        operation = str(uuid.uuid4())
+        original, terminal = await self.retire_widget_for_v2()
+        self.assertNotEqual(old_epoch, terminal)
+        self.assertEqual(await self.widget_consent_v2(enabled=True, expected_revision=0, expected_epoch=old_epoch),
+                         (409, {"error": "native_widget_consent_epoch_changed"}))
+        selection = {"enabled": True, "expected_revision": 0, "expected_epoch": terminal, "operation_id": operation}
+        accepted = await self.widget_consent_v2(**selection)
+        status, new = accepted
+        self.assertEqual(status, 200)
+        self.assertNotIn(new["consent_epoch"], {old_epoch, terminal})
+        self.assertEqual({key: new[key] for key in ("operation_id", "enabled", "revision", "contract_version")},
+                         {"operation_id": operation, "enabled": True, "revision": 1, "contract_version": 2})
+        self.assertEqual(await self.widget_consent_v2(**selection), accepted)  # Lost fresh ACK.
+        self.assertIsNone(await original.journal.read_recorded(original.binding, self.entry.entry_id))
+        self.assertEqual(await self.widget_consent_v2(enabled=False, expected_revision=1, expected_epoch=old_epoch),
+                         (409, {"error": "native_widget_consent_epoch_changed"}))
+        self.assertEqual(await self.widget_consent(enabled=False, expected_revision=1),
+                         (409, {"error": "native_widget_consent_epoch_required"}))
+        self.assertEqual((await self.widget_consent_v2())[1]["revision"], 1)
+        self.assertEqual((await self.widget_consent_v2(enabled=False, expected_revision=1,
+                                                    expected_epoch=new["consent_epoch"]))[0], 200)
+        self.assertEqual(await self.widget_consent_v2(**selection), (409, {"error": "native_widget_consent_epoch_changed"}))
+        self.assertEqual(self.calls, [])
+
+    async def test_widget_v2_ordinary_same_generation_atomic_cas_and_restart(self):
+        from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
+
+        _, consent = await self.widget_consent_v2()
+        epoch = consent["consent_epoch"]
+        original = self.runtime.surface_pair_registration
+        args = {"enabled": True, "expected_revision": 1, "expected_epoch": epoch, "operation_id": str(uuid.uuid4())}
+        status, write = await self.widget_consent_v2(**args)
+        self.assertEqual(status, 200)
+        self.assertEqual(write["consent_epoch"], epoch)
+        self.assertEqual(write["revision"], 2)
+        token = self.entry.options.get("djconnect_install_token")
+        suffix = "B" if token == "djci_" + "A" * 43 else "A"
+        self.entry.options = {**self.entry.options, "djconnect_install_token": "djci_" + suffix * 43}
+        self.save_credential()
+        self.assertTrue(original.suspend_for_credential_reload())
+        self.runtime.surface_registration_retirement = fixtures.PairingRetirement()
+        self.runtime.surface_pair_registration = None
+        self.service = NativePairEnrollment(self.hass, self.service.transport, self.service.selection, publisher=self.publisher)
+        self.domain[KEY] = self.service
+        await async_restore_pair_registration(self.hass, self.runtime)
+        self.assertEqual((await self.widget_consent_v2())[1], {"contract_version": 2, "enabled": True, "revision": 2,
+                                                              "consent_epoch": epoch})
+        self.assertEqual(await self.widget_consent_v2(**args), (status, write))
+        self.assertEqual(await self.widget_consent(enabled=False, expected_revision=2),
+                         (409, {"error": "native_widget_consent_epoch_required"}))
+        pending = str(uuid.uuid4())
+        self.assertEqual((await self.widget_consent_v2(enabled=False, expected_revision=2, expected_epoch=epoch,
+                                                    operation_id=pending))[0], 200)
+        self.assertEqual(await self.widget_consent_v2(**args), (409, {"error": "native_widget_consent_conflict"}))
+        self.assertEqual(self.calls, [])
+
+    async def test_widget_v2_wrong_request_or_unavailable_owner_never_gets_epoch(self):
+        self.assertEqual(await self.widget_consent_v2(extra_headers={"X-DJConnect-Widget-Consent-Contract": ["2", "2"]}),
+                         (400, {"error": "invalid_request"}))
+        stranger = "djconnect-ios-XXXXXXXXXXXX"
+        self.assertEqual((await self.widget_consent_v2(extra_headers={"X-DJConnect-Device-ID": stranger}))[0], 401)
+        self.domain.pop(KEY)
+        self.assertEqual(await self.widget_consent_v2(), (503, {"error": "native_pair_enrollment_unavailable"}))
+
     async def test_widget_consent_replay_and_stale_enable_cannot_undo_withdrawal(self):
         status, challenge = await self.post("challenge")
         self.assertEqual(status, 200, challenge)

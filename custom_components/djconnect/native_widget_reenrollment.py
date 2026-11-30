@@ -9,12 +9,12 @@ import uuid
 from .const import DOMAIN
 from .direct_rich_wire import canonical
 from .native_widget_consent import WidgetConsent
+from .native_widget_consent_epoch import EPOCH_CHANGED, EPOCH_REQUIRED, REVOKED, WidgetEpochRetired, adopt, adoption, epoch_ref
 from .persistence import PERSISTENCE_SERVICE_KEY
 from .surface_pair_journal import LocalPairRecord, PairRegistration, _capture_registration, _uuid
 from .surface_push_contract import require
 from .surface_registration import RegistrationReadError, observe_widget_enrollment_pair
 
-REVOKED = "native_widget_registration_revoked"
 
 
 def _last_widget_epoch(tx, ordinary):
@@ -52,27 +52,27 @@ async def read_widget_epoch(ordinary):
     return await ordinary.journal.persistence.async_in_transaction(read)
 
 
-def _has_terminal_original(tx, ordinary, epoch):
+def _terminal_original(tx, ordinary, epoch):
     entry_id = ordinary.entry.entry_id
+    if epoch is not None:
+        return epoch if epoch[2] == "retired" else None
     exact = tx.fetchone(
-        "SELECT auth_generation FROM djconnect_surface_pairs WHERE entry_id=? AND binding=? AND state='retired'",
+        "SELECT binding,auth_generation,state FROM djconnect_surface_pairs WHERE entry_id=? AND binding=? AND state='retired'",
         (entry_id, ordinary.binding),
     )
     if exact is not None:
-        return _uuid(exact[0])
+        return exact if _uuid(exact[1]) else None
     # A previous native incarnation can differ from the still-authenticated
-    # ordinary pair. Only a single exact entry tombstone is unambiguous when
-    # there is no newer purpose-bound epoch for this ordinary identity.
-    if epoch is not None:
-        return epoch[2] == "retired"
+    # ordinary pair. Only a sole current-entry tombstone is unambiguous.
     rows = tx.fetchall(
-        "SELECT auth_generation FROM djconnect_surface_pairs WHERE entry_id=? AND state='retired' LIMIT 2",
+        "SELECT binding,auth_generation,state FROM djconnect_surface_pairs WHERE entry_id=? AND state='retired' LIMIT 2",
         (entry_id,),
     )
-    return len(rows) == 1 and _uuid(rows[0][0])
+    return rows[0] if len(rows) == 1 and _uuid(rows[0][1]) else None
 
 
-async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expected_revision, service_current):
+async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expected_revision, service_current,
+                                 contract_version=1, expected_epoch=None):
     """Read closed state, or commit one new Widget-only epoch for a fresh ON."""
     from .native_pair_enrollment import _read_entry
 
@@ -105,6 +105,8 @@ async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expe
     candidate = str(uuid.uuid4()) if fresh else None
 
     def resolve(tx):
+        if contract_version == 1 and operation_id is not None:
+            require(adoption(tx, ordinary.binding) is None, EPOCH_REQUIRED, 409)
         epoch = _last_widget_epoch(tx, ordinary)
         if epoch is not None and epoch[2] == "recorded":
             require(not (type(previous) is PairRegistration and previous.binding == epoch[0] and previous.retired),
@@ -113,7 +115,16 @@ async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expe
         require(tx.fetchone(
             "SELECT 1 FROM djconnect_surface_pairs WHERE entry_id=? AND state='recorded'", (entry.entry_id,),
         ) is None, "native_widget_registration_unavailable", 503)
-        require(_has_terminal_original(tx, ordinary, epoch), "native_widget_registration_unavailable", 503)
+        terminal = _terminal_original(tx, ordinary, epoch)
+        require(terminal is not None, "native_widget_registration_unavailable", 503)
+        instance_id = _store_identity(tx)
+        terminal_epoch = None
+        if contract_version == 2:
+            terminal_epoch = epoch_ref(ordinary.binding, terminal[0], instance_id, terminal[1], "retired")
+            if operation_id is not None:
+                require(expected_epoch == terminal_epoch, EPOCH_CHANGED, 409)
+            if not fresh:
+                raise WidgetEpochRetired(terminal_epoch)
         if not fresh:
             require(False, REVOKED, 409)
         require(tx.fetchone(
@@ -123,7 +134,6 @@ async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expe
         ) is None, "native_widget_consent_conflict", 409)
         binding = hashlib.sha256(b"DJC-WIDGET-ENROLLMENT-EPOCH-V1\n"
                                  + canonical([ordinary.binding, candidate])).hexdigest()
-        instance_id = _store_identity(tx)
         proof = ordinary.journal.record_in_transaction(tx, binding, entry.entry_id, candidate)
         require(proof.instance_id == instance_id and proof.auth_generation == candidate,
                 "native_widget_registration_unavailable", 503)
@@ -134,7 +144,11 @@ async def enroll_or_restore_widget(hass, headers, *, enabled, operation_id, expe
         )
         tx.execute("INSERT INTO djconnect_native_widget_consent VALUES (?,?,1,1)", (binding, operation_id))
         row = (binding, candidate, "recorded")
-        return _widget_record(ordinary, row, instance_id)[0], WidgetConsent(True, 1)
+        next_epoch = None
+        if contract_version == 2:
+            adopt(tx, ordinary.binding, binding, operation_id, terminal_epoch)
+            next_epoch = epoch_ref(ordinary.binding, binding, instance_id, candidate, "recorded")
+        return _widget_record(ordinary, row, instance_id)[0], WidgetConsent(True, 1, next_epoch)
 
     record, consent = await persistence.async_in_transaction(
         resolve, authorize=current, finalize_authorize=current, require_full_sync=fresh,

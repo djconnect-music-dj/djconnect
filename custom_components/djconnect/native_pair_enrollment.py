@@ -21,7 +21,10 @@ from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INST
 from .direct_rich_pair import capture_widget_pair
 from .direct_rich_wire import RichError, one_header
 from .native_pair_retirement import NativePairRetirementJournal
-from .native_widget_consent import read_widget_consent, write_widget_consent
+from .native_widget_consent import (
+    preflight_widget_consent, read_widget_consent, validate_widget_consent_operation, write_widget_consent,
+)
+from .native_widget_consent_epoch import require_epoch
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceError, PersistenceService
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
@@ -350,7 +353,13 @@ class NativePairEnrollment:
         finally:
             self.bootstrap_pending.remove(install_id)
 
-    async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None):
+    async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None,
+                      contract_version=1, expected_epoch=None):
+        if contract_version == 2 and operation_id is not None:
+            require_epoch(expected_epoch)
+            validate_widget_consent_operation(enabled, expected_revision, operation_id)
+        else:
+            require(expected_epoch is None, "invalid_request")
         device_id = one_header(headers, "X-DJConnect-Device-ID")
         client_type = one_header(headers, "X-DJConnect-Client-Type")
         require(client_type == "ios" or (client_type in {"macos", "watchos"} and self._installation is not None),
@@ -364,6 +373,7 @@ class NativePairEnrollment:
             result = await enroll_or_restore_widget(
                 self.hass, headers, enabled=enabled, operation_id=operation_id, expected_revision=expected_revision,
                 service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self,
+                contract_version=contract_version, expected_epoch=expected_epoch,
             )
             if result is not None:
                 return {**result.wire(), "operation_id": operation_id}
@@ -371,22 +381,27 @@ class NativePairEnrollment:
         await _durable_pair(pair)
         require(self.hass.data.get("djconnect", {}).get(KEY) is self, "native_pair_changed", 403)
         if operation_id is None:
-            result = await read_widget_consent(pair)
+            result = await read_widget_consent(pair, contract_version=contract_version)
             require(self.hass.data.get("djconnect", {}).get(KEY) is self, "native_pair_changed", 403)
             return result.wire()
 
         binding = pair.registration.binding
         require(binding not in self.consent_writes, "native_widget_consent_pending", 409)
         self.consent_writes.add(binding)
-        self.consent_fences.pop(binding, None)
-        self._registered_handoffs.withdraw_pair(pair.registration)
-        surface = self.hass.data.get("djconnect", {}).get("surface_push_service")
-        pool = getattr(surface, "_native_widget_preparation", None)
-        if pool is not None:
-            pool.fence_pair(pair.registration)
+        intent = dict(enabled=enabled, operation_id=operation_id, expected_revision=expected_revision,
+                      expected_epoch=expected_epoch)
         try:
-            result = await write_widget_consent(
-                pair, enabled=enabled, operation_id=operation_id, expected_revision=expected_revision)
+            replay = await preflight_widget_consent(pair, **intent)
+            require(self.hass.data.get("djconnect", {}).get(KEY) is self and pair.current(), "native_pair_changed", 403)
+            if replay is not None:
+                return {**replay.wire(), "operation_id": operation_id}
+            self.consent_fences.pop(binding, None)
+            self._registered_handoffs.withdraw_pair(pair.registration)
+            surface = self.hass.data.get("djconnect", {}).get("surface_push_service")
+            pool = getattr(surface, "_native_widget_preparation", None)
+            if pool is not None:
+                pool.fence_pair(pair.registration)
+            result = await write_widget_consent(pair, **intent)
             require(self.hass.data.get("djconnect", {}).get(KEY) is self, "native_pair_changed", 403)
             return {**result.wire(), "operation_id": operation_id}
         finally:

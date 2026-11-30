@@ -1346,7 +1346,7 @@ class CanvasPersistenceTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(module, "CURRENT_SCHEMA_VERSION", 22), \
                  patch.object(module, "MIGRATIONS", schema.MIGRATIONS[:22]), \
                  patch.object(module, "REQUIRED_TABLES", {k: v for k, v in schema.REQUIRED_TABLES.items()
-                                                        if k not in {"djconnect_music_canvas", "djconnect_native_widget_epochs"}}):
+                                                        if k not in {"djconnect_music_canvas", "djconnect_native_widget_epochs", "djconnect_native_widget_v2"}}):
                 await previous.async_initialize()
             await previous.async_in_transaction(lambda tx: tx.execute(
                 "INSERT INTO djconnect_profile_dj_settings VALUES (?,?,?,?,?)",
