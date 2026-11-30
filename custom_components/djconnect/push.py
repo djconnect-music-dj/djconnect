@@ -569,7 +569,9 @@ async def _post_relay(
         return {"success": False, "error": "push_relay_unavailable"}
 
 
-def app_moment_recipient_binding(hass: Any, runtime: Any, device_id: str, client_type: str) -> str | None:
+def app_moment_recipient_binding(
+    hass: Any, runtime: Any, device_id: str, client_type: str, *, owner_profile_id: str | None = None
+) -> str | None:
     """Resolve the real device/Profile incarnation without learning a HA user."""
     if client_type not in {"ios", "macos"} or not _device_id_matches_client_type(device_id, client_type):
         return None
@@ -580,6 +582,7 @@ def app_moment_recipient_binding(hass: Any, runtime: Any, device_id: str, client
     from .domain.errors import ResolverError
     from .domain.profile.models import ProfilePrivacyMode
     from .domain.storage import STORE_KEY
+    from .profile_privacy import resolve_profile_privacy_policy
     from .request_auth import runtime_matches_device
 
     storage = domain.get(STORE_KEY)
@@ -593,7 +596,9 @@ def app_moment_recipient_binding(hass: Any, runtime: Any, device_id: str, client
         profile = storage.resolver().resolve_bound_device(device_id)
     except ResolverError:
         return None
-    if profile.privacy_mode != ProfilePrivacyMode.NORMAL:
+    if resolve_profile_privacy_policy(profile).mode != ProfilePrivacyMode.NORMAL or (
+        owner_profile_id is not None and profile.profile_id != owner_profile_id
+    ):
         return None
     scope = f"DJC-APP-MOMENT-OWNER-V1\0{profile.profile_id}\0{device_id}\0{device.binding_generation}"
     return hashlib.sha256(scope.encode()).hexdigest()

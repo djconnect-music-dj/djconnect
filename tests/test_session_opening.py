@@ -179,6 +179,68 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             await event.sign_core_challenge(**arguments, sign=sign_then_end)
 
+    async def test_app_moment_relay_sends_and_rechecks_the_exact_paired_recipient(self):
+        from types import SimpleNamespace
+        import time
+        from unittest.mock import patch
+        from custom_components.djconnect.domain.device.models import Device, DevicePairingState
+        from custom_components.djconnect.domain.profile.models import Profile
+        from custom_components.djconnect.domain.storage import STORE_KEY
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+
+        profile = Profile("opening-owner-" + str(self.counter + 1), "Session owner")
+        device_id = "djconnect-ios-ABCDEF123456"
+        device = Device(device_id, "ios", linked_profile_id=profile.profile_id,
+                        pairing_state=DevicePairingState.PAIRED, binding_generation="a" * 32)
+        devices = {device_id: device}
+        storage = SimpleNamespace(household=SimpleNamespace(devices=devices),
+            resolver=lambda: SimpleNamespace(resolve_bound_device=lambda _: profile))
+        entry = SimpleNamespace(entry_id="entry", data={}, options={
+            "ha_install_id": "original-ha", "djconnect_install_token": "djci_" + "a" * 43})
+        runtime = SimpleNamespace(entry=entry, pairing_device_id=device_id)
+        tasks = []
+        hass = SimpleNamespace(data={"djconnect": {"entry": runtime, STORE_KEY: storage}},
+            async_create_task=lambda coroutine: tasks.append(asyncio.create_task(coroutine)))
+        relay = AppMomentRelay(hass)
+        calls = []
+
+        async def sign(transcript):
+            self.assertIn(b"DJC-MOMENT-CORE-PUBLICATION-V1", transcript)
+            return b"s" * 64
+
+        enrollment = SimpleNamespace(audience="test-core", sign=sign)
+        authority = SimpleNamespace(current_enrollment=lambda entry_id, install, origin: enrollment
+            if (entry_id, install, origin) == ("entry", "original-ha", "https://api.djconnect.dev") else None)
+        hass.data["djconnect"].update(app_moment_relay=relay, app_moment_producer_authority=authority)
+        self.manager._watch_moment_delivery = relay.publish
+
+        class RelayReply:
+            async def __aenter__(inner):
+                event = calls[-1][1]["json"]
+                deadline = time.time_ns() // 1_000_000 + 3000
+                self.assertEqual(await relay.sign_original(authority, enrollment, event, "b" * 43, "send", deadline), b"s" * 64)
+                devices[device_id] = replace(device, binding_generation="b" * 32)
+                with self.assertRaises(PermissionError):
+                    await relay.sign_original(authority, enrollment, event, "c" * 43, "send", deadline)
+
+            async def __aexit__(inner, *_error):
+                return None
+
+        def post(url, **kwargs):
+            calls.append((url, kwargs))
+            return RelayReply()
+
+        with patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
+                   return_value=SimpleNamespace(post=post)):
+            session = await self.start()
+            self.assertIsNotNone(await self.open(session))
+            await asyncio.gather(*tasks)
+        [(route, options)] = calls
+        self.assertEqual(route, "https://api.djconnect.dev/v1/push/moments/ios")
+        self.assertFalse(options["allow_redirects"])
+        self.assertEqual(options["json"]["device_id"], device_id)
+        self.assertEqual(relay.pending, {})
+
     async def test_all_start_choices_are_confirmed_localized_retained_and_reopened_once(self):
         from custom_components.djconnect.session_opening import COPY, MOODS, PERSONAS, PRESENCES
         for locale in COPY:
