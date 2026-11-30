@@ -59,28 +59,32 @@ class PairJournal:
 
         return await self.persistence.async_in_transaction(read)
 
+    @staticmethod
+    def record_in_transaction(tx, binding, entry_id, generation):
+        identity = tx.fetchone("SELECT instance_id FROM djconnect_surface_pair_store WHERE singleton=1")
+        count = tx.fetchone("SELECT count(*) FROM djconnect_surface_pairs")[0]
+        if identity is None:
+            if count:
+                raise PersistenceError("Surface pair store identity missing")
+            identity = (str(uuid.uuid4()),)
+            tx.execute("INSERT INTO djconnect_surface_pair_store VALUES (1,?)", identity)
+        if not _uuid(identity[0]):
+            raise PersistenceError("Surface pair store identity invalid")
+        row = tx.fetchone("SELECT entry_id,auth_generation,state FROM djconnect_surface_pairs WHERE binding=?", (binding,))
+        if row is not None:
+            if row[0] != entry_id or not _uuid(row[1]) or row[2] != "recorded":
+                raise PersistenceError("Surface pair record retired or invalid")
+            return LocalPairRecord(identity[0], row[1])
+        if count >= _MAX_ROWS:
+            raise PersistenceError("Surface pair journal capacity reached")
+        # A replaced actual auth binding never leaves its predecessor current.
+        tx.execute("UPDATE djconnect_surface_pairs SET state='retired' WHERE entry_id=?", (entry_id,))
+        tx.execute("INSERT INTO djconnect_surface_pairs VALUES (?,?,?,'recorded')", (binding, entry_id, generation))
+        return LocalPairRecord(identity[0], generation)
+
     async def record(self, binding, entry_id, generation, current):
         def write(tx):
-            identity = tx.fetchone("SELECT instance_id FROM djconnect_surface_pair_store WHERE singleton=1")
-            count = tx.fetchone("SELECT count(*) FROM djconnect_surface_pairs")[0]
-            if identity is None:
-                if count:
-                    raise PersistenceError("Surface pair store identity missing")
-                identity = (str(uuid.uuid4()),)
-                tx.execute("INSERT INTO djconnect_surface_pair_store VALUES (1,?)", identity)
-            if not _uuid(identity[0]):
-                raise PersistenceError("Surface pair store identity invalid")
-            row = tx.fetchone("SELECT entry_id,auth_generation,state FROM djconnect_surface_pairs WHERE binding=?", (binding,))
-            if row is not None:
-                if row[0] != entry_id or not _uuid(row[1]) or row[2] != "recorded":
-                    raise PersistenceError("Surface pair record retired or invalid")
-                return LocalPairRecord(identity[0], row[1])
-            if count >= _MAX_ROWS:
-                raise PersistenceError("Surface pair journal capacity reached")
-            # A replaced actual auth binding never leaves its predecessor current.
-            tx.execute("UPDATE djconnect_surface_pairs SET state='retired' WHERE entry_id=?", (entry_id,))
-            tx.execute("INSERT INTO djconnect_surface_pairs VALUES (?,?,?,'recorded')", (binding, entry_id, generation))
-            return LocalPairRecord(identity[0], generation)
+            return self.record_in_transaction(tx, binding, entry_id, generation)
 
         return await self.persistence.async_in_transaction(
             write, authorize=current, finalize_authorize=current, require_full_sync=True)

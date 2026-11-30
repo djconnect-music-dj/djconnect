@@ -13,11 +13,13 @@ from custom_components.djconnect.native_pair_recovery_data import (
 )
 from custom_components.djconnect.native_pair_recovery_journal import (
     RecoveryJournal,
+    recovery_entry_digest,
 )
 from custom_components.djconnect.persistence.service import (
     PersistenceService,
 )
 from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProvider
+from custom_components.djconnect.surface_pair_journal import PairJournal
 from tests.test_native_pair_recovery_data import (
     CHALLENGE,
     CONFIRMATION,
@@ -29,7 +31,8 @@ from tests.test_native_pair_recovery_data import (
     SyntheticOwner,
 )
 
-ENTRY = "1" * 64
+ENTRY_ID = "synthetic-entry"
+ENTRY = recovery_entry_digest(ENTRY_ID)
 SECOND_OPERATION = "00000000-0000-4000-8000-000000000009"
 
 
@@ -152,7 +155,8 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
             ENTRY, committed_start.state, unknown, current=current
         )
         self.assertIs(unknown_ack.state.record.phase, Phase.UNKNOWN)
-        reopened_again = RecoveryJournal(await self.open_service())
+        reopened_service = await self.open_service()
+        reopened_again = RecoveryJournal(reopened_service)
         self.assertEqual(
             await reopened_again.read(ENTRY, OPERATION, current=current),
             unknown_ack.state,
@@ -175,9 +179,28 @@ class RecoveryJournalTests(IsolatedAsyncioTestCase):
         completion = self.transitions.read_committed(
             unknown, replacement=REPLACEMENT, readback_proof="same-entry-durable"
         )
-        result = await reopened_again.advance(
-            ENTRY, unknown_ack.state, completion, current=current
-        )
+        with self.assertRaises(RecoveryUnavailable):
+            await reopened_again.advance(ENTRY, unknown_ack.state, completion, current=current)
+        pair_journal = PairJournal(reopened_service)
+        await pair_journal.record(ORIGINAL.binding_digest, ENTRY_ID, ORIGINAL.generation, current)
+        with self.assertRaises(RecoveryUnavailable):
+            await reopened_again.commit_replacement(ENTRY_ID, unknown_ack.state, REPLACEMENT, current=current)
+        await pair_journal.retire(ORIGINAL.binding_digest, ENTRY_ID, ORIGINAL.generation)
+        allowed = iter((True, False))
+        with self.assertRaises(PermissionError):
+            await reopened_again.commit_replacement(
+                ENTRY_ID, unknown_ack.state, REPLACEMENT, current=lambda: next(allowed)
+            )
+        self.assertIsNone(await pair_journal.read_recorded(REPLACEMENT.binding_digest, ENTRY_ID))
+        self.assertEqual(await reopened_again.read(ENTRY, OPERATION, current=current), unknown_ack.state)
+        result = await reopened_again.commit_replacement(ENTRY_ID, unknown_ack.state, REPLACEMENT, current=current)
+        self.assertEqual(result.state.record, completion)
+        replacement = await pair_journal.read_recorded(REPLACEMENT.binding_digest, ENTRY_ID)
+        self.assertEqual(replacement.auth_generation, REPLACEMENT.generation)
+        self.assertIsNone(await pair_journal.read_recorded(ORIGINAL.binding_digest, ENTRY_ID))
+        self.assertFalse((await reopened_again.commit_replacement(
+            ENTRY_ID, unknown_ack.state, REPLACEMENT, current=current
+        )).advanced)
         self.assertIs(result.state.record.phase, Phase.COMMITTED)
         self.assertFalse(
             (

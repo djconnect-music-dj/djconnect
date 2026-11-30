@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -16,7 +17,9 @@ from .native_pair_recovery_data import (
     _generation,
     _require,
 )
+from .direct_rich_wire import canonical
 from .persistence.service import PersistenceService, PersistenceTransaction
+from .surface_pair_journal import PairJournal
 
 _SELECT = (
     "SELECT entry_digest, original_generation, revision, phase, record_json, challenge_digest "
@@ -28,6 +31,12 @@ _EDGES = {
     Phase.STAGED: (Phase.COMMITTING, ()),
     Phase.COMMITTING: (Phase.UNKNOWN, ()),
 }
+
+
+def recovery_entry_digest(entry_id: str) -> str:
+    return hashlib.sha256(
+        b"DJC-NATIVE-PAIR-RECOVERY-ENTRY-V1\n" + canonical([entry_id])
+    ).hexdigest()
 
 
 @dataclass(frozen=True, repr=False)
@@ -201,7 +210,8 @@ class RecoveryJournal:
         *,
         current: Callable[[], bool],
     ) -> JournalResult:
-        _require(_digest(entry_digest) and _valid_edge(expected.record, candidate))
+        _require(_digest(entry_digest) and candidate.phase is not Phase.COMMITTED
+            and _valid_edge(expected.record, candidate))
         encoded = _encode(candidate)
         revision = expected.revision + 1
 
@@ -226,6 +236,62 @@ class RecoveryJournal:
             return JournalResult(JournalState(revision, candidate), advanced=True)
 
         return await self._write(swap, current)
+
+    async def commit_replacement(
+        self,
+        entry_id: str,
+        expected: JournalState,
+        replacement: Scope,
+        *,
+        current: Callable[[], bool],
+    ) -> JournalResult:
+        """Publish the new PairJournal ACK and exact recovery receipt together.
+
+        The owning controller verifies settled HA configuration and the
+        original authorized commit before invoking this storage operation.
+        """
+        original = expected.record.original
+        candidate = replace(expected.record, phase=Phase.COMMITTED, replacement=replacement)
+        _require(_valid_edge(expected.record, candidate)
+            and original.binding_digest != replacement.binding_digest
+            and original.generation != replacement.generation)
+        encoded = _encode(candidate)
+        revision = expected.revision + 1
+        entry_digest = recovery_entry_digest(entry_id)
+
+        def commit(tx: PersistenceTransaction) -> JournalResult:
+            row = tx.fetchone(_SELECT, (candidate.operation_id,))
+            _require(row is not None and row[0] == entry_digest)
+            state = _decode(candidate.operation_id, row)
+            original_pair = tx.fetchone(
+                "SELECT entry_id,auth_generation,state FROM djconnect_surface_pairs WHERE binding=?",
+                (original.binding_digest,),
+            )
+            _require(original_pair == (entry_id, original.generation, "retired"))
+            if state.revision == revision and state.record == candidate:
+                new_pair = tx.fetchone(
+                    "SELECT entry_id,auth_generation,state FROM djconnect_surface_pairs WHERE binding=?",
+                    (replacement.binding_digest,),
+                )
+                _require(new_pair == (entry_id, replacement.generation, "recorded"))
+                return JournalResult(state, advanced=False)
+            _require(state == expected)
+            _require(tx.fetchone(
+                "SELECT 1 FROM djconnect_surface_pairs WHERE binding=? OR (entry_id=? AND state='recorded')",
+                (replacement.binding_digest, entry_id),
+            ) is None)
+            ack = PairJournal.record_in_transaction(
+                tx, replacement.binding_digest, entry_id, replacement.generation
+            )
+            _require(ack.auth_generation == replacement.generation)
+            tx.execute(
+                "UPDATE djconnect_native_pair_recovery SET revision=?,phase=?,record_json=? "
+                "WHERE operation_id=? AND revision=?",
+                (revision, Phase.COMMITTED.value, encoded, candidate.operation_id, expected.revision),
+            )
+            return JournalResult(JournalState(revision, candidate), advanced=True)
+
+        return await self._write(commit, current)
 
     async def read(
         self, entry_digest: str, operation_id: str, *, current: Callable[[], bool]

@@ -253,8 +253,8 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_recovery_status_reads_exact_durable_replacement(self):
         from custom_components.djconnect.native_pair_recovery_data import Phase, RecoveryRecord, Scope
-        from custom_components.djconnect.native_pair_recovery_journal import RecoveryJournal
-        from custom_components.djconnect.native_pair_recovery_status import recovery_entry_digest
+        from custom_components.djconnect.native_pair_recovery_journal import RecoveryJournal, recovery_entry_digest
+        from custom_components.djconnect.surface_pair_journal import _capture_registration, async_restore_pair_registration
 
         original = Scope(self.registration.binding, self.registration.acknowledgement.auth_generation)
         recovery = RecoveryRecord(str(uuid.uuid4()), original, "a" * 64, 10, 20)
@@ -279,26 +279,28 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await post())[0], 403)
         self.registration.retire()
         await self.settle()
+        self.runtime.surface_pair_registration = None
 
         new_token = "SYNTHETIC-RECOVERY-REPLACEMENT"
         self.entry.data = {**self.entry.data, "device_token": new_token}
         self.runtime.device_token = new_token
         self.runtime.surface_registration_retirement = fixtures.PairingRetirement()
-        fixtures.schedule_pair_registration(self.hass, self.runtime)
-        self.registration = self.runtime.surface_pair_registration
-        await self.settle()
         self.headers = fixtures.Headers({**old_headers, "Authorization": "Bearer " + new_token})
-        active = Scope(self.registration.binding, self.registration.acknowledgement.auth_generation)
+        registration = _capture_registration(self.hass, self.runtime)
+        active = Scope(registration.binding, registration.generation)
         for phase, changes in (
             (Phase.CONFIRMED, {"confirmation_digest": "b" * 64}),
             (Phase.STAGED, {"staged_receipt_digest": "c" * 64}),
             (Phase.COMMITTING, {}),
-            (Phase.COMMITTED, {"replacement": active}),
         ):
             recovery = replace(recovery, phase=phase, **changes)
             known = await journal.advance(entry, known.state, recovery, current=current)
-        self.assertEqual((await post())[0], 503)  # Replacement is not saved yet.
+        self.assertEqual((await post())[0], 503)  # Config and PairJournal are not settled.
         self.save_credential()
+        self.assertEqual((await post())[0], 503)  # Saved config alone grants no receipt.
+        await journal.commit_replacement(self.entry.entry_id, known.state, active, current=current)
+        await async_restore_pair_registration(self.hass, self.runtime)
+        self.registration = self.runtime.surface_pair_registration
         expected = (200, {"contract_version": 1, "operation_id": recovery.operation_id,
                           "original_generation": original.generation, "binding_digest": original.binding_digest,
                           "state": "committed", "replacement_generation": active.generation,

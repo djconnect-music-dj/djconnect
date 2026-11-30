@@ -5,17 +5,11 @@ from __future__ import annotations
 import hashlib
 
 from .direct_rich_pair import capture_widget_pair
-from .direct_rich_wire import canonical, one_header
+from .direct_rich_wire import one_header
 from .native_pair_enrollment import _durable_pair
 from .native_pair_recovery_data import Phase, Scope, _generation
-from .native_pair_recovery_journal import RecoveryJournal
+from .native_pair_recovery_journal import RecoveryJournal, recovery_entry_digest
 from .surface_push_contract import require
-
-
-def recovery_entry_digest(entry_id: str) -> str:
-    return hashlib.sha256(
-        b"DJC-NATIVE-PAIR-RECOVERY-ENTRY-V1\n" + canonical([entry_id])
-    ).hexdigest()
 
 
 async def committed_widget_recovery(
