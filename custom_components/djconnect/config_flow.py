@@ -136,6 +136,7 @@ OPTIONS_ACTION_CENTRAL_API = "central_api"
 OPTIONS_ACTION_ROTATE_INSTALL_TOKEN = "rotate_install_token"
 OPTIONS_ACTION_PROFILE_PLATFORM = "profile_platform"
 OPTIONS_ACTION_CANVAS_SAMSUNG = "music_canvas_samsung"
+OPTIONS_ACTION_WIDGET_RECOVERY = "widget_pair_recovery"
 PROFILE_PLATFORM_ACTION_FIELD = "profile_platform_action"
 PROFILE_PLATFORM_ACTION_ADD_PROFILE = "add_profile"
 PROFILE_PLATFORM_ACTION_EDIT_PROFILE = "edit_profile"
@@ -275,6 +276,8 @@ def _options_actions_for_status(hass: Any, defaults: dict[str, Any]) -> dict[str
     """Return visible options actions for the current pairing state."""
     actions = dict(_options_action_names(hass))
     actions[OPTIONS_ACTION_CANVAS_SAMSUNG] = flow_label(hass, OPTIONS_ACTION_CANVAS_SAMSUNG)
+    if defaults.get(CONF_CLIENT_TYPE) == "ios" and defaults.get(CONF_HA_INSTALL_ID):
+        actions[OPTIONS_ACTION_WIDGET_RECOVERY] = flow_label(hass, OPTIONS_ACTION_WIDGET_RECOVERY)
     if defaults.get("profile_backend_entry_id"):
         from .spotify_connection_repair import for_config, reauthorization_binding
 
@@ -331,7 +334,7 @@ def _build_pairing_uri(ha_url: str, pair_code: str, client_type: str) -> str:
     return f"djconnect://pair?{query}"
 
 
-def _qr_svg_data_uri(value: str) -> str:
+def _qr_svg_data_uri(value: str, *, private: bool = False) -> str:
     """Return an inline SVG QR code data URI for a pairing payload."""
     payload = str(value or "").strip()
     if not payload:
@@ -361,7 +364,8 @@ def _qr_svg_data_uri(value: str) -> str:
                 )
         return f"data:image/svg+xml;utf8,{quote(svg)}"
     except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug("DJConnect could not generate app pairing QR code: %s", exc)
+        if not private:
+            _LOGGER.debug("DJConnect could not generate app pairing QR code: %s", exc)
         return ""
 
 
@@ -2911,6 +2915,8 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_profile_platform()
             if action == OPTIONS_ACTION_CANVAS_SAMSUNG:
                 return await self.async_step_music_canvas_samsung()
+            if action == OPTIONS_ACTION_WIDGET_RECOVERY:
+                return await self.async_step_widget_pair_recovery()
             if action == "native_voice_access" and current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT:
                 return await self.async_step_native_voice_access()
             if action == OPTIONS_ACTION_CENTRAL_API:
@@ -2963,6 +2969,45 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
     ) -> FlowResult:
         """Manage compact options for Assist conversation agent entries."""
         return await self.async_step_init(user_input)
+
+    async def async_step_widget_pair_recovery(self, user_input=None):
+        """Prepare a private QR only when the real owner submits confirmation."""
+        from homeassistant.helpers.http import current_request
+
+        from .direct_rich_wire import canonical
+        from .installation_management import ManagementError
+        from .native_pair_enrollment_http import widget_pair_recovery_owner
+        from .native_pair_recovery_data import RecoveryUnavailable
+        from .native_pair_recovery_handoff import owner_pair, prepare_recovery
+        from .persistence import PersistenceError
+        from .surface_push_contract import SurfacePushError
+
+        entry = self._config_entry
+        if {**entry.data, **entry.options}.get(CONF_CLIENT_TYPE) != "ios":
+            return self.async_abort(reason="widget_pair_recovery_unavailable")
+        try:
+            owner_current = widget_pair_recovery_owner(self.hass, current_request.get())
+        except (ManagementError, SurfacePushError):
+            return self.async_abort(reason="widget_pair_recovery_owner_required")
+        if user_input is None:
+            return self.async_show_form(
+                step_id=OPTIONS_ACTION_WIDGET_RECOVERY,
+                data_schema=vol.Schema({}),
+                last_step=True,
+            )
+        try:
+            ticket = await prepare_recovery(owner_pair(self.hass, entry.entry_id), owner_current)
+        except (RecoveryUnavailable, SurfacePushError, PersistenceError, PermissionError):
+            return self.async_abort(reason="widget_pair_recovery_unavailable")
+        qr = _qr_svg_data_uri(canonical(ticket).decode("utf-8"), private=True)
+        if not qr or not owner_current():
+            return self.async_abort(reason="widget_pair_recovery_unavailable")
+        # The terminal result is returned only to this request. No resumable
+        # options state or HA event contains the one-use app challenge.
+        return self.async_abort(
+            reason="widget_pair_recovery_ready",
+            description_placeholders={"widget_recovery_qr": qr},
+        )
 
     async def async_step_music_canvas_samsung(self, user_input=None):
         """Set up a registered Samsung in the authenticated HA Options Flow."""

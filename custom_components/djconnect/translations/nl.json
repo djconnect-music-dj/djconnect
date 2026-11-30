@@ -338,6 +338,11 @@
   },
   "options": {
     "step": {
+      "widget_pair_recovery": {
+        "submit": "Maak QR-code",
+        "title": "Widgetkoppeling van iPhone of iPad herstellen",
+        "description": "Maak een herstel-QR-code voor dit apparaat. Je profiel, instellingen en sessiegeschiedenis blijven bij dezelfde koppeling."
+      },
       "music_canvas_samsung": {
         "title": "Samsung koppelen aan Music Canvas",
         "description": "Kies de Samsung-tv die al aan Home Assistant is toegevoegd en zet hem in Art Mode. Vul breedte, hoogte en oriëntatie in als die nog niet bekend zijn.",
@@ -516,6 +521,9 @@
     "abort": {
       "canvas_samsung_admin_required": "Meld je als beheerder aan bij Home Assistant om een Music Canvas-scherm te koppelen.",
       "canvas_samsung_no_devices": "Voeg de tv toe met de Samsung Smart TV-integratie en kom terug zodra die beschikbaar is.",
+      "widget_pair_recovery_owner_required": "Open Home Assistant via HTTPS en meld je aan als eigenaar om de widgetkoppeling te herstellen.",
+      "widget_pair_recovery_unavailable": "Je kunt deze widgetkoppeling nu niet herstellen. Controleer of het gekozen apparaat gekoppeld is en of er nog een herstelcode actief is.",
+      "widget_pair_recovery_ready": "Open in DJConnect op de gekoppelde iPhone of iPad het widgetherstel en scan deze QR-code. De code is vijf minuten geldig.\n\n![QR-code voor widgetherstel]({widget_recovery_qr})",
       "canvas_samsung_setup_complete": "De Samsung kan nu worden geselecteerd in Music Canvas.",
       "client_retired": "Deze client wordt niet meer ondersteund. Kies een ondersteunde client.",
       "guest_participation_updated": "Deelname bijgewerkt.",

@@ -9,6 +9,7 @@ from typing import Any
 
 LABELS = {
     "en": {
+        "widget_pair_recovery": "Repair the iPhone or iPad widget connection",
         "music_canvas_samsung": "Pair Samsung with Music Canvas",
         "canvas_landscape": "Landscape",
         "canvas_portrait": "Portrait",
@@ -46,6 +47,7 @@ LABELS = {
         "repair_device_pairing": "Re-pair with new pairing code",
     },
     "nl": {
+        "widget_pair_recovery": "Widgetkoppeling van iPhone of iPad herstellen",
         "music_canvas_samsung": "Samsung koppelen aan Music Canvas",
         "canvas_landscape": "Liggend",
         "canvas_portrait": "Staand",
@@ -83,6 +85,7 @@ LABELS = {
         "repair_device_pairing": "Opnieuw koppelen met nieuwe koppelcode",
     },
     "de": {
+        "widget_pair_recovery": "Widget-Verbindung des iPhone oder iPad wiederherstellen",
         "music_canvas_samsung": "Samsung mit Music Canvas koppeln",
         "canvas_landscape": "Querformat",
         "canvas_portrait": "Hochformat",
@@ -120,6 +123,7 @@ LABELS = {
         "repair_device_pairing": "Mit neuem Kopplungscode erneut koppeln",
     },
     "fr": {
+        "widget_pair_recovery": "Réparer la connexion du widget sur iPhone ou iPad",
         "music_canvas_samsung": "Associer Samsung à Music Canvas",
         "canvas_landscape": "Paysage",
         "canvas_portrait": "Portrait",
@@ -157,6 +161,7 @@ LABELS = {
         "repair_device_pairing": "Associer à nouveau avec un nouveau code",
     },
     "es": {
+        "widget_pair_recovery": "Reparar la conexión del widget en iPhone o iPad",
         "music_canvas_samsung": "Vincular Samsung con Music Canvas",
         "canvas_landscape": "Horizontal",
         "canvas_portrait": "Vertical",

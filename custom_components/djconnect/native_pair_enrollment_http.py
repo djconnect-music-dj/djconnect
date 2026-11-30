@@ -183,6 +183,21 @@ class NativeWidgetPairRecoveryStatusView(HomeAssistantView):
 
 
 
+def widget_pair_recovery_owner(hass, request):
+    """Capture the exact authenticated Home Assistant owner session."""
+    require(request is not None and request.scheme == "https",
+            "native_pair_recovery_owner_required", 403)
+    manager, refresh, user, token = _owner_session(hass, request)
+
+    def owner_current():
+        return (hass.auth is manager and manager.async_validate_access_token(token) is refresh
+                and refresh.user is user and user.is_owner and user.is_active
+                and user.is_admin and not user.system_generated)
+
+    require(owner_current(), "native_pair_recovery_owner_required", 403)
+    return owner_current
+
+
 class NativeWidgetPairRecoveryOwnerView(HomeAssistantView):
     requires_auth = True
     url = API_BASE + "/push/native/pair-recovery/widgetkit/prepare"
@@ -194,15 +209,7 @@ class NativeWidgetPairRecoveryOwnerView(HomeAssistantView):
     async def post(self, request):
         try:
             _request_headers(request, self.url, owner_browser=True)
-            require(request.scheme == "https", "invalid_request")
-            manager, refresh, user, token = _owner_session(self.hass, request)
-
-            def owner_current():
-                return (self.hass.auth is manager and manager.async_validate_access_token(token) is refresh
-                        and refresh.user is user and user.is_owner and user.is_active
-                        and user.is_admin and not user.system_generated)
-
-            require(owner_current(), "native_pair_recovery_owner_required", 403)
+            owner_current = widget_pair_recovery_owner(self.hass, request)
             payload = await _payload(request, limit=1024, fields={"entry_id"})
             return _response(await prepare_recovery(owner_pair(self.hass, payload["entry_id"]), owner_current))
         except ManagementError as error:

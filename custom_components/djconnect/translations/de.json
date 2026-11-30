@@ -338,6 +338,11 @@
   },
   "options": {
     "step": {
+      "widget_pair_recovery": {
+        "submit": "QR-Code erstellen",
+        "title": "Widget-Verbindung des iPhone oder iPad wiederherstellen",
+        "description": "Erstelle einen Wiederherstellungs-QR-Code für dieses Gerät. Profil, Einstellungen und Sitzungsverlauf bleiben mit derselben Verbindung verknüpft."
+      },
       "music_canvas_samsung": {
         "title": "Samsung mit Music Canvas koppeln",
         "description": "Wähle den Samsung-Fernseher, der bereits in Home Assistant eingerichtet ist, und aktiviere den Kunstmodus. Gib bei Bedarf die Bildschirmgröße und Ausrichtung ein.",
@@ -516,6 +521,9 @@
     "abort": {
       "canvas_samsung_admin_required": "Melde dich als Administrator in Home Assistant an, um einen Bildschirm mit Music Canvas zu koppeln.",
       "canvas_samsung_no_devices": "Füge den Fernseher über die Samsung Smart TV-Integration hinzu und kehre zurück, sobald er verfügbar ist.",
+      "widget_pair_recovery_owner_required": "Öffne Home Assistant über HTTPS und melde dich als Eigentümer an, um die Widget-Verbindung wiederherzustellen.",
+      "widget_pair_recovery_unavailable": "Diese Widget-Verbindung kann derzeit nicht wiederhergestellt werden. Prüfe, ob das ausgewählte Gerät gekoppelt und kein Wiederherstellungscode mehr aktiv ist.",
+      "widget_pair_recovery_ready": "Öffne in DJConnect auf dem gekoppelten iPhone oder iPad die Widget-Wiederherstellung und scanne den QR-Code. Der Code ist fünf Minuten gültig.\n\n![QR-Code zur Widget-Wiederherstellung]({widget_recovery_qr})",
       "canvas_samsung_setup_complete": "Der Samsung-Fernseher kann nun in Music Canvas ausgewählt werden.",
       "client_retired": "Dieser Client wird nicht mehr unterstützt. Wähle einen unterstützten Client.",
       "guest_participation_updated": "Teilnahme aktualisiert.",

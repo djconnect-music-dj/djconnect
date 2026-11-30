@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
-from unittest.mock import patch, AsyncMock
+from unittest.mock import Mock, patch, AsyncMock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -282,6 +282,55 @@ class ConfigFlowHelperTest(unittest.TestCase):
         self.assertFalse(self.config_flow._is_https_url("http://example.ui.nabu.casa"))
         self.assertFalse(self.config_flow._is_https_url("https://"))
         self.assertFalse(self.config_flow._is_https_url("example.ui.nabu.casa"))
+
+    def test_widget_recovery_qr_requires_explicit_current_owner_confirmation(self):
+        import json
+        from custom_components.djconnect.surface_push_contract import SurfacePushError
+
+        action = self.config_flow.OPTIONS_ACTION_WIDGET_RECOVERY
+        entry = types.SimpleNamespace(entry_id="synthetic-iphone", options={},
+                                     data={"client_type": "ios", "ha_install_id": "fixture-ha"})
+        flow = self.config_flow.DJConnectOptionsFlow(entry)
+        flow.hass = types.SimpleNamespace(config=types.SimpleNamespace(language="nl"))
+        flow.async_abort = lambda **kwargs: {"type": "abort", **kwargs}
+        request = types.SimpleNamespace(scheme="https")
+        request_module = types.SimpleNamespace(current_request=types.SimpleNamespace(get=lambda: request))
+        secret = {"contract_version": 1, "operation_id": "synthetic", "challenge": "opaque-qr"}
+        selected = object()
+        def live_owner():
+            return True
+
+        self.assertIn(action, self.config_flow._options_actions_for_status(flow.hass, entry.data))
+        self.assertNotIn(action, self.config_flow._options_actions_for_status(flow.hass, {}))
+        owner = Mock(return_value=live_owner)
+        pair = Mock(return_value=selected)
+        prepare = AsyncMock(return_value=secret)
+        imports = {
+            "homeassistant.helpers.http": request_module,
+            "custom_components.djconnect.installation_management": types.SimpleNamespace(ManagementError=ValueError),
+            "custom_components.djconnect.native_pair_enrollment_http": types.SimpleNamespace(
+                widget_pair_recovery_owner=owner),
+            "custom_components.djconnect.native_pair_recovery_handoff": types.SimpleNamespace(
+                owner_pair=pair, prepare_recovery=prepare),
+        }
+        with patch.dict(sys.modules, imports), patch.object(
+            self.config_flow, "_qr_svg_data_uri", return_value="data:opaque-icon"
+        ) as render:
+            configured = asyncio.run(flow.async_step_init({self.config_flow.OPTIONS_ACTION_FIELD: action}))
+            self.assertEqual((configured["type"], configured["step_id"]), ("form", action))
+            prepare.assert_not_awaited()
+            result = asyncio.run(flow.async_step_widget_pair_recovery({}))
+            pair.assert_called_once_with(flow.hass, entry.entry_id)
+            prepare.assert_awaited_once_with(selected, live_owner)
+            owner.assert_called_with(flow.hass, request)
+            self.assertEqual(json.loads(render.call_args.args[0]), secret)
+            self.assertTrue(render.call_args.kwargs["private"])
+            self.assertEqual(result, {"type": "abort", "reason": "widget_pair_recovery_ready",
+                                    "description_placeholders": {"widget_recovery_qr": "data:opaque-icon"}})
+            owner.side_effect = SurfacePushError("native_pair_recovery_owner_required", 403)
+            unavailable = asyncio.run(flow.async_step_widget_pair_recovery({}))
+            self.assertEqual(unavailable, {"type": "abort", "reason": "widget_pair_recovery_owner_required"})
+            self.assertEqual(prepare.await_count, 1)
 
     def test_options_with_current_preserves_existing_free_text_value(self) -> None:
         options = self.config_flow._options_with_current({"stable": "Stable"}, "nightly")

@@ -338,6 +338,11 @@
   },
   "options": {
     "step": {
+      "widget_pair_recovery": {
+        "submit": "Create QR code",
+        "title": "Repair the iPhone or iPad widget connection",
+        "description": "Create a recovery QR code for this device. Your profile, settings and session history stay on the same connection."
+      },
       "music_canvas_samsung": {
         "title": "Pair Samsung with Music Canvas",
         "description": "Select the Samsung TV already added to Home Assistant and put it in Art Mode. Enter screen dimensions and orientation if they are still unknown.",
@@ -516,6 +521,9 @@
     "abort": {
       "canvas_samsung_admin_required": "Sign in to Home Assistant as an administrator to pair a Music Canvas screen.",
       "canvas_samsung_no_devices": "Add the TV with the Samsung Smart TV integration and return here once it is available.",
+      "widget_pair_recovery_owner_required": "Open Home Assistant using HTTPS and sign in as its owner to repair the widget connection.",
+      "widget_pair_recovery_unavailable": "This widget connection can't be repaired now. Check that the selected device is linked and that no recovery code is still active.",
+      "widget_pair_recovery_ready": "In DJConnect on the linked iPhone or iPad, open widget recovery and scan this QR code. The code is valid for five minutes.\n\n![Widget recovery QR code]({widget_recovery_qr})",
       "canvas_samsung_setup_complete": "Samsung is ready to select in Music Canvas.",
       "client_retired": "This client is no longer supported. Choose a supported client.",
       "guest_participation_updated": "Participation updated.",

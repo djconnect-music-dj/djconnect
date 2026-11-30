@@ -200,6 +200,13 @@ and WidgetKit remaining off until a fresh choice is committed and read back.
 
 ### Explicit owner-to-app handoff
 
+The Home Assistant owner opens the existing DJConnect iPhone or iPad entry's
+settings, selects **Repair the iPhone or iPad widget connection**, and
+confirms **Create QR code**. The live, authenticated owner request produces
+the same ticket as the API below. The QR is shown only on the terminal
+options-flow result. Selecting the option or opening the form creates
+nothing.
+
 All operations here require HTTPS and no query parameters. The authenticated
 active Home Assistant owner uses a normal HA session bearer to send
 `{"contract_version":1,"entry_id":"<existing-entry-id>"}` to
