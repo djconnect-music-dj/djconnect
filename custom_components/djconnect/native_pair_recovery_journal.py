@@ -21,8 +21,10 @@ from .direct_rich_wire import canonical
 from .persistence.service import PersistenceService, PersistenceTransaction
 from .surface_pair_journal import PairJournal
 
-_COLUMNS = "entry_digest, original_generation, revision, phase, record_json, challenge_digest"
-_SELECT = "SELECT " + _COLUMNS + " FROM djconnect_native_pair_recovery WHERE operation_id=?"
+_SELECT = (
+    "SELECT entry_digest, original_generation, revision, phase, record_json, challenge_digest "
+    "FROM djconnect_native_pair_recovery WHERE operation_id=?"
+)
 
 _EDGES = {
     Phase.CHALLENGE: (Phase.CONFIRMED, ("confirmation_digest",)),
@@ -298,7 +300,8 @@ class RecoveryJournal:
 
         def select(tx):
             row = tx.fetchone(
-                "SELECT operation_id, " + _COLUMNS + " FROM djconnect_native_pair_recovery "
+                "SELECT operation_id, entry_digest, original_generation, revision, phase, "
+                "record_json, challenge_digest FROM djconnect_native_pair_recovery "
                 "WHERE entry_digest=? AND phase NOT IN ('committed','aborted','expired')",
                 (entry_digest,),
             )

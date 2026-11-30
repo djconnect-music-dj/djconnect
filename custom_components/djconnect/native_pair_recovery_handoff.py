@@ -26,6 +26,7 @@ from .surface_registration import PairedObservation, observe_pair, retire_runtim
 
 _LIFETIME_MS = 5 * 60 * 1000
 _STAGE_LOCK = "native_widget_pair_recovery_staging_locks"
+_INTENT_FENCES = "native_widget_pair_recovery_intent_fences"
 _CHALLENGE = re.compile(r"[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]")
 
 
@@ -33,10 +34,13 @@ def _wall_ms() -> int:
     return time.time_ns() // 1_000_000
 
 
-def _challenge_digest(challenge) -> str:
+def _challenge_digest(challenge, ordinary_binding: str) -> str:
     require(type(challenge) is str and _CHALLENGE.fullmatch(challenge) is not None,
             "invalid_request")
-    return hashlib.sha256(b"DJC-WIDGET-PAIR-RECOVERY-CHALLENGE-V1\n" + challenge.encode("ascii")).hexdigest()
+    return hashlib.sha256(
+        b"DJC-WIDGET-PAIR-RECOVERY-CHALLENGE-V1\n"
+        + canonical([ordinary_binding, challenge])
+    ).hexdigest()
 
 
 def _original_response(operation_id, original):
@@ -70,16 +74,25 @@ class RetiredPair:
 
         def read(tx):
             identity = tx.fetchone("SELECT instance_id FROM djconnect_surface_pair_store WHERE singleton=1")
-            retired = tx.fetchone(
-                "SELECT auth_generation FROM djconnect_surface_pairs "
+            matching = tx.fetchone(
+                "SELECT binding,auth_generation FROM djconnect_surface_pairs "
                 "WHERE binding=? AND entry_id=? AND state='retired'",
                 (self.binding, entry.entry_id),
             )
+            if matching is None:
+                # Ordinary auth can outlive a terminal native generation.
+                # Historical capacity or another entry never selects a grant.
+                retired = tx.fetchall(
+                    "SELECT binding,auth_generation FROM djconnect_surface_pairs "
+                    "WHERE entry_id=? AND state='retired' LIMIT 2", (entry.entry_id,),
+                )
+                if len(retired) == 1:
+                    matching = retired[0]
             live = tx.fetchone("SELECT 1 FROM djconnect_surface_pairs WHERE entry_id=? AND state='recorded'",
                                (entry.entry_id,))
-            require(identity is not None and _generation(identity[0]) and retired is not None
+            require(identity is not None and _generation(identity[0]) and matching is not None
                     and live is None, "native_pair_recovery_unavailable", 403)
-            return Scope(self.binding, retired[0])
+            return Scope(*matching)
 
         scope = await self.persistence.async_in_transaction(read, authorize=current)
         require(current(), "native_pair_recovery_unavailable", 503)
@@ -108,6 +121,17 @@ def owner_pair(hass, entry_id):
     runtime = hass.data.get(DOMAIN, {}).get(entry_id)
     require(runtime is not None, "native_pair_recovery_unavailable", 403)
     return _capture(hass, runtime)
+
+
+def _intent_fences(pair):
+    return pair.hass.data[DOMAIN].setdefault(_INTENT_FENCES, {})
+
+
+def _own_original_intent(pair, operation_id):
+    observed = pair.observed
+    scope = _intent_fences(pair).get(observed.entry.entry_id)
+    return (scope is not None and scope[0] == operation_id and scope[1] == pair.binding
+            and scope[2] is observed.fence and scope[3] == observed.revision and pair.current())
 
 
 async def prepare_recovery(pair: RetiredPair, owner_current: Callable[[], bool]):
@@ -141,7 +165,7 @@ async def prepare_recovery(pair: RetiredPair, owner_current: Callable[[], bool])
                                        current=current)
         challenge = secrets.token_urlsafe(32)
         now = _wall_ms()
-        ticket = RecoveryRecord(str(uuid.uuid4()), original, _challenge_digest(challenge),
+        ticket = RecoveryRecord(str(uuid.uuid4()), original, _challenge_digest(challenge, pair.binding),
                                 now, now + _LIFETIME_MS)
 
         def can_issue():
@@ -149,6 +173,8 @@ async def prepare_recovery(pair: RetiredPair, owner_current: Callable[[], bool])
 
         result = await pair.journal.reserve(entry_digest, ticket, current=can_issue)
         require(result.advanced and can_issue(), "native_pair_recovery_unavailable", 503)
+        fence = pair.observed
+        _intent_fences(pair)[entry_id] = (ticket.operation_id, pair.binding, fence.fence, fence.revision)
         return {**_original_response(ticket.operation_id, original), "challenge": challenge}
 
 
@@ -156,9 +182,9 @@ async def confirm_recovery(hass, headers, *, operation_id, original_generation, 
     """Authenticate the original app and hold a confirmed ticket for protected staging."""
     require(_generation(operation_id), "invalid_request")
     original = Scope(binding_digest, original_generation)
-    challenge_digest = _challenge_digest(challenge)
     observed = observe_pair(hass, headers)
     pair = _capture(hass, observed.runtime, observed)
+    challenge_digest = _challenge_digest(challenge, pair.binding)
     require(await pair.scope(current=pair.current) == original, "native_pair_recovery_unavailable", 403)
     entry_digest = recovery_entry_digest(pair.observed.entry.entry_id)
     state = await pair.journal.read(entry_digest, operation_id, current=pair.current)
@@ -166,7 +192,8 @@ async def confirm_recovery(hass, headers, *, operation_id, original_generation, 
     record = state.record
 
     def can_confirm():
-        return pair.current() and record.issued_ms <= _wall_ms() < record.deadline_ms
+        return (_own_original_intent(pair, operation_id)
+                and record.issued_ms <= _wall_ms() < record.deadline_ms)
 
     require(can_confirm() and record.phase in (Phase.CHALLENGE, Phase.CONFIRMED)
             and hmac.compare_digest(record.challenge_digest, challenge_digest),
@@ -202,10 +229,12 @@ def _stage_fields(record):
             "confirmation_digest": record.confirmation_digest}
 
 
-def _valid_stage(stage, expected):
+def _valid_stage(stage, expected, *, ordinary_binding=None):
     return (type(stage) is dict
-            and set(stage) == {*expected, "replacement_generation", "credential"}
+            and set(stage) == {*expected, "replacement_generation", "credential", "ordinary_binding"}
             and all(stage[name] == value for name, value in expected.items())
+            and _digest(stage["ordinary_binding"])
+            and (ordinary_binding is None or stage["ordinary_binding"] == ordinary_binding)
             and _generation(stage["replacement_generation"])
             and stage["replacement_generation"] != expected["original_generation"]
             and type(stage["credential"]) is str
@@ -222,7 +251,8 @@ async def stage_credential(pair: RetiredPair, state):
     lock = _entry_lock(pair.hass, entry_id)
 
     def current():
-        return pair.current() and record.issued_ms <= _wall_ms() < record.deadline_ms
+        return (_own_original_intent(pair, record.operation_id)
+                and record.issued_ms <= _wall_ms() < record.deadline_ms)
 
     async with lock:
         require(current() and record.phase is Phase.CONFIRMED, "native_pair_recovery_unavailable", 503)
@@ -233,13 +263,14 @@ async def stage_credential(pair: RetiredPair, state):
         require(current(), "native_pair_recovery_unavailable", 503)
         if stage is None:
             stage = {**expected, "replacement_generation": str(uuid.uuid4()),
-                     "credential": secrets.token_urlsafe(32)}
+                     "credential": secrets.token_urlsafe(32), "ordinary_binding": pair.binding}
             require(not hmac.compare_digest(stage["credential"], observed.coordinates[2]),
                     "native_pair_recovery_unavailable", 503)
             await store.async_save(stage)
             require(current(), "native_pair_recovery_unavailable", 503)
             stage = await _stage_store(pair).async_load()
-        require(current() and _valid_stage(stage, expected), "native_pair_recovery_unavailable", 503)
+        require(current() and _valid_stage(stage, expected, ordinary_binding=pair.binding),
+                "native_pair_recovery_unavailable", 503)
         return {**_original_response(record.operation_id, record.original), "state": "staged",
                 "replacement_generation": stage["replacement_generation"], "credential": stage["credential"]}
 
@@ -346,9 +377,11 @@ async def commit_recovery(hass, headers, *, operation_id, original_generation, b
                 "unauthorized", 401)
         if record.phase in (Phase.CONFIRMED, Phase.STAGED):
             def current():
-                return pair.current() and record.issued_ms <= _wall_ms() < record.deadline_ms
+                return (_own_original_intent(pair, operation_id)
+                        and record.issued_ms <= _wall_ms() < record.deadline_ms)
 
-            require(await pair.scope(current=current) == original, "native_pair_recovery_unavailable", 403)
+            require(stage["ordinary_binding"] == pair.binding and await pair.scope(current=current) == original,
+                    "native_pair_recovery_unavailable", 403)
             if record.phase is Phase.CONFIRMED:
                 staged = replace(record, phase=Phase.STAGED, staged_receipt_digest=receipt_digest)
                 state = (await journal.advance(entry_digest, state, staged, current=current)).state
@@ -369,6 +402,7 @@ async def commit_recovery(hass, headers, *, operation_id, original_generation, b
         active = await _readback_replacement(hass, entry, token, pair.persistence)
         replacement = Scope(active.binding, replacement_generation)
         await journal.commit_replacement(entry.entry_id, state, replacement, current=active.current)
+        _intent_fences(active).pop(entry.entry_id, None)
         await async_restore_pair_registration(hass, active.observed.runtime)
         await _remove_committed_stage(active, state.record, token)
         return await committed_widget_recovery(hass, headers, **coordinates)

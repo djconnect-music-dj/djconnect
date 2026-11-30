@@ -323,10 +323,16 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
 
         entry = self.entry
         entry.options = {**entry.options, "language": "nl", "owner_profile_id": "original-profile"}
-        self.save_credential()
         self.registration.retire()
         await self.settle()
+        native_binding = self.registration.binding
         self.runtime.surface_pair_registration = None
+        # This reproduces the physical iPad: current ordinary auth remains
+        # valid, but its exact stored coordinates differ from the one retired
+        # native generation on the same HA entry.
+        entry.options = {**entry.options, "ha_install_id": "ordinary-installation-after-retirement"}
+        self.save_credential()
+        self.assertNotEqual(recovery.owner_pair(self.hass, entry.entry_id).binding, native_binding)
         old_headers = self.headers
         stored = None
 
@@ -381,6 +387,7 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
             owner.is_owner = True
             status, ticket = await request(prepare, prepare_input)
             self.assertEqual(status, 200, ticket)
+            self.assertEqual(ticket["binding_digest"], native_binding)
             self.assertEqual((await request(prepare, prepare_input))[0], 409)
             self.assertEqual((await request(confirm, {**ticket, "challenge": "A" * 43}))[0], 403)
             wrong = {**old_headers, "Authorization": "Bearer " + "A" * 43}

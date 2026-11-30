@@ -205,7 +205,13 @@ active Home Assistant owner uses a normal HA session bearer to send
 `{"contract_version":1,"entry_id":"<existing-entry-id>"}` to
 `POST /api/djconnect/v1/push/native/pair-recovery/widgetkit/prepare`.
 Core accepts only an enabled and loaded iOS entry with the exact saved ordinary
-pair and a terminal native PairJournal row. Its response contains exactly
+pair and a terminal native PairJournal row. The current ordinary binding
+and the retired native binding can differ for the same entry. Core binds
+the challenge and staged credential to the separately authenticated
+current ordinary pair. If that exact ordinary binding has no terminal row,
+the entry must have precisely one retired native row and zero recorded
+ones. Native history conveys no ordinary authentication or API permission.
+The response contains exactly
 `contract_version`, `operation_id`, `original_generation`, `binding_digest`
 and `challenge`. The challenge is 32 random bytes represented as canonical
 unpadded base64url, valid for five minutes. It is a private pairing QR or
@@ -238,7 +244,9 @@ If an interruption leaves configuration and SQLite between writes, the
 same app can retry that exact commit. It can finish a previously reserved
 commit only when the exact replacement is already durably present for the
 same entry. It cannot repeat the mutation or mint another replacement.
-A durably unused, expired stage can be revoked by the original owner
+Before commit Core requires the original live authorization fence.
+Restart, re-pairing or replacement of that fence invalidates the unused
+ticket. An unused, expired stage can be revoked by an authenticated owner
 before reserving a fresh operation. An unknown operation that began
 commit remains closed for reconciliation.
 
