@@ -22,7 +22,7 @@ from .native_pair_recovery_status import committed_widget_recovery
 from .persistence import PERSISTENCE_SERVICE_KEY
 from .surface_pair_journal import _capture_registration, async_restore_pair_registration
 from .surface_push_contract import SurfacePushError, require
-from .surface_registration import PairedObservation, observe_pair, retire_runtime
+from .surface_registration import PairedObservation, observe_recovery_pair, retire_runtime
 
 _LIFETIME_MS = 5 * 60 * 1000
 _STAGE_LOCK = "native_widget_pair_recovery_staging_locks"
@@ -58,11 +58,13 @@ class RetiredPair:
     journal: RecoveryJournal
     persistence: object
     readiness: object
+    invalidation_count: int
 
     def current(self) -> bool:
         return (self.hass.data.get(DOMAIN, {}).get(PERSISTENCE_SERVICE_KEY) is self.persistence
                 and self.persistence.readiness is self.readiness and self.readiness.ready
-                and self.observed.current(self.hass))
+                and self.observed.fence.invalidation_count == self.invalidation_count
+                and self.observed.current(self.hass, allow_retired=True))
 
     async def scope(self, *, current: Callable[[], bool]):
         entry = self.observed.entry
@@ -109,7 +111,7 @@ def _capture(hass, runtime, observed=None):
         )
     persistence = captured.journal.persistence
     pair = RetiredPair(hass, observed, captured.binding, RecoveryJournal(persistence),
-                       persistence, persistence.readiness)
+                       persistence, persistence.readiness, captured.fence.invalidation_count)
     require(pair.current(), "native_pair_recovery_unavailable", 403)
     return pair
 
@@ -131,7 +133,7 @@ def _own_original_intent(pair, operation_id):
     observed = pair.observed
     scope = _intent_fences(pair).get(observed.entry.entry_id)
     return (scope is not None and scope[0] == operation_id and scope[1] == pair.binding
-            and scope[2] is observed.fence and scope[3] == observed.revision and pair.current())
+            and scope[2] is observed.fence and scope[3] == pair.invalidation_count and pair.current())
 
 
 async def prepare_recovery(pair: RetiredPair, owner_current: Callable[[], bool]):
@@ -174,7 +176,7 @@ async def prepare_recovery(pair: RetiredPair, owner_current: Callable[[], bool])
         result = await pair.journal.reserve(entry_digest, ticket, current=can_issue)
         require(result.advanced and can_issue(), "native_pair_recovery_unavailable", 503)
         fence = pair.observed
-        _intent_fences(pair)[entry_id] = (ticket.operation_id, pair.binding, fence.fence, fence.revision)
+        _intent_fences(pair)[entry_id] = (ticket.operation_id, pair.binding, fence.fence, pair.invalidation_count)
         return {**_original_response(ticket.operation_id, original), "challenge": challenge}
 
 
@@ -182,7 +184,7 @@ async def confirm_recovery(hass, headers, *, operation_id, original_generation, 
     """Authenticate the original app and hold a confirmed ticket for protected staging."""
     require(_generation(operation_id), "invalid_request")
     original = Scope(binding_digest, original_generation)
-    observed = observe_pair(hass, headers)
+    observed = observe_recovery_pair(hass, headers)
     pair = _capture(hass, observed.runtime, observed)
     challenge_digest = _challenge_digest(challenge, pair.binding)
     require(await pair.scope(current=pair.current) == original, "native_pair_recovery_unavailable", 403)

@@ -326,6 +326,7 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.registration.retire()
         await self.settle()
         native_binding = self.registration.binding
+        self.runtime.surface_registration_retirement.retire()
         self.runtime.surface_pair_registration = None
         # This reproduces the physical iPad: current ordinary auth remains
         # valid, but its exact stored coordinates differ from the one retired

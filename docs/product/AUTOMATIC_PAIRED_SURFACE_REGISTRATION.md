@@ -217,7 +217,11 @@ and the retired native binding can differ for the same entry. Core binds
 the challenge and staged credential to the separately authenticated
 current ordinary pair. If that exact ordinary binding has no terminal row,
 the entry must have precisely one retired native row and zero recorded
-ones. Native history conveys no ordinary authentication or API permission.
+ones. The ordinary pair can still be authenticated for explicit recovery
+while its passive native fence is closed. That fence remains closed
+for ordinary rich traffic. Any later invalidation changes the
+original authorization witness. Native history conveys no ordinary
+authentication or API permission.
 The response contains exactly
 `contract_version`, `operation_id`, `original_generation`, `binding_digest`
 and `challenge`. The challenge is 32 random bytes represented as canonical

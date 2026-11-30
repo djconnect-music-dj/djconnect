@@ -21,8 +21,10 @@ class PairingRetirement:
 
     retired: bool = False
     revision: int = 0
+    invalidation_count: int = 0
 
     def retire(self):
+        self.invalidation_count += 1
         if not self.retired:
             self.retired = True
             self.revision += 1
@@ -94,7 +96,7 @@ class PairedObservation:
     fence: object = field(repr=False)
     revision: int
 
-    def current(self, hass):
+    def current(self, hass, *, allow_retired=False):
         from .client_retirement import is_retired_entry
         from .retired_provider import TRANSFER_FENCE
         entry, runtime = self.entry, self.runtime
@@ -110,12 +112,21 @@ class PairedObservation:
                 and _coordinates(runtime, entry) == self.coordinates
                 and getattr(runtime, "surface_registration_retirement", None) is self.fence
                 and type(self.fence) is PairingRetirement
-                and not self.fence.retired
+                and (allow_retired or not self.fence.retired)
                 and self.fence.revision == self.revision)
 
 
 def observe_pair(hass, headers):
     """Pure exact authentication: no runtime.config, learning, Store or I/O."""
+    return _observe_pair(hass, headers, allow_retired=False)
+
+
+def observe_recovery_pair(hass, headers):
+    """Authenticate the ordinary pair for explicit repair of a retired native role."""
+    return _observe_pair(hass, headers, allow_retired=True)
+
+
+def _observe_pair(hass, headers, *, allow_retired):
     from .client_retirement import is_retired_entry
 
     device_id = _header(headers, "X-DJConnect-Device-ID")
@@ -151,6 +162,6 @@ def observe_pair(hass, headers):
         raise RegistrationReadError(503)
     snapshot = PairedObservation(runtime, entry, entry.data, entry.options,
                                  _coordinates(runtime, entry), fence, fence.revision)
-    if not snapshot.current(hass):
+    if not snapshot.current(hass, allow_retired=allow_retired):
         raise RegistrationReadError(503)
     return snapshot
