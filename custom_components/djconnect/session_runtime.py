@@ -10802,12 +10802,14 @@ def session_runtime_manager(hass: Any) -> SessionRuntimeManager:
     manager = domain_data.get("session_runtime_manager")
     if manager is None:
         from .surface_status_samples import StatusJournal
-        from .moment_app_relay import AppMomentRelay
         try:
             sessions = PersistentSessionRepository(persistence_service(hass))
         except RuntimeError:
             sessions = None
-        moment_relay = AppMomentRelay(hass) if sessions is not None else None
+        moment_relay = None
+        if sessions is not None:
+            from .moment_app_relay import AppMomentRelay
+            moment_relay = AppMomentRelay(hass)
         manager = SessionRuntimeManager(
             sessions,
             HistoricalProjectionRepository(persistence_service(hass)) if sessions is not None else None,
