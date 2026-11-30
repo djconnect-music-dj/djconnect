@@ -91,6 +91,18 @@
       "file": "tests/test_requested_moments.py",
       "method": "test_music_origin_equivalent_freeform_uses_same_producer_without_playback"
     },
+    "requested_moment_source_quality_matrix": {
+      "file": "tests/test_requested_moments.py",
+      "method": "test_golden_requested_artist_album_genre_across_persona_mood_and_language"
+    },
+    "requested_moment_album_release_year_fallback": {
+      "file": "tests/test_requested_moments.py",
+      "method": "test_album_uses_release_year_when_online_story_is_unavailable"
+    },
+    "requested_moment_temporary_model_failure": {
+      "file": "tests/test_requested_moments.py",
+      "method": "test_temporary_model_failure_keeps_the_qualified_artist_fact"
+    },
     "conversation_recall": {
       "file": "tests/test_native_voice.py",
       "method": "test_repeat_original_answer_is_not_music_repeat_or_new_model_work"

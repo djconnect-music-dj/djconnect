@@ -225,6 +225,61 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             },
         )
 
+    async def test_golden_requested_artist_album_genre_across_persona_mood_and_language(self):
+        from types import SimpleNamespace
+        from tests.context_variation_fixtures import source
+        from custom_components.djconnect.session_facts import observed_genre_facts
+
+        cells = json.loads(
+            (Path(__file__).resolve().parents[1]
+             / "docs/verification/fixtures/dj_moment_persona_mood_golden_v1.json").read_text()
+        )["cells"]
+        self.assertEqual(len(cells), 80)
+        album, release = source("edition", 0, date="2010", precision="year")
+        artist, identity = source("formation", 0)
+        track, genre_source = source("genre", 0)
+        genre = observed_genre_facts(
+            genre_source["_session_narrative_evidence"], media_identity=track["uri"],
+            title=track["title"], artist=track["artist"],
+        )[0]
+        cases = (
+            ("album_story", "album", release, ("2010", album["album_name"])),
+            ("artist_story", "artist", identity, (artist["artist"], "1960")),
+            ("genre_context", "genre", genre, (track["title"], "ambient")),
+        )
+
+        async def unreviewed_output(brief, guard):
+            guard()
+            return "Unsupported draft must never reach the listener."
+
+        for cell in cells:
+            active = replace(
+                self.session, locale=cell["language"], selected_mood=cell["mood"],
+                dj_persona=self.r.DJPersona(cell["persona"]), allowed_capability_intents=None,
+            )
+            for type_id, kind, fact, expected in cases:
+                captured = SimpleNamespace(
+                    facts=(fact,), catalog={}, recording_context=None, album_context=None,
+                    narration_provider=(active.session_id, unreviewed_output),
+                )
+                request = SimpleNamespace(identifier=cell["id"] + type_id, captured=captured, type_id=type_id)
+                with patch.object(self.requested, "_guard", return_value=active):
+                    with self.subTest(cell=cell["id"], type=type_id, evidence="qualified"):
+                        moment, _ = await self.requested._music(self.hass, request, self.manager, None)
+                        row = moment.as_dict()
+                        self.assertEqual(row["type"], kind)
+                        self.assertEqual(row["source_attribution"]["url"], fact.source_url)
+                        self.assertEqual(row["presentation_intent"]["dj_persona"], cell["persona"])
+                        self.assertEqual(row["presentation_intent"]["source_session_mood"], cell["mood"])
+                        for value in expected:
+                            self.assertIn(value, row["content"])
+                        self.assertNotIn("Unsupported draft", row["content"])
+                    with self.subTest(cell=cell["id"], type=type_id, evidence="missing"):
+                        captured.facts = ()
+                        self.assertEqual(
+                            await self.requested._music(self.hass, request, self.manager, None), (None, None)
+                        )
+
     async def test_paired_pi_moments_scope_is_revalidated(self):
         identity, headers, _ = await self.other_client("raspberry_pi")
         with self.assertRaises(self.hybrid.OperationError):
