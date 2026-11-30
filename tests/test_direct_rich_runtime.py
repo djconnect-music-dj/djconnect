@@ -10,7 +10,9 @@ import uuid
 from tests import test_direct_rich_context as context_fixture
 from tests.test_direct_rich_pair import Headers
 from custom_components.djconnect import direct_rich_runtime as rich
-from custom_components.djconnect.direct_rich_wire import RichError, digest
+from custom_components.djconnect.direct_rich_wire import (
+    ACTIVITY_PROFILE, ACTIVITY_VERSION, RichError, canonical, digest, parse,
+)
 
 
 class DirectRichRuntimeTests(context_fixture.DirectRichContextTests):
@@ -223,6 +225,52 @@ class DirectRichRuntimeTests(context_fixture.DirectRichContextTests):
         for field in ('purpose_id', 'purpose_issued_at_ms', 'purpose_expires_at_ms'):
             self.assertEqual(first[field], second[field])
         self.assertEqual(second['frame']['now_playing']['track'], 'Synthetic track')
+
+    async def test_activity_profile_keeps_original_anchor_through_exact_paired_reads_and_withdraw(self):
+        playback = dict(owner_profile_id='synthetic-owner', session_id=self.active.session_id,
+            state='playing', media_identity='spotify:track:' + 'A' * 22,
+            title='Synthetic track', artist='Synthetic artist')
+        await self.manager.async_update_playback_projection(**playback)
+        profile = {"contract_version": ACTIVITY_VERSION, "profile_id": ACTIVITY_PROFILE}
+        request = {**self.request, **profile, "surface": "live_activity", "locked_display": True}
+        with self.assertRaises(RichError):
+            parse("authorize", canonical({**request, "surface": "widget"}))
+        with self.assertRaises(RichError):
+            parse("authorize", canonical({**request, "contract_version": 1}))
+        issued = await self.authorize(parse("authorize", canonical(request)))
+        self.assertEqual(issued["profile_id"], ACTIVITY_PROFILE)
+        self.assertEqual(issued["contract_version"], ACTIVITY_VERSION)
+        self.assertEqual(issued["request_sha256"], digest(request))
+        read = parse("read", canonical({**profile, "purpose_id": issued["purpose_id"]}))
+        self.assertEqual(self.read(issued, **read)["activity_clock"], issued["activity_clock"])
+        with self.assertRaises(RichError) as wrong_profile:
+            self.read(issued)
+        self.assertEqual(wrong_profile.exception.status, 401)
+        first = issued["activity_clock"]
+        self.assertRegex(first["anchor_id"], r"^[a-f0-9]{64}$")
+        self.assertIsNone(first["contribution_deadline_offset_ms"])
+        self.assertEqual(first["artwork_deadline_offsets"], [])
+        self.assertGreater(first["now_playing_deadline_offset_ms"], 0)
+        self.assertLessEqual(first["now_playing_deadline_offset_ms"], first["frame_deadline_offset_ms"])
+        self.assertLessEqual(first["frame_deadline_offset_ms"], first["purpose_deadline_offset_ms"])
+        # A passive read cannot renew anything. Only the genuine new owning
+        # playback observation changes the existing frame and its field clocks.
+        await asyncio.sleep(.006)
+        self.assertEqual(self.read(issued, **read)["activity_clock"], first)
+        self.assertFalse(await self.manager.async_update_playback_projection(**playback))
+        updated = self.read(issued, **read)
+        second = updated["activity_clock"]
+        self.assertEqual(updated["frame"]["delivery_sequence"], issued["frame"]["delivery_sequence"])
+        self.assertNotEqual(updated["frame"]["frame_id"], issued["frame"]["frame_id"])
+        self.assertGreater(second["now_playing_deadline_offset_ms"], first["now_playing_deadline_offset_ms"])
+        self.assertEqual(second["anchor_id"], first["anchor_id"])
+        self.assertEqual(second["purpose_deadline_offset_ms"], first["purpose_deadline_offset_ms"])
+        management = {**self.management(), "surface": "live_activity"}
+        result = await self.rich.manage(parse("withdraw", canonical(management)), self.headers, withdraw=True)
+        self.assertEqual(result["state"], "withdrawn")
+        self.assertNotIn("activity_clock", result)
+        with self.assertRaises(RichError):
+            self.read(issued, **read)
 
     async def test_known_pending_content_suspends_read_without_changing_original_credentials(self):
         result = await self.authorize()

@@ -46,6 +46,34 @@ class DirectRichHTTPTests(runtime_fixture.DirectRichRuntimeTests):
         for key, value in self.http.HEADERS.items():
             self.assertEqual(response.headers[key], value)
 
+    async def test_HTTP_activity_negotiation_on_same_routes_and_closed_denial(self):
+        from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, ACTIVITY_VERSION
+
+        profile = {'contract_version': ACTIVITY_VERSION, 'profile_id': ACTIVITY_PROFILE}
+        authorize = self.http.DirectRichView(self.hass, 'authorize')
+        denied = await authorize.post(self.request_http('authorize', {**self.request, **profile}))
+        self.assertEqual(denied.status, 400)
+        self.assertEqual(json.loads(denied.body),
+            {'success': False, 'contract_version': 1, 'error': 'invalid_request'})
+        self.assertFalse(self.rich.scopes)
+        reply = await authorize.post(self.request_http('authorize',
+            {**self.request, **profile, 'surface': 'live_activity', 'locked_display': True}))
+        self.assertEqual(reply.status, 200)
+        issued = json.loads(reply.body)
+        read = self.http.DirectRichView(self.hass, 'read')
+        headers = Headers({'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + issued['read_credential']})
+        reply = await read.post(self.request_http('read', {**profile, 'purpose_id': issued['purpose_id']},
+            headers=headers))
+        self.assertEqual(reply.status, 200)
+        frame = json.loads(reply.body)
+        self.assertEqual(frame['activity_clock'], issued['activity_clock'])
+        self.assertEqual(frame['contract_version'], ACTIVITY_VERSION)
+        self.assertEqual(frame['profile_id'], ACTIVITY_PROFILE)
+        self.assertNotIn('read_credential', frame)
+        for key, value in self.http.HEADERS.items():
+            self.assertEqual(reply.headers[key], value)
+
     async def test_HTTP_duplicates_oversize_and_bad_UTF8_never_reserve_a_purpose(self):
         view = self.http.DirectRichView(self.hass, 'authorize')
         for raw in (b'\xff', b'{"contract_version":1,"contract_version":1}', b' ' * 8193):

@@ -106,6 +106,46 @@ auth fallback, new UUID, new Activity or recovery authorization.
 Asset success is original bytes with actual
 MIME and the same closed response headers, never a JSON wrapper around pixels.
 
+## Optional original-clock profile for iPhone Live Activity
+
+A paired iPhone can negotiate `contract_version:2` and
+`profile_id:"djconnect-direct-rich-activity-v1"` on the existing authorize,
+read and asset POST routes. The version and profile fields are both required
+for this negotiation. All other request fields retain their closed v1 shape.
+Authorize binds the profile to the one original Live Activity purpose, with
+the existing enable, OS cache and locked-display choices. A purpose issued
+under one profile cannot be read under another. Status, withdraw and fixed
+denials remain v1. The Widget contract remains v1. The existing independent
+read and asset credentials retain their distinct roles and original lifetimes.
+
+The successful authorize and read envelopes carry the negotiated version and
+profile, the existing exact frame, and an `activity_clock` object:
+
+| Field | Value |
+| --- | --- |
+| `anchor_id` | 64 lowercase hexadecimal characters derived from the domain-separated original purpose, operation and generation |
+| `purpose_deadline_offset_ms` | Fixed positive integer for the original purpose |
+| `frame_deadline_offset_ms` | Positive integer bounded by the original purpose and the current original observation |
+| `contribution_deadline_offset_ms` | Null when absent, otherwise a positive integer bounded by the original publication and frame |
+| `now_playing_deadline_offset_ms` | Null when absent, otherwise a positive integer bounded by the original playback observation and frame |
+| `artwork_deadline_offsets` | One entry per frame asset in frame order, with exact `asset_id` and a positive `deadline_offset_ms` bounded by original prepared-byte admission and its corresponding field |
+
+Core floors the earlier of the original monotonic and UTC bounds to whole
+milliseconds, relative to the respective pre-body samples of the original
+authorize request. Later reads use the same anchor and purpose deadline.
+A genuine new accepted observation or publication can change its respective
+field under the original purpose. A repeat read cannot renew a field. An
+asset is still fetched with the original asset credential, current frame ID,
+exact asset ID and verified original byte length and digest. A response with
+an unrepresentable required original bound fails closed.
+
+The phone needs an independently qualified conservative mapping to its
+continuous clock and its original local pre-scheduling capture before
+publishing this frame to ActivityKit. The response contains no cross-clock
+rate or device clock evidence. There is no background publication authority
+in this transport negotiation. Existing source, physical lifecycle and
+content-free background delivery qualification remain separate.
+
 ## Original once and ownership
 
 Durable scope hash preimage is canonical JSON array:
