@@ -121,6 +121,7 @@ class PairRegistration:
     journal: PairJournal
     fence: object
     fence_revision: int
+    fence_invalidation_count: int
     generation: str = field(default_factory=lambda: str(uuid.uuid4()))
     retired: bool = False
     phase: str = "pending"
@@ -163,7 +164,8 @@ class PairRegistration:
                 and self.entry.entry_id not in domain.get(TRANSFER_FENCE, set())
                 and _coordinates(self.runtime, self.entry) == self.coordinates
                 and self.runtime.surface_registration_retirement is self.fence
-                and self.fence.revision == self.fence_revision)
+                and self.fence.revision == self.fence_revision
+                and self.fence.invalidation_count == self.fence_invalidation_count)
 
     def schedule(self, operation):
         try:
@@ -202,8 +204,8 @@ class PairRegistration:
                 or is_retired_entry(entry)
                 or _coordinates(self.runtime, entry) != self.coordinates
                 or self.runtime.surface_registration_retirement is not self.fence
-                or (self.fence.retired and not self.widget_only)
-                or self.fence.revision != self.fence_revision):
+                or self.fence.revision != self.fence_revision
+                or self.fence.invalidation_count != self.fence_invalidation_count):
             return False
         if self.data is not entry.data:
             # A status poll can replace the data object after the token was
@@ -285,7 +287,10 @@ def _capture_registration(hass, runtime):
         [entry.entry_id, *coordinates[:4]], ensure_ascii=True,
         separators=(",", ":")).encode()).hexdigest()
     fence = runtime.surface_registration_retirement
-    return PairRegistration(hass, runtime, entry, coordinates, binding, journal, fence, fence.revision)
+    # Ordinary pairing can be recorded after assignment fenced the earlier
+    # passive family. Only changes after this capture retire this record.
+    return PairRegistration(hass, runtime, entry, coordinates, binding, journal, fence,
+                            fence.revision, fence.invalidation_count)
 
 
 def persist_pair_cache(runtime, update_entry, *, field, value):

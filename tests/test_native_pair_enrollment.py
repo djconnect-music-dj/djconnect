@@ -248,6 +248,49 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.widget_consent(),
                          (200, {"contract_version": 1, "enabled": False, "revision": 0}))
 
+    async def test_own_api_credential_reload_retains_original_pair_on_already_fenced_runtime(self):
+        from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
+        from custom_components.djconnect.surface_registration import retire_runtime
+
+        async def restore_loaded_pair():
+            initial = fixtures.PairingRetirement()
+            initial.retire()  # Ordinary token assignment has already fenced the passive family.
+            self.runtime.surface_registration_retirement = initial
+            self.runtime.surface_pair_registration = None
+            await async_restore_pair_registration(self.hass, self.runtime)
+            return self.runtime.surface_pair_registration
+
+        def update_own_credential():
+            old = self.entry.options.get("djconnect_install_token")
+            suffix = "B" if old == "djci_" + "A" * 43 else "A"
+            self.entry.options = {**self.entry.options, "djconnect_install_token": "djci_" + suffix * 43}
+            self.save_credential()
+
+        original = await restore_loaded_pair()
+        self.assertEqual(original.binding, self.registration.binding)
+        self.assertTrue(original.current() and original.fence.retired)
+        self.assertEqual(await self.widget_consent(), (200, {"contract_version": 1, "enabled": True, "revision": 1}))
+        update_own_credential()
+        retire_runtime(self.runtime, credential_reload=True)
+        await asyncio.gather(*tuple(original.tasks))
+        self.assertEqual(original.phase, "suspended")
+        self.assertIsNotNone(await original.journal.read_recorded(original.binding, self.entry.entry_id))
+
+        restored = await restore_loaded_pair()
+        self.assertEqual(restored.acknowledgement.auth_generation, original.generation)
+        self.assertEqual(await self.widget_consent(), (200, {"contract_version": 1, "enabled": True, "revision": 1}))
+
+        # A fresh invalidation must be noticed even after the historical
+        # passive bit was already true and the public revision stays equal.
+        revision = restored.fence.revision
+        restored.fence.retire()
+        self.assertEqual(restored.fence.revision, revision)
+        update_own_credential()
+        retire_runtime(self.runtime, credential_reload=True)
+        await asyncio.gather(*tuple(restored.tasks))
+        self.assertEqual(restored.phase, "retired")
+        self.assertIsNone(await restored.journal.read_recorded(restored.binding, self.entry.entry_id))
+
     async def test_definitely_retired_widget_explicitly_reenrolls_without_repairing_device(self):
         from custom_components.djconnect.direct_rich_pair import capture_pair
         from custom_components.djconnect.direct_rich_wire import RichError
