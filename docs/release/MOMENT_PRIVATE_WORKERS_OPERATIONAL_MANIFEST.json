@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "djconnect_moment_private_worker_initial_deployment",
+  "approval": {
+    "state": "APPROVED",
+    "transcript_sha256": "53084ae74dd1f1127eaf6a7e0377dbb03b683e18bc3570d82f09f0acf4f1281a",
+    "expires_at_ms": 1803835463171
+  },
+  "source": {
+    "repository": "djconnect-music-dj/djconnect-api",
+    "sha": "af0b586900058bad88a4222fc77ced9603d16568",
+    "artifact_id": "15396591691",
+    "artifact_sha256": "ab81322ff84bb313991a025d85749f295b61eee36ca2b58ace7eae3cead16014",
+    "artifact_workflow_run": "46456497444"
+  },
+  "provider": {
+    "account_id": "efe77cadf8317a53832fca0848e3ae51",
+    "workers": [
+      "djconnect-moment-callback-signer",
+      "djconnect-moment-core-authority"
+    ]
+  }
+}
