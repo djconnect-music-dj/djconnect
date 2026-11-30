@@ -21,10 +21,9 @@ from .direct_rich_wire import canonical
 from .persistence.service import PersistenceService, PersistenceTransaction
 from .surface_pair_journal import PairJournal
 
-_SELECT = (
-    "SELECT entry_digest, original_generation, revision, phase, record_json, challenge_digest "
-    "FROM djconnect_native_pair_recovery WHERE operation_id=?"
-)
+_COLUMNS = "entry_digest, original_generation, revision, phase, record_json, challenge_digest"
+_SELECT = "SELECT " + _COLUMNS + " FROM djconnect_native_pair_recovery WHERE operation_id=?"
+
 _EDGES = {
     Phase.CHALLENGE: (Phase.CONFIRMED, ("confirmation_digest",)),
     Phase.CONFIRMED: (Phase.STAGED, ("staged_receipt_digest",)),
@@ -292,6 +291,25 @@ class RecoveryJournal:
             return JournalResult(JournalState(revision, candidate), advanced=True)
 
         return await self._write(commit, current)
+
+    async def read_open(self, entry_digest: str, *, current: Callable[[], bool]) -> JournalState | None:
+        """Find the sole unfinished recovery under independent current owner selection."""
+        _require(_digest(entry_digest))
+
+        def select(tx):
+            row = tx.fetchone(
+                "SELECT operation_id, " + _COLUMNS + " FROM djconnect_native_pair_recovery "
+                "WHERE entry_digest=? AND phase NOT IN ('committed','aborted','expired')",
+                (entry_digest,),
+            )
+            return _decode(row[0], row[1:]) if row is not None else None
+
+        def allowed():
+            return self._persistence.readiness is self._readiness and current() is True
+
+        result = await self._persistence.async_in_transaction(select, authorize=allowed)
+        _require(allowed())
+        return result
 
     async def read(
         self, entry_digest: str, operation_id: str, *, current: Callable[[], bool]

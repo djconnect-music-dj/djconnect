@@ -183,12 +183,12 @@ withdrawal cannot initiate repair.
    and requires a fresh explicit in-app opt-in before first-key work. Other
    channels retain separate authorization and inherit no retired grant.
 
-Core and Apple must select the authenticated owner/app handoff, challenge
-domain and lifetime, staged credential custody and delivery, and durable
-commit/readback adapter joining Home Assistant configuration and the native
-pair journal. API ownership must verify exact withdrawal and admission for
-the old and new generations. No status, consent GET, existing `/pair` retry
-or HA restart creates a replacement generation.
+Core uses the authenticated HA owner-session and existing app pair as the
+separate gates described below. Apple gives the user explicit confirmation
+before sending the ticket, and only acknowledges staging after device-only
+Keychain readback. API ownership still verifies exact withdrawal and
+admission for the old and new generations. Status, consent GET, existing
+`/pair` retry and HA restart do not create a replacement generation.
 
 Qualification needs owner-only and app-only rejection, cross-device challenge
 use, expired or conflicting confirmation, concurrent repairs, credential
@@ -197,6 +197,50 @@ after commit and restart at each durable write boundary. Assert preservation
 of Profile and settings, successful ordinary authentication by the new
 credential, denial for the retired credential, one generation across replay
 and WidgetKit remaining off until a fresh choice is committed and read back.
+
+### Explicit owner-to-app handoff
+
+All operations here require HTTPS and no query parameters. The authenticated
+active Home Assistant owner uses a normal HA session bearer to send
+`{"contract_version":1,"entry_id":"<existing-entry-id>"}` to
+`POST /api/djconnect/v1/push/native/pair-recovery/widgetkit/prepare`.
+Core accepts only an enabled and loaded iOS entry with the exact saved ordinary
+pair and a terminal native PairJournal row. Its response contains exactly
+`contract_version`, `operation_id`, `original_generation`, `binding_digest`
+and `challenge`. The challenge is 32 random bytes represented as canonical
+unpadded base64url, valid for five minutes. It is a private pairing QR or
+explicit local handoff, not a URL, device credential, or push grant.
+
+After explicit app confirmation, the app posts that exact object to
+`/api/djconnect/v1/push/native/pair-recovery/widgetkit/confirm` using the
+existing paired HTTPS origin, exact iOS device identity headers and original
+ordinary bearer. Core holds a single replacement in its private, atomic HA
+staging store and returns exactly `contract_version`, `operation_id`,
+`original_generation`, `binding_digest`, `state:"staged"`,
+`replacement_generation` and `credential`. The staged credential is
+generated with 32 random bytes in the same base64url representation and
+is accepted only in the original recovery operation until the new pair is
+committed. Repeating the same valid confirmation returns the same stage.
+
+After an exact local Keychain readback, the app submits
+`contract_version`, `operation_id`, `original_generation`, `binding_digest`,
+`replacement_generation` and `credential_sha256` to the same prefix's
+`/commit` endpoint, using the staged credential as bearer. Core verifies
+the staged credential and exact receipt, including its hash. This attests
+app receipt via the protected channel. Normal native key enrollment remains
+separate. Core reserves the commit before changing the ordinary credential
+on that same entry using Home Assistant's config API. After reading back
+the actual saved HA configuration and reloaded entry, Core atomically
+records the new PairJournal ACK and the terminal recovery outcome. A
+successful commit returns the status receipt described below.
+
+If an interruption leaves configuration and SQLite between writes, the
+same app can retry that exact commit. It can finish a previously reserved
+commit only when the exact replacement is already durably present for the
+same entry. It cannot repeat the mutation or mint another replacement.
+A durably unused, expired stage can be revoked by the original owner
+before reserving a fresh operation. An unknown operation that began
+commit remains closed for reconciliation.
 
 ### Committed iOS WidgetKit status readback
 

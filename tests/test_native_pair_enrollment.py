@@ -267,7 +267,7 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
                               "original_generation": original.generation,
                               "binding_digest": original.binding_digest, **extra}).encode()
             response = await view.post(SimpleNamespace(
-                raw_path=view.url, content=Body(raw), content_length=len(raw),
+                raw_path=view.url, scheme="https", content=Body(raw), content_length=len(raw),
                 headers=fixtures.Headers({**(headers or self.headers), "Content-Type": "application/json"})))
             return response.status, json.loads(response.body)
 
@@ -314,6 +314,105 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.registration.retire()
         await self.settle()
         self.assertEqual((await post())[0], 503)
+
+    async def test_owner_and_same_app_widget_recovery_preserves_entry(self):
+        from custom_components.djconnect import native_pair_recovery_handoff as recovery
+        from custom_components.djconnect.native_pair_enrollment_http import (
+            NativeWidgetPairRecoveryAppView, NativeWidgetPairRecoveryOwnerView,
+        )
+
+        entry = self.entry
+        entry.options = {**entry.options, "language": "nl", "owner_profile_id": "original-profile"}
+        self.save_credential()
+        self.registration.retire()
+        await self.settle()
+        self.runtime.surface_pair_registration = None
+        old_headers = self.headers
+        stored = None
+
+        async def load():
+            return None if stored is None else stored.copy()
+
+        async def save(value):
+            nonlocal stored
+            stored = value.copy()
+
+        async def remove():
+            nonlocal stored
+            stored = None
+
+        store = SimpleNamespace(async_load=load, async_save=save, async_remove=remove)
+        updates = []
+
+        def update(selected, *, data, options):
+            self.assertIs(selected, entry)
+            self.assertTrue(self.runtime.surface_registration_retirement.retired)
+            updates.append(selected)
+            selected.data, selected.options = data, options
+            self.runtime.device_token = data["device_token"]
+            self.runtime.surface_registration_retirement = fixtures.PairingRetirement()
+            self.runtime.surface_pair_registration = None
+            self.save_credential()
+            return True
+
+        self.hass.config_entries.async_update_entry = update
+        owner = SimpleNamespace(is_owner=True, is_active=True, is_admin=True, system_generated=False)
+        refresh = SimpleNamespace(user=owner)
+        manager = SimpleNamespace(async_validate_access_token=lambda _: refresh)
+        self.hass.auth = manager
+
+        async def request(view, payload, headers=old_headers):
+            raw = json.dumps(payload).encode()
+            response = await view.post(SimpleNamespace(raw_path=view.url, scheme="https",
+                content=Body(raw), content_length=len(raw),
+                headers=fixtures.Headers({**headers, "Content-Type": "application/json"})))
+            return response.status, json.loads(response.body)
+
+        with patch.object(recovery, "_stage_store", return_value=store), patch(
+            "custom_components.djconnect.native_pair_enrollment_http._owner_session",
+            return_value=(manager, refresh, owner, "synthetic-owner"),
+        ):
+            prepare = NativeWidgetPairRecoveryOwnerView(self.hass)
+            confirm = NativeWidgetPairRecoveryAppView(self.hass, "confirm")
+            commit = NativeWidgetPairRecoveryAppView(self.hass, "commit")
+            prepare_input = {"contract_version": 1, "entry_id": entry.entry_id}
+            owner.is_owner = False
+            self.assertEqual((await request(prepare, prepare_input))[0], 403)
+            owner.is_owner = True
+            status, ticket = await request(prepare, prepare_input)
+            self.assertEqual(status, 200, ticket)
+            self.assertEqual((await request(prepare, prepare_input))[0], 409)
+            self.assertEqual((await request(confirm, {**ticket, "challenge": "A" * 43}))[0], 403)
+            wrong = {**old_headers, "Authorization": "Bearer " + "A" * 43}
+            self.assertEqual((await request(confirm, ticket, wrong))[0], 401)
+            status, staged = await request(confirm, ticket)
+            self.assertEqual(status, 200, staged)
+            self.assertEqual(await request(confirm, ticket), (status, staged))
+            self.assertFalse(updates)
+            self.assertEqual(stored["credential"], staged["credential"])
+
+            body = {key: staged[key] for key in ("contract_version", "operation_id",
+                    "original_generation", "binding_digest", "replacement_generation")}
+            token = staged["credential"]
+            body["credential_sha256"] = hashlib.sha256(token.encode("ascii")).hexdigest()
+            new_headers = {**old_headers, "Authorization": "Bearer " + token}
+            self.assertEqual((await request(commit, body, old_headers))[0], 401)
+            with patch.object(recovery, "_readback_replacement",
+                              side_effect=recovery.RecoveryUnavailable("interrupted readback")):
+                self.assertEqual((await request(commit, body, new_headers))[0], 503)
+            self.assertEqual(updates, [entry])
+            self.assertIsNotNone(stored)
+            status, committed = await request(commit, body, new_headers)
+            self.assertEqual(status, 200, committed)
+            self.assertEqual(committed, {**body, "state": "committed"})
+            self.assertEqual(await request(commit, body, new_headers), (status, committed))
+            self.assertEqual(updates, [entry])
+            self.assertIsNone(stored)
+            self.assertEqual(entry.options["owner_profile_id"], "original-profile")
+            self.assertEqual(entry.options["language"], "nl")
+            self.assertEqual((await self.widget_consent(headers=old_headers))[0], 401)
+            self.assertEqual(await self.widget_consent(headers=fixtures.Headers(new_headers)),
+                             (200, {"contract_version": 1, "enabled": False, "revision": 0}))
 
     async def test_widget_withdrawal_blocks_status_of_a_registered_key(self):
         status, challenge = await self.post("challenge")
