@@ -40,11 +40,12 @@ class AppMomentProducerEnrollment:
         from cryptography.hazmat.primitives.asymmetric import ec
 
         key = serialization.load_der_public_key(self.callback_public_spki)
-        remaining = self.expires_at_ms - time.time_ns() // 1_000_000
         if (not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1)
                 or not callable(self.sign) or type(self.generation) is not int or self.generation <= 0
-                or remaining <= 0 or not re.fullmatch(r"[a-f0-9]{64}", self.credential_fingerprint)):
+                or type(self.expires_at_ms) is not int or not 0 < self.expires_at_ms < 2**53
+                or not re.fullmatch(r"[a-f0-9]{64}", self.credential_fingerprint)):
             raise ValueError("Invalid Moment producer enrollment")
+        remaining = max(0, self.expires_at_ms - time.time_ns() // 1_000_000)
         object.__setattr__(self, "_callback_key", key)
         object.__setattr__(self, "_deadline", time.monotonic() + remaining / 1000)
 

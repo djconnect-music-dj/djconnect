@@ -33,7 +33,6 @@ def _load_assignment(hass, path):
                 or any(not isinstance(item[field], str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", item[field])
                        for field in ("entry_id", "installation"))
                 or not isinstance(item["audience"], str) or not re.fullmatch(r"[!-~]{1,160}", item["audience"])
-                or type(item["expires_at_ms"]) is not int or not 0 < item["expires_at_ms"] < 2**53
                 or not isinstance(item["api_origin"], str) or not re.fullmatch(r"https://[A-Za-z0-9.:-]+", item["api_origin"])):
             raise ValueError("Invalid Moment producer assignment")
         origin = urlsplit(item["api_origin"])
@@ -61,11 +60,14 @@ def _load_assignment(hass, path):
             or type(config["producers"]) is not list or not config["producers"]):
         raise ValueError("Invalid Moment producer assignment")
     rows = {}
+    installations = set()
     for item in config["producers"]:
         current = enrollment(item)
         identity = current.entry_id, current.installation
-        if identity in rows:
+        install_generation = current.installation, current.generation
+        if identity in rows or install_generation in installations:
             raise ValueError("Ambiguous Moment producer enrollment")
+        installations.add(install_generation)
         digest = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(",", ":")).encode()).digest()
         rows[identity] = digest, current
     return rows
@@ -100,22 +102,29 @@ class _ProducerReload:
             self.refreshing = False
 
     def _replace(self, loaded):
+        if len(self.generations.keys() | loaded.keys()) > _MAX_GENERATION_HISTORY:
+            raise ValueError("Moment producer rotation history is full")
         selected = {}
         for identity, (digest, enrollment) in loaded.items():
             previous = self.active.get(identity)
+            latest_generation = self.generations.get(identity, 0)
             if previous is not None and previous[0] == digest:
                 # An unchanged row must keep its original monotonic deadline.
-                selected[identity] = previous
-            elif enrollment.generation > self.generations.get(identity, 0):
+                if previous[1].is_current():
+                    selected[identity] = previous
+            elif enrollment.generation > latest_generation and enrollment.is_current():
                 selected[identity] = digest, enrollment
-            else:
-                raise ValueError("Moment producer generation was already used")
-        if len(self.generations.keys() | selected.keys()) > _MAX_GENERATION_HISTORY:
-            raise ValueError("Moment producer rotation history is full")
+        authority = AppMomentProducerAuthority(item for _, item in selected.values())
+        # Record even expired rows so updating their deadline cannot revive a generation.
+        self.generations.update(
+            (identity, max(self.generations.get(identity, 0), item.generation))
+            for identity, (_, item) in loaded.items()
+        )
         if selected == self.active:
             return
-        authority = AppMomentProducerAuthority(item for _, item in selected.values())
-        self.generations.update((identity, item.generation) for identity, (_, item) in selected.items())
+        if not selected:
+            self._close()
+            return
         self.active = selected
         # Pending proofs recheck this exact authority before and after signing.
         self.domain[_AUTHORITY_KEY] = authority

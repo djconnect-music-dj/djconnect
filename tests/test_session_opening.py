@@ -290,24 +290,25 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         der = core.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
         spki = callback.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
         fingerprint = sha256(b"original-installation-credential").hexdigest()
+        deadline = time.time_ns() // 1_000_000 + 60000
         row = {"entry_id": "entry", "installation": "installation", "api_origin": "https://api.djconnect.dev",
-               "audience": "test-core", "generation": 1, "expires_at_ms": time.time_ns() // 1_000_000 + 60000,
+               "audience": "test-core", "generation": 1, "expires_at_ms": deadline,
                "credential_fingerprint": fingerprint, "core_signing_key_der_b64": base64.b64encode(der).decode(),
                "callback_public_spki_b64": base64.b64encode(spki).decode()}
+        peer_row = {**row, "entry_id": "peer", "installation": "peer-installation"}
         async def execute(function, *parameters):
             return function(*parameters)
         hass = SimpleNamespace(data={}, async_add_executor_job=execute, is_stopping=False)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "producers.json"
 
-            def replace_assignment(generation):
-                row["generation"] = generation
+            def replace_assignment(*producers):
                 next_file = path.with_suffix(".new")
-                next_file.write_text(json.dumps({"purpose": "app-moment-core-producers-v1", "producers": [row]}))
+                next_file.write_text(json.dumps({"purpose": "app-moment-core-producers-v1", "producers": producers}))
                 next_file.chmod(0o600)
                 next_file.replace(path)
 
-            replace_assignment(1)
+            replace_assignment(row, peer_row)
             timer = Mock()
             with (
                 patch.dict("os.environ", {"DJCONNECT_APP_MOMENT_PRODUCERS_FILE": str(path)}),
@@ -323,25 +324,59 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
                 path.chmod(0o600)
                 await refresh(None)
                 original = domain[key]
-                replace_assignment(1)
+                replace_assignment(row, peer_row)
                 await refresh(None)
                 self.assertIs(original, domain[key])
 
-                replace_assignment(2)
+                def current(producer):
+                    return domain[key].current_enrollment(
+                        producer["entry_id"], producer["installation"], producer["api_origin"], fingerprint,
+                    )
+
+                peer = current(peer_row)
+                self.assertIsNotNone(peer)
+                second = {**row, "generation": 2}
+                replace_assignment(second, peer_row)
                 await refresh(None)
                 self.assertIsNot(original, domain[key])
-                self.assertEqual(domain[key].current_enrollment("entry", "installation", row["api_origin"], fingerprint).generation, 2)
+                self.assertEqual(current(row).generation, 2)
+                self.assertIs(current(peer_row), peer)
 
-                replace_assignment(1)
+                expired = {**row, "generation": 3, "expires_at_ms": deadline - 120000}
+                replace_assignment(expired, peer_row)
+                await refresh(None)
+                self.assertIsNone(current(row))
+                self.assertIs(current(peer_row), peer)
+
+                for retired in (row, second, {**expired, "expires_at_ms": deadline}):
+                    replace_assignment(retired, peer_row)
+                    await refresh(None)
+                    self.assertIsNone(current(row))
+                    self.assertIs(current(peer_row), peer)
+
+                fourth = {**row, "generation": 4}
+                replace_assignment(fourth, peer_row)
+                await refresh(None)
+                self.assertEqual(current(row).generation, 4)
+                replace_assignment(peer_row)
+                await refresh(None)
+                self.assertIsNone(current(row))
+                self.assertIs(current(peer_row), peer)
+                replace_assignment(fourth, peer_row)
+                await refresh(None)
+                self.assertIsNone(current(row))
+                self.assertIs(current(peer_row), peer)
+
+                replace_assignment({**expired, "callback_public_spki_b64": "invalid"}, peer_row)
                 await refresh(None)
                 self.assertNotIn(key, domain)
-                replace_assignment(2)
+                replace_assignment(peer_row)
                 await refresh(None)
                 self.assertNotIn(key, domain)
-                replace_assignment(3)
+                replace_assignment({**row, "generation": 5}, {**peer_row, "generation": 2})
                 await refresh(None)
                 authority = domain[key]
-        self.assertEqual(authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint).generation, 3)
+        self.assertEqual(authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint).generation, 5)
         self.assertIsNone(authority.current_enrollment("entry", "installation", row["api_origin"], "a" * 64))
         enrollment = authority.current_enrollment("entry", "installation", row["api_origin"], fingerprint)
         signature = await enrollment.sign(b"original-proof")
