@@ -1,0 +1,651 @@
+{
+  "mode": "apple-push-recovery",
+  "source_before_after_equal": true,
+  "product_files": 365,
+  "all54_executions_success": true,
+  "bindings": [
+    {
+      "test": "test_artist_collections_qualification.ArtistCollectionsQualificationTests.test_original_paired_http_offer_proof_matches_current_source",
+      "predecessor": "examples/client_contracts/artist_collections_v1/live-activity-handoff-20261130-aa49e678.json",
+      "predecessor_sha256": "62fd762fc58b9e57f492be18a14f4768f644110009c29df9e962dab6ac736f45",
+      "current": "examples/client_contracts/artist_collections_v1/apple-push-recovery-20261130-aa49e678.json",
+      "current_sha256": "66fac9f12a2775d466b50fb359a2a193ca282513f96cc3a103b7d88957680f82",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recording_production.RecordingProductionTests.test_current_actual_ha_receipt_binds_all_products_without_quality_or_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/live-activity-handoff-20261130-f6f8c4d8.json",
+      "predecessor_sha256": "9ab1227443a0eae3244fab8ed5a013659a99846442fb4d30f3c30e2b28ec6891",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/apple-push-recovery-20261130-f6f8c4d8.json",
+      "current_sha256": "797a9621f4430006c72ea628267f101913e5b48d93eab3958a3ae07b2cb3b0ec",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_manual_speech_contract.BulletinManualSpeechContractTests.test_actual_paired_manual_use_denial_and_withdrawal_join_current_source",
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/live-activity-handoff-20261130-279bd2dc.json",
+      "predecessor_sha256": "b7c33c32e9eb833cc554807abbf158b1038717cdfdee282600624dc067d71f45",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/apple-push-recovery-20261130-279bd2dc.json",
+      "current_sha256": "43acbce587d8905e51df383d31def7f45ada1cf331b5c8c06d2df70458ae6f6f",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_late_confirmation_contract.ForYouLateConfirmationContractTests.test_original_source_sample_confirms_same_mix_without_second_dispatch",
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/live-activity-handoff-20261130-8b5dc650.json",
+      "predecessor_sha256": "f8f8db1c3c25e1c67604d4d20c2f300e349e76ee77f82552bca6915b637433d9",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/apple-push-recovery-20261130-8b5dc650.json",
+      "current_sha256": "4164dd63877d695b9649811c84846ac86a040cc3e41297776e283d6e53e73ad9",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_management.ManagementGrammarTests.test_original_actual_HA_receipt_binds_current_source_and_boundaries",
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/live-activity-handoff-20261130-0c47be5d.json",
+      "predecessor_sha256": "e2ffef3ee9c1f986cc54ce83190444e36d69c76ff8babc895e1e7d88b64bb47f",
+      "current": "examples/client_contracts/installation_management_preparation_v1/apple-push-recovery-20261130-0c47be5d.json",
+      "current_sha256": "4cdc85902c227b5eec38ca11ab8f3fc387850d2b5352254773121e55a81d20ac",
+      "field_provenance": {
+        "actual_HA_auth_users_tokens_middleware": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "native_or_push_acceptance": "actual raw field",
+        "provider_or_device_effect": "actual raw field",
+        "real_service_key_or_custody_effect": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_live_impression.LiveImpressionTest.test_tracked_actual_ha_http_receipt_binds_final_source_and_declared_fixture_scope",
+      "predecessor": "examples/client_contracts/live_impression_v1/live-activity-handoff-20261130-6ec59f7d.json",
+      "predecessor_sha256": "982a533d6ca8d9e79e44565e8bac9a50f2ed6a6442034a62d34a07520407d7d2",
+      "current": "examples/client_contracts/live_impression_v1/apple-push-recovery-20261130-6ec59f7d.json",
+      "current_sha256": "12bd11cd8c10de79e9aaf2bc14851eb5e822b0e148986e2090292d390b157af5",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "raw_selected_file_count": "actual raw selected-file count",
+        "raw_selected_product_count": "actual raw selected-product count",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_passive_field_expiry_contract.PassiveFieldExpiryContractTests.test_actual_original_frame_survives_only_shorter_field_expiry",
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/live-activity-handoff-20261130-6ba8b7cf.json",
+      "predecessor_sha256": "e34539cdb51068a21614165cf1fa46fc28a30e4227f26727f9f66befaecb0dfd",
+      "current": "examples/client_contracts/passive_field_expiry_v1/apple-push-recovery-20261130-6ba8b7cf.json",
+      "current_sha256": "1e4755de5f716a10e7c06647ccd1b9b795dbe1d88a215a04a4219b4488ff8a51",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_profile_spotify_reconnect_qualification.ProfileSpotifyReconnectQualificationTests.test_current_source_has_profile_owned_callback_and_shared_caller_proof",
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/live-activity-handoff-20261130-0464d3ed.json",
+      "predecessor_sha256": "928cf1de85fe26a649f30e65e5b59678b3c917780c26fbcb9d9b90ef653df3f6",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/apple-push-recovery-20261130-0464d3ed.json",
+      "current_sha256": "0996cc2cf8010a0b8f09a893eb38fc50b02676da9c8161d93ef434f72ede82f6",
+      "field_provenance": {
+        "canonical_view_probe": "actual independent authority-view probe",
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_first_play.FirstPlayWireEvidenceTests.test_current_for_you_source_and_frozen_legacy_first_play_evidence_are_distinct",
+      "predecessor": "examples/client_contracts/session_for_you_v1/live-activity-handoff-20261130-930e45a2.json",
+      "predecessor_sha256": "e7f1e8f90e017ced5c33c0f6be0c80c8494dcb8a484577e0902dba8c4d329962",
+      "current": "examples/client_contracts/session_for_you_v1/apple-push-recovery-20261130-930e45a2.json",
+      "current_sha256": "0761f5c1d5df475e5366b82f493461c9af879811316e76ae05e6a1d5e7e5a959",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_volume_action_errors.SpotifyVolumeActionErrorTests.test_actual_paired_ha_volume_receipt_binds_the_current_product_and_verifier",
+      "predecessor": "examples/client_contracts/spotify_volume_v1/live-activity-handoff-20261130-8da8bb8d.json",
+      "predecessor_sha256": "f120fd9b10f47ffd268889b23f04a16feb55ec143767fe2eea128a41a5504ee9",
+      "current": "examples/client_contracts/spotify_volume_v1/apple-push-recovery-20261130-8da8bb8d.json",
+      "current_sha256": "3ec7c76ce8ffd95b72f182139874f5610706fa99432b94cd6d66801bfc802cbb",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_band_story.BandStoryActualHAEvidenceTests.test_current_source_and_original_ha_receipt_are_exact_and_not_editorial_acceptance",
+      "predecessor": "examples/client_contracts/band_members_story_v1/live-activity-handoff-20261130-d8b24b29.json",
+      "predecessor_sha256": "c50652669d505b3dd37e2818ccc6eeb63af98bc5c4661eb4551ed32609e23796",
+      "current": "examples/client_contracts/band_members_story_v1/apple-push-recovery-20261130-d8b24b29.json",
+      "current_sha256": "37ea28039148dc86be02f63e36d1e654d5f8c130ef30b0995d39fa266c0761cd",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_question_continuity.QuestionContinuityTests.test_current_actual_ha_proof_keeps_all_dates_choices_and_conflicts_bound",
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/live-activity-handoff-20261130-efc4221d.json",
+      "predecessor_sha256": "406499b3925b0908bac1db4980885c0cd78d9da926de88481a3eb47f79bc949d",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/apple-push-recovery-20261130-efc4221d.json",
+      "current_sha256": "727f75be67bbbc20d9faf4519f29ebdee0ad91bd392e1612e760a5532a66ac5e",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_history_deletion_api.PairedHistoryDeleteTests.test_actual_ha_wire_fixture_binds_current_source_without_claiming_installation",
+      "predecessor": "examples/client_contracts/session_conversation_history/live-activity-handoff-20261130-04cf842e.json",
+      "predecessor_sha256": "61ecd7608912aed0bba7ba2a9fbe710b622ec1140a868322777f5a7f85ef8f61",
+      "current": "examples/client_contracts/session_conversation_history/apple-push-recovery-20261130-04cf842e.json",
+      "current_sha256": "d9f601407fce958c9ee8737f909bd214e8f11a19f04b04523cc44d74270c7d02",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_once_journal.OriginalActualOnceProofTests.test_current_HA_originals_and_parent_missing_journal_remain_exact",
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/live-activity-handoff-20261130-d7ff76da.json",
+      "predecessor_sha256": "1e3d3f0d693dd4f2828ee45460a04d48c7f7f430a34263afc90f2a3288019eac",
+      "current": "examples/client_contracts/installation_once_metadata_v1/apple-push-recovery-20261130-d7ff76da.json",
+      "current_sha256": "4498306c70e8292226b33dd074e3f76f262ef906de245222761bf6f7c570c599",
+      "field_provenance": {
+        "actual_key_or_sign_effect": "actual raw field",
+        "cases": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "preceding_installation_codec_cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_installation_principal_data.InstallationPrincipalDataTests.test_actual_HA_original_codec_and_same_final_harness_parent_RED_remain_exact",
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/live-activity-handoff-20261130-64ab9cf1.json",
+      "predecessor_sha256": "e69024b494e2cc5b16c7ba6f4a1ea32886f22cb9189ae4ace6237150e30507c6",
+      "current": "examples/client_contracts/installation_principal_data_v1/apple-push-recovery-20261130-64ab9cf1.json",
+      "current_sha256": "ae9fb85f1914257394821bbbd186e9465df75467675e831baa616542ff659b9f",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "registry_CAS_or_once_or_signer_qualification": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_observation_contract.PassiveObservationContractTests.test_original_grant_frames_and_nonrenewing_reads_match_current_source",
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/live-activity-handoff-20261130-17960ce6.json",
+      "predecessor_sha256": "7f14324bcef57be00f345dfa5f4e5b2905d9f165c82c43657761168acb94d489",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/apple-push-recovery-20261130-17960ce6.json",
+      "current_sha256": "a0ed9ad6e1c0fe285a2f05b5de4cd176498dfdfd0d27de1c122c3ab8b03eb948",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_persona_story_actual_ha.PersonaStoryActualHATest.test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace",
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/live-activity-handoff-20261130-ef5df2b2.json",
+      "predecessor_sha256": "db39dd1f820267f1ee51b966193ed9d3f26c1f332fc806d6ff7e8a7a713023b5",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/apple-push-recovery-20261130-ef5df2b2.json",
+      "current_sha256": "2defdf47420827eee234fb740059cf34565b8319e793678067f77d36f094addf",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_settings_confirmation.SettingsConfirmationTests.test_actual_ha_fixture_pins_source_and_declares_native_install_boundary",
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/live-activity-handoff-20261130-fc590876.json",
+      "predecessor_sha256": "6e3acf7dfd1847182936ee74734e750935404ca3d73c3cda9ea026d5cbc89c61",
+      "current": "examples/client_contracts/settings_confirmation_v1/apple-push-recovery-20261130-fc590876.json",
+      "current_sha256": "565a85f524cacec9d506d569e9809b78fe68bf9ce139a13bc829bd97bd368b45",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_push_context_v3.OriginalClockActualHAProofTests.test_new_v3_actual_fixture_matches_current_product_and_harness",
+      "predecessor": "examples/client_contracts/surface_push_v1/live-activity-handoff-20261130-c3a825b4.json",
+      "predecessor_sha256": "928ecb6da49edbf787995824737530926be6d0e314ea53ec780943e9692c823f",
+      "current": "examples/client_contracts/surface_push_v1/apple-push-recovery-20261130-c3a825b4.json",
+      "current_sha256": "b68f7917b083485c3122d670fd91c37d4620ee51ec125d5e00f6ec73828ba5ea",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_source_origin.SourceOriginActualProofTests.test_current_source_joins_original_actual_HA_and_same_harness_parent_failure",
+      "predecessor": "examples/client_contracts/source_origin_v1/live-activity-handoff-20261130-0f1af7c7.json",
+      "predecessor_sha256": "64e97ad201a28a985f9b71bd38880caa0d842147b06a4084164ecc343e0e21d3",
+      "current": "examples/client_contracts/source_origin_v1/apple-push-recovery-20261130-0f1af7c7.json",
+      "current_sha256": "3cc1a2851235a88c19f3d0b0a841359714359b56e05d1ff9800f0a038e13181b",
+      "field_provenance": {
+        "af201_native_mapping": "actual raw field",
+        "cases": "actual raw field",
+        "installed_native_provider": "actual raw field",
+        "source_origin_DATA_only": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_ask_dj_help_live_observation.HelpObservationTests.test_original_actual_ha_wire_binds_all_current_products_without_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/live-activity-handoff-20261130-6c1d4a34.json",
+      "predecessor_sha256": "a01058905b01c8acc3d834f2e8cbfeaf36fa67aa5ef7d40aa99e709109de83b4",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/apple-push-recovery-20261130-6c1d4a34.json",
+      "current_sha256": "7d99fac0c15f2f8324c8c9a3f8ed9809432b2c7c00dc669e3074032e25e3c1a1",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "installed_native_audio_or_physical_acceptance": "actual raw field",
+        "model_calls": "actual raw field",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_hashes": "entire365 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_current_metadata_history_qualification.CurrentMetadataHistoryQualificationTests.test_current_source_has_real_paired_cross_device_store_proof",
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/live-activity-handoff-20261130-98b259cd.json",
+      "predecessor_sha256": "0607ce2c986505bba61fee909ebdb6f7f66ea0c481865260c3d79766d739ef3c",
+      "current": "examples/client_contracts/current_metadata_history_v1/apple-push-recovery-20261130-98b259cd.json",
+      "current_sha256": "3d03d2240c391bf6173bb1730d7ed4cc66c8235f4e0daaf55b117abf924f668b",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_original_ha_fixture_matches_the_current_producer_and_harness",
+      "predecessor": "examples/client_contracts/session_for_you_v1/live-activity-handoff-20261130-cc896eb3.json",
+      "predecessor_sha256": "ed470156d518c1b0342e05b62a9cc92aacd751e3ff5bd3142d5dbaf3a78ef283",
+      "current": "examples/client_contracts/session_for_you_v1/apple-push-recovery-20261130-cc896eb3.json",
+      "current_sha256": "b5c782a4f11a091b969349aaa7a621c75e075cf15b720051aa49235085e3523d",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.refresh_examples",
+        "fixture_only": "declared network-none synthetic fixture inputs",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_output_readback_proof_is_exact_and_keeps_unconfirmed_effects_closed",
+      "predecessor": "examples/client_contracts/session_for_you_v1/live-activity-handoff-20261130-c8527e8f.json",
+      "predecessor_sha256": "9984bf1dc90558c79581bbb0dd2db3a08cdd4de80b76fd399e9e38021946c724",
+      "current": "examples/client_contracts/session_for_you_v1/apple-push-recovery-20261130-c8527e8f.json",
+      "current_sha256": "c35993ee8698a20027cc59c2f61f2b04b5b25ef86837f1e2331310f6ac8ee4d7",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.output_readback_examples",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_progress_qualification.PassiveProgressQualificationTests.test_actual_http_receipt_is_bound_to_current_source_and_harnesses",
+      "predecessor": "examples/client_contracts/passive_progress_v3/live-activity-handoff-20261130-b0749363.json",
+      "predecessor_sha256": "f7821c8b0a2422c1765e5fc13473a1120099040fc10a1c5849e7e6cca37da0fd",
+      "current": "examples/client_contracts/passive_progress_v3/apple-push-recovery-20261130-b0749363.json",
+      "current_sha256": "0ec960bbed65b777fdb1d04426925a9a67bbce1c2f624e228d837da73df93e60",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_queue_forecast.QueueProjectionTests.test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open",
+      "predecessor": "examples/client_contracts/session_forecast_v1/live-activity-handoff-20261130-9c140be1.json",
+      "predecessor_sha256": "12089b2622c0fc794949ab4a16ac126a6b11a85757c56b76989d4b3f93288548",
+      "current": "examples/client_contracts/session_forecast_v1/apple-push-recovery-20261130-9c140be1.json",
+      "current_sha256": "7929dc25ba793b489c7f20716b4f99fb3916530d6360a6dcdbc2151abaf0f7be",
+      "field_provenance": {
+        "HA_dev_writes": "actual raw field",
+        "cases": "actual raw field",
+        "native_acceptance": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "stale_results": "actual raw field",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_session_private_catalogue_qualification.SessionPrivateCatalogueQualificationTests.test_actual_original_session_wire_omits_partial_history_objects",
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/live-activity-handoff-20261130-e5f5356d.json",
+      "predecessor_sha256": "824e84566195474c84bc4277c47e610c8d0cf7fcd1f3e1e9218c7039fd1a8dad",
+      "current": "examples/client_contracts/session_private_catalogue_v1/apple-push-recovery-20261130-e5f5356d.json",
+      "current_sha256": "75cb69881aa4dffc5f52ad8e97d069f0ca2bbed7f374c8c4404158538da83879",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_widget_adoption.WidgetActualHAContractTests.test_original_actual_ha_widget_source_join_preserves_closed_acceptance_boundary",
+      "predecessor": "examples/client_contracts/surface_push_v1/live-activity-handoff-20261130-c3a825b4.json",
+      "predecessor_sha256": "928ecb6da49edbf787995824737530926be6d0e314ea53ec780943e9692c823f",
+      "current": "examples/client_contracts/surface_push_v1/apple-push-recovery-20261130-c3a825b4.json",
+      "current_sha256": "b68f7917b083485c3122d670fd91c37d4620ee51ec125d5e00f6ec73828ba5ea",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_visual_director_contract.VisualDirectorContractTests.test_actual_registered_wire_pins_current_producer_and_declares_boundary",
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/live-activity-handoff-20261130-23245091.json",
+      "predecessor_sha256": "fa932972871f4e46e5456f4f5d3994cf540a6167dc81b280f1434177abcd1564",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/apple-push-recovery-20261130-23245091.json",
+      "current_sha256": "da6d2f2a6b90b2dca8d2479d5069cc1fac3ea1528d13c16249499571df7975cc",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recent_presentation.RecentDisplayHistoryTests.test_current_actual_ha_original_receipt_matches_display_and_all_products",
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/live-activity-handoff-20261130-7c51686a.json",
+      "predecessor_sha256": "cfa9fea62c9c6961508968efb8761573818397a9e29162c5f40a8d1d33b6a8b0",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/apple-push-recovery-20261130-7c51686a.json",
+      "current_sha256": "cfe652992680afbd67735faabf65bf0303c2aed339316bc642c0ca5a90abf50f",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_contract.BulletinWireContractTests.test_actual_wire_pins_current_source_and_original_admissions_without_native_claim",
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/live-activity-handoff-20261130-8661943f.json",
+      "predecessor_sha256": "22332281ee8e3dbd3ee2b989f0b29561b16c60fd6f653927bf7267236a09d72c",
+      "current": "examples/client_contracts/dj_bulletin_v1/apple-push-recovery-20261130-8661943f.json",
+      "current_sha256": "edd2d1456720486f2287b9c1f163f82a3da6010fb31dbe04c2b9aafa0fb81c09",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_content_deletion_api.PairedContentDeleteTests.test_actual_wire_fixture_source_and_receipt_bindings",
+      "predecessor": "examples/client_contracts/session_conversation_history/live-activity-handoff-20261130-8831a0c3.json",
+      "predecessor_sha256": "61dc0621d6eac123eec99b9959cbe00b6a0e32fbb3d399007c82f8d6ff0af3b2",
+      "current": "examples/client_contracts/session_conversation_history/apple-push-recovery-20261130-8831a0c3.json",
+      "current_sha256": "a207c46fbb694804f0775c649bbacb81ec6c5db97dac30428b96221abd5520f1",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_current_track_insight.CurrentTrackInsightTests.test_actual_ha_current_fixture_binds_current_source_without_install_or_model_claim",
+      "predecessor": "examples/client_contracts/track_insight/live-activity-handoff-20261130-22a66460.json",
+      "predecessor_sha256": "9c6601433b69f2d6e2f93f5007da864c07dd718c933066ac5480964d7b1d5202",
+      "current": "examples/client_contracts/track_insight/apple-push-recovery-20261130-22a66460.json",
+      "current_sha256": "64af9071002ffd25363da515c6805db42cf0d53a0bea25a9ba58d0ac3385eb5f",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "harness_sha256": "executed harness bytes",
+        "installed": "actual raw field",
+        "model_provider_calls": "actual raw field",
+        "model_reply_fixture_calls": "actual raw field",
+        "native": "actual raw field",
+        "qualification": "actual raw field",
+        "source_files_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_actual_host_wake_HTTP_Broadcast_SQL_originals_bind_current_source",
+      "predecessor": "examples/client_contracts/direct_rich_v1/live-activity-handoff-20261130-16605d51.json",
+      "predecessor_sha256": "22cfa6f9ae14c85e1394b012b15531e9f7c620696df3fe6c052db2c2c59bc942",
+      "current": "examples/client_contracts/direct_rich_v1/apple-push-recovery-20261130-16605d51.json",
+      "current_sha256": "b388996f38c23b2874ecc2a7e8032d335ad107bc5540da4c647481dc656fceb2",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "host_wake_runtime": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_original_actual_HTTP_SQL_and_asset_proof_matches_entire_current_product",
+      "predecessor": "examples/client_contracts/direct_rich_v1/live-activity-handoff-20261130-262c786e.json",
+      "predecessor_sha256": "b1cff372250507e6d503078e906495259f4d88479687fe5c3564df12b53e03b9",
+      "current": "examples/client_contracts/direct_rich_v1/apple-push-recovery-20261130-262c786e.json",
+      "current_sha256": "4b54fd295c4e81c9f15b9d8851d5522d14d3114a7a2581a673ffe282594b8069",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "ha_credentials_issued": "actual raw field",
+        "host_wake_management": "actual raw field",
+        "model_calls": "actual raw field",
+        "ordinary_pairing": "actual raw field",
+        "original_prepared_covers": "actual raw field",
+        "read_reissues": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_discovery_context_qualification.DiscoveryContextQualificationTests.test_current_source_has_actual_original_card_transport_and_diagnosis_evidence",
+      "predecessor": "examples/client_contracts/discovery_context_v1/live-activity-handoff-20261130-d097706b.json",
+      "predecessor_sha256": "377d84f803afc9dd883bc74c0b15e9af8e12bbc2cc1b2d665af0eeb961ef0c74",
+      "current": "examples/client_contracts/discovery_context_v1/apple-push-recovery-20261130-d097706b.json",
+      "current_sha256": "74753fb1b9dfa407234bab595dff70d7fb732fae6cdae2749f9769a815003d4f",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_custody_once.CustodyOriginalHaProofTests.test_actual_HA_original_source_and_harness_remain_exact_metadata_only",
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/live-activity-handoff-20261130-90957e06.json",
+      "predecessor_sha256": "ef0c05401bed1e1cb60cb1ca6eba3465142192e9a93245a286f30dd355186f38",
+      "current": "examples/client_contracts/installation_custody_once_v1/apple-push-recovery-20261130-90957e06.json",
+      "current_sha256": "4896ea1623d04585c25c17c2a091a39d55c2d9bf9122e806b291590223619bc4",
+      "field_provenance": {
+        "actual_key_generation_signing_registry_provider_or_native_effect": "actual raw field",
+        "cases": "actual raw field",
+        "preceding_installation_once_cases": "actual raw field",
+        "source_sha256": "entire365 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_announcement_contract.AnnouncementContractTests.test_current_producer_and_manual_replay_match_original_actual_ha",
+      "predecessor": "examples/client_contracts/music_announcement_v1/live-activity-handoff-20261130-cccb64fe.json",
+      "predecessor_sha256": "8ef9cae1b9ecaef934b62760d8d586afa31d4c56df629fe130a559289ef680af",
+      "current": "examples/client_contracts/music_announcement_v1/apple-push-recovery-20261130-cccb64fe.json",
+      "current_sha256": "d6b8c615d6914cf6906d2284ccc5508f03e0e26e20c9e025f776ce7cd468b620",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_music_dna_artwork.MusicDNAArtworkTest.test_actual_ha_fixture_binds_current_producer_and_original_clocks",
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/live-activity-handoff-20261130-65c5ead3.json",
+      "predecessor_sha256": "383fbb519a8572c1ba99f6a329b6658ba8bcb60a0e9c06f0be8bd1ea1e3258e6",
+      "current": "examples/client_contracts/music_dna_artwork_v1/apple-push-recovery-20261130-65c5ead3.json",
+      "current_sha256": "41c128ecab0602dbf942e33c48f93e3c40626c21f7e7a06b311be0037bc48379",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "installed": "actual raw field",
+        "integration_source_hashes": "entire365 candidate product manifest verified before and after actual executions",
+        "live_spotify": "actual raw field",
+        "music_dna_exact_album": "actual raw field",
+        "music_dna_profile": "actual raw field",
+        "native": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_retained_qualification.PassiveRetainedQualificationTests.test_current_receipt_binds_original_purpose_and_all_product_bytes",
+      "predecessor": "examples/client_contracts/passive_retained_v1/live-activity-handoff-20261130-bdf4b770.json",
+      "predecessor_sha256": "e61634604a9b70fe024cd75b0738615f37aedb71179ad4e07eddaf7ccbb3a70e",
+      "current": "examples/client_contracts/passive_retained_v1/apple-push-recovery-20261130-bdf4b770.json",
+      "current_sha256": "f9226174eabae730a15e0c4200f4b311b13d72c778190dac100b6f8242a99640",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_start_dna.OriginalDnaHTTPContractTests.test_actual_cached_offer_keeps_original_committed_basis_and_lease",
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/live-activity-handoff-20261130-d262f072.json",
+      "predecessor_sha256": "211e24d1772bff8e0bc5ef46303a21c3fe2265b95217e3b0b8efc5d159a8c0af",
+      "current": "examples/client_contracts/for_you_original_dna_v1/apple-push-recovery-20261130-d262f072.json",
+      "current_sha256": "e541a548ba8ef0c5c4faee579688e0140a006df10d3e04077f2d00c1b7603328",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_scope_qualification.SpotifyScopeQualificationTests.test_actual_callback_configflow_refresh_and_store_bind_current_source",
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/live-activity-handoff-20261130-cdcb1b5b.json",
+      "predecessor_sha256": "66bfaa8e50a983f88d0c4ed691f8d967382133fb5b796ebe1c501666fe07e5fb",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/apple-push-recovery-20261130-cdcb1b5b.json",
+      "current_sha256": "518128f3a3839f1640faae3da3ea52dce9cf55a4166911ad9add0f21652aadbb",
+      "field_provenance": {
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_registration.PassiveRegistrationTests.test_actual_HA_fixture_joins_exact_product_and_closed_acceptance",
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/live-activity-handoff-20261130-9fdac8f1.json",
+      "predecessor_sha256": "bef968f778a3d0368372262ad1e3e388cf56f182cc0d2a435590b459a3785b41",
+      "current": "examples/client_contracts/passive_surface_registration_v1/apple-push-recovery-20261130-9fdac8f1.json",
+      "current_sha256": "8edfdd8be056ed0cacdb7ee2aded3687c0a5c47d7b839832d469366162dc6f8a",
+      "field_provenance": {
+        "actual_temporary_entry_rotation_failed_await_ABA_stays_retired": "actual raw field",
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "model_calls": "actual raw field",
+        "positive_purpose_commit_native_installed_provider": "actual raw field",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_hashes": "entire365 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_origin.MusicOriginActualHAProofTest.test_actual_origin_and_freeform_receipt_bind_current_source",
+      "predecessor": "examples/client_contracts/music_origin_v1/live-activity-handoff-20261130-15edebf2.json",
+      "predecessor_sha256": "f04cca290512491c34ee1f11661c0b50d75fc50b8e04e43d090a8590812a0899",
+      "current": "examples/client_contracts/music_origin_v1/apple-push-recovery-20261130-15edebf2.json",
+      "current_sha256": "6dccb2b7edefecb46c88987f372a22ea4c770ea3720b2aa02f0645c24c253293",
+      "field_provenance": {
+        "editorial": "explicit unqualified editorial boundary",
+        "harness_pins": "actual executed current harness/helper map",
+        "installed": "explicit unexecuted provider/device boundary",
+        "raw_receipt_sha256": "canonical actual raw receipt without trailing newline",
+        "real_provider": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full365 manifest comparison",
+        "source_pins": "entire365 candidate product manifest verified before and after actual executions"
+      }
+    }
+  ]
+}
