@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-7cda7f0a",
-  "generated_at": "2026-11-30T11:31:04Z",
+  "manifest_id": "release-4.1.0-api-worker-af0b586",
+  "generated_at": "2026-11-30T16:00:23Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The user authorized the API production rollout in the active DJConnect push thread. Canonical Owner Authorization run 46409164018 verified the exact API PR #296 head 1320ca0d531d08f94009bb561b002a40c213d94e. The deployment scope is the qualified Worker code and the exact five migration files.",
-    "approved_statement": "Deploy the qualified API 4.1.0 artifact bound in this manifest with the protected production workflow."
+    "authority_record": "The user approved the ordinary push rollout and explicitly requested the compatibility fix and API-first production deployment. Canonical Owner Authorization run 46455236815 verified API PR #303 exact head 7860b6673cba2909254eef85a88af3124259ca63. The approved deployment is the qualified Worker plus migrations 0024 and 0025.",
+    "approved_statement": "Deploy this qualified API 4.1.0 artifact independently through the protected production workflow with the legacy-compatible token rotation fix."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "7cda7f0ae15abdec1ccf148cadea0d6b1f15a3d4",
-      "tree": "5e42bf1bc2f642c1d59a2afcb6ac893ff6630af9",
+      "source_sha": "af0b586900058bad88a4222fc77ced9603d16568",
+      "tree": "7159cce543d16f49021babbf1ae64831f598b675",
       "version": "4.1.0",
-      "validate_run": "46409345435",
-      "artifact_run": "46409764136",
-      "release_evidence_run": "46409764617"
+      "validate_run": "46455924902",
+      "artifact_run": "46456497346",
+      "release_evidence_run": "46456498269"
     }
   ],
   "required_targets": [
@@ -33,34 +33,28 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15372803946",
-      "artifact_sha256": "f98d8e20f799ffdaeb70ff29a06cad017bc2f82440b235e9404014c09749a5a8"
+      "artifact_id": "15396227069",
+      "artifact_sha256": "b67f705a8e821e55d2c9dd7b1f53c7c3ead57d7c2e96d704bfbb80164419f77f"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "286456cef6a3c7398a9d2c41645ae65f350b4015",
-    "cloudflare_deployment_version_id": "92d876b9-739c-46a9-afa3-1f37c504e42f",
+    "source_sha": "7cda7f0ae15abdec1ccf148cadea0d6b1f15a3d4",
+    "cloudflare_deployment_version_id": "1cfacd4b-7b0b-4bfa-92d5-ac22ae88b065",
     "health_check": "PASS",
-    "deployment_identity_source": "Protected read-only Cloudflare deployment at 100 percent and public health, confirmed on both sides of reading the applied D1 ledger. All 18 live host-wake schema objects were verified equal to migration 0023 and replayed without SQL schema changes in isolated SQLite.",
-    "read_only_preflight_run": "46409655162",
+    "deployment_identity_source": "Protected read-only Cloudflare deployment at 100 percent and public health matched before and after D1 ledger inspection. Applied migrations are exactly 0001 through 0023.",
+    "read_only_preflight_run": "46454935046",
     "read_only_preflight_result": "PASS"
   },
-  "next_authorized_action": "Recheck the active production baseline, dispatch the exact code and migration package with the protected production workflow, then run the separate health smoke. Moments and Activity still require their own authority and physical qualification.",
+  "next_authorized_action": "Recheck the live baseline, dispatch this exact artifact with the approved migrations, and run the independent health smoke. Existing clients keep their token renewal behavior. The new receipt workflow activates on explicitly capable registrations. Private DJ Moments authority and physical push acceptance follow their separate protected checks.",
   "migration_boundary": {
     "preflight_pending": [
-      "0019_app_moment_opt_in.sql",
-      "0020_watch_moment_operations.sql",
-      "0021_app_moment_owner.sql",
-      "0022_app_moment_producers.sql",
-      "0023_host_app_wake_receiving.sql"
+      "0024_ordinary_push_revocations.sql",
+      "0025_ordinary_push_receipt_capability.sql"
     ],
     "pending_sha256": {
-      "0019_app_moment_opt_in.sql": "935491b222dcacf2fa9c415d85a843a42fd6ef0e17e5f2d6e0041983aec48b30",
-      "0020_watch_moment_operations.sql": "fe8552b6446d49c543710f943cec50f8eaabbdeef4bc249d695b2f5daa3b2d6a",
-      "0021_app_moment_owner.sql": "15f2859a7de6f09bb80100c724aee9092c068a84e442278d77dd360ea3072c35",
-      "0022_app_moment_producers.sql": "9a8a99528b4ba32120b5212ddec58d825efcd438e4df9a468c49ec8a398012d0",
-      "0023_host_app_wake_receiving.sql": "7b694eee0df41d4f395f91b37f9341a5eba4adc4ee8a206cb46768205ae9e70d"
+      "0024_ordinary_push_revocations.sql": "f797b25f5f20dcc48f93bec303185ca627b406f42f5e47845d668dfee70f042b",
+      "0025_ordinary_push_receipt_capability.sql": "70f2e12fa3bea8d56eda9ae93a950c518051d48c7e134aa5ae627378ff9dc390"
     }
   }
 }
