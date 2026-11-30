@@ -1,0 +1,651 @@
+{
+  "mode": "ask-dj-quality-qualification",
+  "source_before_after_equal": true,
+  "product_files": 370,
+  "all54_executions_success": true,
+  "bindings": [
+    {
+      "test": "test_artist_collections_qualification.ArtistCollectionsQualificationTests.test_original_paired_http_offer_proof_matches_current_source",
+      "predecessor": "examples/client_contracts/artist_collections_v1/live-activity-operator-qualification-20261130-aa49e678.json",
+      "predecessor_sha256": "f77a4247e53cca87b957488c6fd54ad7f58d50d1dcc44f81a97e1e17abc0751f",
+      "current": "examples/client_contracts/artist_collections_v1/ask-dj-quality-qualification-20261130-aa49e678.json",
+      "current_sha256": "39f4c99c10e38f0e942c12beb20f81331546f148dbe8f13c3df7a16040ab2ec8",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recording_production.RecordingProductionTests.test_current_actual_ha_receipt_binds_all_products_without_quality_or_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/live-activity-operator-qualification-20261130-f6f8c4d8.json",
+      "predecessor_sha256": "1fe68aa2dc51943c0a4b1943ddae212ba6f4c519c5f57b332c36d92f361993b9",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/ask-dj-quality-qualification-20261130-f6f8c4d8.json",
+      "current_sha256": "e64e830ba65e715ff9f5d039ee4fd9944ebbf6e3fde6a306e48e37c8e82b377f",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_manual_speech_contract.BulletinManualSpeechContractTests.test_actual_paired_manual_use_denial_and_withdrawal_join_current_source",
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/live-activity-operator-qualification-20261130-279bd2dc.json",
+      "predecessor_sha256": "e62136603e3ae84cadf67d96bd7c77b7f5923e20972fb42b004612038dc5de7f",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/ask-dj-quality-qualification-20261130-279bd2dc.json",
+      "current_sha256": "7a6e375016033a563388e37652d2b76c12ba79054ce9048ae383420c9e223bfc",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_late_confirmation_contract.ForYouLateConfirmationContractTests.test_original_source_sample_confirms_same_mix_without_second_dispatch",
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/live-activity-operator-qualification-20261130-8b5dc650.json",
+      "predecessor_sha256": "7ed53a69f183a463d10f8638f61ab36a06d34f263136917cb406c6f1121465ad",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/ask-dj-quality-qualification-20261130-8b5dc650.json",
+      "current_sha256": "465db253a6384d0f9d738dc48ab2346357659c32d278a65e0701a48328089eda",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_management.ManagementGrammarTests.test_original_actual_HA_receipt_binds_current_source_and_boundaries",
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/live-activity-operator-qualification-20261130-0c47be5d.json",
+      "predecessor_sha256": "014d645b4349bc4aa699023bbdfc5a769a31b05be3f1c9f5c9e8d0dde160b33d",
+      "current": "examples/client_contracts/installation_management_preparation_v1/ask-dj-quality-qualification-20261130-0c47be5d.json",
+      "current_sha256": "0b047b8d7d7f1b1be53b98903ce036b4b4471c9c276cd775b2c056edff354f64",
+      "field_provenance": {
+        "actual_HA_auth_users_tokens_middleware": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "native_or_push_acceptance": "actual raw field",
+        "provider_or_device_effect": "actual raw field",
+        "real_service_key_or_custody_effect": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_live_impression.LiveImpressionTest.test_tracked_actual_ha_http_receipt_binds_final_source_and_declared_fixture_scope",
+      "predecessor": "examples/client_contracts/live_impression_v1/live-activity-operator-qualification-20261130-6ec59f7d.json",
+      "predecessor_sha256": "49326d369677593af527d1f800a65efa357e0e8d548275e94a76f6e8ca865155",
+      "current": "examples/client_contracts/live_impression_v1/ask-dj-quality-qualification-20261130-6ec59f7d.json",
+      "current_sha256": "398601e6e07905118b6519dfc2c98761b9d05a6296fffeba7bc37246418aae24",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "raw_selected_file_count": "actual raw selected-file count",
+        "raw_selected_product_count": "actual raw selected-product count",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_passive_field_expiry_contract.PassiveFieldExpiryContractTests.test_actual_original_frame_survives_only_shorter_field_expiry",
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/live-activity-operator-qualification-20261130-6ba8b7cf.json",
+      "predecessor_sha256": "30535393482fd4fcb1da68396fcc2fc13253aa8bd7d1fa5dcc3cd358488965df",
+      "current": "examples/client_contracts/passive_field_expiry_v1/ask-dj-quality-qualification-20261130-6ba8b7cf.json",
+      "current_sha256": "4b4f7ef613130c603da39e75d52597d8c18582d9b07bca6118dc6241b46efba8",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_profile_spotify_reconnect_qualification.ProfileSpotifyReconnectQualificationTests.test_current_source_has_profile_owned_callback_and_shared_caller_proof",
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/live-activity-operator-qualification-20261130-0464d3ed.json",
+      "predecessor_sha256": "69529667d8cd550ea94d6e3eebacf365489c85de85cacfeb374475ffaa3426f0",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/ask-dj-quality-qualification-20261130-0464d3ed.json",
+      "current_sha256": "84a550c7476f9145b42d96285cb65963cb8d21d59504fb2aba2beb27364ffbff",
+      "field_provenance": {
+        "canonical_view_probe": "actual independent authority-view probe",
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_first_play.FirstPlayWireEvidenceTests.test_current_for_you_source_and_frozen_legacy_first_play_evidence_are_distinct",
+      "predecessor": "examples/client_contracts/session_for_you_v1/live-activity-operator-qualification-20261130-930e45a2.json",
+      "predecessor_sha256": "64b69a991556da8f65ab557720f585dfbec081e31cf53061c7e1655525aa5b96",
+      "current": "examples/client_contracts/session_for_you_v1/ask-dj-quality-qualification-20261130-930e45a2.json",
+      "current_sha256": "6c9f7060d7062bca7b96618b296c2c559242c89c457e457d1c4c61f1a875ec4a",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_volume_action_errors.SpotifyVolumeActionErrorTests.test_actual_paired_ha_volume_receipt_binds_the_current_product_and_verifier",
+      "predecessor": "examples/client_contracts/spotify_volume_v1/live-activity-operator-qualification-20261130-8da8bb8d.json",
+      "predecessor_sha256": "9c413e621d238af819a18bd016ef7b67a575d2fd14cc3e512dd11ed3d16cc840",
+      "current": "examples/client_contracts/spotify_volume_v1/ask-dj-quality-qualification-20261130-8da8bb8d.json",
+      "current_sha256": "c04567fcac6b0218fb74ac311f59f095e1ee7430d3bfe0e5e7f126d1693ef5b7",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_band_story.BandStoryActualHAEvidenceTests.test_current_source_and_original_ha_receipt_are_exact_and_not_editorial_acceptance",
+      "predecessor": "examples/client_contracts/band_members_story_v1/live-activity-operator-qualification-20261130-d8b24b29.json",
+      "predecessor_sha256": "27c8a8e40eb1473e67f8932a4e400708edc4b1e188dfed3a042f046fb9a83b71",
+      "current": "examples/client_contracts/band_members_story_v1/ask-dj-quality-qualification-20261130-d8b24b29.json",
+      "current_sha256": "bae550f02f817914e28517f6ba7b2da17b01ddf8b31edc961d96bffd1a919e55",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_question_continuity.QuestionContinuityTests.test_current_actual_ha_proof_keeps_all_dates_choices_and_conflicts_bound",
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/live-activity-operator-qualification-20261130-efc4221d.json",
+      "predecessor_sha256": "4871547225163155426b7c26fe769c0871e2725d7cdc0bf86c58be49aefaba2a",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/ask-dj-quality-qualification-20261130-efc4221d.json",
+      "current_sha256": "2f1dadf5b272dc93853ac1a6d3b4d54cc383fa792fc531e7ae05eab954a4d146",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_history_deletion_api.PairedHistoryDeleteTests.test_actual_ha_wire_fixture_binds_current_source_without_claiming_installation",
+      "predecessor": "examples/client_contracts/session_conversation_history/live-activity-operator-qualification-20261130-04cf842e.json",
+      "predecessor_sha256": "523b1c63e403e8f7512f58a9adb885f5d3ef43dca91ce5fb736502f69440ff21",
+      "current": "examples/client_contracts/session_conversation_history/ask-dj-quality-qualification-20261130-04cf842e.json",
+      "current_sha256": "52738eceac4e6ed81dae5831e31593253e6c3dc51b827d6d213fd573109198d5",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_once_journal.OriginalActualOnceProofTests.test_current_HA_originals_and_parent_missing_journal_remain_exact",
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/live-activity-operator-qualification-20261130-d7ff76da.json",
+      "predecessor_sha256": "913e019f8bb0f89a0c6737aa8afdb2656018127416740dfd9de33b72758e3a40",
+      "current": "examples/client_contracts/installation_once_metadata_v1/ask-dj-quality-qualification-20261130-d7ff76da.json",
+      "current_sha256": "ada4c1fc4a320d75b6a620ce5405d01c4014fa7a2a999dba6419a7cbb06a7842",
+      "field_provenance": {
+        "actual_key_or_sign_effect": "actual raw field",
+        "cases": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "preceding_installation_codec_cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_installation_principal_data.InstallationPrincipalDataTests.test_actual_HA_original_codec_and_same_final_harness_parent_RED_remain_exact",
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/live-activity-operator-qualification-20261130-64ab9cf1.json",
+      "predecessor_sha256": "a8b6e651396ef12fe7d310f3f58b117c43b65146599c5af4b9af503338e7649e",
+      "current": "examples/client_contracts/installation_principal_data_v1/ask-dj-quality-qualification-20261130-64ab9cf1.json",
+      "current_sha256": "da45da3ef150081f488d17e403a0aec162a363bcda53c95740ad650125d64676",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "registry_CAS_or_once_or_signer_qualification": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_observation_contract.PassiveObservationContractTests.test_original_grant_frames_and_nonrenewing_reads_match_current_source",
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/live-activity-operator-qualification-20261130-17960ce6.json",
+      "predecessor_sha256": "efa5d86fb494a9a96479292aa05efbd1dafafcd62e929b912842a2d6bfa39ae3",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/ask-dj-quality-qualification-20261130-17960ce6.json",
+      "current_sha256": "9781ee93b320bbbcaf99bf4de1bb1a8764061ddc1d72dcf1b6ffa9e3afddc2e1",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_persona_story_actual_ha.PersonaStoryActualHATest.test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace",
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/live-activity-operator-qualification-20261130-ef5df2b2.json",
+      "predecessor_sha256": "204c93d6d48b3bfe13c8af244bb64eb3a34bb74555acd737fa15b66502c200bc",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/ask-dj-quality-qualification-20261130-ef5df2b2.json",
+      "current_sha256": "0b9a48e011661859fa2bdc31397e13bb473c9018da26a1ea7f47236e2351ed25",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_settings_confirmation.SettingsConfirmationTests.test_actual_ha_fixture_pins_source_and_declares_native_install_boundary",
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/live-activity-operator-qualification-20261130-fc590876.json",
+      "predecessor_sha256": "a92c4c1dd48dcb1883b97789f983d66e0d491254b124d86d9d9133cc2c343915",
+      "current": "examples/client_contracts/settings_confirmation_v1/ask-dj-quality-qualification-20261130-fc590876.json",
+      "current_sha256": "792421075ae1e2ba92dd45ad1585cc541aefa904bd044f44c1ac1bde6c597c43",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_push_context_v3.OriginalClockActualHAProofTests.test_new_v3_actual_fixture_matches_current_product_and_harness",
+      "predecessor": "examples/client_contracts/surface_push_v1/live-activity-operator-qualification-20261130-c3a825b4.json",
+      "predecessor_sha256": "194a5a655a09bc42abfd0d031c9902ba412992ce2b9740f3c6ea26b42f433db2",
+      "current": "examples/client_contracts/surface_push_v1/ask-dj-quality-qualification-20261130-c3a825b4.json",
+      "current_sha256": "8b352aedcbdf7bddb55341ce9eda273582730ebe71a431fdc6965f28cbdb7903",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_source_origin.SourceOriginActualProofTests.test_current_source_joins_original_actual_HA_and_same_harness_parent_failure",
+      "predecessor": "examples/client_contracts/source_origin_v1/live-activity-operator-qualification-20261130-0f1af7c7.json",
+      "predecessor_sha256": "4bbf0f319a676f123701ba0e60c427d737deb5c3bb47772eac82bb5f03ddee0a",
+      "current": "examples/client_contracts/source_origin_v1/ask-dj-quality-qualification-20261130-0f1af7c7.json",
+      "current_sha256": "153659158bfb765245b16064ba5c0533580d92a397ee24204b3b418f4f24764d",
+      "field_provenance": {
+        "af201_native_mapping": "actual raw field",
+        "cases": "actual raw field",
+        "installed_native_provider": "actual raw field",
+        "source_origin_DATA_only": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_ask_dj_help_live_observation.HelpObservationTests.test_original_actual_ha_wire_binds_all_current_products_without_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/live-activity-operator-qualification-20261130-6c1d4a34.json",
+      "predecessor_sha256": "cc38b03653148399a0fc715727d9edcfc27206a857b20fc5a2c6421badd97f49",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/ask-dj-quality-qualification-20261130-6c1d4a34.json",
+      "current_sha256": "447d8cd8154a51908c06307a5c21a96befcc41d3942d2a1cfaa0d8ae5f33c650",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "installed_native_audio_or_physical_acceptance": "actual raw field",
+        "model_calls": "actual raw field",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_hashes": "entire370 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_current_metadata_history_qualification.CurrentMetadataHistoryQualificationTests.test_current_source_has_real_paired_cross_device_store_proof",
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/live-activity-operator-qualification-20261130-98b259cd.json",
+      "predecessor_sha256": "9d074522eba4376b29c908fa7d6a3ed3559327ece0b3d31517b8e538ea8b9460",
+      "current": "examples/client_contracts/current_metadata_history_v1/ask-dj-quality-qualification-20261130-98b259cd.json",
+      "current_sha256": "568d144cb57a9cc40a42a3ea8ddc8e7100c2788645d38a8f16f07cab9bc325d2",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_original_ha_fixture_matches_the_current_producer_and_harness",
+      "predecessor": "examples/client_contracts/session_for_you_v1/live-activity-operator-qualification-20261130-cc896eb3.json",
+      "predecessor_sha256": "69dff2258627ec824eef38302eb3c3c4e350e653b4d881886dd5dab9f8b7c732",
+      "current": "examples/client_contracts/session_for_you_v1/ask-dj-quality-qualification-20261130-cc896eb3.json",
+      "current_sha256": "50e04b05d756c58462d5918b4b6b2187b99b61b9065a6bfd4fdd7d02dcbbe467",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.refresh_examples",
+        "fixture_only": "declared network-none synthetic fixture inputs",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_output_readback_proof_is_exact_and_keeps_unconfirmed_effects_closed",
+      "predecessor": "examples/client_contracts/session_for_you_v1/live-activity-operator-qualification-20261130-c8527e8f.json",
+      "predecessor_sha256": "9cb96ad8ffb3e0f4795232a946f2c7d3986675bb0d670744110b111851e95438",
+      "current": "examples/client_contracts/session_for_you_v1/ask-dj-quality-qualification-20261130-c8527e8f.json",
+      "current_sha256": "61c1425c3a0f3662e7d62152afa25207519cb647e5cf7aadb3a64e5460c88707",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.output_readback_examples",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_progress_qualification.PassiveProgressQualificationTests.test_actual_http_receipt_is_bound_to_current_source_and_harnesses",
+      "predecessor": "examples/client_contracts/passive_progress_v3/live-activity-operator-qualification-20261130-b0749363.json",
+      "predecessor_sha256": "8813333becbd53c03f9db05e1b5c9c67322a785beda9f62276848edac9e6c879",
+      "current": "examples/client_contracts/passive_progress_v3/ask-dj-quality-qualification-20261130-b0749363.json",
+      "current_sha256": "cd1e1f5158d6eb7924c6a83bd8fb1bb0072989175b05cd089791c8c68d870de2",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_queue_forecast.QueueProjectionTests.test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open",
+      "predecessor": "examples/client_contracts/session_forecast_v1/live-activity-operator-qualification-20261130-9c140be1.json",
+      "predecessor_sha256": "472906cd3122bbf30370da351e9b60f73fef007c6e3939fb89a7289ce20ec726",
+      "current": "examples/client_contracts/session_forecast_v1/ask-dj-quality-qualification-20261130-9c140be1.json",
+      "current_sha256": "63e396cdab9142ab8e5f920cd4ecd12b30cfc8c39c16bbae982953f3c5b6523c",
+      "field_provenance": {
+        "HA_dev_writes": "actual raw field",
+        "cases": "actual raw field",
+        "native_acceptance": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "stale_results": "actual raw field",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_session_private_catalogue_qualification.SessionPrivateCatalogueQualificationTests.test_actual_original_session_wire_omits_partial_history_objects",
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/live-activity-operator-qualification-20261130-e5f5356d.json",
+      "predecessor_sha256": "7e9b5e2d224c9c3a4384a6c4b790e177bfaccdcb10b4468b7d8fb9b216e16354",
+      "current": "examples/client_contracts/session_private_catalogue_v1/ask-dj-quality-qualification-20261130-e5f5356d.json",
+      "current_sha256": "0a9565064bdfcc89f2d6e219fb622031283c79383c792afd909631a1f80e95e4",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_widget_adoption.WidgetActualHAContractTests.test_original_actual_ha_widget_source_join_preserves_closed_acceptance_boundary",
+      "predecessor": "examples/client_contracts/surface_push_v1/live-activity-operator-qualification-20261130-c3a825b4.json",
+      "predecessor_sha256": "194a5a655a09bc42abfd0d031c9902ba412992ce2b9740f3c6ea26b42f433db2",
+      "current": "examples/client_contracts/surface_push_v1/ask-dj-quality-qualification-20261130-c3a825b4.json",
+      "current_sha256": "8b352aedcbdf7bddb55341ce9eda273582730ebe71a431fdc6965f28cbdb7903",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_visual_director_contract.VisualDirectorContractTests.test_actual_registered_wire_pins_current_producer_and_declares_boundary",
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/live-activity-operator-qualification-20261130-23245091.json",
+      "predecessor_sha256": "a5c5c1450f15b8aaaaf3d8fb74b68793a92bc7a8e4833a7ef716abff5ce9eb38",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/ask-dj-quality-qualification-20261130-23245091.json",
+      "current_sha256": "d447baab07d95989ad1c6937188f971eec155ced7e428dd3d7bf03a8a375f777",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recent_presentation.RecentDisplayHistoryTests.test_current_actual_ha_original_receipt_matches_display_and_all_products",
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/live-activity-operator-qualification-20261130-7c51686a.json",
+      "predecessor_sha256": "055f0b4cd90b6841ade824200f36e52ac5b79b565cce317935628915eb6a57a0",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ask-dj-quality-qualification-20261130-7c51686a.json",
+      "current_sha256": "d1b9d71f0bbca8b9face6365f46b3b9a2d1d384461e7978aadd03c6409f32596",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_contract.BulletinWireContractTests.test_actual_wire_pins_current_source_and_original_admissions_without_native_claim",
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/live-activity-operator-qualification-20261130-8661943f.json",
+      "predecessor_sha256": "5559e9af152adaf19ffa693f85afc9d79d40e5754f62f3e810765aaa1719c004",
+      "current": "examples/client_contracts/dj_bulletin_v1/ask-dj-quality-qualification-20261130-8661943f.json",
+      "current_sha256": "c79d620631b58fc18a309aba8e49f30fe8c8891afa3fa239b60ef6289b777381",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_content_deletion_api.PairedContentDeleteTests.test_actual_wire_fixture_source_and_receipt_bindings",
+      "predecessor": "examples/client_contracts/session_conversation_history/live-activity-operator-qualification-20261130-8831a0c3.json",
+      "predecessor_sha256": "13beee808ddb4908f225e3ff92f6aac948912f6f5e1aa8d71663fbc2370bde21",
+      "current": "examples/client_contracts/session_conversation_history/ask-dj-quality-qualification-20261130-8831a0c3.json",
+      "current_sha256": "7881755fa92aed7de7cd7830b3f22229f9279a74e379094c2c71dc32a5bf7505",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_current_track_insight.CurrentTrackInsightTests.test_actual_ha_current_fixture_binds_current_source_without_install_or_model_claim",
+      "predecessor": "examples/client_contracts/track_insight/live-activity-operator-qualification-20261130-22a66460.json",
+      "predecessor_sha256": "9edfdcc5677819e4db14eb4236d180e3556fcdd728f92ea6ec12888f3117cde7",
+      "current": "examples/client_contracts/track_insight/ask-dj-quality-qualification-20261130-22a66460.json",
+      "current_sha256": "c105fff42d44388ed95f3755b6110a61e72ab9111e724fc37b4ee47494b127d6",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "harness_sha256": "executed harness bytes",
+        "installed": "actual raw field",
+        "model_provider_calls": "actual raw field",
+        "model_reply_fixture_calls": "actual raw field",
+        "native": "actual raw field",
+        "qualification": "actual raw field",
+        "source_files_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_actual_host_wake_HTTP_Broadcast_SQL_originals_bind_current_source",
+      "predecessor": "examples/client_contracts/direct_rich_v1/live-activity-operator-qualification-20261130-16605d51.json",
+      "predecessor_sha256": "8ec5bf814d7f448f5b312af055a92d464fcc2c916a94b076843b100f8c846dc1",
+      "current": "examples/client_contracts/direct_rich_v1/ask-dj-quality-qualification-20261130-16605d51.json",
+      "current_sha256": "c74e80cf35e8c567509354b4661ac6ed7e39d4556e96f060545396d2f0403977",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "host_wake_runtime": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_original_actual_HTTP_SQL_and_asset_proof_matches_entire_current_product",
+      "predecessor": "examples/client_contracts/direct_rich_v1/live-activity-operator-qualification-20261130-262c786e.json",
+      "predecessor_sha256": "fe14c080068a03de37221d88464b08c5bd1819e653101dfbd0dc3b8816ce4b43",
+      "current": "examples/client_contracts/direct_rich_v1/ask-dj-quality-qualification-20261130-262c786e.json",
+      "current_sha256": "2a582d89f2ad140c6c9f61bd7aae920f3be581fd8f81a60c044890d8c685704a",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "ha_credentials_issued": "actual raw field",
+        "host_wake_management": "actual raw field",
+        "model_calls": "actual raw field",
+        "ordinary_pairing": "actual raw field",
+        "original_prepared_covers": "actual raw field",
+        "read_reissues": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_discovery_context_qualification.DiscoveryContextQualificationTests.test_current_source_has_actual_original_card_transport_and_diagnosis_evidence",
+      "predecessor": "examples/client_contracts/discovery_context_v1/live-activity-operator-qualification-20261130-d097706b.json",
+      "predecessor_sha256": "1710edc1afc644cbb5eced4c9cd611169496055ccad849bc2b5051dd3a2df179",
+      "current": "examples/client_contracts/discovery_context_v1/ask-dj-quality-qualification-20261130-d097706b.json",
+      "current_sha256": "ea8c1f5bc7f31a6bb23fa0cad6040a1c3fc45d00657b84c2d5ec3fd0e0185632",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_custody_once.CustodyOriginalHaProofTests.test_actual_HA_original_source_and_harness_remain_exact_metadata_only",
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/live-activity-operator-qualification-20261130-90957e06.json",
+      "predecessor_sha256": "4f37a82348c1c5df708aff54d929716fbfbf791169a81a53f85dfd733688e9d1",
+      "current": "examples/client_contracts/installation_custody_once_v1/ask-dj-quality-qualification-20261130-90957e06.json",
+      "current_sha256": "6deddea7621d7ca71f5f59a8a34ee3cab431e3aa717a535a7be6cba94723dd5a",
+      "field_provenance": {
+        "actual_key_generation_signing_registry_provider_or_native_effect": "actual raw field",
+        "cases": "actual raw field",
+        "preceding_installation_once_cases": "actual raw field",
+        "source_sha256": "entire370 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_announcement_contract.AnnouncementContractTests.test_current_producer_and_manual_replay_match_original_actual_ha",
+      "predecessor": "examples/client_contracts/music_announcement_v1/live-activity-operator-qualification-20261130-cccb64fe.json",
+      "predecessor_sha256": "58b60526e74df450a1d65943d40b53e8ac75a526f4b0e7607fed1c2d1e4f3f4f",
+      "current": "examples/client_contracts/music_announcement_v1/ask-dj-quality-qualification-20261130-cccb64fe.json",
+      "current_sha256": "e06ade24de0907acf46e505cfd96ce668ec808876255a1dc14b9a46ef8c8fc84",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_music_dna_artwork.MusicDNAArtworkTest.test_actual_ha_fixture_binds_current_producer_and_original_clocks",
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/live-activity-operator-qualification-20261130-65c5ead3.json",
+      "predecessor_sha256": "4e8a8fbb3fc51370646cf4d7e008a4beb91e88809418569e4699b46de9b5c9a7",
+      "current": "examples/client_contracts/music_dna_artwork_v1/ask-dj-quality-qualification-20261130-65c5ead3.json",
+      "current_sha256": "ccfeabf5a659459197ea95c213549bef1e8fa2cdaced67feb53152413859c83f",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "installed": "actual raw field",
+        "integration_source_hashes": "entire370 candidate product manifest verified before and after actual executions",
+        "live_spotify": "actual raw field",
+        "music_dna_exact_album": "actual raw field",
+        "music_dna_profile": "actual raw field",
+        "native": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_retained_qualification.PassiveRetainedQualificationTests.test_current_receipt_binds_original_purpose_and_all_product_bytes",
+      "predecessor": "examples/client_contracts/passive_retained_v1/live-activity-operator-qualification-20261130-bdf4b770.json",
+      "predecessor_sha256": "247d064c4285effe249fc193fd7633c850070c90de38c8ae16ac3fa223c57b94",
+      "current": "examples/client_contracts/passive_retained_v1/ask-dj-quality-qualification-20261130-bdf4b770.json",
+      "current_sha256": "554df963faa2120c351c33ed344e5df746b52993424e86ce85adf994f1cf7ba3",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_start_dna.OriginalDnaHTTPContractTests.test_actual_cached_offer_keeps_original_committed_basis_and_lease",
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/live-activity-operator-qualification-20261130-d262f072.json",
+      "predecessor_sha256": "231c52ae5202331d85989d931bbdeb650b2527b0bcbc2373f45ac2b3719d3da7",
+      "current": "examples/client_contracts/for_you_original_dna_v1/ask-dj-quality-qualification-20261130-d262f072.json",
+      "current_sha256": "01bee689f94ff6c5ccd6bf77555455fed23207625ad21ebda33471e70bc84755",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_scope_qualification.SpotifyScopeQualificationTests.test_actual_callback_configflow_refresh_and_store_bind_current_source",
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/live-activity-operator-qualification-20261130-cdcb1b5b.json",
+      "predecessor_sha256": "a2e397c4d54b5bbcd4c81e005dafae2ac079b68ef937e5bc419443f4557d17f0",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/ask-dj-quality-qualification-20261130-cdcb1b5b.json",
+      "current_sha256": "fa05e4e320b7452c9da707c5476bfc27874058e4629a581ab33a6a75103dcb68",
+      "field_provenance": {
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_registration.PassiveRegistrationTests.test_actual_HA_fixture_joins_exact_product_and_closed_acceptance",
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/live-activity-operator-qualification-20261130-9fdac8f1.json",
+      "predecessor_sha256": "7c64418fc5f75d17aa80afa3ae5383573c8b5d7023294c73a0ba79b2d35af5d5",
+      "current": "examples/client_contracts/passive_surface_registration_v1/ask-dj-quality-qualification-20261130-9fdac8f1.json",
+      "current_sha256": "1b8f47e0072ffb9b97f5b9ed45d11c25f63a1e9a395dccf82d8d2b0d4ce1ec66",
+      "field_provenance": {
+        "actual_temporary_entry_rotation_failed_await_ABA_stays_retired": "actual raw field",
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "model_calls": "actual raw field",
+        "positive_purpose_commit_native_installed_provider": "actual raw field",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_hashes": "entire370 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_origin.MusicOriginActualHAProofTest.test_actual_origin_and_freeform_receipt_bind_current_source",
+      "predecessor": "examples/client_contracts/music_origin_v1/live-activity-operator-qualification-20261130-15edebf2.json",
+      "predecessor_sha256": "0f5838a560493b0082f5e87e78398fd5aac0dab7e0330c05b24dcb3fa6a1ddc5",
+      "current": "examples/client_contracts/music_origin_v1/ask-dj-quality-qualification-20261130-15edebf2.json",
+      "current_sha256": "a41e9e33ea83293104f7e5495d084d72e7a054b48a05b4b7041fc54527bac792",
+      "field_provenance": {
+        "editorial": "explicit unqualified editorial boundary",
+        "harness_pins": "actual executed current harness/helper map",
+        "installed": "explicit unexecuted provider/device boundary",
+        "raw_receipt_sha256": "canonical actual raw receipt without trailing newline",
+        "real_provider": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full370 manifest comparison",
+        "source_pins": "entire370 candidate product manifest verified before and after actual executions"
+      }
+    }
+  ]
+}
