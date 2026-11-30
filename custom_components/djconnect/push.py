@@ -23,6 +23,7 @@ from .const import (
     CONF_CLIENT_TYPE,
     CONF_DEVICE_ID,
     CONF_LAST_PUSH_STATUS,
+    DOMAIN,
 )
 
 SUPPORTED_CLIENT_TYPES = {CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_WATCHOS}
@@ -135,6 +136,10 @@ async def async_register(
                 "error": error,
                 "last_push_error": error,
             }
+    if "dj_moments_v1" in cleaned["categories"]:
+        binding = app_moment_recipient_binding(hass, runtime, cleaned["device_id"], cleaned["client_type"])
+        if binding is not None:
+            cleaned["moment_owner_hash"] = binding
     result = await _post_relay(hass, runtime, "/v1/push/register", cleaned)
     response_environment = _response_environment(cleaned.get("apns_environment"))
     if result.get("success"):
@@ -562,6 +567,36 @@ async def _post_relay(
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("DJConnect push relay request failed best-effort: %s", exc.__class__.__name__)
         return {"success": False, "error": "push_relay_unavailable"}
+
+
+def app_moment_recipient_binding(hass: Any, runtime: Any, device_id: str, client_type: str) -> str | None:
+    """Resolve the real device/Profile incarnation without learning a HA user."""
+    if client_type not in {"ios", "macos"} or not _device_id_matches_client_type(device_id, client_type):
+        return None
+    domain = getattr(hass, "data", {}).get(DOMAIN, {})
+    if domain.get(runtime.entry.entry_id) is not runtime:
+        return None
+    from .domain.device.models import DevicePairingState
+    from .domain.errors import ResolverError
+    from .domain.profile.models import ProfilePrivacyMode
+    from .domain.storage import STORE_KEY
+    from .request_auth import runtime_matches_device
+
+    storage = domain.get(STORE_KEY)
+    if storage is None or not runtime_matches_device(runtime, device_id):
+        return None
+    device = storage.household.devices.get(device_id)
+    if (device is None or device.client_type != client_type or device.pairing_state != DevicePairingState.PAIRED
+            or not re.fullmatch(r"[a-f0-9]{32}", device.binding_generation)):
+        return None
+    try:
+        profile = storage.resolver().resolve_bound_device(device_id)
+    except ResolverError:
+        return None
+    if profile.privacy_mode != ProfilePrivacyMode.NORMAL:
+        return None
+    scope = f"DJC-APP-MOMENT-OWNER-V1\0{profile.profile_id}\0{device_id}\0{device.binding_generation}"
+    return hashlib.sha256(scope.encode()).hexdigest()
 
 
 def _registration_payload(
