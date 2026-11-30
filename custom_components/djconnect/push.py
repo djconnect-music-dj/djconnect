@@ -158,9 +158,23 @@ async def async_register(
         binding = app_moment_recipient_binding(hass, runtime, cleaned["device_id"], cleaned["client_type"])
         if binding is not None:
             cleaned["moment_owner_hash"] = binding
+    owner = _capture_registration_scope(hass, runtime, cleaned["device_id"], cleaned["client_type"])
     result = await _post_relay(hass, runtime, "/v1/push/register", cleaned)
     response_environment = _response_environment(cleaned.get("apns_environment"))
     new_id = _registration_id(result.get("id"))
+    terminal = _revoked_categories(result.get("affected_categories"))
+    if (owner is not None and owner()
+            and result.get("status") == 409 and result.get("error") == "push_registration_revoked"
+            and result.get("state") == "revoked" and new_id and terminal
+            and (not original_id or original_id == new_id)):
+        _remember_status(runtime, cleaned["device_id"], cleaned["client_type"], registered=False,
+                         environment=response_environment, error="push_registration_revoked",
+                         registration_id=new_id)
+        status = _status_for(runtime, cleaned["device_id"], cleaned["client_type"])
+        status["revoked_categories"] = sorted(set(terminal) | set(_revoked_categories(status.get("revoked_categories"))))
+        _persist_push_status(hass, runtime)
+        return {"success": False, "error": "push_registration_revoked", "push_registered": False,
+                **_registration_status_fields(status)}
     if "replaces_revoked_registration_id" in cleaned and result.get("success") and (
             not new_id or new_id == original_id):
         result = {"success": False, "error": "push_registration_replacement_unconfirmed"}
@@ -271,6 +285,12 @@ async def async_status(
         # entry has lost its own API credential. It can provision again
         # without withdrawing its independently set notification choices.
         error = "missing_install_token"
+    elif cached_registration and supported and not _registration_id(status.get("registration_id")) and (
+            _capture_registration_scope(hass, runtime, device_id, client_type) is not None):
+        # Upgrade an old local success through the normal paired registration
+        # so we have a real central receipt to check. This does not opt out.
+        cached_registration = False
+        error = "push_registration_receipt_required"
     return {
         "push_supported": supported,
         "push_registered": cached_registration and supported,
@@ -305,19 +325,40 @@ def _registration_status_fields(status):
     return {"push_registration_id": registration_id} if status.get("push_registered") else {}
 
 
-async def _refresh_registration_status(hass, runtime, device_id, client_type, status):
-    registration_id = _registration_id(status.get("registration_id"))
+def _capture_registration_scope(hass, runtime, device_id, client_type):
     entry = getattr(runtime, "entry", None)
-    if entry is None or not registration_id or not _device_id_matches_client_type(device_id, client_type):
-        return
+    if entry is None or not _device_id_matches_client_type(device_id, client_type):
+        return None
     domain = getattr(hass, "data", {}).get(DOMAIN, {})
     if domain.get(entry.entry_id) is not runtime:
-        return
+        return None
     entry_data, entry_options = entry.data, entry.options
     config = {**entry_data, **entry_options}
     if (config.get(CONF_DEVICE_ID) != device_id or config.get(CONF_CLIENT_TYPE) != client_type
             or not config.get(CONF_DJCONNECT_INSTALL_TOKEN) or not config.get(CONF_HA_INSTALL_ID)):
+        return None
+    key = _status_key(device_id, client_type)
+
+    def receipt_ref():
+        statuses = getattr(runtime, "push_status", None)
+        return statuses.get(key) if isinstance(statuses, dict) else None
+
+    status = receipt_ref()
+
+    def current():
+        return (getattr(hass, "data", {}).get(DOMAIN) is domain
+                and domain.get(entry.entry_id) is runtime and runtime.entry is entry
+                and entry.data is entry_data and entry.options is entry_options
+                and receipt_ref() is status)
+    return current
+
+
+async def _refresh_registration_status(hass, runtime, device_id, client_type, status):
+    registration_id = _registration_id(status.get("registration_id"))
+    owner = _capture_registration_scope(hass, runtime, device_id, client_type)
+    if owner is None or not registration_id:
         return
+    install_id = ensure_ha_install_id(runtime)
     previous = getattr(runtime, "push_registration_probe", None)
     now = time.monotonic()
     if previous and previous[0] == registration_id and now - previous[1] < _REGISTRATION_STATUS_INTERVAL_SECONDS:
@@ -326,16 +367,13 @@ async def _refresh_registration_status(hass, runtime, device_id, client_type, st
     try:
         result = await async_central_post(
             hass, runtime, "/v1/push/registration/status",
-            {"ha_install_id": config[CONF_HA_INSTALL_ID], "device_id": device_id,
+            {"ha_install_id": install_id, "device_id": device_id,
              "client_type": client_type, "registration_id": registration_id},
             timeout=4, retry=False,
         )
     except DJConnectCentralApiError:
         return
-    if (getattr(hass, "data", {}).get(DOMAIN) is not domain
-            or domain.get(entry.entry_id) is not runtime or runtime.entry is not entry
-            or entry.data is not entry_data or entry.options is not entry_options
-            or _status_for(runtime, device_id, client_type) is not status):
+    if not owner():
         return
     if not result.get("success") or result.get("ok") is not True:
         return

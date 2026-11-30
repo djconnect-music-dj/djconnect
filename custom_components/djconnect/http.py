@@ -4376,7 +4376,12 @@ class DJConnectPushRegisterView(HomeAssistantView):
             user_id=_request_user_id(request),
             payload=payload,
         )
-        status = 200 if result.get("success") else 400
+        if result.get("success"):
+            status = 200
+        elif result.get("error") == "push_registration_revoked" and result.get("push_revoked_categories"):
+            status = 409
+        else:
+            status = 400
         return self.json(result, status_code=status)
 
 

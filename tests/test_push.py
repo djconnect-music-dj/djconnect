@@ -149,6 +149,36 @@ class PushTest(unittest.TestCase):
 
         asyncio.run(scenario())
 
+    def test_legacy_cached_registration_adopts_only_authenticated_exact_tombstone(self):
+        runtime = self._runtime()
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="ios")
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}})
+        payload = {"device_id": device, "client_type": "ios", "push_environment": "sandbox",
+                   "push_token": "a" * 64, "categories": ["ask_dj"]}
+
+        async def scenario():
+            self.push._remember_status(runtime, device, "ios", registered=True)
+            old = await self.push.async_status(hass, runtime, user_id=None, device_id=device, client_type="ios")
+            self.assertFalse(old["push_registered"])
+            self.assertEqual(old["last_push_error"], "push_registration_receipt_required")
+            self.assertNotIn("push_revoked_categories", old)
+            revoked = {"error": "push_registration_revoked", "id": "reg-original",
+                       "state": "revoked", "affected_categories": ["ask_dj"]}
+
+            hass.session.response = FakeResponse(status=401, data=revoked)
+            rejected = await self.push.async_register(hass, runtime, user_id=None, payload=payload)
+            self.assertFalse(rejected["success"])
+            self.assertNotIn("push_revoked_categories", rejected)
+
+            hass.session.response = FakeResponse(status=409, data=revoked)
+            rejected = await self.push.async_register(hass, runtime, user_id=None, payload=payload)
+            self.assertEqual(rejected["push_revoked_registration_id"], "reg-original")
+            self.assertEqual(rejected["push_revoked_categories"], ["ask_dj"])
+            self.assertFalse(rejected["push_registered"])
+
+        asyncio.run(scenario())
+
     def test_disabled_without_relay_config_does_not_raise(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession())
         runtime = self._runtime(token=None)
