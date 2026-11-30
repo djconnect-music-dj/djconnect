@@ -48,7 +48,8 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
         policy = {**json.loads(fixture.purpose.policy_json), "platform": "watchos", "target": target}
         purpose = replace(fixture.purpose, policy_json=canonical(policy))
         frame = {"scope": "paired_watch_widget_v1", "surface": "watch_widget",
-            "artwork": [{"asset_id": "track-cover"}], "mood": {"value": "groove"}}
+            "artwork": [{"asset_id": "track-cover", "media_revision": "cover-rev"}],
+            "revision": "original-revision", "mood": {"value": "groove"}}
         admission = replace(fixture.admission, purpose=purpose, active_session=lambda: active,
             projection=lambda: frame)
         intent = fixture.intent(platform="watchos", client_type="watchos",
@@ -61,7 +62,8 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
         self.hass.data = {"djconnect": {"session_images": SimpleNamespace(closed=False, assets={
             ("other-owner", active.session_id, ("one",)): {"asset_id": "track-cover", "body": b"other owner"},
             (active.owner_profile_id, active.session_id, ("two",)): {"asset_id": "track-cover",
-                "body": body, "mime": "image/jpeg", "historical": False, "authority": lambda: True},
+                "body": body, "mime": "image/jpeg", "historical": False, "authority": lambda: True,
+                "projection": {"artwork": {"media_revision": "cover-rev"}}, "deadline": float("inf")},
         })}}
         with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
             fixture.registry.read(registration, credential)
@@ -71,6 +73,18 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read["passive_session"], frame)
         self.assertEqual(base64.b64decode(read["artwork_b64"]), body)
         self.assertEqual(read["cache_policy"], "private,no-store")
+        asset = self.hass.data["djconnect"]["session_images"].assets[
+            (active.owner_profile_id, active.session_id, ("two",))]
+        for invalid in ({"projection": {"artwork": {"media_revision": "stale-rev"}}}, {"deadline": 0}):
+            with self.subTest(invalid=invalid):
+                original = asset.copy()
+                asset.update(invalid)
+                unavailable = self.service.read_watch_widget(registration, credential)
+                self.assertIsNone(unavailable["artwork_b64"])
+                self.assertEqual(unavailable["passive_session"]["artwork"], [])
+                self.assertEqual(unavailable["passive_session"]["mood"], frame["mood"])
+                self.assertNotEqual(unavailable["passive_session"]["revision"], frame["revision"])
+                asset.update(original)
         fixture.valid = False
         with self.assertRaisesRegex(SurfacePushError, "surface_read_withdrawn"):
             self.service.read_watch_widget(registration, credential)

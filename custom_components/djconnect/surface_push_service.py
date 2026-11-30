@@ -139,15 +139,17 @@ class SurfacePushService:
             for key, asset in images.assets.items():
                 if (key[:2] == (active.owner_profile_id, active.session_id)
                         and not asset["historical"] and asset["asset_id"] == descriptor["asset_id"]
-                        and asset["authority"]()):
+                        and asset["projection"]["artwork"]["media_revision"] == descriptor["media_revision"]
+                        and asset["deadline"] > time.monotonic() and asset["authority"]()):
                     body = asset["body"]
                     if type(body) is bytes and 0 < len(body) <= 24_000 and asset["mime"] in {"image/jpeg", "image/png"}:
                         image = base64.b64encode(body).decode("ascii")
                     break
         require(row.live(self.registry.journal.now_ms()), "surface_read_withdrawn", 403)
         if artwork and image is None:
-            from .passive_session import status
+            from .passive_session import digest, status
             frame = {**frame, "artwork": [], "artwork_status": status("asset_not_supported")}
+            frame["revision"] = digest({key: value for key, value in frame.items() if key not in {"as_of", "revision"}})
         return {**result, "passive_session": frame, "artwork_b64": image}
 
     def widget_signal_frame(self, row):
