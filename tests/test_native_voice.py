@@ -193,6 +193,44 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.app.prompts, [])
         self.assertEqual(self.app.effects, [])
 
+    async def test_native_implicit_favorite_command_saves_current_recording_only(self):
+        spoken = self.input(text="Voeg toe aan mijn favorieten.", request="favorite-current")
+        spoken.language = "nl"
+        track_id = "A" * 22
+        writes = []
+        session = await self.app.fixture.manager.async_start(owner_profile_id="profile-a", locale="nl")
+
+        async def command(hass, runtime, name, value=None, **_):
+            self.assertEqual((name, value), ("set_current_track_favorite", True))
+
+            async def dispatch():
+                path = f"/me/tracks?ids={track_id}"
+                await self.app.dialogue.guard_effect_dispatch(method="PUT", path=path, body=None)
+                writes.append(path)
+
+            return {**await self.app.external_effect_probe(name, value, dispatch), "playback": {
+                "uri": f"spotify:track:{track_id}", "track_name": "Deep", "artist": "Pearl Jam",
+                "is_liked": True,
+            }}
+
+        with patch.object(self.app.core, "run_music_command", side_effect=command):
+            response, _, pending = await self.native.exchange(self.hass, self.runtime, spoken)
+            self.assertTrue(response["success"], response)
+            self.assertEqual(response["text"], "Ik heb Pearl Jam - Deep toegevoegd aan je favorieten.")
+            self.assertFalse(pending)
+            replay, _, _ = await self.native.exchange(self.hass, self.runtime, spoken)
+        self.assertEqual(response["conversation"]["context"]["session_id"], session.session_id)
+        self.assertEqual(response["conversation"]["input_type"], "voice")
+        self.assertEqual(len(response["conversation"]["entry_ids"]), 2)
+        self.assertEqual(replay["conversation"]["entry_ids"], response["conversation"]["entry_ids"])
+        self.assertEqual(writes, [f"/me/tracks?ids={track_id}"])
+        self.assertEqual(response["playback_actions"], [])
+        self.assertEqual(self.app.prompts, [])
+        for text in ("Voeg niet toe aan mijn favorieten", "Wat kan ik toevoegen aan mijn favorieten?",
+                     "Voeg Pearl Jam toe aan mijn favorieten", "Voeg toe aan mijn afspeellijst"):
+            with self.subTest(text=text):
+                self.assertNotEqual(self.app.core.classify_ask_dj(text).category, "action")
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -631,6 +669,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
             self.assertEqual(execution['receipt']['extension']['physical_satellite'], 'NOT_RUN')
             self.assertEqual(execution['receipt']['extension']['real_provider_calls'], 0)
         self.assertIn({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
+        self.assertIn({'scenario': 'actual_native_spoken_implicit_favorite_requests_current_track', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {

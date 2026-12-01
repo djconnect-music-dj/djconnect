@@ -96,6 +96,23 @@ async def qualify(hass, manager, history, request, client):
         assert not output.continue_conversation
         assert len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'})
+        from custom_components.djconnect.ask_dj.dialogue import current_turn
+
+        writes = []
+
+        async def save_favorite(_hass, _runtime, command, value):
+            assert (command, value) == ('set_current_track_favorite', True)
+            assert tuple(grant.families for grant in current_turn.get().effect_grants) == (frozenset({'favorite'}),)
+            writes.append(command)
+            return {'success': True, 'playback': {'track_name': 'Deep', 'artist': 'Pearl Jam', 'favorite_status': True}}
+
+        with patch.object(ask_dj, 'run_music_command', save_favorite):
+            favorite = await agent.async_process(user(text='Voeg toe aan mijn favorieten.',
+                                                      conv='native-help', language='nl'))
+        assert favorite.response.as_dict()['speech']['plain']['speech'] == 'Ik heb Pearl Jam - Deep toegevoegd aan je favorieten.'
+        assert not favorite.continue_conversation
+        assert writes == ['set_current_track_favorite'] and len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_implicit_favorite_requests_current_track', 'status': 'PASS'})
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())
         assert 'personal access' in denied.response.as_dict()['speech']['plain']['speech']

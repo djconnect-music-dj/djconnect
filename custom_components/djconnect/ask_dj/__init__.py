@@ -7838,6 +7838,13 @@ def _is_save_current_track_request(normalized: str) -> bool:
 
 
 def _current_track_favorite_target(normalized: str) -> bool | None:
+    # A complete add command may omit the object. Only this bounded form
+    # refers to the current track without naming it.
+    if re.fullmatch(
+        r"voeg (?:het |deze )?toe aan (?:mijn |je |de )?favorieten(?: alsjeblieft)?",
+        normalized.rstrip(" .!?"),
+    ):
+        return True
     current_terms = (
         "huidig nummer",
         "huidige nummer",

@@ -86,6 +86,7 @@
       "items_min_count": 1,
       "allowed_music_commands": [
         "status",
+        "search_tracks",
         "devices"
       ],
       "required_music_commands": [
@@ -628,11 +629,13 @@
       "intent_category": "informational",
       "action": "none",
       "contains_all": [
-        "Welke artiest bedoel je met zombie",
-        "Zombie - The Cranberries"
+        "Welke versie bedoel je met zombie",
+        "Zombie - The Cranberries",
+        "Zombie - Ran-D"
       ],
       "not_contains": [
-        "Daar is zombie"
+        "Daar is zombie",
+        "Time of the Season"
       ],
       "source_values_include": [
         "spotify_track_search"
