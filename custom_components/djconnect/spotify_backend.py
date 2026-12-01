@@ -336,7 +336,7 @@ async def _spotify_playback_command(
     elif command == "seek_relative":
         await backend.seek_relative(value)
     elif command == "start_playlist":
-        selection = await backend.start_playlist(str(value or ""))
+        selection = await backend.start_playlist(value)
     elif command == "play_artist_top_tracks":
         selection = await backend.play_artist_top_tracks(_search_query(value))
     elif command == "play_uris":
@@ -1354,6 +1354,14 @@ class SpotifyBackend:
             raise SpotifyBackendError("Provide a Spotify search query")
         spotify_type = _spotify_search_type(media_type)
         market = str(self.conf.get("spotify_market") or DEFAULT_SPOTIFY_MARKET)
+        if spotify_type == "playlist" and constraints is not None:
+            if (not isinstance(constraints, dict) or set(constraints) != {"artist"}
+                    or not isinstance(constraints["artist"], str)
+                    or constraints["artist"].strip().casefold() != query.casefold()):
+                raise SpotifyBackendError("Invalid artist playlist constraints")
+            artist = await self._search_artist(query)
+            playlist = await self.resolve_discovery_artist(artist.get("uri"))
+            return {**playlist, "type": "playlist", "artist": artist["name"]}
         if constraints is not None:
             from .recording_constraints import resolve_recording
             item, data = await resolve_recording(self, constraints, media_type)
@@ -2000,14 +2008,21 @@ class SpotifyBackend:
             raise SpotifyBackendError("DJConnect Liked Proxy playlist URI is not configured")
         await self.start_playlist(playlist)
 
-    async def start_playlist(self, playlist_uri: str) -> dict:
-        uri = playlist_uri.strip()
-        if not uri:
-            raise ValueError("Provide a playlist URI")
-        if not uri.startswith("spotify:playlist:"):
-            uri = await self._search_uri(uri, "playlist")
-        selected = deepcopy(getattr(self.runtime, "last_resolved_media", None) or {})
-        selected = selected if selected.get("uri") == uri else {"uri": uri}
+    async def start_playlist(self, playlist: str | dict | None) -> dict:
+        if isinstance(playlist, dict):
+            constraints = playlist.get("constraints")
+            if not isinstance(constraints, dict) or set(playlist) != {"query", "constraints"}:
+                raise SpotifyBackendError("Invalid artist playlist request")
+            selected = await self.search_media(str(playlist["query"] or ""), "playlist", constraints=constraints)
+            uri = selected["uri"]
+        else:
+            uri = str(playlist or "").strip()
+            if not uri:
+                raise ValueError("Provide a playlist URI")
+            if not uri.startswith("spotify:playlist:"):
+                uri = await self._search_uri(uri, "playlist")
+            selected = deepcopy(getattr(self.runtime, "last_resolved_media", None) or {})
+            selected = selected if selected.get("uri") == uri else {"uri": uri}
         body = {"context_uri": uri}
         selection = {"kind": "playlist", "media": selected, "uris": [], "context_uri": uri}
         try:

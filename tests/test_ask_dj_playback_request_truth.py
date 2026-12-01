@@ -189,6 +189,18 @@ class PlaybackRequestTruthTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual((result["title"], result["artist"]), ("Lithium", "Nirvana"))
 
+    async def test_artist_playlist_cannot_be_replaced_by_a_previous_track(self):
+        phrase = "Speel een playlist van Metallica."
+        previous = {"type": "track", "title": "Meisje van het noorden", "artist": "Isabel Usher"}
+        expected = self.processor._request_bound_music_intent(phrase, previous)
+        self.assertEqual((expected["type"], expected["playlist"], expected["artist"]),
+                         ("playlist", "Metallica", "Metallica"))
+        self.assertEqual(self.processor._deterministic_playback_intent(phrase), expected)
+        memory = {"server_history": [{"role": "assistant", "playback_actions": [
+            {"kind": "track", "title": "Metallica", "subtitle": "Unrelated artist"}
+        ]}]}
+        self.assertEqual(self.core._contextualize_play_request_from_recent_actions(phrase, memory), phrase)
+
     async def test_artist_prefix_or_fuzzy_result_is_not_execution_identity(self):
         for name in ("Nirvana Tribute", "Nirvanna", "Nirvana UK"):
             with self.subTest(returned_artist=name):

@@ -181,11 +181,13 @@ def _request_bound_music_intent(text, proposed):
     return result
 
 def _deterministic_playback_intent(text: str) -> dict[str, Any]:
-    """Use the local parser for clear artist playback requests to avoid stale Assist context."""
+    """Keep clear artist and artist-playlist requests tied to the local parser."""
     parsed = parse_spoken_music_request(text)
     media_type = str(parsed.get("type") or "").strip().lower()
     query = str(parsed.get("query") or "").strip()
     artist = str(parsed.get("artist") or "").strip()
+    if media_type == "playlist" and artist:
+        return _request_bound_music_intent(text, parsed)
     if media_type != "artist" or not query:
         return {}
     if not _is_clear_artist_play_request(text, artist or query):

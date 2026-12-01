@@ -79,6 +79,53 @@ class SpotifyBackendTest(unittest.TestCase):
             asyncio.run(self.backend._spotify_playback_command(backend, "play", None, None, "play"))
         backend.playback_state.assert_not_awaited()
 
+    def test_artist_playlist_checks_the_catalogue_before_any_playback(self):
+        from urllib.parse import parse_qs, urlsplit
+
+        artist_id, playlist_id, unrelated_id, track_id = (letter * 22 for letter in "APUT")
+        artist_uri = "spotify:artist:" + artist_id
+        playlist_uri = "spotify:playlist:" + playlist_id
+        artist = {"id": artist_id, "uri": artist_uri, "name": "Metallica", "type": "artist"}
+        playlist = {"id": playlist_id, "uri": playlist_uri, "name": "This Is Metallica",
+                    "type": "playlist", "owner": {"id": "spotify"}}
+        unrelated = {"id": unrelated_id, "uri": "spotify:playlist:" + unrelated_id,
+                     "name": "Meisje van het noorden", "type": "playlist", "owner": {"id": "other"}}
+        value = {"query": "Metallica", "constraints": {"artist": "Metallica"}}
+
+        for credited in (False, True):
+            with self.subTest(credited=credited):
+                backend = self.backend.SpotifyBackend(object(), types.SimpleNamespace(config={}))
+                backend._search_artist = AsyncMock(return_value=artist)
+                writes = []
+
+                async def request(method, path, **kwargs):
+                    if path == "/artists/" + artist_id:
+                        return artist
+                    if path.startswith("/search?"):
+                        self.assertEqual(parse_qs(urlsplit(path).query)["q"], ["This Is Metallica"])
+                        return {"playlists": {"items": [unrelated, playlist]}}
+                    if path == "/playlists/" + playlist_id:
+                        return {**playlist, "tracks": {"items": [{"track": {
+                            "id": track_id, "uri": "spotify:track:" + track_id, "type": "track",
+                            "artists": [artist] if credited else [{"id": unrelated_id}],
+                        }}]}}
+                    self.assertEqual((method, path), ("PUT", "/me/player/play"))
+                    writes.append(kwargs["json"])
+                    return {}
+
+                backend._request = request
+                if credited:
+                    found = asyncio.run(backend.search_media(**value, media_type="playlist"))
+                    self.assertEqual(found["uri"], playlist_uri)
+                    self.assertEqual(writes, [])
+                    selection = asyncio.run(backend.start_playlist(value))
+                    self.assertEqual(selection["context_uri"], playlist_uri)
+                    self.assertEqual(writes, [{"context_uri": playlist_uri}])
+                else:
+                    with self.assertRaises(self.backend.SpotifyDiscoveryError):
+                        asyncio.run(backend.start_playlist(value))
+                    self.assertEqual(writes, [])
+
     def test_named_artist_search_qualifies_all_candidates_and_all_artist_entrypoints(self):
         from urllib.parse import parse_qs, urlsplit
         for query, name in (("nirvana", "Nirvana"), ("pearl jam", "Pearl Jam")):

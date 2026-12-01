@@ -42,6 +42,8 @@ async def play_from_intent(
     if media_content_type == "artist":
         command = "play_artist_top_tracks"
     value: Any = media_content_id
+    if command == "start_playlist" and intent.get("artist"):
+        value = {"query": media_content_id, "constraints": {"artist": intent["artist"]}}
     if command == "play" and not media_content_id.startswith("spotify:"):
         value = {"query": media_content_id, "type": media_content_type}
         if media_content_type == "track" and intent.get("album"):

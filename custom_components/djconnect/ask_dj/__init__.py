@@ -1512,8 +1512,8 @@ def _contextualize_play_request_from_recent_actions(
     ):
         return text
     parsed = parse_spoken_music_request(text)
-    if parsed.get("album"):
-        return text  # A recent result cannot replace explicit recording constraints.
+    if parsed.get("album") or parsed.get("type") == "playlist":
+        return text  # A recent track cannot replace explicit media constraints.
     query = str(parsed.get("query") or "").strip()
     if not query:
         query = _play_request_title_candidate(text)
@@ -2344,8 +2344,10 @@ async def _deferred_playback_request_response(
             runtime,
             "search_media",
             {"query": query, "type": media_type,
-             **({"constraints":{key:parsed.get(key) for key in ("title","artist","album")}}
-                if parsed.get("album") else {})},
+             **({"constraints": {key: parsed.get(key) for key in ("title", "artist", "album")}}
+                if parsed.get("album") else
+                {"constraints": {"artist": parsed["artist"]}}
+                if media_type == "playlist" and parsed.get("artist") else {})},
         )
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("DJConnect deferred playback search failed: %s", exc)
