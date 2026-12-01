@@ -159,7 +159,20 @@ def candidates(data, titles):
         author,credit,attribution=field('Artist'),field('Credit'),field('Attribution')
         w,h=info.get('thumbwidth',info.get('width')),info.get('thumbheight',info.get('height'))
         original_w,original_h=info.get('width'),info.get('height')
-        url=info.get('thumburl',info.get('url'))
+        original_url=info.get('url')
+        url=info.get('thumburl',original_url)
+        if not thumbnail_url(url, original_url):
+            continue
+        parts=urlsplit(url)
+        if (parts.hostname=='thumb.wikimedia.org' and type(original_w) is int
+                and type(original_h) is int and original_w>0 and original_h>0):
+            # Commons may report the requested size while its validated CDN
+            # URL serves a standard width. Check the decoded image against
+            # that exact width and the original aspect ratio downstream.
+            served_width=int(parts.path.rsplit('/',1)[-1].split('px-',1)[0])
+            if served_width!=w:
+                w=served_width
+                h=(original_h*w+original_w//2)//original_w
         if (upload_url(url) and upload_url(info.get('url'))
                 and dict(parse_qsl(urlsplit(url).query)).get('utm_content')=='thumbnail_unscaled'
                 and urlsplit(url)._replace(query='').geturl()==urlsplit(info['url'])._replace(query='').geturl()
@@ -169,9 +182,10 @@ def candidates(data, titles):
             # never advertise an upscaled width as real image resolution.
             w,h=original_w,original_h
         revision=info.get('sha1','')
+        source_url=file_url(page['title'])
         if (not license or field('LicenseUrl').rstrip('/')!=license[1].rstrip('/') or not author
-                or field('Restrictions') or not thumbnail_url(url, info.get('url'))
-                or info.get('descriptionurl')!=file_url(page['title'])
+                or field('Restrictions')
+                or info.get('descriptionurl') not in {source_url, source_url.replace('%28','(').replace('%29',')')}
                 or info.get('mediatype')!='BITMAP' or (info.get('thumbmime') or info.get('mime')) not in {'image/jpeg','image/png','image/webp'}
                 or type(w) is not int or type(h) is not int or min(w,h)<256 or max(w,h)<320
                 or type(original_w) is not int or type(original_h) is not int

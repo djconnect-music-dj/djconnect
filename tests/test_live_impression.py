@@ -240,9 +240,9 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
         from custom_components.djconnect import live_impression_research as research
         from custom_components.djconnect import artist_photo
         from unittest.mock import AsyncMock
-        title='File:Nora concert fixture.jpg'
+        title='File:Nora concert (fixture).jpg'
         info={'url':'https://upload.wikimedia.org/wikipedia/commons/a/ab/Nora.jpg',
-            'descriptionurl':artist_photo.file_url(title),'width':1600,'height':1200,
+            'descriptionurl':artist_photo.file_url(title).replace('%28','(').replace('%29',')'),'width':1600,'height':1200,
             'mime':'image/jpeg','mediatype':'BITMAP','sha1':'a'*40,
             'extmetadata':{k:{'value':v} for k,v in {'Artist':'Fixture creator','Credit':'Original photograph',
                 'LicenseShortName':'CC BY 4.0','LicenseUrl':'https://creativecommons.org/licenses/by/4.0/',
@@ -254,6 +254,16 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(candidates),1)
         self.assertEqual(candidates[0][2],'')  # Upload metadata never dates the event.
         self.assertIn('generator=search',fetch.request.call_args.args[0])
+        self.assertIn('iiurlwidth=960',fetch.request.call_args.args[0])
+        blocked=deepcopy(data)
+        blocked['query']['pages'][0]['imageinfo'][0]['extmetadata']['Restrictions']={'value':'personality'}
+        fallback=SimpleNamespace(request=AsyncMock(side_effect=[
+            (200,json.dumps(blocked),artist_photo.API),(200,json.dumps(data),artist_photo.API),
+        ]))
+        after_fallback=await research.discover(fallback,'Nora Vale 1')
+        self.assertEqual(after_fallback,candidates)
+        self.assertIn('gsrsearch=Nora+Vale+1+concert',fallback.request.call_args_list[0].args[0])
+        self.assertIn('gsrsearch=Nora+Vale+1+live',fallback.request.call_args_list[1].args[0])
         for field,value in [('LicenseShortName','unknown'),('ImageDescription','Other Artist Live at Fixture Hall'),
             ('ImageDescription','Nora Vale 1 at the meet and greet of her concert at Fixture Hall'),
             ('ImageDescription','Nora Vale 1 backstage at Fixture Hall concert'),
@@ -341,10 +351,15 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
         async def guard():
             pass
         image=AsyncMock(return_value=(sample.pixels,sample.mime))
-        with patch.object(media.EventPublicFetch,'request',AsyncMock(return_value=(200,json.dumps(data),'https://commons.wikimedia.org/'))), \
+        request=AsyncMock(return_value=(200,json.dumps(data),media.artist_photo.API))
+        with patch.object(media.EventPublicFetch,'request',request), \
              patch.object(media.EventPublicFetch,'image',image), \
              patch.object(media.artist_photo,'candidates',return_value=[photo]):
             self.assertEqual(await media.refetch(reference,guard),(sample.pixels,sample.mime))
+            self.assertIn('iiurlwidth=1600',request.await_args.args[0])
+            updated_reference={**reference,'thumbnail_request_width':960}
+            self.assertEqual(await media.refetch(updated_reference,guard),(sample.pixels,sample.mime))
+            self.assertIn('iiurlwidth=960',request.await_args.args[0])
         for field,value in [('ImageDescription','Corrected: a different concert'),('DateTimeOriginal','2021-06-02')]:
             changed=deepcopy(data)
             changed['query']['pages'][0]['imageinfo'][0]['extmetadata'][field]['value']=value
@@ -381,7 +396,7 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
     def test_tracked_actual_ha_http_receipt_binds_final_source_and_declared_fixture_scope(self):
         from pathlib import Path
         root=Path(__file__).resolve().parents[1]
-        proof=json.loads((root/'examples/client_contracts/live_impression_v1/consolidated-askdj-push-20261201-6ec59f7d.json').read_text())
+        proof=json.loads((root/'examples/client_contracts/live_impression_v1/commons-thumbnail-actual-ha-20261201.json').read_text())
         self.assertTrue(proof['source_before_after_equal'])
         self.assertEqual(len(proof['source_pins']),371)
         for path,digest in proof['source_pins'].items():

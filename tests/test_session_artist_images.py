@@ -139,6 +139,17 @@ class ArtistPhotoSourceTests(unittest.IsolatedAsyncioTestCase):
         )[0]
         self.assertEqual((original_candidate.width, original_candidate.height), (367, 346))
 
+    def test_commons_standard_width_uses_the_bound_file_aspect_ratio(self):
+        value = page()
+        info = value["imageinfo"][0]
+        original = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Fixture.png"
+        thumbnail = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.png/1920px-Fixture.png"
+        info.update(url=original, thumburl=thumbnail, width=2848, height=4152,
+                    thumbwidth=1600, thumbheight=2333)
+        admitted = photo.candidates({"query": {"pages": [value]}}, [value["title"]])
+        self.assertEqual(len(admitted), 1)
+        self.assertEqual((admitted[0].width, admitted[0].height), (1920, 2799))
+
     def test_original_commons_thumbnail_host_is_bound_to_the_exact_original_file(self):
         value = page()
         info = value["imageinfo"][0]
