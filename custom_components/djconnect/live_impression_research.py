@@ -10,6 +10,9 @@ from . import artist_photo
 from .ask_dj import public_research as research
 from .live_impression import Acceptance,LiveImpressionText,LANGUAGES,MAX_IMAGE_BYTES,_json,_label,_seal,checked
 
+PHOTO_REQUEST_WIDTH = 960
+
+
 class EventPublicFetch(research.PublicFetch):
     """A bounded rich proactive source profile, not explicit-question allowance."""
     maximum_requests = 12
@@ -62,12 +65,21 @@ def metadata_revision(photo, caption, original_date):
 
 async def discover(fetch, subject):
     """Real image search then original licensed file metadata, not a seed fixture."""
+    result = await _search_photos(fetch, subject, "concert")
+    if result is None or len(result) >= 2:
+        return result or []
+    additional = await _search_photos(fetch, subject, "live") or []
+    unique = {item[0].title: item for item in (*result, *additional)}
+    return sorted(unique.values(), key=lambda item: (-item[0].width * item[0].height, item[0].title))
+
+
+async def _search_photos(fetch, subject, keyword):
     status, body, _ = await fetch.request(artist_photo.API + '?' + urlencode({
-        'action':'query','generator':'search','gsrsearch':subject+' concert',
+        'action':'query','generator':'search','gsrsearch':f'{subject} {keyword}',
         'gsrnamespace':6,'gsrlimit':9,'prop':'imageinfo','iiprop':'url|size|mime|mediatype|sha1|extmetadata',
-        'iiurlwidth':1600,'format':'json','formatversion':2}), maximum=512000)
+        'iiurlwidth':PHOTO_REQUEST_WIDTH,'format':'json','formatversion':2}), maximum=512000)
     if status != 200:
-        return []
+        return None
     data = json.loads(body)
     pages = data.get('query',{}).get('pages',[])
     candidates=[]
@@ -221,6 +233,7 @@ async def realize(brief, *, ask, admission, debug=None, fetch=None):
         reference={'photo_id':descriptor['photo_id'],'url':photo.url,'original_url':photo.original_url,
             'revision':revision,'source_url':descriptor['source_url'],'license':photo.license_id,
             'license_url':photo.license_url,'commons_revision':photo.revision,
+            'thumbnail_request_width':PHOTO_REQUEST_WIDTH,
             'source_metadata_revision':metadata_revision(photo,caption,captured)}
         source_records=[{'provider':s.provider,'title':s.title,'url':s.url,'license':s.license} for s in sources]
         values=(brief.fact,data['title'],data['lead'],data['text'],_json(payload),_json(source_records),
