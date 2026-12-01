@@ -916,11 +916,15 @@ def _recording_detail_matches(detailed, recording_id, title, artist):
     return match_name(", ".join(str(n) for n in detailed_names)) == match_name(artist)
 
 
-async def _resolved_recording(get, isrc, title, artist):
+async def _isrc_recordings(get, isrc):
     if not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{3}\d{7}", isrc):
-        return None
+        return []
     data = await get("isrc/" + isrc, {"fmt": "json", "inc": "artist-credits"})
-    recordings = data.get("recordings") or []
+    recordings = data.get("recordings")
+    return recordings if isinstance(recordings, list) else []
+
+
+async def _resolved_recording(get, recordings, title, artist):
     # A reused ISRC stays ambiguous even when one title looks close.
     if len(recordings) != 1 or not isinstance(recordings[0], dict):
         return None
@@ -928,11 +932,58 @@ async def _resolved_recording(get, isrc, title, artist):
     if summary is None:
         return None
     recording_id, credit = summary
-    detailed = await get("recording/" + recording_id,
-        {"fmt": "json", "inc": "artist-credits+artist-rels+work-rels+work-level-rels"})
+    detailed = await _recording_details(get, recording_id)
     if not _recording_detail_matches(detailed, recording_id, title, artist):
         return None
     return detailed, credit
+
+
+async def _recording_details(get, recording_id):
+    return await get("recording/" + recording_id,
+        {"fmt": "json", "inc": "artist-credits+artist-rels+work-rels+work-level-rels"})
+
+
+def _remaster_label(title):
+    result = re.fullmatch(r"(.+?)(?:\s+[-–—]\s+|\s+\()((?:19|20)\d{2})\s+\(?remaster(?:ed)?\)?",
+                          match_name(title))
+    return (result[1], result[2]) if result else None
+
+
+async def _shared_work_credit(get, recordings, catalog, title, artist):
+    """Resolve the composition without selecting one of several recording entries."""
+    expected = _remaster_label(title)
+    if not 1 <= len(recordings) <= 4:
+        return None
+    candidates = {}
+    for recording in recordings:
+        if not isinstance(recording, dict):
+            return None
+        name = recording.get("title")
+        same_title = match_name(name) == match_name(title)
+        same_remaster = expected is not None and _remaster_label(name) == expected
+        if (same_title or same_remaster) and (summary := _recording_summary(recording, name, artist)):
+            candidates[summary[0]] = name
+    work_ids = set()
+    for recording_id, name in candidates.items():
+        detailed = await _recording_details(get, recording_id)
+        if not _recording_detail_matches(detailed, recording_id, name, artist):
+            return None
+        relations = detailed.get("relations")
+        if not isinstance(relations, list):
+            return None
+        if not any(isinstance(row, dict) and row.get("type") == "performance"
+                   and row.get("target-type") == "work" for row in relations):
+            continue
+        selected = _recording_performance_work(detailed)
+        if selected is None:
+            return None
+        work_ids.add(selected[1])
+    if len(work_ids) != 1:
+        return None
+    work_id = next(iter(work_ids))
+    work = await get("work/" + work_id, {"fmt": "json", "inc": "artist-rels"})
+    composers = _work_display_composers(work) if work.get("id") == work_id else None
+    return _work_display_fact(catalog, work_id, composers) if composers else None
 
 
 def _recording_artist_qids(person):
@@ -1100,7 +1151,7 @@ class SessionFactsResolver:
             return await _credited_artist_context(get, candidates, source_temporary=source_temporary)
 
     async def resolve(self, catalog: dict[str, Any], *, authorize=None,
-                      credits_only: bool = False) -> tuple[QualifiedSessionFact, ...]:
+                      credits_only: bool = False, composers_only: bool = False) -> tuple[QualifiedSessionFact, ...]:
         # Explicit detail uses the same public resolver and rate limiter, with
         # original request authority around every wait. Legacy Session callers
         # retain their existing complete fact lookup.
@@ -1128,16 +1179,21 @@ class SessionFactsResolver:
         # qualify this artist only, never the observed recording or its work.
         artist_candidates = _catalog_artist_candidates(catalog)
         async def artist_only():
-            if credits_only:
+            if credits_only or composers_only:
                 return tuple(facts)
             context = await _credited_artist_context(get, artist_candidates)
             return tuple((*facts, *context))[:6]
 
         async with asyncio.timeout(35):
-            source = await _resolved_recording(get, isrc, title, artist)
+            recordings = await _isrc_recordings(get, isrc)
+            source = await _resolved_recording(get, recordings, title, artist)
             if source is None:
+                if composers_only and (work := await _shared_work_credit(get, recordings, catalog, title, artist)):
+                    facts.append(work)
                 return await artist_only()
             detailed, credit = source
+            if composers_only:
+                return tuple(work_facts(catalog, detailed))
             facts.extend(recording_facts(catalog, detailed))
             facts.extend(work_facts(catalog, detailed))
             if credits_only:
