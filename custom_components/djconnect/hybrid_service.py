@@ -20,62 +20,18 @@ from .transport_delivery import (
 )
 
 from .hybrid_contract import (
-    APPLE_ACTION_CLIENTS, MOMENTS_ACTION_OPERATIONS, MOMENTS_READ_OPERATIONS,
-    PI_ACTION_COMMANDS, PI_ACTION_OPERATIONS, PI_READ_COMMANDS, PI_READ_OPERATIONS, pi_wss_policy,
+    ACTION_OPERATIONS,
+    APPLE_ACTION_CLIENTS,
+    COMMANDS,
+    MOMENTS_ACTION_OPERATIONS,
+    MOMENTS_READ_OPERATIONS,
+    PI_READ_COMMANDS,
+    PI_READ_OPERATIONS,
+    READ_OPERATIONS,
+    pi_wss_policy,
 )
 
-ACTION_OPERATIONS = frozenset(
-    {"command", "ask_dj/message", "track_insight", "session/mood", "session/presence", "session/persona", "session/speech/play", "speech/preview",
-     "session/persona/reaction", "session/persona/reaction/cancel", "ask_dj/moments/request", "ask_dj/moments/cancel"}
-)
 HTTP_OPERATIONS = ACTION_OPERATIONS | {"session/start", "session/end"}
-READ_OPERATIONS = frozenset(
-    {
-        "ask_dj/moments",
-        "ask_dj/moments/status",
-        "session/active",
-        "session/broadcast/snapshot",
-        "session/broadcast/recover",
-        "session/forecast",
-        'profile/settings',
-        'profile/settings/operation',
-    }
-)
-# No arbitrary HA service, device firmware, administrative or retired-client action.
-COMMANDS = frozenset(
-    {
-        "devices",
-        "set_output",
-        "queue",
-        "playlists",
-        "search_playlists",
-        "search_tracks",
-        "search_albums",
-        "search_media",
-        "status",
-        "play",
-        "play_uris",
-        "pause",
-        "next",
-        "previous",
-        "set_volume",
-        "volume_delta",
-        "save_current_track",
-        "set_current_track_favorite",
-        "toggle_current_track_favorite",
-        "recently_played",
-        "artist_recommendations",
-        "listening_profile",
-        "set_shuffle",
-        "set_repeat",
-        "seek_relative",
-        "ask_dj_play_recommendation",
-        "ask_dj_play_recommendation_on_output",
-        "ask_dj_play_request_on_output",
-        "ask_dj_followup_response",
-        "ask_dj_message",
-    }
-)
 _current_operation: ContextVar = ContextVar("djconnect_transport_operation", default=None)
 
 
@@ -411,8 +367,7 @@ class HybridOperations:
             "server_time_ms": clock,
             "operation_lifetime_ms": 300_000,
             "requires_authenticated_tls": True,
-            "action_operations": sorted(PI_ACTION_OPERATIONS if authority.pi_wss else
-                                        MOMENTS_ACTION_OPERATIONS if pi else ACTION_OPERATIONS),
+            "action_operations": sorted(MOMENTS_ACTION_OPERATIONS if authority.pi_moments else ACTION_OPERATIONS),
             "http_operations": sorted(MOMENTS_ACTION_OPERATIONS if pi else HTTP_OPERATIONS),
             "read_operations": sorted(PI_READ_OPERATIONS if authority.pi_wss else
                                       MOMENTS_READ_OPERATIONS if pi else READ_OPERATIONS),
@@ -428,7 +383,9 @@ class HybridOperations:
             raise OperationError("unsupported_read", 400)
         payload = authority.payload(payload)
         if pi_wss and operation == "command":
-            self._require_pi_command(payload, PI_READ_COMMANDS)
+            command = payload.get("command")
+            if not isinstance(command, str) or command not in PI_READ_COMMANDS:
+                raise OperationError("unsupported_command", 400)
             from .api_handlers import _current_track_question_text
 
             if _current_track_question_text(payload, payload["command"], payload.get("value")):
@@ -481,18 +438,12 @@ class HybridOperations:
             return result, receipt.get("response_status") or 409
         return result, 200
 
-    @staticmethod
-    def _require_pi_command(payload, allowed):
-        command = payload.get("command")
-        if not isinstance(command, str) or command not in allowed:
-            raise OperationError("unsupported_command", 400)
-
     async def execute(self, authority, request, *, transport):
         self._require_open()
         self._envelope(request)
         operation = request["operation"]
         pi_wss = getattr(authority, "pi_wss", False)
-        allowed = PI_ACTION_OPERATIONS if pi_wss else ACTION_OPERATIONS
+        allowed = ACTION_OPERATIONS
         if getattr(authority, "pi_moments", False):
             allowed = MOMENTS_ACTION_OPERATIONS if transport == "http" else frozenset()
         elif transport != "websocket":
@@ -501,7 +452,9 @@ class HybridOperations:
             raise OperationError("unsupported_operation", 400)
         payload = authority.payload(request["payload"])
         if pi_wss and operation == "command":
-            self._require_pi_command(payload, PI_ACTION_COMMANDS)
+            command = payload.get("command")
+            if not isinstance(command, str) or command not in COMMANDS:
+                raise OperationError("unsupported_command", 400)
             authority = authority.for_active_session(payload.get("session_id"))
         await authority.validate()
         key, receipt, created = await self.journal.reserve(

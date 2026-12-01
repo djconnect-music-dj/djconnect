@@ -162,21 +162,35 @@
         "commands": [
           "djconnect/read",
           "djconnect/operation/execute",
-          "djconnect/operation/status"
+          "djconnect/operation/status",
+          "djconnect/profile/settings/update",
+          "djconnect/profile/settings/subscribe",
+          "djconnect/persona/reaction/observe"
         ],
         "read_operations": [
           "ask_dj/moments",
           "ask_dj/moments/status",
           "command",
+          "profile/settings",
+          "profile/settings/operation",
           "session/active",
           "session/broadcast/recover",
-          "session/broadcast/snapshot"
+          "session/broadcast/snapshot",
+          "session/forecast"
         ],
         "action_operations": [
           "ask_dj/message",
           "ask_dj/moments/cancel",
           "ask_dj/moments/request",
-          "command"
+          "command",
+          "session/mood",
+          "session/persona",
+          "session/persona/reaction",
+          "session/persona/reaction/cancel",
+          "session/presence",
+          "session/speech/play",
+          "speech/preview",
+          "track_insight"
         ],
         "read_commands": [
           "devices",
@@ -189,18 +203,35 @@
           "status"
         ],
         "action_commands": [
+          "artist_recommendations",
           "ask_dj_followup_response",
+          "ask_dj_message",
           "ask_dj_play_recommendation",
+          "ask_dj_play_recommendation_on_output",
+          "ask_dj_play_request_on_output",
+          "devices",
+          "listening_profile",
           "next",
           "pause",
           "play",
           "play_uris",
+          "playlists",
           "previous",
+          "queue",
+          "recently_played",
+          "save_current_track",
+          "search_albums",
+          "search_media",
+          "search_playlists",
+          "search_tracks",
           "seek_relative",
+          "set_current_track_favorite",
           "set_output",
           "set_repeat",
           "set_shuffle",
           "set_volume",
+          "status",
+          "toggle_current_track_favorite",
           "volume_delta"
         ],
         "after_send_retry": "reconcile_original_operation_only"
@@ -262,9 +293,9 @@
     "generic_questions": {
       "en": "Tell me more",
       "nl": "Vertel meer",
-      "de": "Erz\u00e4hl mir mehr",
-      "fr": "Dis-m\u2019en plus",
-      "es": "Cu\u00e9ntame m\u00e1s"
+      "de": "Erzähl mir mehr",
+      "fr": "Dis-m’en plus",
+      "es": "Cuéntame más"
     },
     "attribute_required": false,
     "effect": "informational",
@@ -424,7 +455,7 @@
         "examples": [
           {
             "id": "calmer_fluid",
-            "text": "Mach es ruhiger und fl\u00fcssiger"
+            "text": "Mach es ruhiger und flüssiger"
           },
           {
             "id": "faster",
@@ -448,11 +479,11 @@
           },
           {
             "id": "undo",
-            "text": "R\u00fcckg\u00e4ngig"
+            "text": "Rückgängig"
           },
           {
             "id": "reset",
-            "text": "Zur\u00fcck zum DJ"
+            "text": "Zurück zum DJ"
           }
         ],
         "scopes": [
@@ -462,7 +493,7 @@
           },
           {
             "id": "while_in_vibescape",
-            "text": "W\u00e4hrend dieses Besuchs"
+            "text": "Während dieses Besuchs"
           }
         ]
       },
@@ -482,7 +513,7 @@
           },
           {
             "id": "more_gold",
-            "text": "Plus dor\u00e9"
+            "text": "Plus doré"
           },
           {
             "id": "variant",
@@ -494,7 +525,7 @@
           },
           {
             "id": "undo",
-            "text": "Revenir en arri\u00e8re"
+            "text": "Revenir en arrière"
           },
           {
             "id": "reset",
@@ -520,15 +551,15 @@
           },
           {
             "id": "faster",
-            "text": "Haz lo r\u00e1pido"
+            "text": "Haz lo rápido"
           },
           {
             "id": "more_depth",
-            "text": "M\u00e1s profundidad"
+            "text": "Más profundidad"
           },
           {
             "id": "more_gold",
-            "text": "M\u00e1s dorado"
+            "text": "Más dorado"
           },
           {
             "id": "variant",
@@ -540,7 +571,7 @@
           },
           {
             "id": "undo",
-            "text": "Volver atr\u00e1s"
+            "text": "Volver atrás"
           },
           {
             "id": "reset",
@@ -550,7 +581,7 @@
         "scopes": [
           {
             "id": "current_track",
-            "text": "Solo esta canci\u00f3n"
+            "text": "Solo esta canción"
           },
           {
             "id": "while_in_vibescape",

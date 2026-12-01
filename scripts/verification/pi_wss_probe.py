@@ -2,12 +2,17 @@
 
 import asyncio
 
+from custom_components.djconnect.domain.profile.dj_settings import DJSettings
+from custom_components.djconnect.persistence import persistence_service
+from custom_components.djconnect.persistence.dj_settings import ProfileDJSettingsRepository
 from custom_components.djconnect.hybrid_contract import pi_wss_policy
 from custom_components.djconnect.paired_live_contract import PAIRED_LIVE_PATH
 
 
 async def probe(hass, client, secure, session_id, entries, storage, state, new_id):
     cases = []
+    manager = hass.data["djconnect"]["session_runtime_manager"]
+    manager._settings_repository = ProfileDJSettingsRepository(persistence_service(hass))
     actions = secure + "/api/djconnect/v1/actions/paired"
     broadcast = secure + PAIRED_LIVE_PATH
 
@@ -65,7 +70,6 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
         subscribed = await request(socket, "djconnect/session/broadcast/subscribe", session_id=session_id)
         assert subscribed["success"], subscribed
         cursor = subscribed["result"]["recovery_cursor"]
-        manager = hass.data["djconnect"]["session_runtime_manager"]
         await manager.async_update_presence(
             owner_profile_id="profile-a", session_id=session_id, selected_presence="music_only",
         )
@@ -92,25 +96,81 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
     async with client.ws_connect(actions) as socket:
         context = await auth(socket, own, token)
         assert context["type"] == "auth_ok" and context["pi_wss"] == pi_wss_policy(), context
-        assert context["commands"] == pi_wss_policy()["commands"]
+        assert context["commands"] == metadata["hybrid_transport"]["commands"]
+        assert context["action_operations"] == pi_wss_policy()["action_operations"]
+        assert context["read_operations"] == pi_wss_policy()["read_operations"]
         active = await request(socket, "djconnect/read", operation="session/active", payload={})
         assert active["success"] and active["result"]["session"]["session_id"] == session_id, active
         status = await request(socket, "djconnect/read", id=2, operation="command", payload={"command": "status"})
         assert status["success"], status
-        for offset, (operation, payload, expected) in enumerate((
+        for rid, (operation, payload, expected) in enumerate((
             ("session/active", {"profile_id": "profile-pi-b"}, "profile_device_mismatch"),
-            ("profile/settings", {}, "unsupported_read"),
             ("command", {"command": "next"}, "unsupported_command"),
         ), start=3):
-            denied = await request(socket, "djconnect/read", id=offset, operation=operation, payload=payload)
+            denied = await request(socket, "djconnect/read", id=rid, operation=operation, payload=payload)
             assert denied["error"]["code"] == expected, denied
-        refused = await request(socket, "djconnect/profile/settings/subscribe", id=6, contract_version=3, enabled=True)
-        assert refused["error"]["code"] == "unsupported_command", refused
+
+        settings = await request(socket, "djconnect/read", id=5, operation="profile/settings",
+                                 payload={"contract_version": 3})
+        assert settings["success"], settings
+        subscribed = await request(socket, "djconnect/profile/settings/subscribe", id=6,
+                                   contract_version=3, enabled=True)
+        assert subscribed["success"] and subscribed["result"]["subscribed"], subscribed
 
         envelope = {"contract_version": 1, "operation_id": new_id(), "operation_epoch": context["operation_epoch"]}
-        refused = await request(socket, "djconnect/operation/execute", id=7, **envelope,
-                                operation="command", payload={"command": "status"})
-        assert refused["error"]["code"] == "unsupported_command", refused
+        denied = await request(socket, "djconnect/operation/execute", id=7, **envelope,
+                               operation="command", payload={"command": "reboot", "session_id": session_id})
+        assert denied["error"]["code"] == "unsupported_command", denied
+
+        mood_envelope = {**envelope, "operation_id": new_id()}
+        mood_payload = {
+            "contract_version": 1, "session_id": session_id, "selected_mood": "energy",
+            "expected_mood_revision": manager.current_active("profile-a").mood_revision,
+            "write_scope": "session_only",
+        }
+        mood = await request(socket, "djconnect/operation/execute", id=10, **mood_envelope,
+                             operation="session/mood", payload=mood_payload)
+        assert mood["success"] and mood["result"]["selected_mood"] == "energy", mood
+        assert mood["result"]["operation_receipt"]["phase"] == "confirmed", mood
+        assert manager.current_active("profile-a").selected_mood == "energy"
+        stale = await request(socket, "djconnect/operation/execute", id=11, **{
+            **mood_envelope, "operation_id": new_id(),
+        }, operation="session/mood", payload={**mood_payload, "selected_mood": "party"})
+        assert stale["status"] == 409 and stale["result"]["operation_receipt"]["phase"] == "rejected", stale
+
+        async with client.post(secure + "/api/djconnect/v1/transport/operation", json={
+            "identity": own, **mood_envelope, "operation": "session/mood", "payload": mood_payload,
+        }, headers={"Authorization": "Bearer " + token, "X-DJConnect-Device-ID": own["device_id"]}) as rejected:
+            assert rejected.status == 400
+            assert (await rejected.json())["error"] == "unsupported_operation"
+        settings = await request(socket, "djconnect/read", id=12, operation="profile/settings",
+                                 payload={"contract_version": 3})
+        before = settings["result"]["snapshot"]
+        session = before["session"]
+        settings_intent = {
+            "contract_version": 3, "binding": settings["result"]["binding"], "operation_id": new_id(),
+            "patch": {**DJSettings().as_dict(), "mood": "party"},
+            "expected_defaults_revision": before["defaults_revision"],
+            "expected_session": {key: session[key] for key in ("session_id", "generation", "revision")} if session else None,
+        }
+        await socket.send_json({"id": 13, "type": "djconnect/profile/settings/update", "payload": settings_intent})
+        settings_frames = [await socket.receive_json(timeout=4), await socket.receive_json(timeout=4)]
+        saved = next(frame for frame in settings_frames if frame["id"] == 13)
+        assert saved["success"] and saved["result"]["snapshot"]["defaults"]["mood"] == "party", saved
+        assert any(frame.get("event") == "profile/settings/changed" for frame in settings_frames)
+        receipt = await request(socket, "djconnect/read", id=14, operation="profile/settings/operation",
+                                payload={k: settings_intent[k] for k in ("contract_version", "binding", "operation_id")})
+        assert receipt["success"], receipt
+
+        observed = await request(socket, "djconnect/persona/reaction/observe", id=15, **mood_envelope,
+                                 session_id=session_id)
+        assert observed["error"]["code"] == "persona_reaction_unavailable", observed
+        cases.append("shared_mood_and_settings_over_wss_only")
+
+        status = await request(socket, "djconnect/operation/execute", id=16, **{
+            **envelope, "operation_id": new_id(),
+        }, operation="command", payload={"command": "status", "session_id": session_id})
+        assert status["success"] and status["result"]["operation_receipt"]["phase"] == "confirmed", status
 
         wrong_session = await request(socket, "djconnect/operation/execute", id=9, **envelope,
                                       operation="command", payload={"command": "next", "session_id": "wrong-session"})
@@ -120,7 +180,7 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
         await socket.send_json({"id": 8, "type": "djconnect/operation/execute", **envelope,
                                 "operation": "command", "payload": {"command": "next", "session_id": session_id}})
         await asyncio.wait_for(state["token_entered"].wait(), 5)
-    cases.append("read_write_and_apple_only_grants_are_separate")
+    cases.append("bounded_command_and_session_scope")
 
     async with client.ws_connect(actions) as replacement:
         second = await auth(replacement, own, token)
@@ -143,6 +203,17 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
             assert rejected.status == 400
         assert state["mutations"] == baseline + 1
     cases.append("disconnect_after_send_reconciles_original_without_https_retry")
+
+    async with client.ws_connect(actions) as socket:
+        context = await auth(socket, other, other_token)
+        denied = await request(socket, "djconnect/operation/execute", contract_version=1,
+                               operation_id=new_id(), operation_epoch=context["operation_epoch"],
+                               operation="session/mood", payload={**mood_payload,
+                                   "selected_mood": "chill",
+                                   "expected_mood_revision": manager.current_active("profile-a").mood_revision})
+        assert not denied["success"], denied
+        assert manager.current_active("profile-a").selected_mood == "party"
+    cases.append("other_profile_cannot_change_active_mood")
 
     async with client.ws_connect(actions) as action_socket, client.ws_connect(broadcast) as live_socket:
         assert (await auth(action_socket, own, token))["type"] == "auth_ok"
