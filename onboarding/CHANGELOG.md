@@ -1,5 +1,9 @@
 # DJConnect Developer Onboarding Changelog
 
+## 4.5.15 — 2026-12-01
+
+- Verify the HA-dev Cloudflare Tunnel in macOS onboarding.
+
 ## 4.5.14 — 2026-11-29
 
 - Update the isolated Pico developer Ruff tool to 0.17.6.

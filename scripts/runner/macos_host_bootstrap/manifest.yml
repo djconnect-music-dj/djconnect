@@ -1,9 +1,9 @@
 # Canonical version manifest for the macOS development-host bootstrap package.
 schema_version: 1
 package.name: djconnect-macos-development-host-bootstrap
-package.version: 2.0.32
+package.version: 2.0.33
 package.entry_point: scripts/runner/bootstrap_djconnect_macos_host.sh
-package.aggregate_sha256: 79ece37309f5a2f54816293c9f55f220d24eb3a8ac2d56c5370f7db62a36ae0f
+package.aggregate_sha256: a5e1f7533b1f583a362fa65d50f755fb4d9296b1466ac4af1e5f061322a807c2
 component.entry.file: ../bootstrap_djconnect_macos_host.sh
 component.entry.version: 2.0.5
 component.entry.sha256: ff2bbdc139b910b5396ffd8fc492028c5f2c3dfc67a7d4e4be733e5c22a21709
@@ -21,7 +21,7 @@ component.security.version: 1.1.1
 component.security.sha256: b046f9c839582de1f34e94dbb6c562b1b175ee314f0346f1c970780623e287cd
 component.operations.file: operations.sh
 component.operations.version: 1.3.24
-component.operations.sha256: 56cc76bcd0b96cadc6d72f55337c39ad65967b2143591ef75f0b57c528a2a32a
+component.operations.sha256: a0cf5e591f1bf9c2c97d301d3f16ef74b02dd3092965749b62b84ddf9cc6da00
 component.runners.file: runners.sh
 component.runners.version: 1.1.1
 component.runners.sha256: 94575f88ecaf39ae7e02f962f086ddba90fa3d3f35c007f0995ec33b91558633

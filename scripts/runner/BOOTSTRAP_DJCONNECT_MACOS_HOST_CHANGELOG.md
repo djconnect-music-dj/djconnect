@@ -6,6 +6,10 @@ This changelog covers only
 compatibility and security changes to the development-host bootstrap independently of
 the DJConnect product release.
 
+## [2.0.33] - 2026-12-01
+
+- Verify the HA-dev Cloudflare Tunnel and require onboarding 4.5.15 and desired-state 3.3.12.
+
 ## [2.0.32] - 2026-11-29
 
 - Require onboarding 4.5.14 and desired-state 3.3.11 for the updated Pico toolchain.
