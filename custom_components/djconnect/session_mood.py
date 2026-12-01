@@ -2,12 +2,62 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .const import API_SESSION_MOOD, CLIENT_TYPES, DOMAIN
 
 VERSION = 1
 MOODS = ("chill", "groove", "energy", "party")
+
+
+def spoken_mood(text):
+    words = " ".join(text.casefold().split()).rstrip(" .!?")
+    match = re.fullmatch(
+        r"(?:zet (?:de |sessie)?(?:stemming|mood) op|set (?:the )?(?:session )?mood to"
+        r"|stell(?:e)? (?:die )?stimmung auf|mets l[’']ambiance (?:sur|à)"
+        r"|pon (?:el )?(?:ánimo|ambiente) en) (" + "|".join(MOODS) + ")",
+        words,
+    )
+    return match[1] if match else None
+
+
+def spoken_mood_reply(language, mood, *, error=None):
+    index = ("en", "nl", "de", "fr", "es").index(language)
+    if error == "active_session_not_found":
+        text = ("There is no active DJ session.", "Er is geen actieve DJ-sessie.",
+                "Es gibt keine aktive DJ-Session.", "Il n’y a pas de session DJ active.",
+                "No hay ninguna sesión DJ activa.")[index]
+    elif error:
+        text = ("The session mood changed. Please try again.", "De sessiestemming is gewijzigd. Probeer het opnieuw.",
+                "Die Stimmung hat sich geändert. Versuche es erneut.", "L’ambiance de la session a changé. Réessaie.",
+                "El ambiente de la sesión ha cambiado. Inténtalo otra vez.")[index]
+    else:
+        text = ("The mood for this session is now {mood}.", "De stemming van deze sessie staat nu op {mood}.",
+                "Die Stimmung dieser Session ist jetzt {mood}.", "L’ambiance de cette session est maintenant {mood}.",
+                "El ambiente de esta sesión ahora es {mood}.")[index].format(mood=mood.title())
+    return {"success": error is None, "text": text, "action": "set_session_mood", "error": error}
+
+
+async def apply_spoken_mood(manager, active, turn, mood, *, authorize):
+    from .persistence.dj_settings import SettingsCommitError
+    from .session_runtime import MoodRevisionConflictError
+
+    language = turn.style["language"]
+    if active is None:
+        return spoken_mood_reply(language, mood, error="active_session_not_found"), None
+    turn.require_effect("set_session_mood")
+    await turn.before_effect()
+    try:
+        confirmed = await manager.async_update_mood(
+            owner_profile_id=active.owner_profile_id, session_id=active.session_id,
+            selected_mood=mood, expected_revision=active.mood_revision, authorize=authorize,
+        )
+    except (MoodRevisionConflictError, SettingsCommitError):
+        return spoken_mood_reply(language, mood, error="mood_revision_conflict"), None
+    if confirmed is None:
+        return spoken_mood_reply(language, mood, error="active_session_not_found"), None
+    return spoken_mood_reply(language, confirmed.selected_mood), confirmed
 
 
 def capability() -> dict[str, Any]:

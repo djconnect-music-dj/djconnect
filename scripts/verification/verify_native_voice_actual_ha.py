@@ -138,6 +138,20 @@ async def qualify(hass, manager, history, request, client):
         assert writes == ['set_current_track_favorite', 'set_output', 'set_output']
         assert len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_named_speaker_command_resumes_on_exact_output', 'status': 'PASS'})
+        session = await manager.async_start(owner_profile_id='profile-a', selected_mood='chill', locale='nl')
+        profile = storage.household.profiles['profile-a']
+        playback = session.broadcast.state.playback
+        spoken_mood = user(text='Zet de stemming op Groove.', conv='native-help', language='nl')
+        mood_answer = await agent.async_process(spoken_mood)
+        assert mood_answer.response.as_dict()['speech']['plain']['speech'] == 'De stemming van deze sessie staat nu op Groove.'
+        current = manager.current_active('profile-a')
+        assert (current.session_id, current.selected_mood, current.mood_revision) == (session.session_id, 'groove', 1)
+        assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
+        replay = await agent.async_process(spoken_mood)
+        assert replay.response.as_dict()['speech']['plain']['speech'] == mood_answer.response.as_dict()['speech']['plain']['speech']
+        assert manager.current_active('profile-a').mood_revision == 1 and len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_mood_updates_only_active_session', 'status': 'PASS'})
+        await manager.async_end(owner_profile_id='profile-a', session_id=session.session_id)
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())
         assert 'personal access' in denied.response.as_dict()['speech']['plain']['speech']

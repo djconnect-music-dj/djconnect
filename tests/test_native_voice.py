@@ -297,6 +297,61 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         command.assert_awaited_once()
         self.assertEqual(self.app.prompts, [])
 
+    async def test_native_spoken_mood_changes_only_the_active_session(self):
+        manager = self.app.fixture.manager
+        initial = await manager.async_start(owner_profile_id="profile-a", selected_mood="chill", locale="nl")
+        original_playback = initial.broadcast.state.playback
+        original_profile = self.storage.household.profiles["profile-a"]
+        question = self.input(text="Zet de stemming op groove.", request="explicit-groove")
+        question.language = "nl"
+        answer, _, pending = await self.native.exchange(self.hass, self.runtime, question)
+        current = manager.current_active("profile-a")
+        self.assertEqual((current.session_id, current.selected_mood, current.mood_revision),
+                         (initial.session_id, "groove", initial.mood_revision + 1))
+        self.assertEqual(current.broadcast.as_dict()["session"]["selected_mood"], "groove")
+        self.assertEqual(current.broadcast.state.playback, original_playback)
+        self.assertEqual(self.storage.household.profiles["profile-a"], original_profile)
+        self.assertEqual(answer["text"], "De stemming van deze sessie staat nu op Groove.")
+        self.assertEqual(len(answer["conversation"]["entry_ids"]), 2)
+        self.assertFalse(pending)
+        await self.native.exchange(self.hass, self.runtime, question)
+        self.assertEqual(manager.current_active("profile-a").mood_revision, current.mood_revision)
+        self.assertEqual(self.app.prompts, [])
+        self.assertEqual(self.app.effects, [])
+
+    async def test_native_mood_uses_session_only_storage_and_never_replays_a_stale_change(self):
+        from custom_components.djconnect.persistence.dj_settings import ProfileDJSettingsRepository
+
+        manager = self.app.fixture.manager
+        repository = manager._settings_repository = ProfileDJSettingsRepository(self.app.fixture.service)
+        question = self.input(text="Zet de stemming op groove.", request="explicit-groove")
+        question.language = "nl"
+        missing, _, _ = await self.native.exchange(self.hass, self.runtime, question)
+        self.assertEqual(missing["error"], "active_session_not_found")
+        self.assertIsNone(manager.current_active("profile-a"))
+
+        initial = await manager.async_start(owner_profile_id="profile-a", selected_mood="chill",
+            inherit_settings=True, explicit_mood_choice=True)
+        defaults = await repository.async_read("profile-a", authorize=lambda: True)
+        question.context.id = "valid-groove"
+        accepted, _, _ = await self.native.exchange(self.hass, self.runtime, question)
+        snapshot = await repository.async_read("profile-a", session_id=initial.session_id, authorize=lambda: True)
+        self.assertEqual(snapshot["session"]["settings"]["mood"], "groove")
+        self.assertEqual(snapshot["defaults"], defaults["defaults"])
+        self.assertEqual(snapshot["defaults_revision"], defaults["defaults_revision"])
+        self.assertEqual(accepted["conversation"]["style"]["mood"], "groove")
+        self.assertEqual(len(accepted["conversation"]["entry_ids"]), 2)
+
+        same = self.input(text=question.text, request="same-groove")
+        same.language = "nl"
+        await self.native.exchange(self.hass, self.runtime, same)
+        self.assertEqual(manager.current_active("profile-a").mood_revision, 1)
+        await manager.async_update_mood(owner_profile_id="profile-a", session_id=initial.session_id,
+            selected_mood="party", expected_revision=1)
+        with self.assertRaisesRegex(self.native.SessionConversationError, "conversation_context_changed"):
+            await self.native.exchange(self.hass, self.runtime, question)
+        self.assertEqual(manager.current_active("profile-a").selected_mood, "party")
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -739,6 +794,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         self.assertIn({'scenario': 'actual_native_spoken_implicit_favorite_requests_current_track', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         self.assertIn({'scenario': 'actual_native_named_speaker_command_resumes_on_exact_output', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
+        self.assertIn({'scenario': 'actual_native_spoken_mood_updates_only_active_session', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {

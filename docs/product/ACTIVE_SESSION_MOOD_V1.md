@@ -123,6 +123,6 @@ and Cast1.1. Native/installed/hardware acceptance and each source/Finalization
 publication grant remain separate. Stop after this one Core delivery.
 
 
-## Ask DJ uses confirmed Mood without setting it
+## Ask DJ uses confirmed Mood
 
-[Shared Ask DJ dialogue](ASK_DJ_CONTEXTUAL_DIALOGUE_CONTRACT_V1.md) consumes the confirmed symbolic value for relevant Session-context answers in one common style projection. It does not convert that value into legacy numeric mood or change settings, playback, Session or immutable Moments. Standalone numeric/Profile Mood retains its own documented source. Temporary conversational refinement is not a Mood update; an explicit setting remains on this existing authorized route. Presence-Off continues to allow explicit answers without proactive publication or history-summary Moment increments.
+[Shared Ask DJ dialogue](ASK_DJ_CONTEXTUAL_DIALOGUE_CONTRACT_V1.md) consumes the confirmed symbolic value for relevant Session-context answers. Temporary conversational refinement and requests for mood-based music do not write Session Mood. An explicit setting command such as “Zet de stemming op Groove” uses the existing Session-only Mood owner with the authenticated Profile, captured active Session and expected Mood revision. The accepted question and acknowledgment use ordinary Session conversation history where enabled. Standalone numeric/Profile Mood retains its own documented source. Presence-Off continues to allow explicit answers without proactive publication or history-summary Moment increments.
