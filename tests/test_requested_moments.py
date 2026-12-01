@@ -353,6 +353,28 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(subject_context(original), {"subject_ref": "original-capture",
             "track_title": "Original track", "artist": "Band, With & Symbol"})
 
+    async def test_artist_story_timeout_uses_the_original_spotify_credit_and_release_year(self):
+        class Resolver:
+            async def resolve_artist_story(self, catalog, *, authorize, source_temporary):
+                authorize()
+                raise TimeoutError
+
+        self.hass.data["djconnect"]["session_facts_resolver"] = Resolver()
+        with self.production():
+            menu = await self.menu()
+            captured = self.hass.data["djconnect"]["requested_moments"].captures[
+                menu["subject_context"]["subject_ref"]]
+            captured.facts = ()
+            captured.catalog = {**self.catalog, "artist_ids": ["D" * 22],
+                                "release_date": "2025-03-14", "release_date_precision": "day"}
+            result, status, _ = await self.submit(menu, "artist_story")
+        self.assertEqual((status, result["state"]), (200, "accepted"), result)
+        moment = result["result"]["moment"]
+        self.assertEqual(moment["type"], "artist")
+        self.assertIn(self.catalog["artist"], moment["content"])
+        self.assertIn("2025", moment["content"])
+        self.assertIn("Spotify", moment["content"])
+
     async def test_bulletin_pending_is_typed_without_io_or_a_false_research_claim(self):
         from custom_components.djconnect.bulletin_service import BulletinService
         from custom_components.djconnect.bulletin_intake import PRIVATE_SOURCES

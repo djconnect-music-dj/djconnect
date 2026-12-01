@@ -548,6 +548,8 @@ def realize(
                     return None
             elif core.kind == "work_composers":
                 body = COMPOSERS[lang][profile].format(n=joined(core.roles[0][1], lang))
+            elif core.kind == "artist_catalogue":
+                body = fact.copy_for(locale)[1]
             else:
                 templates = (
                     (EDITION_ALTERNATE if form % 2 else EDITION)[lang]

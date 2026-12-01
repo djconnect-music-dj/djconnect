@@ -353,7 +353,7 @@ def _guard(request, manager, authority):
 
 async def _fact(hass, request, manager, authority):
     from dataclasses import replace
-    from .session_facts import catalog_facts, session_facts_resolver
+    from .session_facts import captured_artist_catalogue_facts, catalog_facts, session_facts_resolver
 
     captured = request.captured
     keys = TYPE_KEYS[request.type_id]
@@ -412,11 +412,17 @@ async def _fact(hass, request, manager, authority):
         from .ask_dj.public_research import operation_source_outcome
 
         outcome = operation_source_outcome.get()
-        resolved = await resolver.resolve_artist_story(
-            captured.catalog,
-            authorize=authorize,
-            source_temporary=lambda: outcome is not None and outcome.get("temporary"),
-        )
+        try:
+            resolved = await resolver.resolve_artist_story(
+                captured.catalog,
+                authorize=authorize,
+                source_temporary=lambda: outcome is not None and outcome.get("temporary"),
+            )
+        except TimeoutError:
+            if request.type_id != "artist_story":
+                raise
+            authorize()
+            resolved = ()
     else:
         resolved = await resolver.resolve(
             captured.catalog,
@@ -425,7 +431,10 @@ async def _fact(hass, request, manager, authority):
         )
     # Each choice uses the original captured evidence. A failed or partial
     # lookup for this type cannot replace the evidence for the next choice.
-    return select(candidate_facts(replace(captured, facts=(*captured.facts, *resolved)), authorize()))
+    selected = select(candidate_facts(replace(captured, facts=(*captured.facts, *resolved)), authorize()))
+    if selected is None and request.type_id == "artist_story":
+        return select(captured_artist_catalogue_facts(captured.catalog))
+    return selected
 
 
 async def _music(hass, request, manager, authority):
