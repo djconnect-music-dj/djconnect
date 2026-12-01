@@ -380,7 +380,30 @@ async def _process_with_stt_engine(
             )
         entity_processor = getattr(provider, "internal_async_process_audio_stream", None)
         if callable(entity_processor):
-            return await entity_processor(metadata, stream)
+            from .ai_costs import current_cost_scope, duration_cost, openai_model, record_cost
+            scope = current_cost_scope()
+            if scope is None:
+                return await entity_processor(metadata, stream)
+            byte_count = 0
+
+            async def measured_stream():
+                nonlocal byte_count
+                async for chunk in stream:
+                    byte_count += len(chunk)
+                    yield chunk
+
+            amount = None
+            model = openai_model(provider, "stt")
+            try:
+                result = await entity_processor(metadata, measured_stream())
+                if (model and model == openai_model(provider, "stt")
+                        and _result_state(result) == "success" and getattr(metadata.format, "value", None) == "wav"):
+                    bytes_per_second = metadata.sample_rate.value * metadata.channel.value * metadata.bit_rate.value / 8
+                    if bytes_per_second > 0:
+                        amount = duration_cost(model, byte_count / bytes_per_second)
+                return result
+            finally:
+                await record_cost(hass, scope, amount, partial=amount is not None and model != "gpt-transcribe")
         provider_processor = getattr(provider, "async_process_audio_stream", None)
         if callable(provider_processor):
             return await _call_stt_processor(provider_processor, metadata, stream)

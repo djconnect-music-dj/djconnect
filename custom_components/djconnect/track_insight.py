@@ -445,7 +445,14 @@ class TrackInsightService:
                 await _record_track_insight_energy_in_music_dna(runtime, payload or {}, track, cached)
             return with_private_evidence(cached)
         self._check_rate_limit(runtime, track, request)
-        analysis, raw_response = await self.analyzer.analyze(hass, runtime, track, request)
+        from .ai_costs import cost_scope, current_cost_scope
+
+        existing_scope = current_cost_scope()
+        owner = track.get("_owner_scope")
+        # A surrounding DJ-session request retains its channel, including on a cache miss.
+        scope_owner, channel = existing_scope or (owner, "other")
+        with cost_scope(scope_owner, channel):
+            analysis, raw_response = await self.analyzer.analyze(hass, runtime, track, request)
         response = self.serializer.serialize(
             request=request,
             track=track,

@@ -250,6 +250,9 @@ async def generate(hass, prompt):
         except Exception as exc:
             observe_llm_backend(hass, "image", entity, health_key, llm_failure_state(exc))
             raise image_provider_failure(exc) from None
+        finally:
+            from .ai_costs import current_cost_scope, record_cost
+            await record_cost(hass, current_cost_scope(), None)
     valid = (result.mime_type in {"image/png", "image/jpeg", "image/webp"}
              and isinstance(result.image_data, bytes) and len(result.image_data) <= MAX_IMAGE)
     observe_llm_backend(hass, "image", entity, health_key, "active" if valid else "unavailable")

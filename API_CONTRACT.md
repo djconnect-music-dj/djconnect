@@ -2617,3 +2617,11 @@ It uses real paired-owner bootstrap, existing claim/owner-admit/collect factorie
 and the existing B LiveHub. The original B same-origin routes/CSP and legacy
 view_broadcast token are unchanged. This document is no deployment/native-TV
 acceptance or capability-advertisement claim.
+
+
+## Paired AI cost overview
+
+`GET /api/djconnect/v1/ai/usage/costs` returns the current paired Profile's
+estimated EUR costs per feature over a rolling 30 days. See
+[AI cost overview v1](docs/product/AI_COST_OVERVIEW_V1.md) for admission, row
+semantics and pricing coverage.

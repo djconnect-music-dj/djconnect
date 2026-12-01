@@ -1143,11 +1143,19 @@ async def prepare_ha(hass, runtime, owner, data, descriptor, admission, *, expec
                 raise SpeechProviderChanged("speech_configuration_changed", descriptor["locale"])
         qualified_admission.on_withdraw = admission.on_withdraw
         qualified_admission.on_synthesized = lambda: record(hass, runtime, owner, voice, provider=entity)
+        async def synthesize_for_owner():
+            from .ai_costs import cost_scope
+
+            with cost_scope(owner, "tts"):
+                return await synthesize(
+                    entity,
+                    {**voice, "mood_prosody": expression} if expression["state"] == "applied" else voice,
+                    "".join(segment["text"] for segment in descriptor["segments"]),
+                )
+
         token = await prepare_private_tts_audio(hass, owner_profile_id=owner, cache_key=key,
             expires_at=datetime.fromisoformat(descriptor["expires_at"]).timestamp(), admission=qualified_admission,
-            synthesize=lambda: synthesize(entity,
-                {**voice, "mood_prosody": expression} if expression["state"] == "applied" else voice,
-                "".join(segment["text"] for segment in descriptor["segments"])))
+            synthesize=synthesize_for_owner)
         asset = get_private_tts_audio(hass, token, owner)
         return {**descriptor, "expires_at": datetime.fromtimestamp(asset.expires_at, UTC).isoformat(),
                 "audio_state": "ready", "effective_voice": voice, "mood_prosody": expression, "autoplay_eligible": False,

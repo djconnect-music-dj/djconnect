@@ -351,7 +351,15 @@ async def synthesize(entity, voice, text):
         options["voice"] = voice["voice_id"]
         if _cloud_voice_genders(entity, voice["locale"]) is not None:
             options.pop("gender", None)
-    mime, body = await entity.async_get_tts_audio(text, voice["locale"], options)
+    from .ai_costs import current_cost_scope, record_cost
+
+    scope = current_cost_scope()
+    try:
+        mime, body = await entity.async_get_tts_audio(text, voice["locale"], options)
+    finally:
+        if scope is not None:
+            # HA's speech entity returns the audio bytes without billable audio/text usage.
+            await record_cost(getattr(entity, "hass", None), (scope[0], "tts"), None)
     return _qualified_audio(mime, body, _audio_type, TtsAudio)
 
 

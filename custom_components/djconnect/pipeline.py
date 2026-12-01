@@ -119,12 +119,28 @@ async def _call_observed_conversation(hass, data):
     except (AttributeError, ImportError):
         agent = None  # Legacy SDK-only callers do not produce provider evidence.
     key = llm_backend_observation_key(agent)
+    metering_scope = None
+    context = None
+    if agent is not None:
+        from .ai_costs import current_cost_scope, openai_model
+        metering_scope = current_cost_scope()
+        model = openai_model(agent, "conversation")
+        if metering_scope is not None and model:
+            from homeassistant.core import Context
+            context = Context()
     try:
+        options = {"context": context} if context is not None else {}
         result = await hass.services.async_call(
-            "conversation", "process", data, blocking=True, return_response=True)
+            "conversation", "process", data, blocking=True, return_response=True, **options)
     except Exception as exc:
         observe_llm_backend(hass, "conversation", agent, key, llm_failure_state(exc))
         raise
+    finally:
+        if metering_scope is not None:
+            from .ai_costs import conversation_token_usage, record_cost, text_cost
+            stats = conversation_token_usage(context.id) if context is not None else []
+            amount = text_cost(model, stats) if llm_backend_observation_key(agent) == key else None
+            await record_cost(hass, metering_scope, amount)
     response = result.get("response") if isinstance(result, dict) else None
     if agent is not None and isinstance(response, dict):
         if response.get("response_type") == "error":

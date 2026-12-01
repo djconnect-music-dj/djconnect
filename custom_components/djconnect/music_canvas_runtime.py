@@ -916,7 +916,9 @@ class CanvasRuntime:
                 prompt = render.art_prompt(inspiration_title, mood, composition,
                     width, height, latitude=getattr(self.hass.config, "latitude", None),
                     month=datetime.now().month, alternative=alternative, spectra6=spectra6)
-                return await render.generate(self.hass, prompt)
+                from .ai_costs import cost_scope
+                with cost_scope(owner, "music_canvas"):
+                    return await render.generate(self.hass, prompt)
 
         async def render_group(group):
             width, height, per_track, presentation, replacement, matte_size, spectra6 = group
