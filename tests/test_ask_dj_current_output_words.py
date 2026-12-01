@@ -27,14 +27,19 @@ class CurrentOutputWordsTests(unittest.IsolatedAsyncioTestCase):
 
         try:
             with patch.object(fixture.core, "run_music_command", status):
-                for index, question in enumerate((
+                questions = (
                     "welke speaker is nu actief",
                     "Welke speaker is nu actief?",
                     "welke speaker is momenteel actief",
                     "welke luidspreker is nu actief?",
                     "welk apparaat is nu actief?",
                     "welke speaker is actief",
-                )):
+                    "op welke speaker speelt nu de muziek",
+                    "Op welke speaker speelt de muziek momenteel af?",
+                    "Op welke luidspreker draait de muziek nu?",
+                    "Op welke speaker wordt de muziek nu afgespeeld?",
+                )
+                for index, question in enumerate(questions):
                     answer, code = await fixture.request(
                         question, identifier=f"current-output-{index}", language="nl"
                     )
@@ -43,7 +48,7 @@ class CurrentOutputWordsTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(answer["intent"]["intent"], "current_output")
                     self.assertIn("Observed speaker", answer["text"])
                     self.assertEqual(answer["playback_actions"], [])
-            self.assertEqual(calls, ["status"] * 6)
+            self.assertEqual(calls, ["status"] * len(questions))
             self.assertEqual(fixture.prompts, [])
             self.assertEqual(fixture.web_calls, [])
             self.assertEqual(fixture.effects, [])

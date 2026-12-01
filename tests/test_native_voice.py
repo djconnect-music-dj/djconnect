@@ -178,6 +178,21 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(response["history_persisted"])
             await manager.async_end(owner_profile_id="profile-a", session_id=session.session_id)
 
+    async def test_native_current_speaker_question_reads_active_output_instead_of_music_research(self):
+        spoken = self.input(text="Op welke speaker speelt nu de muziek?", request="speaker-now")
+        spoken.language = "nl"
+        with patch.object(self.app.core, "run_music_command", AsyncMock(return_value={
+            "success": True, "playback": {"is_playing": True, "device": {"name": "Woonkamer"}},
+        })) as backend:
+            response, _, pending = await self.native.exchange(self.hass, self.runtime, spoken)
+        self.assertEqual(response["intent"]["intent"], "current_output")
+        self.assertEqual(response["text"], "Muziek speelt nu op Woonkamer.")
+        self.assertFalse(pending)
+        self.assertEqual(response["playback_actions"], [])
+        self.assertEqual([call.args[2] for call in backend.await_args_list], ["status"])
+        self.assertEqual(self.app.prompts, [])
+        self.assertEqual(self.app.effects, [])
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -615,6 +630,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
             self.assertTrue(execution['receipt']['source_unchanged'])
             self.assertEqual(execution['receipt']['extension']['physical_satellite'], 'NOT_RUN')
             self.assertEqual(execution['receipt']['extension']['real_provider_calls'], 0)
+        self.assertIn({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {
             'native_exact_same_offer_known_output', 'native_same_mix_one_output_question',

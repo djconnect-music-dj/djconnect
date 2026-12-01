@@ -2032,9 +2032,7 @@ _ASK_DJ_INTENT_RULES = (
     (lambda value, _: "shuffle" in value, lambda value: AskDjIntent("action", "playback_control", "set_shuffle", "uit" not in value)),
     (lambda value, _: "repeat" in value or "herhaal" in value, lambda value: AskDjIntent("action", "playback_control", "set_repeat", "off" if "uit" in value else "context")),
     (lambda value, _: _is_output_selection_request(value), AskDjIntent("informational", "list_outputs", "devices")),
-    (lambda value, _: ("waarop" in value and "muziek" in value) or any(phrase in value for phrase in ("op welke speaker speelt de muziek", "welke speaker is actief", "waar speelt dit af", "what speaker is active"))
-     or re.fullmatch(r"welk(?:e)? (?:speaker|luidspreker|uitgang|output|apparaat) is (?:(?:nu|momenteel) )?actief[?.!]*", value),
-     AskDjIntent("informational", "current_output", "status")),
+    (lambda value, _: _is_current_output_question(value), AskDjIntent("informational", "current_output", "status")),
     (lambda value, _: _is_deferred_playback_request(value), AskDjIntent("hybrid", "play_music", "play_music", play=True)),
     (lambda value, _: bool(music_command_subject(value) or re.search(r"\b(speel|draai|zet|play|put on)\b", value)), AskDjIntent("hybrid", "play_music", "play_music", play=True)),
 )
@@ -10910,6 +10908,24 @@ def _devices_text(devices: list[dict[str, Any]], language: str = "nl") -> str:
     if not names:
         return empty
     return title + "\n\n" + "\n".join(f"- {name}" for name in names)
+
+
+def _is_current_output_question(normalized: str) -> bool:
+    output = r"(?:speaker|luidspreker|uitgang|output|apparaat)"
+    timing = r"(?:nu|momenteel|op dit moment)"
+    normalized = normalized.rstrip(" .!?")
+    return bool(
+        ("waarop" in normalized and "muziek" in normalized)
+        or any(phrase in normalized for phrase in (
+            "op welke speaker speelt de muziek", "welke speaker is actief", "waar speelt dit af", "what speaker is active",
+        ))
+        or re.fullmatch(rf"welke? {output} is (?:{timing} )?actief", normalized)
+        or re.fullmatch(
+            rf"op welke? {output} (?:speelt|draait|wordt) (?:er )?(?:{timing} )?"
+            rf"(?:de muziek|muziek|dit nummer|dit liedje|het nummer|dit)(?: {timing})?(?: af| afgespeeld)?",
+            normalized,
+        )
+    )
 
 
 def _is_output_selection_request(normalized: str) -> bool:

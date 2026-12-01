@@ -23,6 +23,7 @@ async def qualify(hass, manager, history, request, client):
     from custom_components.djconnect.conversation import DJConnectConversationAgent
     from custom_components.djconnect.native_voice import exchange, current_admission
     from custom_components.djconnect.profile_context import profile_storage
+    from custom_components.djconnect import ask_dj
     from custom_components.djconnect.ask_dj import service
 
     # Explicit fixture setup, not physical endpoint admission evidence.
@@ -48,10 +49,14 @@ async def qualify(hass, manager, history, request, client):
         assert kwargs.get('allow_agent_fallback') is False
         calls.append({'agent': data['agent_id'], 'fallback': False})
         return {'response': {'speech': {'plain': {'speech': 'A synthetic compact music explanation.'}}}}
-    def user(device=devices[0], text='What is a tritone?', conv='native-conversation', context=None):
-        return conversation.ConversationInput(text=text, language='en',
+    def user(device=devices[0], text='What is a tritone?', conv='native-conversation', context=None, language='en'):
+        return conversation.ConversationInput(text=text, language=language,
             conversation_id=conv, context=context or Context(), device_id=device.id,
             satellite_id=None, agent_id='conversation.djconnect_dj')
+    async def current_output(_hass, _runtime, command, *args, **kwargs):
+        assert command == 'status'
+        return {'success': True, 'playback': {'is_playing': True, 'device': {'name': 'Woonkamer'}}}
+
     records = []
     with patch.object(pipeline, '_call_conversation_process_transport', model), patch.object(
             service, 'async_exchange', wraps=service.async_exchange) as shared:
@@ -83,6 +88,14 @@ async def qualify(hass, manager, history, request, client):
         records += [{'scenario': 'actual_native_entity_common_service_help_and_unsupported_fact_rejection', 'status': 'PASS'},
                     {'scenario': 'original_ha_request_no_duplicate_model', 'status': 'PASS'},
                     {'scenario': 'two_registry_endpoints_separate_threads', 'status': 'PASS'}]
+        before_speaker_question = len(calls)
+        with patch.object(ask_dj, 'run_music_command', current_output):
+            output = await agent.async_process(user(text='Op welke speaker speelt nu de muziek?',
+                                                    conv='native-help', language='nl'))
+        assert output.response.as_dict()['speech']['plain']['speech'] == 'Muziek speelt nu op Woonkamer.'
+        assert not output.continue_conversation
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'})
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())
         assert 'personal access' in denied.response.as_dict()['speech']['plain']['speech']
