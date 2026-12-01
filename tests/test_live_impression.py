@@ -263,6 +263,31 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
             fetch.request.return_value=(200,json.dumps(bad),'https://commons.wikimedia.org/w/api.php')
             self.assertEqual(await research.discover(fetch,'Nora Vale 1'),[])
 
+    async def test_concert_caption_with_singer_preserves_location_and_event_passage(self):
+        from unittest.mock import AsyncMock
+        from custom_components.djconnect.live_impression_research import event_topic
+        from custom_components.djconnect.ask_dj import public_research as research
+
+        caption = "Pearl Jam with singer Eddie Vedder in concert at Piaza Duomo, Pistoia, Italy"
+        hint = event_topic("Pearl Jam", caption, "2006-09-20")
+        self.assertEqual(hint, "Piaza Duomo Pistoia Italy 2006")
+        concert = "<p>Pearl Jam performed at Piazza del Duomo in Pistoia in 2006.</p>"
+        generic = "<p>Pearl Jam concert listings and music news.</p>" * 20
+        href = "https://concert.example/pearl-jam"
+        fetch = SimpleNamespace(
+            robots=AsyncMock(return_value=True), requests=0, maximum_requests=12,
+            request=AsyncMock(side_effect=[
+                (200, f'<a href="{href}">Concert</a>', "https://html.duckduckgo.com/html/"),
+                (200, generic + concert, href),
+            ]),
+        )
+        sources = await research.web_references(
+            fetch, "Pearl Jam", "Tell a story about a historical concert", "nl", event_topic=hint
+        )
+        self.assertIn("Pistoia", fetch.request.call_args_list[0].args[0])
+        self.assertEqual(len(sources), 1)
+        self.assertIn("Piazza del Duomo in Pistoia in 2006", sources[0].text)
+
     async def test_event_identity_accepts_only_original_date_and_fetched_location(self):
         from custom_components.djconnect import live_impression_research as research
         sample=accepted_text(self.fact)

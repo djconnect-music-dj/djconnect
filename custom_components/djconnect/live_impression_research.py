@@ -136,7 +136,9 @@ def event_candidate(data, *, subject, caption, captured_date, evidence=''):
 
 def event_topic(subject, caption, original_date):
     """Bounded public discovery hint only; never event identity or evidence."""
-    value=re.sub(r'(?i)\b(?:plus|with|featuring|special guests?)\b.*','',caption)
+    location = re.search(r'\b(?:in concert|performing live|on stage|live|concert)\s+(?:at|in)\s+(.+)', caption, re.I)
+    value = location[1] if location else caption
+    value = re.split(r'\b(?:plus|with|featuring|special guests?)\b', value, maxsplit=1, flags=re.I)[0]
     value=re.sub(r'(?i)(?<!\w)'+re.escape(subject)+r'(?!\w)','',value)
     value=re.sub(r'(?i)\b(?:live|concert|performance|at|the)\b',' ',value)
     value=' '.join(re.sub(r'[^\w -]',' ',value).split())[:60]
