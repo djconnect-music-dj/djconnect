@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-6f33c23",
-  "generated_at": "2026-12-01T07:08:17Z",
+  "manifest_id": "release-4.1.0-api-worker-add3e68",
+  "generated_at": "2026-12-01T08:19:28Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner explicitly approved the qualified push changes and authorized the public production deployment. Official Owner Authorization run 46594447071 passed for exact API PR #314.",
-    "approved_statement": "Deploy the exact qualified API 4.1.0 artifact for Ask DJ notification locale normalization, preserving the existing private Moments service binding and all push consent boundaries."
+    "authority_record": "The owner explicitly approved the push release and authorized deploying the current protected API main. Owner Authorization 46596517090 passed for the exact merged API #313 source.",
+    "approved_statement": "Deploy the exact qualified public API 4.1.0 artifact from consolidated main, preserving existing consent boundaries and private service bindings."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "6f33c235dd515ff40e28fb9ec7a737c55ad4f7a4",
-      "tree": "267614be8ea6cdfce7ba973ffa918381a76153e6",
+      "source_sha": "add3e681382c0f53422969b7e44064102500ae93",
+      "tree": "f16f9898d4435bf4d01b79a088290d76bc882411",
       "version": "4.1.0",
-      "validate_run": "46594479093",
-      "artifact_run": "46594761443",
-      "release_evidence_run": "46594761895"
+      "validate_run": "46596663419",
+      "artifact_run": "46597014257",
+      "release_evidence_run": "46597014797"
     }
   ],
   "required_targets": [
@@ -33,20 +33,20 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15461032428",
-      "artifact_sha256": "4e8630cad740ec38d464420f26ca5f3ba0e6f3657c7c02d9d6960f8dc87cb500"
+      "artifact_id": "15461612148",
+      "artifact_sha256": "1950a444babe73e6911094435818b4e7af2b5c8d4377adb540a49730e1add592"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "5baf4a3a75626aff6e1307ad294ea6b5513a15f5",
-    "cloudflare_deployment_version_id": "a3715020-5b58-4473-80ac-91e603ddc8db",
+    "source_sha": "6f33c235dd515ff40e28fb9ec7a737c55ad4f7a4",
+    "cloudflare_deployment_version_id": "2024abb5-4f27-44ed-8518-b07461fdc1dd",
     "health_check": "PASS",
-    "deployment_identity_source": "Production readiness artifact 15460973229 bound public health to one verified Cloudflare Worker version at 100 percent and read back 25 D1 migrations. That Worker version is the rollback baseline.",
-    "read_only_preflight_run": "46595185951",
+    "deployment_identity_source": "Production readiness run 46605694036 verified exact public health, one Cloudflare version at 100 percent and the 25 applied D1 migrations.",
+    "read_only_preflight_run": "46605694036",
     "read_only_preflight_result": "PASS"
   },
-  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, then capture independent exact health smoke. Preserve the active Cloudflare version for rollback.",
+  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, then verify the exact live identity with the independent smoke. The separate private Live Activity service has its own protected manifest and signed installation requirements.",
   "migration_boundary": {
     "preflight_pending": [],
     "pending_sha256": {}
