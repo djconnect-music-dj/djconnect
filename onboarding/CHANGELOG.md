@@ -145,7 +145,7 @@
   rejects for virtual accounts; document direct elevated recovery/verification
   when the UAC wrapper reports a failure.
 - Make the scheduled macOS maintenance task the single tooling-currency owner:
-  it upgrades every installed Homebrew formula and cask, including ngrok,
+  it upgrades every installed Homebrew formula and cask,
   while retaining Tailscale's verified signed-app auto-update path.
 - Add the explicit Windows onboarding step that elevates only the migration of
   an existing GitHub Actions runner to its dedicated passwordless virtual

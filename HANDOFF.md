@@ -5184,7 +5184,7 @@ Do not use `/api/device/provision_spotify`; it is removed and should not be call
   `./onboarding/dev_onboarding_macos.sh --steps 23` and
   `./onboarding/dev_onboarding_macos.sh --steps 24 --apply-upgrades`. Homebrew
   upgraded `libevent` 2.1.12_1 -> 2.1.13, `tmux` 3.7 -> 3.7b, `ollama`
-  0.30.11 -> 0.31.1, `ngrok` 3.39.8 -> 3.39.9 and `zed` 1.8.2 -> 1.9.0.
+  0.30.11 -> 0.31.1, `zed` 1.8.2 -> 1.9.0.
   npm reported no vulnerabilities and updated six packages in the checked
   sibling workspace. The Pi editable install refreshed from
   `djconnect-pi` 3.2.2 to 3.2.9. PlatformIO reported
@@ -5199,7 +5199,7 @@ Do not use `/api/device/provision_spotify`; it is removed and should not be call
   private data or proprietary third-party material.
 - Local development environment setup is documented in
   `DEVELOPMENT_ENVIRONMENT.md`, including the Docker Home Assistant config path,
-  integration sync command, Core restart command, optional persistent ngrok
+  integration sync command, Core restart command, optional persistent HTTPS
   tunnel for iPhone/iPad and Spotify OAuth testing, Home Assistant network URL/proxy
   configuration and manual UI validation list.
 - Changelog expectation: keep `CHANGELOG.md` as a per-release changelog. Add a new section for each release and do not consolidate old release notes into one current-version block.

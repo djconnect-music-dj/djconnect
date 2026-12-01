@@ -25,28 +25,24 @@ onboarding.package_version: 4.5.14
 # Engineering Platform is a standalone peer product. Its Server, Project Agent,
 # services and runtime stores are intentionally outside DJConnect host readiness.
 
-tooling.formulas: git,gh,jq,node,python@3.14,xcodegen,swiftlint,xcbeautify,create-dmg,mas,xcodes,platformio,picotool
+tooling.formulas: git,gh,jq,node,python@3.14,xcodegen,swiftlint,xcbeautify,create-dmg,mas,xcodes,platformio,picotool,cloudflared
 # TEMPORARY: Windows is outside the current DJConnect scope. Keep Parallels in
 # this commented desired-state entry so the Windows qualification can be
 # restored by re-adding it to the active cask list.
-# tooling.required_casks: docker,dotnet-sdk,parallels,ngrok
-tooling.required_casks: docker,dotnet-sdk,ngrok
+# tooling.required_casks: docker,dotnet-sdk,parallels
+tooling.required_casks: docker,dotnet-sdk
 tooling.optional_casks:
 
 lab.home_assistant.service: homeassistant
 lab.home_assistant.container_name: homeassistant
 lab.home_assistant.url: http://localhost:8123
 
-# ngrok material is deliberately declarative only: the authtoken remains in the
-# owner-only local configuration file and is never represented in this manifest.
-network.ngrok.config_relative_path: Library/Application Support/ngrok/ngrok.yml
-network.ngrok.config_version: 3
-network.ngrok.config_permissions: 600
-network.ngrok.authtoken: required_local_secret
-network.ngrok.launch_agent_label: com.pcvantol.homeassistant.ngrok
-network.ngrok.tunnel.domain: victory-curvy-refold.ngrok-free.dev
-network.ngrok.tunnel.target: http://127.0.0.1:8123
-network.ngrok.inspector_url: http://127.0.0.1:4040
+# The connector secret is provisioned separately on the HA-dev host.
+network.cloudflare_tunnel.host: Mac-mini
+network.cloudflare_tunnel.domain: ha-dev.djconnect.dev
+network.cloudflare_tunnel.token_relative_path: .cloudflared/djconnect-ha-dev.token
+network.cloudflare_tunnel.launch_agent_label: dev.djconnect.ha-dev.cloudflared
+network.cloudflare_tunnel.readiness_url: http://127.0.0.1:49123/ready
 
 # Tailscale identity, tailnet name, node addresses and auth keys remain local.
 # The bootstrap installs the macOS client when missing, but the Tailscale login

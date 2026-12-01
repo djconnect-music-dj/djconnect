@@ -270,11 +270,11 @@ Docker sessions. Reauthenticate those services interactively on the new Mac.
 `home_assistant_lab/configuration.yaml` and
 `home_assistant_lab/compose.yaml` capture the portable baseline of the active
 local development lab: Home Assistant, Whisper, Piper and Music Assistant,
-the ngrok proxy trust boundary and DJConnect debug logging. The onboarding
+the reverse proxy trust boundary and DJConnect debug logging. The onboarding
 seeds these files only when the target `configuration.yaml` or Compose file is
 absent; existing local files are preserved. It renders the selected container
 names, images, voice settings and local Music Assistant data path into a new
-Compose file. External URLs are added later by the ngrok step.
+Compose file. External URLs are added later by the Cloudflare Tunnel step.
 
 The templates intentionally contain no access tokens, passwords, private keys,
 tailnet identity, host-specific absolute paths or Home Assistant runtime state.
@@ -353,7 +353,7 @@ without running onboarding. The Windows script supports `-Library` for the
 same purpose. Unit tests directly exercise pure step selection, labels,
 Compose-path resolution, command quoting and Windows selection behavior.
 CLI contract tests retain coverage of dry-run plans, Docker Compose setup,
-ngrok redaction, interactive selection and guarded mutating steps.
+credential redaction, interactive selection and guarded mutating steps.
 
 ## Package manifest
 

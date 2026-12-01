@@ -14,8 +14,6 @@ while [[ "$#" -gt 0 ]]; do
     --configure-keychain-access) CONFIGURE_KEYCHAIN_ACCESS=1; shift ;;
     --install-parallels) INSTALL_PARALLELS=1; shift ;;
     --skip-developer-workstation) SKIP_DEVELOPER_WORKSTATION=1; shift ;;
-    --ngrok-domain) NGROK_DOMAIN="${2:?--ngrok-domain requires a value}"; shift 2 ;;
-    --prompt-ngrok-auth) PROMPT_NGROK_AUTH=1; shift ;;
     --configure-apple-internal-release) CONFIGURE_APPLE_INTERNAL_RELEASE=1; shift ;;
     --apple-team-id) APPLE_TEAM_ID="${2:?--apple-team-id requires a value}"; shift 2 ;;
     --apple-development-identity) APPLE_DEVELOPMENT_IDENTITY="${2:?--apple-development-identity requires a value}"; shift 2 ;;

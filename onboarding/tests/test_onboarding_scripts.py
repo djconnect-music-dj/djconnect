@@ -271,9 +271,9 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertIn("--install-parallels", source)
         self.assertIn("brew install --cask parallels", source)
         self.assertIn("dev_onboarding_macos.sh --all --yes --warm-sudo", source)
-        self.assertIn("--ngrok-domain", source)
-        self.assertIn("--prompt-ngrok-auth", source)
-        self.assertIn("NGROK_AUTHTOKEN", source)
+        self.assertNotIn("--ngrok-domain", source)
+        self.assertNotIn("--prompt-ngrok-auth", source)
+        self.assertNotIn("NGROK_AUTHTOKEN", source)
         self.assertIn("docker login", source)
         self.assertIn("gh auth login --hostname github.com --git-protocol https --web", source)
         self.assertIn("--configure-apple-internal-release", source)
@@ -352,11 +352,11 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertIn("# runner.profiles: apple,private-network,esp32,pi,windows", desired_state)
         self.assertIn("runner.profiles: apple,private-network,esp32,pi", desired_state)
         self.assertIn("picotool", desired_state)
-        self.assertIn("# tooling.required_casks: docker,dotnet-sdk,parallels,ngrok", desired_state)
-        self.assertIn("tooling.required_casks: docker,dotnet-sdk,ngrok", desired_state)
+        self.assertIn("# tooling.required_casks: docker,dotnet-sdk,parallels", desired_state)
+        self.assertIn("tooling.required_casks: docker,dotnet-sdk", desired_state)
         self.assertNotIn("tooling.refresh_casks:", desired_state)
-        self.assertIn("network.ngrok.tunnel.domain: victory-curvy-refold.ngrok-free.dev", desired_state)
-        self.assertIn("network.ngrok.authtoken: required_local_secret", desired_state)
+        self.assertIn("network.cloudflare_tunnel.domain: ha-dev.djconnect.dev", desired_state)
+        self.assertIn("network.cloudflare_tunnel.token_relative_path: .cloudflared/djconnect-ha-dev.token", desired_state)
         self.assertIn("network.tailscale.installation: app_or_homebrew_cask", desired_state)
         self.assertIn("network.tailscale.magic_dns: enabled", desired_state)
         self.assertIn("tailscale debug prefs", source)
@@ -924,10 +924,10 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertNotIn("--windows-iso", result.stdout)
         self.assertNotIn("--macos-version", result.stdout)
         self.assertIn("--ma-data-dir", result.stdout)
-        self.assertIn("--ngrok-domain", result.stdout)
+        self.assertNotIn("--ngrok-domain", result.stdout)
         self.assertIn("DJCONNECT_HA_WS_URL", result.stdout)
         self.assertIn("DJCONNECT_HA_TOKEN", result.stdout)
-        self.assertIn("NGROK_AUTHTOKEN", result.stdout)
+        self.assertIn("HA_TUNNEL_TOKEN_FILE", result.stdout)
         self.assertIn("@openai/codex", SCRIPT.read_text())
         self.assertIn("npm bin -g", SCRIPT.read_text())
         self.assertIn("Waiting for Docker Desktop", SCRIPT.read_text())
@@ -1094,39 +1094,22 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertIn("ghcr.io/music-assistant/server:latest", result.stdout)
         self.assertIn("DRY curl -fsS http://localhost:8095", result.stdout)
 
-    def test_ngrok_step_is_plan_addressable(self) -> None:
+    def test_cloudflare_tunnel_step_is_plan_addressable(self) -> None:
         result = run_script("--steps", "28", "--plan", "--no-color")
 
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn(
-            "PLAN 28. Install/start persistent ngrok tunnel for local Home Assistant",
+            "PLAN 28. Install/start persistent Cloudflare Tunnel for local Home Assistant",
             result.stdout,
         )
 
-    def test_ngrok_dry_run_prints_launchagent_and_ha_config(self) -> None:
-        result = run_script_with_env(
-            {"NGROK_AUTHTOKEN": "secret-ngrok-token"},
-            "--steps",
-            "28",
-            "--ngrok-domain",
-            "victory-curvy-refold.ngrok-free.dev",
-            "--dry-run",
-            "--no-log-file",
-            "--no-color",
-        )
+    def test_cloudflare_tunnel_dry_run_uses_the_protected_connector(self) -> None:
+        result = run_script("--steps", "28", "--dry-run", "--no-log-file", "--no-color")
 
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("DRY ngrok config add-authtoken \\<redacted\\>", result.stdout)
-        self.assertNotIn("secret-ngrok-token", result.stdout)
-        self.assertIn("dev.djconnect.homeassistant.ngrok.plist", result.stdout)
-        self.assertIn(
-            "ngrok http --url=victory-curvy-refold.ngrok-free.dev 8123",
-            result.stdout,
-        )
-        self.assertIn(
-            "configure Home Assistant external/internal URL and trusted proxy settings as https://victory-curvy-refold.ngrok-free.dev",
-            result.stdout,
-        )
+        self.assertIn("dev.djconnect.ha-dev.cloudflared.plist", result.stdout)
+        self.assertIn("owner-only token file", result.stdout)
+        self.assertIn("https://ha-dev.djconnect.dev", result.stdout)
 
 
 class WindowsDevOnboardingScriptTests(unittest.TestCase):

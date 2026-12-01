@@ -32,7 +32,7 @@ PR #144 implements the following complete scope:
 - recovery logging, redaction, Markdown reporting and restart continuation;
 - CI runner qualification and current-tooling maintenance;
 - Apple tooling, Homebrew, Docker and the Home Assistant lab;
-- ngrok and Tailscale discovery/configuration checks without secret capture;
+- Cloudflare Tunnel and Tailscale discovery/configuration checks without secret capture;
 - explicit machine-independent encrypted asset export/import;
 - Windows ARM64 runner bootstrap;
 - onboarding package build, tracked distribution artifacts and unit tests.
