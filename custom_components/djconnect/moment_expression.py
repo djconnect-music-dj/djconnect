@@ -543,7 +543,7 @@ def realize(
             elif core.kind == "genre_context":
                 from .context_expression import genre_copy
                 body = genre_copy(locale=lang, persona=persona, form=form, genre=core.subject,
-                    title=core.roles[0][1][0], artist=core.roles[1][1][0], qualified_artist=True)
+                    title=core.roles[0][1][0], artist=core.roles[1][1][0], qualified_artist=True, provider=fact.provider)
                 if body is None:
                     return None
             elif core.kind == "work_composers":

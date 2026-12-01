@@ -43,7 +43,8 @@ class NarrationBrief:
         return frame
 
     def public_context(self):
-        if self.fact.provider in {'MusicBrainz', 'Wikidata'} and self.fact.license == 'CC0-1.0':
+        if (self.fact.key != 'genre_context' and self.fact.provider in {'MusicBrainz', 'Wikidata'}
+                and self.fact.license == 'CC0-1.0'):
             return {'basis': 'qualified_public_cc0_fields_v1',
                     'provider': self.fact.provider, 'fields': dict(self.bindings)}
         return None
@@ -172,8 +173,8 @@ def qualify(fact, *, locale, persona, mood, seed):
                 semantics += " The relationship is supported by an actual earlier publication in the same Session. Do not invent which track came earlier."
         elif core.kind == "genre_context":
             bindings = {"{genre}":core.subject,"{track}":core.roles[0][1][0],"{artist}":core.roles[1][1][0]}
-            reference = "Spotify lists {artist} with artist genre {genre}; the current recording is {track}."
-            semantics = "Artist-level genre context, not measured audio or a proven genre of this recording. Keep Spotify attribution and all subject roles."
+            reference = fact.provider + " lists {artist} with artist genre {genre}; the current recording is {track}."
+            semantics = "Artist-level genre context, not measured audio or a proven genre of this recording. Keep the actual source attribution and all subject roles."
         else:
             return None
     elif fact.key == "artist_description" and (localized := fact.copy_for(locale)):

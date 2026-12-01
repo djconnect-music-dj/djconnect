@@ -1121,6 +1121,66 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(len(self.calls), 2)
 
+    async def test_genre_falls_back_to_public_exact_artist_when_spotify_cannot_observe(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        from custom_components.djconnect import session_facts
+        from custom_components.djconnect.spotify_backend import SpotifyBackend
+
+        artist_id = "6ogn9necmbUdCppmNnGOdi"
+        catalog = {**self.catalog, "title": "You Oughta Know - 2015 Remaster",
+                   "artist": "Alanis Morissette", "artist_ids": [artist_id]}
+
+        def claim(value, rank="normal", references=None):
+            return {"rank": rank, "mainsnak": {"datavalue": {"value": value}},
+                    "references": references or []}
+
+        async def public_get(path, params, *, wikidata, authorize):
+            self.assertEqual(path, "")
+            self.assertTrue(wikidata)
+            authorize()
+            if params["action"] == "wbsearchentities":
+                self.assertEqual(params["search"], catalog["artist"])
+                return {"search": [{"id": "Q123"}, {"id": "Q130742"}]}
+            if params["props"] == "claims":
+                return {"entities": {
+                    "Q123": {"id": "Q123", "claims": {"P1902": [claim("B" * 22)]}},
+                    "Q130742": {"id": "Q130742", "claims": {
+                        "P1902": [claim(artist_id)],
+                        "P136": [claim({"id": "Q11399"}), claim({"id": "Q11366"}, references=[{}])],
+                    }},
+                }}
+            self.assertEqual(params["ids"], "Q11366")
+            return {"entities": {"Q11366": {"labels": {"en": {"value": "alternative rock"}}}}}
+
+        await self.manager.async_update_allowed_capability_intents(
+            owner_profile_id="profile-a", session_id=self.session.session_id,
+            allowed_capability_intents=frozenset({"genre_story"}),
+        )
+        self.session = self.manager.current_active("profile-a")
+        self.hass.data["djconnect"]["playback_observation_manager"] = SimpleNamespace(
+            _spotify_sessions={"profile-a": SimpleNamespace(
+                session_id=self.session.session_id, moment_catalog=catalog,
+                moment_catalog_observed_at=time.monotonic(),
+            )}
+        )
+        resolver = session_facts.session_facts_resolver(self.hass)
+        with (self.production(), patch.object(resolver, "_get", side_effect=public_get) as lookup,
+              patch.object(SpotifyBackend, "async_observe_current_playback", AsyncMock(side_effect=TimeoutError))):
+            menu = await self.menu()
+            result, status, _ = await self.submit(menu, "genre_context")
+
+        self.assertEqual((status, result["state"]), (200, "accepted"), result)
+        self.assertEqual(lookup.await_count, 3)
+        moment = result["result"]["moment"]
+        self.assertEqual(moment["type"], "genre")
+        self.assertIn("alternative rock", moment["content"])
+        self.assertIn(catalog["artist"], moment["content"])
+        self.assertIn(catalog["title"], moment["content"])
+        self.assertIn("Wikidata", moment["content"])
+        self.assertEqual(moment["source_attribution"]["url"], "https://www.wikidata.org/wiki/Q130742")
+
     async def test_album_story_uses_existing_exact_edition_research_owner(self):
         from tests import test_personal_dj_narration_album as album_fixture
         from custom_components.djconnect.session_facts import catalog_facts
@@ -1684,7 +1744,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/paired-consolidated-askdj-push-https-20261201.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/paired-public-genre-fallback-https-20261201.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
