@@ -113,6 +113,31 @@ async def qualify(hass, manager, history, request, client):
         assert not favorite.continue_conversation
         assert writes == ['set_current_track_favorite'] and len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_spoken_implicit_favorite_requests_current_track', 'status': 'PASS'})
+        from custom_components.djconnect.ask_dj import recording_output
+
+        bedroom = {'id': 'speaker-bedroom', 'name': 'Slaapkamer'}
+        living_room = {'id': 'speaker-living-room', 'name': 'Woonkamer', 'is_active': True}
+
+        async def live_outputs(_hass, _runtime):
+            return [living_room, bedroom]
+
+        async def resume(_hass, _runtime, command, value, *, play):
+            assert (command, value, play) == ('set_output', bedroom['id'], True)
+            turn = current_turn.get()
+            turn.require_effect('output', output_id=value)
+            turn.require_effect('play', output_id=value)
+            writes.append(command)
+            return {'success': True, 'playback': {'is_playing': True, 'device': bedroom}}
+
+        with patch.object(recording_output, 'current_inventory', live_outputs), \
+                patch.object(ask_dj, 'run_music_command', resume):
+            for phrase in ('Start muziek op Slaapkamer.', 'Zet muziek op Slaapkamer.'):
+                resumed = await agent.async_process(user(text=phrase, conv='native-help', language='nl'))
+                assert resumed.response.as_dict()['speech']['plain']['speech'] == 'Muziek speelt nu op Slaapkamer.'
+                assert not resumed.continue_conversation
+        assert writes == ['set_current_track_favorite', 'set_output', 'set_output']
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_named_speaker_command_resumes_on_exact_output', 'status': 'PASS'})
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())
         assert 'personal access' in denied.response.as_dict()['speech']['plain']['speech']

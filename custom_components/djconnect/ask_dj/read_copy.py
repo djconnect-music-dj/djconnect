@@ -3,6 +3,10 @@ LANGUAGES = ('en','nl','de','fr','es')
 ROWS = {
     'play_button': ('Play', 'Afspelen', 'Abspielen', 'Lire', 'Reproducir'),
     'play_here': ('Play here', 'Speel hier', 'Hier abspielen', 'Lire ici', 'Reproducir aquí'),
+    'named_output_playing': ('Music is playing on {name}.', 'Muziek speelt nu op {name}.',
+        'Auf {name} läuft jetzt Musik.', 'La musique joue maintenant sur {name}.', 'La música está sonando en {name}.'),
+    'named_output_requested': ('Playback requested on {name}.', 'Afspelen aangevraagd op {name}.',
+        'Wiedergabe auf {name} angefordert.', 'Lecture demandée sur {name}.', 'Reproducción solicitada en {name}.'),
     'album_by': ('Album by {artist}.', 'Album van {artist}.', 'Album von {artist}.',
         'Album de {artist}.', 'Álbum de {artist}.'),
     'track_result': ('Found track.', 'Gevonden nummer.', 'Gefundener Titel.',

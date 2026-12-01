@@ -367,7 +367,7 @@ async def guard_effect_dispatch(*, method=None, path=None, body=None, service=No
             if family == "play":
                 output_id = str((parse_qs(parsed.query).get("device_id") or [""])[0])
             if family == "output" and value.get("play") is True:
-                turn.require_effect("play")
+                turn.require_effect("play", output_id=output_id)
             if family == "queue":
                 media = tuple(parse_qs(parsed.query).get("uri", []))
                 output_id = str((parse_qs(parsed.query).get("device_id") or [""])[0])

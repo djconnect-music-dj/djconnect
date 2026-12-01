@@ -1925,6 +1925,9 @@ def classify_ask_dj(text: str) -> AskDjIntent:
         return AskDjIntent("informational", "current_track_seed_mix", "none")
     if control := _simple_control_intent(normalized):
         return control
+    from .recording_output import resume_output_name
+    if not nonexecuting and (speaker := resume_output_name(text)):
+        return AskDjIntent("action", "playback_control", "play_on_named_output", speaker)
     favorite_target = _current_track_favorite_target(normalized)
     if favorite_target is not None and not nonexecuting:
         return AskDjIntent("action", "playback_control", "set_current_track_favorite", favorite_target)
@@ -2050,6 +2053,9 @@ async def _handle_action(
     action = classification.action or ""
     if action == "volume_delta":
         return await _volume_delta_response(hass, runtime, classification)
+    if action == "play_on_named_output":
+        from .recording_output import resume_on_named_output
+        return await resume_on_named_output(hass, runtime, classification.value, command=run_music_command)
     if action in {"pause", "play", "next", "previous"}:
         return await _playback_action_response(hass, runtime, text, action)
     if action == "set_shuffle":

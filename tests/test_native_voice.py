@@ -231,6 +231,72 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             with self.subTest(text=text):
                 self.assertNotEqual(self.app.core.classify_ask_dj(text).category, "action")
 
+    async def test_native_start_music_resolves_named_speaker_and_binds_the_transfer(self):
+        import importlib
+
+        recording_output = importlib.import_module("custom_components.djconnect.ask_dj.recording_output")
+        bedroom = {"id": "speaker-bedroom", "name": "Slaapkamer"}
+        living_room = {"id": "speaker-living-room", "name": "Woonkamer", "is_active": True}
+        writes = []
+
+        async def command(_hass, _runtime, name, value=None, *, play=None):
+            self.assertEqual((name, value, play), ("set_output", bedroom["id"], True))
+
+            async def dispatch():
+                body = {"device_ids": [value], "play": play}
+                await self.app.dialogue.guard_effect_dispatch(method="PUT", path="/me/player", body=body)
+                writes.append(body)
+
+            return {**await self.app.external_effect_probe(name, value, dispatch),
+                    "playback": {"is_playing": True, "device": bedroom}}
+
+        with patch.object(recording_output, "current_inventory", AsyncMock(
+            return_value=[living_room, bedroom]
+        )) as inventory, patch.object(self.app.core, "run_music_command", side_effect=command):
+            for index, phrase in enumerate(("Start muziek op Slaapkamer.", "Zet muziek op de speaker Slaapkamer")):
+                voice = self.input(text=phrase, request=f"start-bedroom-{index}")
+                voice.language = "nl"
+                answer, _, pending = await self.native.exchange(self.hass, self.runtime, voice)
+                self.assertTrue(answer["success"], answer)
+                self.assertEqual(answer["text"], "Muziek speelt nu op Slaapkamer.")
+                self.assertFalse(pending)
+                self.assertTrue(answer["action_outcome"]["readback_confirmed"])
+            self.assertEqual(inventory.await_count, 2)
+        self.assertEqual(writes, [{"device_ids": [bedroom["id"]], "play": True}] * 2)
+        self.assertEqual(self.app.prompts, [])
+
+    async def test_native_named_speaker_never_uses_another_or_unconfirmed_output(self):
+        import importlib
+
+        recording_output = importlib.import_module("custom_components.djconnect.ask_dj.recording_output")
+        bedroom = {"id": "speaker-bedroom", "name": "Slaapkamer"}
+        living_room = {"id": "speaker-living-room", "name": "Woonkamer", "is_active": True}
+        observations = [
+            [living_room],
+            [living_room, {**bedroom, "cached": True}, {**bedroom, "is_restricted": True}],
+            [bedroom, {**bedroom, "id": "speaker-second-bedroom"}],
+            [living_room, bedroom],
+        ]
+        with patch.object(recording_output, "current_inventory", AsyncMock(side_effect=observations)), \
+                patch.object(self.app.core, "run_music_command", AsyncMock(return_value={
+                    "success": True, "playback": {"is_playing": True, "device": living_room},
+                })) as command:
+            for index in range(len(observations)):
+                voice = self.input(text="Zet muziek op Slaapkamer.", request=f"bedroom-safety-{index}")
+                voice.language = "nl"
+                answer, _, _ = await self.native.exchange(self.hass, self.runtime, voice)
+                self.assertFalse(answer["action_outcome"].get("readback_confirmed"))
+                if index < 3:
+                    self.assertEqual(answer["error"], "output_unavailable")
+                    self.assertIn("speaker", answer["text"])
+                    command.assert_not_awaited()
+                else:
+                    self.assertEqual(answer["text"], "Afspelen aangevraagd op Slaapkamer.")
+                    self.assertEqual(command.await_args.args[2:], ("set_output", bedroom["id"]))
+                    self.assertTrue(command.await_args.kwargs["play"])
+        command.assert_awaited_once()
+        self.assertEqual(self.app.prompts, [])
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -671,6 +737,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         self.assertIn({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         self.assertIn({'scenario': 'actual_native_spoken_implicit_favorite_requests_current_track', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
+        self.assertIn({'scenario': 'actual_native_named_speaker_command_resumes_on_exact_output', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {
