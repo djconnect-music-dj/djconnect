@@ -264,6 +264,19 @@ class _AskDjRequestAttempt:
         if first_play_requested(self.text):
             return await first_play_response(self.hass, self.runtime)
         if self.turn is not None:
+            from ..native_voice import active_for
+            from .exploration import more_request
+
+            shown = self.turn.frame.result_set
+            if (shown and not self.turn.reset_topic and active_for(self.hass, self.runtime) is not None
+                    and more_request(self.text) and shown["deadline"] > self.turn.history.dialogue.clock()
+                    and (track := shown.get("native_current_track"))
+                    and track[0] == self.turn.frame.current_client_id):
+                from .artist_story import response
+
+                return await response(
+                    self.hass, self.runtime, self.text, None, recording=True, expected_recording_uri=track[1]
+                )
             from .artist_story import production_continuation, recording_reference
 
             continued = await production_continuation(self.hass, self.runtime, self.text)
@@ -788,7 +801,11 @@ async def _async_artist_item_response(
     music_dna_key: str | None,
 ) -> dict[str, Any] | None:
     """Return the requested artist items or albums."""
-    request = _play_something_from_artist_request(text)
+    from ..native_voice import active_for
+
+    request = _play_something_from_artist_request(
+        text, include_listening_request=active_for(hass, runtime) is not None
+    )
     if request:
         result = await _artist_album_playlist_options_response(hass, runtime, request)
     else:
@@ -902,23 +919,23 @@ async def _async_deferred_or_choice_response(
     music_dna_key: str | None,
 ) -> dict[str, Any] | None:
     """Offer deferred playback or track choices before general playback."""
+    if classification.category == "hybrid" and classification.intent != "dj_announcement":
+        query = _bare_track_title_play_query(text)
+        if query:
+            result = await _track_title_choice_response(hass, runtime, query)
+            if result is None and parse_spoken_music_request(text).get("type") == "track":
+                result = _core_answer(_read_text("track_title_search_unavailable"), action="none")
+            if result is not None:
+                return _special_ask_dj_response(
+                    hass, runtime, result, AskDjIntent("informational", "track_title_choices", "none"),
+                    music_dna_key, playback_context,
+                )
     if _should_defer_playback(text, classification, playback_context):
         result = await _deferred_playback_request_response(hass, runtime, text)
         return _special_ask_dj_response(
             hass, runtime, result, classification, music_dna_key, playback_context,
         )
-    if classification.category != "hybrid" or classification.intent == "dj_announcement":
-        return None
-    query = _bare_track_title_play_query(text)
-    if not query:
-        return None
-    result = await _track_title_choice_response(hass, runtime, query)
-    if not result.get("playback_actions"):
-        return None
-    return _special_ask_dj_response(
-        hass, runtime, result, AskDjIntent("informational", "track_title_choices", "none"),
-        music_dna_key, playback_context,
-    )
+    return None
 
 
 def _should_defer_playback(
@@ -1495,8 +1512,9 @@ def _contextualize_play_request_from_recent_actions(
     ):
         return text
     parsed = parse_spoken_music_request(text)
-    if parsed.get("album"):
-        return text  # A recent result cannot replace explicit recording constraints.
+    # Keep explicit constraints and unresolved title choices on their original request.
+    if parsed.get("album") or parsed.get("type") == "playlist" or _bare_track_title_play_query(text):
+        return text
     query = str(parsed.get("query") or "").strip()
     if not query:
         query = _play_request_title_candidate(text)
@@ -1882,8 +1900,12 @@ def classify_ask_dj(text: str) -> AskDjIntent:
     from .lifecycle import requested as lifecycle_requested
     if not nonexecuting and (lifecycle := lifecycle_requested(text)):
         return AskDjIntent("action", "session_lifecycle", lifecycle)
+    from ..session_mood import spoken_setting
+    if not nonexecuting and (setting := spoken_setting(text)):
+        axis, value = setting
+        return AskDjIntent("action", f"session_{axis}_setting", f"set_session_{axis}", value)
     from ..music_origin import is_origin_question
-    if not nonexecuting and is_origin_question(text):
+    if is_origin_question(text):
         return AskDjIntent("informational", "music_origin_story", "none")
     from .observations import forecast_question, previous_question, current_artist_question
     from .observations import release_question
@@ -1907,6 +1929,9 @@ def classify_ask_dj(text: str) -> AskDjIntent:
         return AskDjIntent("informational", "current_track_seed_mix", "none")
     if control := _simple_control_intent(normalized):
         return control
+    from .recording_output import resume_output_name
+    if not nonexecuting and (speaker := resume_output_name(text)):
+        return AskDjIntent("action", "playback_control", "play_on_named_output", speaker)
     favorite_target = _current_track_favorite_target(normalized)
     if favorite_target is not None and not nonexecuting:
         return AskDjIntent("action", "playback_control", "set_current_track_favorite", favorite_target)
@@ -2014,9 +2039,7 @@ _ASK_DJ_INTENT_RULES = (
     (lambda value, _: "shuffle" in value, lambda value: AskDjIntent("action", "playback_control", "set_shuffle", "uit" not in value)),
     (lambda value, _: "repeat" in value or "herhaal" in value, lambda value: AskDjIntent("action", "playback_control", "set_repeat", "off" if "uit" in value else "context")),
     (lambda value, _: _is_output_selection_request(value), AskDjIntent("informational", "list_outputs", "devices")),
-    (lambda value, _: ("waarop" in value and "muziek" in value) or any(phrase in value for phrase in ("op welke speaker speelt de muziek", "welke speaker is actief", "waar speelt dit af", "what speaker is active"))
-     or re.fullmatch(r"welk(?:e)? (?:speaker|luidspreker|uitgang|output|apparaat) is (?:(?:nu|momenteel) )?actief[?.!]*", value),
-     AskDjIntent("informational", "current_output", "status")),
+    (lambda value, _: _is_current_output_question(value), AskDjIntent("informational", "current_output", "status")),
     (lambda value, _: _is_deferred_playback_request(value), AskDjIntent("hybrid", "play_music", "play_music", play=True)),
     (lambda value, _: bool(music_command_subject(value) or re.search(r"\b(speel|draai|zet|play|put on)\b", value)), AskDjIntent("hybrid", "play_music", "play_music", play=True)),
 )
@@ -2034,6 +2057,9 @@ async def _handle_action(
     action = classification.action or ""
     if action == "volume_delta":
         return await _volume_delta_response(hass, runtime, classification)
+    if action == "play_on_named_output":
+        from .recording_output import resume_on_named_output
+        return await resume_on_named_output(hass, runtime, classification.value, command=run_music_command)
     if action in {"pause", "play", "next", "previous"}:
         return await _playback_action_response(hass, runtime, text, action)
     if action == "set_shuffle":
@@ -2089,7 +2115,25 @@ async def _volume_delta_response(hass: HomeAssistant, runtime: Any, classificati
 async def _playback_action_response(hass: HomeAssistant, runtime: Any, text: str, action: str) -> dict[str, Any]:
     if action in {"next", "previous"}:
         return await _skip_playback_action_response(hass, runtime, text, action)
-    result = await run_music_command(hass, runtime, action)
+    from ..spotify_backend import SpotifyBackendError
+
+    try:
+        result = await run_music_command(hass, runtime, action)
+    except SpotifyBackendError as exc:
+        if action != "play" or not _looks_like_no_active_output_error(exc):
+            raise
+        from .dialogue import current_turn
+
+        turn = current_turn.get()
+        language = turn.style["language"] if turn is not None else _response_language(runtime)
+        message = {
+            "en": "Spotify has no active speaker to resume on. Activate a speaker and try again.",
+            "nl": "Spotify heeft geen actieve speaker om op te hervatten. Activeer een speaker en probeer het opnieuw.",
+            "de": "Spotify hat keinen aktiven Lautsprecher. Aktiviere einen Lautsprecher und versuche es erneut.",
+            "fr": "Spotify n’a aucune enceinte active. Active une enceinte et réessaie.",
+            "es": "Spotify no tiene ningún altavoz activo. Activa uno y vuelve a intentarlo.",
+        }[language]
+        return _failed_backend_action({"success": False, "error": "no_active_output", "text": message})
     if failure := _failed_backend_action(result):
         return failure
     text_response = _control_dispatch_text(action)
@@ -2309,8 +2353,10 @@ async def _deferred_playback_request_response(
             runtime,
             "search_media",
             {"query": query, "type": media_type,
-             **({"constraints":{key:parsed.get(key) for key in ("title","artist","album")}}
-                if parsed.get("album") else {})},
+             **({"constraints": {key: parsed.get(key) for key in ("title", "artist", "album")}}
+                if parsed.get("album") else
+                {"constraints": {"artist": parsed["artist"]}}
+                if media_type == "playlist" and parsed.get("artist") else {})},
         )
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug("DJConnect deferred playback search failed: %s", exc)
@@ -2673,30 +2719,32 @@ async def _track_title_choice_response(
     hass: HomeAssistant,
     runtime: Any,
     query: str,
-) -> dict[str, Any]:
-    result = await _spotify_track_search(hass, runtime, query, limit=3)
-    tracks = result.get("tracks") if isinstance(result, dict) else []
+) -> dict[str, Any] | None:
+    result = await _spotify_track_search(hass, runtime, query, limit=10)
+    if not result or result.get("success") is False:
+        return _core_answer(_read_text("track_title_search_unavailable"), action="none")
+    rows = result.get("tracks")
+    if not isinstance(rows, list):
+        return _core_answer(_read_text("track_title_search_unavailable"), action="none")
+    wanted = _normalize(query)
+    tracks = [
+        track for track in rows
+        if isinstance(track, dict)
+        and (title := str(track.get("track_name") or track.get("title") or track.get("name") or ""))
+        and wanted in {_normalize(title), _normalize(_strip_version_markers(title))}
+    ]
     actions = _track_recommendation_actions(hass, tracks, limit=3, runtime=runtime)
     if not actions:
-        return {
-            "success": True,
-            "text": "",
-            "dj_text": "",
-            "action": "none",
-            "images": [],
-            "items": [],
-            "playback_actions": [],
-            "sources": [{"source": "spotify_track_search", "title": "Spotify track search", "kind": "source"}],
-        }
+        return _core_answer(_read_text("track_title_search_unavailable"), action="none") if tracks else None
     lines = [
-        f"{index}. {action.get('title') or 'Onbekend nummer'}"
+        f"{index}. {action['title']}"
         + (f" - {action.get('subtitle')}" if action.get("subtitle") else "")
         for index, action in enumerate(actions, start=1)
     ]
     message = (
-        f"Welke artiest bedoel je met {query}?\n"
+        _read_text("track_title_choose", title=query) + "\n"
         + "\n".join(lines)
-        + "\n\nTik op Play Now bij de versie die je wilt horen."
+        + "\n\n" + _read_text("track_title_choice_hint")
     )
     return _core_answer(message,
         action="none",
@@ -2708,24 +2756,18 @@ async def _track_title_choice_response(
 
 
 def _bare_track_title_play_query(text: str) -> str:
-    normalized = _normalize(text)
-    if not normalized:
+    from ..music_intent import music_command_subject
+
+    subject = music_command_subject(text)
+    if not subject or not _execution_request(text):
         return ""
-    if not (
-        re.search(r"\b(?:nummer|liedje|track|song)\b", normalized)
-        or normalized in {"speel zombie", "draai zombie", "zet zombie op", "play zombie"}
-    ):
-        return ""
-    match = re.match(
-        r"^\s*(?:speel|draai|zet)\s+(?:eens\s+|even\s+|graag\s+)?(.+?)\s*(?:op|af|aan)?\s*$",
-        str(text or "").strip(),
-        flags=re.IGNORECASE,
+    subject = re.sub(r"^(?:eens|even|graag)\s+|\s+(?:op|af|aan)$", "", subject, flags=re.I)
+    explicit = re.match(
+        r"^(?:(?:het|de|een|the|a|an)\s+)?(?:nummer|liedje|track|song)\s+(.+)$", subject, re.I,
     )
-    if not match:
-        return ""
-    query = re.sub(r"\s+", " ", match.group(1)).strip(" ?.!'\">")
+    query = " ".join((explicit[1] if explicit else subject).split()).strip(" ?.!'\"“”")
     normalized_query = _normalize(query)
-    if not query or len(normalized_query.split()) > 4:
+    if not query or len(normalized_query.split()) > (4 if explicit else 1):
         return ""
     if any(
         token in normalized_query
@@ -2744,6 +2786,11 @@ def _bare_track_title_play_query(text: str) -> str:
     ):
         return ""
     if re.search(r"\b(?:van|by|door|from|met|with)\b", normalized_query):
+        return ""
+    if not explicit and (
+        _simple_control_intent(_normalize(text)) is not None
+        or normalized_query in {"verder", "iets", "something", "dit", "dat", "die", "this", "that", "it"}
+    ):
         return ""
     return query
 
@@ -4457,7 +4504,7 @@ async def _spotify_user_playlists_response(
 ) -> dict[str, Any]:
     result = await _spotify_user_playlists(hass, runtime, limit=10)
     playlists = result.get("playlists") if isinstance(result, dict) else []
-    actions = _playlist_search_playback_actions(hass, playlists, limit=10)
+    actions = _playlist_search_playback_actions(hass, playlists, limit=10, runtime=runtime)
     message = _read_text('playlists' if actions else 'playlists_empty')
     return _core_answer(message,
         action="none",
@@ -5587,7 +5634,7 @@ def _contains_version_marker(value: str, variant: str) -> bool:
 
 def _strip_version_markers(value: str) -> str:
     text = str(value or "")
-    text = re.sub(r"\s*[-–—]\s*(?:live|acoustic|akoestisch|unplugged|session|sessions|remix|remixed|mix|edit|extended|club|remaster(?:ed)?|radio edit|single version).*$", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*[-–—]\s*(?:live|acoustic|akoestisch|unplugged|session|sessions|remix|remixed|mix|edit|extended|club|(?:\d{4}\s+)?remaster(?:ed)?|radio edit|single version).*$", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s*\((?:live|acoustic|akoestisch|unplugged|session|sessions|remix|remixed|mix|edit|extended|club|remaster(?:ed)?|radio edit|single version)[^)]+\)", "", text, flags=re.IGNORECASE)
     return text.strip()
 
@@ -7569,12 +7616,14 @@ def _playlist_question_wants_track_choices(text: str) -> bool:
     )
 
 
-def _play_something_from_artist_request(text: str) -> str:
-    value = str(text or "").strip()
+def _play_something_from_artist_request(text: str, *, include_listening_request: bool = False) -> str:
+    value = str(text or "").strip().rstrip(".!")
     patterns = (
         r"^\s*(?:speel|draai|zet)\s+(?:maar\s+|eens\s+|even\s+|graag\s+)?(?:wat|iets|something|some)\s+van\s+(.+?)\s*\??\s*$",
         r"^\s*(?:play|put\s+on)\s+(?:something|some)\s+(?:by|from)\s+(.+?)\s*\??\s*$",
     )
+    if include_listening_request:
+        patterns += (r"^\s*ik\s+wil\s+(?:wel\s+|graag\s+)?iets\s+van\s+(.+?)\s+(?:horen|luisteren)\s*\??\s*$",)
     for pattern in patterns:
         match = re.match(pattern, value, flags=re.IGNORECASE)
         if match:
@@ -7799,6 +7848,13 @@ def _is_save_current_track_request(normalized: str) -> bool:
 
 
 def _current_track_favorite_target(normalized: str) -> bool | None:
+    # A complete add command may omit the object. Only this bounded form
+    # refers to the current track without naming it.
+    if re.fullmatch(
+        r"voeg (?:het |deze )?toe aan (?:mijn |je |de )?favorieten(?: alsjeblieft)?",
+        normalized.rstrip(" .!?"),
+    ):
+        return True
     current_terms = (
         "huidig nummer",
         "huidige nummer",
@@ -9135,6 +9191,7 @@ def _playlist_search_playback_actions(
     playlists: Any,
     *,
     limit: int = 10,
+    runtime: Any | None = None,
 ) -> list[dict[str, Any]]:
     if not isinstance(playlists, list):
         return []
@@ -9162,7 +9219,7 @@ def _playlist_search_playback_actions(
         title = str(playlist.get("title") or playlist.get("name") or uri).strip()
         subtitle = str(playlist.get("subtitle") or playlist.get("owner") or "Spotify playlist").strip()
         action = build_playback_action(
-            _first_runtime(hass),
+            runtime if runtime is not None else _first_runtime(hass),
             {
                 **playlist,
                 "uri": uri,
@@ -10868,6 +10925,24 @@ def _devices_text(devices: list[dict[str, Any]], language: str = "nl") -> str:
     if not names:
         return empty
     return title + "\n\n" + "\n".join(f"- {name}" for name in names)
+
+
+def _is_current_output_question(normalized: str) -> bool:
+    output = r"(?:speaker|luidspreker|uitgang|output|apparaat)"
+    timing = r"(?:nu|momenteel|op dit moment)"
+    normalized = normalized.rstrip(" .!?")
+    return bool(
+        ("waarop" in normalized and "muziek" in normalized)
+        or any(phrase in normalized for phrase in (
+            "op welke speaker speelt de muziek", "welke speaker is actief", "waar speelt dit af", "what speaker is active",
+        ))
+        or re.fullmatch(rf"welke? {output} is (?:{timing} )?actief", normalized)
+        or re.fullmatch(
+            rf"op welke? {output} (?:speelt|draait|wordt) (?:er )?(?:{timing} )?"
+            rf"(?:de muziek|muziek|dit nummer|dit liedje|het nummer|dit)(?: {timing})?(?: af| afgespeeld)?",
+            normalized,
+        )
+    )
 
 
 def _is_output_selection_request(normalized: str) -> bool:

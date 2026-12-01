@@ -3232,6 +3232,39 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result.get("audio_url"))
         self.assertEqual(self.prompts, [])
 
+    async def test_app_microphone_changes_the_current_session_persona(self):
+        from types import SimpleNamespace
+        from custom_components.djconnect import http
+        from custom_components.djconnect.session_runtime import DJPersona
+
+        manager = self.fixture.manager
+        session = await manager.async_start(owner_profile_id="profile-a", dj_persona=DJPersona.RADIO_DJ)
+        self.runtime.update = lambda **values: self.runtime.__dict__.update(values)
+        phrase = "Zet het DJ-karakter op thuis dj."
+
+        async def read():
+            return b"RIFFxxxxWAVEdata"
+
+        async def transcribe(*args):
+            return phrase
+
+        headers = {**self.headers, "X-DJConnect-Device-ID": self.identity["device_id"],
+                   "X-DJConnect-Client-Type": "ios", "Content-Type": "audio/wav",
+                   "X-DJConnect-Language": "nl", "X-DJConnect-Client-Message-ID": "app-voice-persona",
+                   "X-DJConnect-Conversation-Scope": "profile", "X-DJConnect-Session-ID": session.session_id}
+        request = SimpleNamespace(app={"hass": self.hass}, headers=headers, read=read)
+        with patch.object(http, "transcribe_wav_with_assist", transcribe):
+            response = await http.DJConnectVoiceView(self.hass).post(request)
+        result = json.loads(response.text)
+        self.assertEqual(response.status, 200, result)
+        self.assertEqual(result["transcript"], phrase)
+        self.assertEqual(result["text"], "Het DJ-karakter van deze sessie staat nu op Thuis-dj.")
+        self.assertEqual(len(result["conversation"]["entry_ids"]), 2)
+        self.assertEqual(result["conversation"]["input_type"], "voice")
+        self.assertEqual(manager.current_active("profile-a").dj_persona, DJPersona.HOME_DJ)
+        self.assertEqual(self.prompts, [])
+        self.assertEqual(self.effects, [])
+
     async def test_voice_owner_withdrawal_at_body_stt_and_model_boundaries_leaks_nothing(self):
         from types import SimpleNamespace
         from custom_components.djconnect import http
@@ -5917,6 +5950,40 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
             result,status=await self.request("Activate it without starting playback",identifier="compound-activate",choice_action={"result_set_id":offered["result_set"]["result_set_id"],"action_id":offered["result_set"]["items"][0]["action_id"],"operation":"activate"})
         self.assertEqual(status,200,result)
         self.assertEqual(calls,["output"],result)
+
+    async def test_app_spoken_track_version_resolves_the_shown_recording(self):
+        from unittest.mock import AsyncMock
+
+        from custom_components.djconnect import http
+        from custom_components.djconnect.domain.profile import ProfilePreferences
+
+        await self.handlers.profile_storage(self.hass).async_update_profile(
+            "profile-a", preferences=ProfilePreferences(
+                default_backend_id="source-spotify", default_music_account_id="source-account"),
+        )
+        tracks = [
+            {"track_name": "Zombie", "artist": "The Cranberries", "uri": "spotify:track:" + "A" * 22},
+            {"track_name": "Zombie", "artist": "Ran-D", "uri": "spotify:track:" + "B" * 22},
+        ]
+        with patch("custom_components.djconnect.profile_backend.profile_backend_entry_id", return_value=""), \
+                patch.object(self.core, "_spotify_track_search", AsyncMock(
+                    return_value={"success": True, "tracks": tracks}
+                )) as search, patch.object(http, "_handle_ask_dj_play_recommendation", AsyncMock(
+                    return_value={"success": True, "text": "Playback requested."}
+                )) as play:
+            offer, status = await self.request("Speel zombie.", identifier="version-offer", language="nl")
+            self.assertEqual(status, 200, offer)
+            self.assertIn("speel de tweede versie", offer["text"])
+            play.assert_not_awaited()
+
+            result, status = await self.request(
+                "Speel de tweede versie.", identifier="version-selection", language="nl",
+            )
+            self.assertEqual(status, 200, result)
+            self.assertTrue(result["success"], result)
+            play.assert_awaited_once()
+            self.assertEqual(play.await_args.args[2]["uri"], tracks[1]["uri"])
+            search.assert_awaited_once()
 
 
     async def test_compound_play_binds_actual_transport_to_exact_output(self):

@@ -190,6 +190,14 @@ def parse_spoken_music_request(text: str) -> dict[str, str | None]:
     for pattern in _LIKED_QUERY_PATTERNS:
         if re.match(pattern, query, flags=re.IGNORECASE):
             return _parsed_request("liked", query)
+    if collection := re.fullmatch(
+        r"(?:(?:een|a|eine|une|una)\s+)?(?:playlist|afspeellijst|lista de reproducci[oó]n)\s+"
+        r"(?:van|met|by|featuring|with|von|mit|de|avec|con)\s+(.+)",
+        music_command_subject(text), re.I,
+    ):
+        artist = clean_music_query(collection[1])
+        if artist:
+            return _parsed_request("playlist", artist, artist=artist, playlist=artist)
     playlist = _match_single_value(_PLAYLIST_QUERY_PATTERNS, query)
     if playlist:
         return _parsed_request("playlist", playlist, playlist=playlist)

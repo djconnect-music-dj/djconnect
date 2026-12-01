@@ -5,8 +5,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from uuid import uuid4
 
+from .const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
 from .session_conversation import SessionConversationError
 from .domain.errors import ResolverError
 
@@ -112,7 +114,127 @@ async def admit(hass, runtime, user_input):
 
 def _configuration_digest(runtime):
     # Capture configuration identity without retaining a second plaintext secret copy.
-    return hashlib.sha256(json.dumps(dict(runtime.config), sort_keys=True, default=str).encode()).hexdigest()
+    # Status and scope timestamps can be refreshed during a turn by other clients.
+    config = {
+        key: value for key, value in runtime.config.items()
+        if key not in {CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS}
+    }
+    evidence = config.get("spotify_scope_evidence")
+    if isinstance(evidence, dict):
+        config["spotify_scope_evidence"] = {
+            key: value for key, value in evidence.items() if key != "observed_at"
+        }
+    return hashlib.sha256(json.dumps(config, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _spoken_album_choice(shown, text, clock):
+    if not shown or shown["deadline"] <= clock():
+        return None
+    offered = shown.get("native_spoken_album_ids", ())
+    spoken = text.casefold().strip(" .!")
+    matches = [
+        item["action_id"] for item in shown["items"]
+        if item["action_id"] in offered and item["title"].casefold().strip(" .!") == spoken
+    ]
+    if len(matches) == 1:
+        return {"operation": "play", "result_set_id": shown["result_set_id"], "action_id": matches[0]}
+    return None
+
+
+def _speak_album_offer(result, shown, user_input, clock):
+    from .ask_dj import _play_something_from_artist_request
+
+    if (
+        not result.get("success") or not shown or shown["deadline"] <= clock()
+        or (result.get("intent") or {}).get("intent") != "artist_item_list"
+        or (result.get("result_set") or {}).get("result_set_id") != shown["result_set_id"]
+        or not _play_something_from_artist_request(user_input.text, include_listening_request=True)
+    ):
+        return False
+    albums = {}
+    for action in shown["items"]:
+        title = action.get("title")
+        if action.get("kind") == "album" and isinstance(title, str) and 0 < len(title.strip()) <= 120:
+            key = title.casefold().strip(" .!")
+            if key:
+                albums.setdefault(key, []).append((title.strip(), action["action_id"]))
+    offered = [choices[0] for choices in albums.values() if len(choices) == 1][:3]
+    if not offered:
+        return False
+    shown["native_spoken_album_ids"] = tuple(action_id for _, action_id in offered)
+    titles = ". ".join(title.rstrip(".") for title, _ in offered)
+    prompt = copy_for("choose_album_title", user_input.language)
+    result["text"] = f"{titles}. {prompt}"
+    return True
+
+
+def _spoken_numbered_choice(shown, text, clock):
+    from .ask_dj.dialogue import choice_index, explicit_activate
+
+    if not shown or shown["deadline"] <= clock() or explicit_activate(text):
+        return None
+    offered = shown.get("native_spoken_numbered_options", ())
+    if not offered:
+        return None
+    spoken = text.casefold().strip(" .!")
+    keys = ("1 één een one eins un uno", "2 twee two zwei deux dos", "3 drie three drei trois tres")
+    number = re.sub(r"^(?:optie|option|nummer|number|numéro|número|opción)\s+", "", spoken)
+    index = next((i for i, words in enumerate(keys) if number in words.split()), None)
+    if index is None:
+        index = choice_index(text)
+    if index is None:
+        artist = re.sub(r"^(?:(?:die|that one|that)\s+)?(?:van|by)\s+", "", spoken)
+        matches = [i for i, (_, names) in enumerate(offered) if artist in names]
+        index = matches[0] if len(matches) == 1 else None
+    if index is not None and index < len(offered):
+        return {"operation": "play", "result_set_id": shown["result_set_id"], "action_id": offered[index][0]}
+    return None
+
+
+def _speak_numbered_offer(result, shown, language, clock, *, selected_by_voice=False):
+    intent = (result.get("intent") or {}).get("intent")
+    output_choice = (selected_by_voice and result.get("action") == "select_output"
+                     and intent == "select_output_for_recommendation")
+    if (
+        not result.get("success") or not shown or shown["deadline"] <= clock()
+        or (intent != "track_title_choices" and not output_choice)
+        or (result.get("result_set") or {}).get("result_set_id") != shown["result_set_id"]
+    ):
+        return False
+    options = []
+    labels = []
+    for action in shown["items"][:3]:
+        title = str(action.get("title") or "").strip()
+        artist = str(action.get("subtitle") or "").strip() if not output_choice else ""
+        if (action.get("kind") != ("output" if output_choice else "track")
+                or not 0 < len(title) <= 120 or len(artist) > 120):
+            continue
+        if output_choice and action.get("command") != "ask_dj_play_recommendation_on_output":
+            continue
+        labels.append(f"{len(labels) + 1}. " + ", ".join(filter(None, (title, artist))) + ".")
+        aliases = tuple(name.casefold().strip(" .!") for name in (title, artist) if name)
+        options.append((action["action_id"], aliases))
+    if not options:
+        return False
+    shown["native_spoken_numbered_options"] = tuple(options)
+    prompt = "choose_speaker_option" if output_choice else "choose_track_option"
+    result["text"] = " ".join(labels + [copy_for(prompt, language)])
+    return True
+
+
+def _spoken_playlist_inventory(result, language):
+    if not result.get("success") or (result.get("intent") or {}).get("intent") != "spotify_user_playlists":
+        return None
+    names = []
+    for action in (result.get("playback_actions") or ())[:10]:
+        if action.get("kind") != "playlist" or not isinstance(action.get("title"), str):
+            continue
+        title = " ".join(action["title"].split()).rstrip(".")
+        if 0 < len(title) <= 120 and not title.casefold().startswith("spotify:"):
+            names.append(title)
+    if names:
+        return copy_for("playlist_inventory", language) + " " + ". ".join(names) + "."
+    return None
 
 
 def source_authority(hass, runtime, owner_profile_id, expected_source=None):
@@ -198,6 +320,29 @@ def conversation_reference(user_input, entry_id, endpoint_id):
     return uuid4().hex
 
 
+def offer_public_followup(hass, runtime, turn, result):
+    """Keep a grounded personal conversation open without adding a factual claim."""
+    if (active_for(hass, runtime) is None or turn.effect_started or turn.fast_control
+            or result.get("success") is not True or result.get("error")
+            or result.get("knowledge_basis") != "fetched_public_music_research_v1"
+            or result.get("model_processing_basis") != "qualified_dialogue_v1"
+            or result.get("playback_actions") or result.get("confirmation_actions")):
+        return False
+    from .ask_dj.public_research import safe_subject
+
+    subject = safe_subject(turn.public_research.get("resolved_public_subject"), qualified=True)
+    answer = str(result.get("text") or "").strip()
+    if not subject or not answer:
+        return False
+    if not answer.endswith("?"):
+        prompt = copy_for("public_followup", turn.style["language"]).format(subject=subject)
+        if len(answer) + len(prompt) + 1 > 4000:
+            return False
+        answer += " " + prompt
+        result.update(text=answer, dj_text=answer, message=answer)
+    return True
+
+
 async def exchange(hass, runtime, user_input):
     """Translate HA transport once; the existing app boundary owns the complete turn."""
     if current_admission.get() is not None:
@@ -246,19 +391,46 @@ async def exchange(hass, runtime, user_input):
         payload = {"text": user_input.text, "language": user_input.language,
                    "client_message_id": identifier, "conversation_context": context,
                    "audio_response": "never", "speech_contract_version": 3}
+        frame = threads.get(thread)
+        numbered_choice = None
+        if frame is not None:
+            numbered_choice = _spoken_numbered_choice(frame.result_set, user_input.text, history.dialogue.clock)
+            choice = numbered_choice or _spoken_album_choice(frame.result_set, user_input.text, history.dialogue.clock)
+            if choice is not None:
+                payload["choice_action"] = choice
         from .api_handlers import async_handle_ask_dj_message_payload
         result, status = await async_handle_ask_dj_message_payload(
             hass, payload, voice_input=True, _ha_service_runtime=runtime)
         value.validate()
         if status >= 400:
             raise SessionConversationError(str(result.get("error") or "native_voice_unavailable"), status)
-        # A Core pending choice is not an assertion about hardware listening support.
+        if speech := _spoken_playlist_inventory(result, user_input.language):
+            result = {**result, "text": speech}
         frame = history.dialogue.owners.get("profile:" + value.profile_id, {}).get(thread)
+        public_followup = (result.pop("_native_public_followup", False) is True and frame is not None
+                           and frame.current_client_id == identifier and not result.get("deduplicated"))
         if frame is not None:
             frame.native_voice_session_id = context.get("session_id") or (
                 result.get("session_lifecycle", {}).get("session", {}).get("session_id")
                 if result.get("action") == "session_start" and result.get("success") else "")
-        pending = bool(frame and (frame.pending or (
+        spoken_offer = frame is not None and (
+            (frame.current_client_id == identifier and not result.get("deduplicated")
+             and _speak_numbered_offer(result, frame.result_set, user_input.language, history.dialogue.clock,
+                                       selected_by_voice=numbered_choice is not None))
+            or _speak_album_offer(result, frame.result_set, user_input, history.dialogue.clock)
+        )
+        current_track_followup = False
+        if (frame is not None and frame.current_client_id == identifier and frame.result_set
+                and result.get("success") and not result.get("deduplicated")
+                and (result.get("intent") or {}).get("intent") == "current_track_reference"
+                and (result.get("result_set") or {}).get("result_set_id") == frame.result_set["result_set_id"]):
+            tracks = [item["uri"] for item in frame.result_set["items"]
+                      if item.get("kind") == "track" and item.get("uri", "").startswith("spotify:track:")]
+            if len(tracks) == 1 and frame.result_set["deadline"] > history.dialogue.clock():
+                frame.result_set["native_current_track"] = (identifier, tracks[0])
+                current_track_followup = True
+        # A requested continuation is not an assertion about hardware listening support.
+        pending = public_followup or spoken_offer or current_track_followup or bool(frame and (frame.pending or (
             frame.result_set and frame.result_set.get("first_play_admission") is not None
             and frame.result_set["deadline"] > _history_manager(hass, runtime).dialogue.clock())))
         return result, conversation_id, pending
@@ -267,6 +439,41 @@ async def exchange(hass, runtime, user_input):
 
 
 COPY = {
+    "public_followup": (
+        "Wat wil je nog weten over {subject}?",
+        "What else would you like to know about {subject}?",
+        "Was möchtest du noch über {subject} wissen?",
+        "Qu’aimerais-tu savoir d’autre sur {subject} ?",
+        "¿Qué más quieres saber sobre {subject}?",
+    ),
+    "choose_track_option": (
+        "Zeg het nummer van de versie die je wilt horen.",
+        "Say the option number for the version you want to hear.",
+        "Sag die Nummer der Version, die du hören möchtest.",
+        "Dis le numéro de la version que tu veux écouter.",
+        "Di el número de la versión que quieres escuchar.",
+    ),
+    "choose_speaker_option": (
+        "Zeg het nummer of de naam van de speaker waarop je wilt afspelen.",
+        "Say the option number or name of the speaker you want to use.",
+        "Sag die Nummer oder den Namen des Lautsprechers.",
+        "Dis le numéro ou le nom de l’enceinte de ton choix.",
+        "Di el número o el nombre del altavoz que quieres usar.",
+    ),
+    "playlist_inventory": (
+        "Dit zijn playlists uit je Spotify-bibliotheek.",
+        "Here are playlists from your Spotify library.",
+        "Hier sind Playlists aus deiner Spotify-Bibliothek.",
+        "Voici des playlists de ta bibliothèque Spotify.",
+        "Estas son listas de tu biblioteca de Spotify.",
+    ),
+    "choose_album_title": (
+        "Zeg de titel van het album dat je wilt afspelen.",
+        "Say the title of the album you want to play.",
+        "Sag den Titel des Albums, das du abspielen möchtest.",
+        "Dis le titre de l’album que tu veux écouter.",
+        "Di el título del álbum que quieres reproducir.",
+    ),
     "shared_context": (
         "De kamer-toegang is gewijzigd. Activeer Assist opnieuw en stel je vraag nog eens.",
         "Room access has changed. Activate Assist again and ask your question again.",

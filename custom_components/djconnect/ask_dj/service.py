@@ -143,8 +143,13 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         # this same accepted operation created or ended the active Session.
         context = {key: value for key, value in context.items() if key == "thread_id"}
     historical_play = (payload.get("_command_action") or (None,))[0] == "play_history_item"
+    from ..session_mood import SPOKEN_SESSION_ACTIONS
+    setting_axis = SPOKEN_SESSION_ACTIONS.get(intent.action, "")
+    setting_revision_field = f"{setting_axis}_revision"
+    accepted_setting_key = f"accepted_{setting_revision_field}"
     fast = not historical_play and intent.category == "action"
-    explicit_action = intent.category in {"action", "hybrid"} and intent.action not in {None, "none", "announce"}
+    explicit_action = (not setting_axis and intent.category in {"action", "hybrid"}
+                       and intent.action not in {None, "none", "announce"})
     explicit_action = historical_play or explicit_action
     digest = hashlib.sha256(json.dumps({"context": context, "text": text,
         "choice_action": payload.get("choice_action"), "command_action": payload.get("_command_action"),
@@ -189,6 +194,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         # active Session. Never relabel or accept old prose after a live CAS.
         style_session = active.session_id if active else ""
         style_revision = active.persona_revision if active else None
+        accepted_setting_revision = None
         def disposed_by_this_turn(identifier):
             return (turn is not None and turn.accepted_lifecycle == ("session_end", identifier)
                     and manager.current_active(profile_id) is None)
@@ -205,10 +211,17 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             if style_session:
                 current = manager.current_active(profile_id)
                 if (current is None or current.session_id != style_session
-                    or current.persona_revision != style_revision):
+                    or current.persona_revision != style_revision
+                    or (accepted_setting_revision is not None
+                        and getattr(current, setting_revision_field) != accepted_setting_revision)):
                     raise SessionConversationError("conversation_context_changed")
 
         session_id = context.get("session_id") or ""
+        if setting_axis and not session_id and style_session:
+            session_id = style_session
+            context = {**context, "session_id": session_id}
+        if setting_axis:
+            context = {key: value for key, value in context.items() if key in {"thread_id", "session_id"}}
         if session_id and (active is None or active.session_id != session_id):
             raise SessionConversationError("session_context_changed")
         if session_id:
@@ -244,13 +257,27 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             # It is not an independent public topic or authority to drop a chip.
             new_subject = None
         detached = bool(not historical_play and (target or live) and not references_selected_subject
-                        and (new_subject or (not references_topic(text) and intent.intent != "ask_music_info"))
+                        and (new_subject or (not references_topic(text) and intent.intent not in {"ask_music_info", "music_origin_story"}))
                         and not explicit_quote(text))
         reset_topic = (detached or bool(new_subject and not references_selected_subject) or independent_search
                        or payload.get("_setting_feedback") is True)
         if detached:
             target = live = None
             context = {k: v for k, v in context.items() if k not in {"selected_entry", "selected_moment"}}
+        # A fresh origin question about the current recording has its own public
+        # research scope. It does not inherit material from the previous topic.
+        playback = active.broadcast.state.playback if active else None
+        current_music_origin = bool(
+            intent.intent == "music_origin_story" and actor is None and not target and not live
+            and playback and playback.item_id and playback.title and playback.artist
+        )
+        # A spoken stop only acknowledges closing the conversation and never
+        # copies a prior answer, so it can close a transient topic safely.
+        session_voice_stop = (
+            actor is None and bool(session_id) and payload.get("input_type") == "voice"
+            and intent.intent == "conversation_stop" and not target and not live
+        )
+        reset_topic = reset_topic or current_music_origin or session_voice_stop or bool(setting_axis)
         if context.get("selected_moment"):
             persist_history = False
         # Body archiveability is per turn. A live reference and its next question
@@ -317,12 +344,15 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             dependencies.append(live)
         if actor is not None:
             actor.require_shared_dependencies(dependencies)
-        captured = active.broadcast.state.playback.item_id if active else ""
+        captured = playback.item_id if playback else ""
         # Only genuinely current-playback questions bind to a playback item.
-        track_bound = not target and not live and (intent.intent in {"current_track_reference", "current_artist_information", "current_release_information", "album_tracks_information", "track_insight", "dj_announcement"}
+        captures_current_subject = current_music_origin or intent.intent in {
+            "current_artist_information", "current_release_information", "album_tracks_information",
+        }
+        track_bound = not setting_axis and not target and not live and (captures_current_subject or intent.intent in {"current_track_reference", "track_insight", "dj_announcement"}
             or (references_topic(text) and not frame.messages and not frame.subjects and not frame.result_set))
         playback_fence_session = session_id or (
-            active.session_id if active and track_bound and intent.intent in {"current_artist_information", "current_release_information", "album_tracks_information"} else ""
+            active.session_id if active and track_bound and captures_current_subject else ""
         )
         implicit = None
         if session_id:
@@ -336,7 +366,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                     else:
                         implicit = {"session_id": session_id, "entry_id": anchor}
                         dependencies.append(implicit)
-                else:
+                elif not current_music_origin:
                     persist_history = False
         if live or any("moment_id" in d for d in dependencies):
             # A live-only grant does not authorize copying its body into a durable archive.
@@ -452,7 +482,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
 
         turn = DialogueTurn(frame, scope, thread, client_id, digest, generation, guard, history_manager,
                             style=style_projection(payload, active, profile, settings=shared_settings), session_id=session_id,
-                            captured_playback_item_id=captured if track_bound and intent.intent in {"current_artist_information", "current_release_information", "album_tracks_information"} else "",
+                            captured_playback_item_id=captured if track_bound and captures_current_subject else "",
                             source_context=model_source(selected), selected_read_context=selected,
                             dependencies=dependencies, fast_control=fast, reset_topic=reset_topic,
                             archiveable=persist_history, client_device_id=client_device_id)
@@ -489,12 +519,19 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         turn.effect_grants = () if historical_play or actor is not None else request_effect_grants(text, intent)
         token = current_turn.set(turn)
         saved = await history_manager.async_saved_exchange(scope, client_id) if persist_history and not historical_play else None
+        native_public_followup = False
         if saved:
             if not await query().async_conversation_source_visible(profile_id,saved["assistant_message"]):
                 raise SessionConversationError("conversation_source_withdrawn",409)
             old = saved["user_message"].get("session_turn", {})
             if old.get("request_digest") != digest:
                 raise SessionConversationError("client_message_conflict")
+            if setting_axis:
+                accepted_setting_revision = old.get(accepted_setting_key)
+                if (not session_id or old.get("context", {}).get("session_id") != session_id
+                        or type(accepted_setting_revision) is not int):
+                    raise SessionConversationError("session_context_changed")
+                validate_persona()
             if intent.intent == "session_lifecycle":
                 lifecycle = old.get("accepted_lifecycle")
                 if (not isinstance(lifecycle, (list, tuple)) or len(lifecycle) != 2
@@ -512,10 +549,29 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             result = {**saved["assistant_message"], "success": True,
                       "dj_text": saved["assistant_message"]["text"], "deduplicated": True}
         else:
-            artist = history_question(text)
-            playback = await query().async_find_playback(profile_id, artist=artist) if artist else None
-            result = await delegate(payload, scope, selected, playback)
+            if setting_axis:
+                from ..session_mood import apply_spoken_setting
+
+                result, updated = await apply_spoken_setting(manager, active, turn, setting_axis, intent.value,
+                                                            authorize=lambda: guard_now() is None)
+                if updated is not None:
+                    # Permit precisely the accepted settings revision of this turn.
+                    accepted_setting_revision = getattr(updated, setting_revision_field)
+                    if setting_axis == "mood":
+                        turn.style["mood"] = updated.selected_mood
+                    elif setting_axis == "persona":
+                        style_revision = updated.persona_revision
+                        turn.style["persona"] = updated.dj_persona.value
+                    if settings_token is not None:
+                        settings_token = (settings_token[0], (updated.session_id, updated.settings_generation,
+                                                              updated.settings_revision))
+            else:
+                artist = history_question(text)
+                playback = await query().async_find_playback(profile_id, artist=artist) if artist else None
+                result = await delegate(payload, scope, selected, playback)
             await turn.guard()
+            from ..native_voice import offer_public_followup
+            native_public_followup = offer_public_followup(hass, runtime, turn, result)
             if turn.explicit_research_subject:
                 context = {k:v for k,v in context.items() if k not in {"selected_entry","selected_moment"}}
             if metadata_history_allowed:
@@ -527,7 +583,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                     turn.delivery_validators.append(metadata_archive)
                     turn.provider_display_source = {"provider": "Spotify",
                         "source_context": deepcopy(turn.reply_source_context)}
-            if result.pop("_private_current_context", False) and metadata_archive is None:
+            if (result.pop("_private_current_context", False) and metadata_archive is None
+                    and not (session_voice_stop and result.get("text_source") == "runtime_acknowledgement")):
                 # Live mutable intent and unqualified catalog retention are not
                 # promoted into the permanent conversation/Session archive.
                 persist_history = False
@@ -539,7 +596,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             if not result.get("success"):
                 if requests_withdrawn():
                     raise SessionConversationError("source_withdrawn", 409)
-                frame.retry = {"text": text, "uncertain": turn.effect_started}
+                if not setting_axis:
+                    frame.retry = {"text": text, "uncertain": turn.effect_started}
                 future.set_result((deepcopy(result), joined_admission))
                 return result
         # Display snapshots use the existing original source/archive authority.
@@ -574,6 +632,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                        "dependency_entries": [d for d in dependencies if "entry_id" in d]}
         if turn.accepted_lifecycle is not None:
             turn_record["accepted_lifecycle"] = list(turn.accepted_lifecycle)
+        if accepted_setting_revision is not None:
+            turn_record[accepted_setting_key] = accepted_setting_revision
         turn_record['dependency_request_hashes'] = sorted(source_request_hashes)
         turn_record['dependency_moments'] = [d for d in dependencies if 'moment_id' in d]
         if turn.provider_display_source is not None:
@@ -728,6 +788,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 "metrics": {"agent_calls": turn.agent_calls, "lookup_calls": turn.lookup_calls, "prompt_bytes": turn.prompt_bytes}}}
         if actor is not None:
             response['_guest_request_mode'] = bool(participant_request)
+        if native_public_followup:
+            response['_native_public_followup'] = True
         from ..session_speech import remember
         from . import _should_generate_audio_response
         requested_audio = (False if turn.first_play_request

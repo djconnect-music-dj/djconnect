@@ -308,6 +308,12 @@ class AskDjE2EContractTest(unittest.TestCase):
                                 "uri": "spotify:track:zombies-time",
                                 "album_image_url": "https://img.example/zombies.jpg",
                             },
+                            {
+                                "track_name": "Zombie",
+                                "title": "Zombie",
+                                "artist": "Ran-D",
+                                "uri": "spotify:track:ran-d-zombie",
+                            },
                         ],
                     }
                 return {

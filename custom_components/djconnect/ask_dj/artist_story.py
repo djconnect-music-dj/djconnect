@@ -17,7 +17,7 @@ from .public_research import safe_subject, unavailable_answer
 from .responses import _core_answer
 
 
-async def response(hass, runtime, text, selected, *, recording=False):
+async def response(hass, runtime, text, selected, *, recording=False, expected_recording_uri=None):
     from . import run_music_command, _informational_assist_response
     from ..spotify_backend import SpotifyBackendError
     from ..use_cases import MusicBackendCapabilityError
@@ -76,6 +76,7 @@ async def response(hass, runtime, text, selected, *, recording=False):
             # Status/selected labels are private lookup hints, not public names.
             # Resolve the actual catalogue by its original public ID first.
             if (identity is None or not re.fullmatch(r'spotify:track:[A-Za-z0-9]{22}', identity[0])
+                    or (expected_recording_uri is not None and identity[0] != expected_recording_uri)
                     or source_authority is None):
                 return production_unavailable(turn.style['language'])
             validate()

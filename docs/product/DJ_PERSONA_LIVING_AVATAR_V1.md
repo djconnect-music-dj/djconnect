@@ -45,6 +45,13 @@ Persona values remain home_dj/radio_dj/club_dj/festival_dj. Existing confirmed
 Mood is chill/groove/energy/party. Presence2 remains exactly music_only,
 occasional, balanced, presenter. Artwork tint never becomes selected DJ Mood.
 
+An explicit Ask DJ command such as “Zet het DJ-karakter op Thuis-dj” uses the
+authenticated Profile’s active Session and captured Persona revision. It
+persists a Session-only change through the existing Runtime owner. The
+confirmation uses the accepted Persona revision, and Session conversation
+history records the exchange where enabled. Profile defaults, playback and
+previously accepted Moments remain independent.
+
 ## Observed producer and consumer mapping
 
 | Meaning | Existing authority / data | Consumer disposition |

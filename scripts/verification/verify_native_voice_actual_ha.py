@@ -23,6 +23,7 @@ async def qualify(hass, manager, history, request, client):
     from custom_components.djconnect.conversation import DJConnectConversationAgent
     from custom_components.djconnect.native_voice import exchange, current_admission
     from custom_components.djconnect.profile_context import profile_storage
+    from custom_components.djconnect import ask_dj
     from custom_components.djconnect.ask_dj import service
 
     # Explicit fixture setup, not physical endpoint admission evidence.
@@ -48,10 +49,14 @@ async def qualify(hass, manager, history, request, client):
         assert kwargs.get('allow_agent_fallback') is False
         calls.append({'agent': data['agent_id'], 'fallback': False})
         return {'response': {'speech': {'plain': {'speech': 'A synthetic compact music explanation.'}}}}
-    def user(device=devices[0], text='What is a tritone?', conv='native-conversation', context=None):
-        return conversation.ConversationInput(text=text, language='en',
+    def user(device=devices[0], text='What is a tritone?', conv='native-conversation', context=None, language='en'):
+        return conversation.ConversationInput(text=text, language=language,
             conversation_id=conv, context=context or Context(), device_id=device.id,
             satellite_id=None, agent_id='conversation.djconnect_dj')
+    async def current_output(_hass, _runtime, command, *args, **kwargs):
+        assert command == 'status'
+        return {'success': True, 'playback': {'is_playing': True, 'device': {'name': 'Woonkamer'}}}
+
     records = []
     with patch.object(pipeline, '_call_conversation_process_transport', model), patch.object(
             service, 'async_exchange', wraps=service.async_exchange) as shared:
@@ -83,6 +88,111 @@ async def qualify(hass, manager, history, request, client):
         records += [{'scenario': 'actual_native_entity_common_service_help_and_unsupported_fact_rejection', 'status': 'PASS'},
                     {'scenario': 'original_ha_request_no_duplicate_model', 'status': 'PASS'},
                     {'scenario': 'two_registry_endpoints_separate_threads', 'status': 'PASS'}]
+        before_speaker_question = len(calls)
+        with patch.object(ask_dj, 'run_music_command', current_output):
+            output = await agent.async_process(user(text='Op welke speaker speelt nu de muziek?',
+                                                    conv='native-help', language='nl'))
+        assert output.response.as_dict()['speech']['plain']['speech'] == 'Muziek speelt nu op Woonkamer.'
+        assert not output.continue_conversation
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'})
+        from custom_components.djconnect.ask_dj.dialogue import current_turn
+
+        writes = []
+
+        async def save_favorite(_hass, _runtime, command, value):
+            assert (command, value) == ('set_current_track_favorite', True)
+            assert tuple(grant.families for grant in current_turn.get().effect_grants) == (frozenset({'favorite'}),)
+            writes.append(command)
+            return {'success': True, 'playback': {'track_name': 'Deep', 'artist': 'Pearl Jam', 'favorite_status': True}}
+
+        with patch.object(ask_dj, 'run_music_command', save_favorite):
+            favorite = await agent.async_process(user(text='Voeg toe aan mijn favorieten.',
+                                                      conv='native-help', language='nl'))
+        assert favorite.response.as_dict()['speech']['plain']['speech'] == 'Ik heb Pearl Jam - Deep toegevoegd aan je favorieten.'
+        assert not favorite.continue_conversation
+        assert writes == ['set_current_track_favorite'] and len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_implicit_favorite_requests_current_track', 'status': 'PASS'})
+        from custom_components.djconnect.ask_dj import recording_output
+
+        bedroom = {'id': 'speaker-bedroom', 'name': 'Slaapkamer'}
+        living_room = {'id': 'speaker-living-room', 'name': 'Woonkamer', 'is_active': True}
+
+        async def live_outputs(_hass, _runtime):
+            return [living_room, bedroom]
+
+        async def resume(_hass, _runtime, command, value, *, play):
+            assert (command, value, play) == ('set_output', bedroom['id'], True)
+            turn = current_turn.get()
+            turn.require_effect('output', output_id=value)
+            turn.require_effect('play', output_id=value)
+            writes.append(command)
+            return {'success': True, 'playback': {'is_playing': True, 'device': bedroom}}
+
+        with patch.object(recording_output, 'current_inventory', live_outputs), \
+                patch.object(ask_dj, 'run_music_command', resume):
+            for phrase in ('Start muziek op Slaapkamer.', 'Zet muziek op Slaapkamer.'):
+                resumed = await agent.async_process(user(text=phrase, conv='native-help', language='nl'))
+                assert resumed.response.as_dict()['speech']['plain']['speech'] == 'Muziek speelt nu op Slaapkamer.'
+                assert not resumed.continue_conversation
+        assert writes == ['set_current_track_favorite', 'set_output', 'set_output']
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_named_speaker_command_resumes_on_exact_output', 'status': 'PASS'})
+        session = await manager.async_start(owner_profile_id='profile-a', selected_mood='chill', locale='nl')
+        profile = storage.household.profiles['profile-a']
+        playback = session.broadcast.state.playback
+        spoken_mood = user(text='Zet de stemming op Groove.', conv='native-help', language='nl')
+        mood_answer = await agent.async_process(spoken_mood)
+        assert mood_answer.response.as_dict()['speech']['plain']['speech'] == 'De stemming van deze sessie staat nu op Groove.'
+        current = manager.current_active('profile-a')
+        assert (current.session_id, current.selected_mood, current.mood_revision) == (session.session_id, 'groove', 1)
+        assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
+        replay = await agent.async_process(spoken_mood)
+        assert replay.response.as_dict()['speech']['plain']['speech'] == mood_answer.response.as_dict()['speech']['plain']['speech']
+        assert manager.current_active('profile-a').mood_revision == 1 and len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_mood_updates_only_active_session', 'status': 'PASS'})
+        prior = await manager.async_update_presence(owner_profile_id='profile-a', session_id=session.session_id,
+                                                    selected_presence='occasional', expected_revision=0)
+        spoken_presence = user(text='Zet de DJ aanwezigheid op gebalanceerd.', conv='native-help', language='nl')
+        presence_answer = await agent.async_process(spoken_presence)
+        assert presence_answer.response.as_dict()['speech']['plain']['speech'] == 'De DJ-aanwezigheid van deze sessie staat nu op Gebalanceerd.'
+        current = manager.current_active('profile-a')
+        assert (current.session_id, current.selected_presence, current.presence_revision) == (session.session_id, 'balanced', 2)
+        assert current.mood_revision == 1 and current.presence_ledger is prior.presence_ledger
+        assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_presence_updates_only_active_session', 'status': 'PASS'})
+        from custom_components.djconnect.session_runtime import DJPersona
+
+        prior = await manager.async_update_persona(owner_profile_id='profile-a', session_id=session.session_id,
+                                                   dj_persona=DJPersona.RADIO_DJ, expected_revision=0)
+        spoken_persona = user(text='Zet het DJ karakter op thuis-dj.', conv='native-help', language='nl')
+        persona_answer = await agent.async_process(spoken_persona)
+        assert persona_answer.response.as_dict()['speech']['plain']['speech'] == 'Het DJ-karakter van deze sessie staat nu op Thuis-dj.'
+        current = manager.current_active('profile-a')
+        assert (current.session_id, current.dj_persona, current.persona_revision) == (session.session_id, DJPersona.HOME_DJ, 2)
+        assert current.mood_revision == prior.mood_revision and current.presence_revision == prior.presence_revision
+        assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_persona_updates_only_active_session', 'status': 'PASS'})
+
+        async def qualified_artist_reply(*args, **kwargs):
+            current_turn.get().public_research = {'resolved_public_subject': 'Pearl Jam'}
+            return ask_dj._core_answer('Pearl Jam is een Amerikaanse rockband uit Seattle.',
+                                       knowledge_basis='fetched_public_music_research_v1',
+                                       model_processing_basis='qualified_dialogue_v1')
+
+        with patch.object(ask_dj, '_informational_assist_response', qualified_artist_reply):
+            artist = await agent.async_process(user(text='Vertel me iets over Pearl Jam.',
+                                                    conv='native-help', language='nl'))
+        assert artist.conversation_id == 'native-help'
+        assert artist.continue_conversation
+        assert artist.response.as_dict()['speech']['plain']['speech'] == (
+            'Pearl Jam is een Amerikaanse rockband uit Seattle. Wat wil je nog weten over Pearl Jam?')
+        stopped = await agent.async_process(user(text='Stop met praten.', conv=artist.conversation_id, language='nl'))
+        assert not stopped.continue_conversation
+        records.append({'scenario': 'actual_native_public_artist_answer_opens_spoken_followup', 'status': 'PASS'})
+        await manager.async_end(owner_profile_id='profile-a', session_id=session.session_id)
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())
         assert 'personal access' in denied.response.as_dict()['speech']['plain']['speech']

@@ -1852,6 +1852,7 @@ class AskDjTest(unittest.TestCase):
 
     def test_bare_track_title_play_request_returns_three_track_artist_choices(self) -> None:
         runtime = make_runtime()
+        runtime.last_playback = {"is_playing": True, "track_name": "A different song"}
         calls = []
 
         async def command(hass, runtime_arg, command_name, value=None, *, play=None):
@@ -1860,7 +1861,7 @@ class AskDjTest(unittest.TestCase):
                 return {"success": True, "playback": runtime.last_playback}
             if command_name == "search_tracks":
                 self.assertEqual(value["query"], "zombie")
-                self.assertEqual(value["limit"], 3)
+                self.assertEqual(value["limit"], 10)
                 return {
                     "success": True,
                     "tracks": [
@@ -1884,8 +1885,8 @@ class AskDjTest(unittest.TestCase):
                         },
                         {
                             "uri": "spotify:track:extra",
-                            "track_name": "Extra",
-                            "artist": "Extra Artist",
+                            "track_name": "Zombie - 2025 Remastered",
+                            "artist": "The Cranberries",
                         },
                     ],
                 }
@@ -1899,7 +1900,7 @@ class AskDjTest(unittest.TestCase):
                     types.SimpleNamespace(services=types.SimpleNamespace(), data={self.const.DOMAIN: {}}),
                     runtime,
                     {
-                        "text": "speel zombie",
+                        "text": "speel zombie.",
                         "device_id": runtime.device_status["device_id"],
                         "client_type": "ios",
                     },
@@ -1911,10 +1912,11 @@ class AskDjTest(unittest.TestCase):
 
         self.assertEqual([call[0] for call in calls], ["status", "search_tracks"])
         self.assertEqual(result["intent"]["intent"], "track_title_choices")
-        self.assertIn("Welke artiest bedoel je met zombie?", result["dj_text"])
+        self.assertIn("Welke versie bedoel je met zombie?", result["dj_text"])
         self.assertIn("1. Zombie - The Cranberries", result["dj_text"])
         self.assertIn("2. Zombie - Bad Wolves", result["dj_text"])
-        self.assertIn("3. Time of the Season - The Zombies", result["dj_text"])
+        self.assertIn("3. Zombie - 2025 Remastered - The Cranberries", result["dj_text"])
+        self.assertNotIn("Time of the Season", result["dj_text"])
         self.assertEqual(len(result["playback_actions"]), 3)
         self.assertTrue(all(action["kind"] == "track" for action in result["playback_actions"]))
         self.assertTrue(all(action["label"] == "Afspelen" for action in result["playback_actions"]))
@@ -4181,6 +4183,8 @@ class AskDjTest(unittest.TestCase):
         async def command(hass, runtime_arg, command_name, value=None, *, play=None):
             if command_name == "status":
                 return {"success": True, "playback": runtime.last_playback}
+            if command_name == "search_tracks":
+                return {"success": True, "tracks": []}
             return {"success": True}
 
         async def process(hass, runtime_arg, text, *, play=True, correct_stt=False):
@@ -4814,6 +4818,8 @@ class AskDjTest(unittest.TestCase):
         async def command(hass, runtime_arg, command_name, value=None, *, play=None):
             if command_name == "status":
                 return {"success": True, "playback": runtime.last_playback}
+            if command_name == "search_tracks":
+                return {"success": True, "tracks": []}
             return {"success": True}
 
         async def process(hass, runtime_arg, text, *, play=True, correct_stt=False):
@@ -4870,6 +4876,8 @@ class AskDjTest(unittest.TestCase):
             calls.append(command_name)
             if command_name == "status":
                 return {"success": True, "playback": runtime.last_playback}
+            if command_name == "search_tracks":
+                return {"success": True, "tracks": []}
             if command_name == "devices":
                 return {
                     "success": True,
@@ -4913,7 +4921,7 @@ class AskDjTest(unittest.TestCase):
         self.assertEqual(first["command"], "ask_dj_play_request_on_output")
         self.assertEqual(first["value"]["output_id"], "speaker-1")
         self.assertEqual(first["value"]["request"]["text"], "Speel Armin")
-        self.assertEqual(calls, ["status", "devices"])
+        self.assertEqual(calls, ["status", "search_tracks", "devices"])
         self.assertEqual(stored, [])
         self.assertEqual(runtime._unit_dialogue_owner.dialogue.owners['profile:unit-owner']['default'].pending["proposed_action"], "select_output_for_playback")
         self.assertEqual(runtime._unit_dialogue_owner.dialogue.owners['profile:unit-owner']['default'].pending["proposed_payload"]["text"], "Speel Armin")
