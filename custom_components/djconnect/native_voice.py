@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from uuid import uuid4
 
 from .const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
@@ -167,6 +168,60 @@ def _speak_album_offer(result, shown, user_input, clock):
     return True
 
 
+def _spoken_numbered_choice(shown, text, clock):
+    from .ask_dj.dialogue import choice_index, explicit_activate
+
+    if not shown or shown["deadline"] <= clock() or explicit_activate(text):
+        return None
+    offered = shown.get("native_spoken_numbered_options", ())
+    if not offered:
+        return None
+    spoken = text.casefold().strip(" .!")
+    keys = ("1 één een one eins un uno", "2 twee two zwei deux dos", "3 drie three drei trois tres")
+    number = re.sub(r"^(?:optie|option|nummer|number|numéro|número|opción)\s+", "", spoken)
+    index = next((i for i, words in enumerate(keys) if number in words.split()), None)
+    if index is None:
+        index = choice_index(text)
+    if index is None:
+        artist = re.sub(r"^(?:(?:die|that one|that)\s+)?(?:van|by)\s+", "", spoken)
+        matches = [i for i, (_, names) in enumerate(offered) if artist in names]
+        index = matches[0] if len(matches) == 1 else None
+    if index is not None and index < len(offered):
+        return {"operation": "play", "result_set_id": shown["result_set_id"], "action_id": offered[index][0]}
+    return None
+
+
+def _speak_numbered_offer(result, shown, language, clock, *, selected_by_voice=False):
+    intent = (result.get("intent") or {}).get("intent")
+    output_choice = (selected_by_voice and result.get("action") == "select_output"
+                     and intent == "select_output_for_recommendation")
+    if (
+        not result.get("success") or not shown or shown["deadline"] <= clock()
+        or (intent != "track_title_choices" and not output_choice)
+        or (result.get("result_set") or {}).get("result_set_id") != shown["result_set_id"]
+    ):
+        return False
+    options = []
+    labels = []
+    for action in shown["items"][:3]:
+        title = str(action.get("title") or "").strip()
+        artist = str(action.get("subtitle") or "").strip() if not output_choice else ""
+        if (action.get("kind") != ("output" if output_choice else "track")
+                or not 0 < len(title) <= 120 or len(artist) > 120):
+            continue
+        if output_choice and action.get("command") != "ask_dj_play_recommendation_on_output":
+            continue
+        labels.append(f"{len(labels) + 1}. " + ", ".join(filter(None, (title, artist))) + ".")
+        aliases = tuple(name.casefold().strip(" .!") for name in (title, artist) if name)
+        options.append((action["action_id"], aliases))
+    if not options:
+        return False
+    shown["native_spoken_numbered_options"] = tuple(options)
+    prompt = "choose_speaker_option" if output_choice else "choose_track_option"
+    result["text"] = " ".join(labels + [copy_for(prompt, language)])
+    return True
+
+
 def _spoken_playlist_inventory(result, language):
     if not result.get("success") or (result.get("intent") or {}).get("intent") != "spotify_user_playlists":
         return None
@@ -314,8 +369,10 @@ async def exchange(hass, runtime, user_input):
                    "client_message_id": identifier, "conversation_context": context,
                    "audio_response": "never", "speech_contract_version": 3}
         frame = threads.get(thread)
+        numbered_choice = None
         if frame is not None:
-            choice = _spoken_album_choice(frame.result_set, user_input.text, history.dialogue.clock)
+            numbered_choice = _spoken_numbered_choice(frame.result_set, user_input.text, history.dialogue.clock)
+            choice = numbered_choice or _spoken_album_choice(frame.result_set, user_input.text, history.dialogue.clock)
             if choice is not None:
                 payload["choice_action"] = choice
         from .api_handlers import async_handle_ask_dj_message_payload
@@ -331,8 +388,12 @@ async def exchange(hass, runtime, user_input):
             frame.native_voice_session_id = context.get("session_id") or (
                 result.get("session_lifecycle", {}).get("session", {}).get("session_id")
                 if result.get("action") == "session_start" and result.get("success") else "")
-        spoken_offer = frame is not None and _speak_album_offer(
-            result, frame.result_set, user_input, history.dialogue.clock)
+        spoken_offer = frame is not None and (
+            (frame.current_client_id == identifier and not result.get("deduplicated")
+             and _speak_numbered_offer(result, frame.result_set, user_input.language, history.dialogue.clock,
+                                       selected_by_voice=numbered_choice is not None))
+            or _speak_album_offer(result, frame.result_set, user_input, history.dialogue.clock)
+        )
         current_track_followup = False
         if (frame is not None and frame.current_client_id == identifier and frame.result_set
                 and result.get("success") and not result.get("deduplicated")
@@ -353,6 +414,20 @@ async def exchange(hass, runtime, user_input):
 
 
 COPY = {
+    "choose_track_option": (
+        "Zeg het nummer van de versie die je wilt horen.",
+        "Say the option number for the version you want to hear.",
+        "Sag die Nummer der Version, die du hören möchtest.",
+        "Dis le numéro de la version que tu veux écouter.",
+        "Di el número de la versión que quieres escuchar.",
+    ),
+    "choose_speaker_option": (
+        "Zeg het nummer of de naam van de speaker waarop je wilt afspelen.",
+        "Say the option number or name of the speaker you want to use.",
+        "Sag die Nummer oder den Namen des Lautsprechers.",
+        "Dis le numéro ou le nom de l’enceinte de ton choix.",
+        "Di el número o el nombre del altavoz que quieres usar.",
+    ),
     "playlist_inventory": (
         "Dit zijn playlists uit je Spotify-bibliotheek.",
         "Here are playlists from your Spotify library.",

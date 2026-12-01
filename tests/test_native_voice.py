@@ -358,6 +358,83 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([call.args[2] for call in backend.await_args_list], ["status", "playlists"])
         self.assertFalse(pending)
 
+    async def test_native_offers_and_plays_exact_spoken_track_version(self):
+        from custom_components.djconnect import http
+        from custom_components.djconnect.domain.profile import ProfilePreferences
+
+        await self.storage.async_update_profile("profile-a", preferences=ProfilePreferences(
+            default_backend_id="source-spotify", default_music_account_id="source-account"))
+        tracks = [
+            {"track_name": title, "artist": artist, "uri": "spotify:track:" + str(index) * 22}
+            for index, (title, artist) in enumerate((
+                ("Zombie", "The Cranberries"), ("Zombie - 2025 Remastered", "The Cranberries"),
+                ("Zombie", "Ran-D"), ("Time of the Season", "The Zombies"),
+            ), 1)
+        ]
+        with patch("custom_components.djconnect.profile_backend.profile_backend_entry_id", return_value=""), \
+                patch.object(self.app.core, "_spotify_track_search", AsyncMock(
+            return_value={"success": True, "tracks": tracks}
+        )) as search, patch.object(http, "_handle_ask_dj_play_recommendation", AsyncMock(
+            return_value={"success": True, "text": "Playback requested."}
+        )) as play:
+            question = self.input(text="Speel zombie.", request="zombie")
+            question.language = "nl"
+            offer, conversation, pending = await self.native.exchange(self.hass, self.runtime, question)
+            self.assertTrue(pending)
+            self.assertIn("1. Zombie, The Cranberries", offer["text"])
+            self.assertIn("2. Zombie - 2025 Remastered, The Cranberries", offer["text"])
+            self.assertIn("3. Zombie, Ran-D", offer["text"])
+            self.assertNotIn("Time of the Season", offer["text"])
+            self.assertNotIn("Tik", offer["text"])
+            play.assert_not_awaited()
+            search.assert_awaited_once()
+
+            frame, = self.app.history.dialogue.owners["profile:profile-a"].values()
+            self.assertIsNone(self.native._spoken_numbered_choice(
+                frame.result_set, "The Cranberries", self.app.history.dialogue.clock))
+            choice = self.input(text="Optie twee.", conversation=conversation, request="zombie-choice")
+            choice.language = "nl"
+            result, _, pending = await self.native.exchange(self.hass, self.runtime, choice)
+            self.assertTrue(result["success"])
+            self.assertFalse(pending)
+            play.assert_awaited_once()
+            self.assertEqual(play.await_args.args[2]["uri"], tracks[1]["uri"])
+            search.assert_awaited_once()
+
+            devices = {"success": True, "devices": [
+                {"id": "speaker-a", "name": "Keuken"},
+                {"id": "speaker-b", "name": "Woonkamer"},
+            ]}
+            play.side_effect = http._speaker_selection_for_recommendation
+            with patch.object(http, "run_music_command", AsyncMock(return_value=devices)), \
+                    patch.object(self.app.core, "run_music_command", AsyncMock(return_value=devices)), \
+                    patch.object(http, "_handle_ask_dj_play_recommendation_on_output", AsyncMock(
+                        return_value={"success": True, "text": "Playback requested."}
+                    )) as play_on_output:
+                question = self.input(text="speel zombie", conversation=conversation, request="zombie-again")
+                question.language = "nl"
+                repeat, conversation, pending = await self.native.exchange(self.hass, self.runtime, question)
+                self.assertEqual(repeat["text"], offer["text"])
+                self.assertTrue(pending)
+
+                choice = self.input(text="drie", conversation=conversation, request="zombie-third")
+                choice.language = "nl"
+                output, conversation, pending = await self.native.exchange(self.hass, self.runtime, choice)
+                self.assertTrue(pending, output)
+                self.assertIn("2. Woonkamer", output["text"])
+                play_on_output.assert_not_awaited()
+
+                speaker = self.input(text="Woonkamer.", conversation=conversation, request="zombie-speaker")
+                speaker.language = "nl"
+                result, _, pending = await self.native.exchange(self.hass, self.runtime, speaker)
+                self.assertTrue(result["success"], result)
+                self.assertFalse(pending)
+                play_on_output.assert_awaited_once()
+                action = play_on_output.await_args.args[2]
+                self.assertEqual(action["output_id"], "speaker-b")
+                self.assertEqual(action["recommendation"]["uri"], tracks[2]["uri"])
+                self.assertEqual(search.await_count, 2)
+
     async def test_explicit_lifecycle_uses_existing_owner_without_music_effect(self):
         from unittest.mock import AsyncMock
         from custom_components.djconnect.playback_observation import PlaybackObservationManager

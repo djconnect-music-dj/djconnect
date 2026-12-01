@@ -919,23 +919,23 @@ async def _async_deferred_or_choice_response(
     music_dna_key: str | None,
 ) -> dict[str, Any] | None:
     """Offer deferred playback or track choices before general playback."""
+    if classification.category == "hybrid" and classification.intent != "dj_announcement":
+        query = _bare_track_title_play_query(text)
+        if query:
+            result = await _track_title_choice_response(hass, runtime, query)
+            if result is None and parse_spoken_music_request(text).get("type") == "track":
+                result = _core_answer(_read_text("track_title_search_unavailable"), action="none")
+            if result is not None:
+                return _special_ask_dj_response(
+                    hass, runtime, result, AskDjIntent("informational", "track_title_choices", "none"),
+                    music_dna_key, playback_context,
+                )
     if _should_defer_playback(text, classification, playback_context):
         result = await _deferred_playback_request_response(hass, runtime, text)
         return _special_ask_dj_response(
             hass, runtime, result, classification, music_dna_key, playback_context,
         )
-    if classification.category != "hybrid" or classification.intent == "dj_announcement":
-        return None
-    query = _bare_track_title_play_query(text)
-    if not query:
-        return None
-    result = await _track_title_choice_response(hass, runtime, query)
-    if not result.get("playback_actions"):
-        return None
-    return _special_ask_dj_response(
-        hass, runtime, result, AskDjIntent("informational", "track_title_choices", "none"),
-        music_dna_key, playback_context,
-    )
+    return None
 
 
 def _should_defer_playback(
@@ -1512,8 +1512,9 @@ def _contextualize_play_request_from_recent_actions(
     ):
         return text
     parsed = parse_spoken_music_request(text)
-    if parsed.get("album") or parsed.get("type") == "playlist":
-        return text  # A recent track cannot replace explicit media constraints.
+    # Keep explicit constraints and unresolved title choices on their original request.
+    if parsed.get("album") or parsed.get("type") == "playlist" or _bare_track_title_play_query(text):
+        return text
     query = str(parsed.get("query") or "").strip()
     if not query:
         query = _play_request_title_candidate(text)
@@ -2710,30 +2711,32 @@ async def _track_title_choice_response(
     hass: HomeAssistant,
     runtime: Any,
     query: str,
-) -> dict[str, Any]:
-    result = await _spotify_track_search(hass, runtime, query, limit=3)
-    tracks = result.get("tracks") if isinstance(result, dict) else []
+) -> dict[str, Any] | None:
+    result = await _spotify_track_search(hass, runtime, query, limit=10)
+    if not result or result.get("success") is False:
+        return _core_answer(_read_text("track_title_search_unavailable"), action="none")
+    rows = result.get("tracks")
+    if not isinstance(rows, list):
+        return _core_answer(_read_text("track_title_search_unavailable"), action="none")
+    wanted = _normalize(query)
+    tracks = [
+        track for track in rows
+        if isinstance(track, dict)
+        and (title := str(track.get("track_name") or track.get("title") or track.get("name") or ""))
+        and wanted in {_normalize(title), _normalize(_strip_version_markers(title))}
+    ]
     actions = _track_recommendation_actions(hass, tracks, limit=3, runtime=runtime)
     if not actions:
-        return {
-            "success": True,
-            "text": "",
-            "dj_text": "",
-            "action": "none",
-            "images": [],
-            "items": [],
-            "playback_actions": [],
-            "sources": [{"source": "spotify_track_search", "title": "Spotify track search", "kind": "source"}],
-        }
+        return _core_answer(_read_text("track_title_search_unavailable"), action="none") if tracks else None
     lines = [
-        f"{index}. {action.get('title') or 'Onbekend nummer'}"
+        f"{index}. {action['title']}"
         + (f" - {action.get('subtitle')}" if action.get("subtitle") else "")
         for index, action in enumerate(actions, start=1)
     ]
     message = (
-        f"Welke artiest bedoel je met {query}?\n"
+        _read_text("track_title_choose", title=query) + "\n"
         + "\n".join(lines)
-        + "\n\nTik op Play Now bij de versie die je wilt horen."
+        + "\n\n" + _read_text("track_title_choice_hint")
     )
     return _core_answer(message,
         action="none",
@@ -2745,24 +2748,18 @@ async def _track_title_choice_response(
 
 
 def _bare_track_title_play_query(text: str) -> str:
-    normalized = _normalize(text)
-    if not normalized:
+    from ..music_intent import music_command_subject
+
+    subject = music_command_subject(text)
+    if not subject or not _execution_request(text):
         return ""
-    if not (
-        re.search(r"\b(?:nummer|liedje|track|song)\b", normalized)
-        or normalized in {"speel zombie", "draai zombie", "zet zombie op", "play zombie"}
-    ):
-        return ""
-    match = re.match(
-        r"^\s*(?:speel|draai|zet)\s+(?:eens\s+|even\s+|graag\s+)?(.+?)\s*(?:op|af|aan)?\s*$",
-        str(text or "").strip(),
-        flags=re.IGNORECASE,
+    subject = re.sub(r"^(?:eens|even|graag)\s+|\s+(?:op|af|aan)$", "", subject, flags=re.I)
+    explicit = re.match(
+        r"^(?:(?:het|de|een|the|a|an)\s+)?(?:nummer|liedje|track|song)\s+(.+)$", subject, re.I,
     )
-    if not match:
-        return ""
-    query = re.sub(r"\s+", " ", match.group(1)).strip(" ?.!'\">")
+    query = " ".join((explicit[1] if explicit else subject).split()).strip(" ?.!'\"“”")
     normalized_query = _normalize(query)
-    if not query or len(normalized_query.split()) > 4:
+    if not query or len(normalized_query.split()) > (4 if explicit else 1):
         return ""
     if any(
         token in normalized_query
@@ -2781,6 +2778,11 @@ def _bare_track_title_play_query(text: str) -> str:
     ):
         return ""
     if re.search(r"\b(?:van|by|door|from|met|with)\b", normalized_query):
+        return ""
+    if not explicit and (
+        _simple_control_intent(_normalize(text)) is not None
+        or normalized_query in {"verder", "iets", "something", "dit", "dat", "die", "this", "that", "it"}
+    ):
         return ""
     return query
 
@@ -5624,7 +5626,7 @@ def _contains_version_marker(value: str, variant: str) -> bool:
 
 def _strip_version_markers(value: str) -> str:
     text = str(value or "")
-    text = re.sub(r"\s*[-–—]\s*(?:live|acoustic|akoestisch|unplugged|session|sessions|remix|remixed|mix|edit|extended|club|remaster(?:ed)?|radio edit|single version).*$", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*[-–—]\s*(?:live|acoustic|akoestisch|unplugged|session|sessions|remix|remixed|mix|edit|extended|club|(?:\d{4}\s+)?remaster(?:ed)?|radio edit|single version).*$", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s*\((?:live|acoustic|akoestisch|unplugged|session|sessions|remix|remixed|mix|edit|extended|club|remaster(?:ed)?|radio edit|single version)[^)]+\)", "", text, flags=re.IGNORECASE)
     return text.strip()
 

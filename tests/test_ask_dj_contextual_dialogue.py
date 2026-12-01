@@ -5918,6 +5918,40 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status,200,result)
         self.assertEqual(calls,["output"],result)
 
+    async def test_app_spoken_track_version_resolves_the_shown_recording(self):
+        from unittest.mock import AsyncMock
+
+        from custom_components.djconnect import http
+        from custom_components.djconnect.domain.profile import ProfilePreferences
+
+        await self.handlers.profile_storage(self.hass).async_update_profile(
+            "profile-a", preferences=ProfilePreferences(
+                default_backend_id="source-spotify", default_music_account_id="source-account"),
+        )
+        tracks = [
+            {"track_name": "Zombie", "artist": "The Cranberries", "uri": "spotify:track:" + "A" * 22},
+            {"track_name": "Zombie", "artist": "Ran-D", "uri": "spotify:track:" + "B" * 22},
+        ]
+        with patch("custom_components.djconnect.profile_backend.profile_backend_entry_id", return_value=""), \
+                patch.object(self.core, "_spotify_track_search", AsyncMock(
+                    return_value={"success": True, "tracks": tracks}
+                )) as search, patch.object(http, "_handle_ask_dj_play_recommendation", AsyncMock(
+                    return_value={"success": True, "text": "Playback requested."}
+                )) as play:
+            offer, status = await self.request("Speel zombie.", identifier="version-offer", language="nl")
+            self.assertEqual(status, 200, offer)
+            self.assertIn("speel de tweede versie", offer["text"])
+            play.assert_not_awaited()
+
+            result, status = await self.request(
+                "Speel de tweede versie.", identifier="version-selection", language="nl",
+            )
+            self.assertEqual(status, 200, result)
+            self.assertTrue(result["success"], result)
+            play.assert_awaited_once()
+            self.assertEqual(play.await_args.args[2]["uri"], tracks[1]["uri"])
+            search.assert_awaited_once()
+
 
     async def test_compound_play_binds_actual_transport_to_exact_output(self):
         from custom_components.djconnect import http
