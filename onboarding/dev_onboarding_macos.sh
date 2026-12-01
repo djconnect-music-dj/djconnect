@@ -20,8 +20,9 @@ WHISPER_COMMAND="${WHISPER_COMMAND:---model tiny-int8 --language nl}"
 PIPER_CONTAINER_NAME="${PIPER_CONTAINER_NAME:-wyoming-piper}"
 PIPER_IMAGE="${PIPER_IMAGE:-rhasspy/wyoming-piper}"
 PIPER_COMMAND="${PIPER_COMMAND:---voice nl_NL-mls-medium}"
-NGROK_DOMAIN="${NGROK_DOMAIN:-}"
-NGROK_LAUNCH_AGENT_LABEL="${NGROK_LAUNCH_AGENT_LABEL:-dev.djconnect.homeassistant.ngrok}"
+HA_TUNNEL_DOMAIN="${HA_TUNNEL_DOMAIN:-ha-dev.djconnect.dev}"
+HA_TUNNEL_TOKEN_FILE="${HA_TUNNEL_TOKEN_FILE:-$HOME/.cloudflared/djconnect-ha-dev.token}"
+HA_TUNNEL_LAUNCH_AGENT_LABEL="${HA_TUNNEL_LAUNCH_AGENT_LABEL:-dev.djconnect.ha-dev.cloudflared}"
 ONBOARDING_ENV_FILE="${ONBOARDING_ENV_FILE:-$REPO_ROOT/.djconnect-onboarding.env}"
 LOG_DIR="${LOG_DIR:-$REPO_ROOT/logs}"
 LOG_FILE="${LOG_FILE:-}"
@@ -179,8 +180,6 @@ Options:
                        Default: codex/onboarding-ci-smoke-<timestamp>
   --ma-data-dir DIR     Music Assistant server data directory for step 27.
                        Default: $MA_DATA_DIR
-  --ngrok-domain DOMAIN Reserved ngrok static domain for step 28.
-                       Free-tier accounts can use a static domain from ngrok.
   --pico-tool-venv DIR Isolated Python environment for Pico host tools.
                        Default: $PICO_TOOL_VENV
   --log-file FILE       Write a persistent run log. Default is timestamped.
@@ -207,10 +206,8 @@ Environment overrides:
   PIPER_CONTAINER_NAME  Default: wyoming-piper.
   PIPER_IMAGE           Default: rhasspy/wyoming-piper.
   PIPER_COMMAND         Default: --voice nl_NL-mls-medium.
-  NGROK_AUTHTOKEN       ngrok auth token for persistent tunnel setup.
-  NGROK_DOMAIN          Reserved ngrok static domain for stable external URL.
-  NGROK_LAUNCH_AGENT_LABEL
-                       Default: dev.djconnect.homeassistant.ngrok.
+  HA_TUNNEL_DOMAIN      Cloudflare hostname for step 28.
+  HA_TUNNEL_TOKEN_FILE  Owner-only credential file from the existing tunnel.
   ONBOARDING_ENV_FILE   Same as --env-file.
   LOG_DIR               Directory for default timestamped logs.
   LOG_FILE              Explicit persistent run log path.
@@ -392,7 +389,6 @@ collect_optional_secrets() {
   prompt_secret DJCONNECT_RELAY_SECRET_VALUE "DJConnect relay secret value for API provisioning"
   prompt_secret APNS_TOKEN_ENCRYPTION_KEY_VALUE "APNs token encryption key, base64 32 bytes"
   prompt_secret SPOTIFY_CLIENT_ID "Spotify Developer app Client ID for HA OAuth testing"
-  prompt_secret NGROK_AUTHTOKEN "ngrok auth token for the local Home Assistant tunnel"
 }
 
 ensure_homebrew() {
@@ -1004,7 +1000,7 @@ DJConnect dev environment summary:
   HA container:      $HA_CONTAINER_NAME
   Integration path:  $HA_CONFIG_DIR/custom_components/djconnect
   Music Assistant:  http://localhost:8095 after step 27
-  ngrok tunnel:     run step 28 to expose HA with a persistent LaunchAgent
+  Cloudflare Tunnel: run step 28 on the host assigned the tunnel token
 
 Next manual UI steps:
   1. Open http://localhost:8123 and finish Home Assistant onboarding.
@@ -1243,11 +1239,11 @@ music_assistant_smoke_if_present() {
   fi
 }
 
-configure_ha_ngrok_network() {
+configure_ha_tunnel_network() {
   local external_url="$1"
   local config_yaml="$HA_CONFIG_DIR/configuration.yaml"
   if [[ "$DRY_RUN" == "1" ]]; then
-    printf '%s configure Home Assistant external/internal URL and trusted proxy settings as %s in %s\n' \
+    printf '%s configure Home Assistant external URL and trusted proxy settings as %s in %s\n' \
       "$(style "$CLR_CYAN$CLR_BOLD" "DRY")" "$external_url" "$config_yaml"
     return
   fi
@@ -1297,18 +1293,20 @@ def upsert_block(name: str, replacement: list[str]) -> None:
             kept = [
                 line
                 for line in block_lines[1:]
-                if not line.lstrip().startswith(("external_url:", "internal_url:"))
+                if not line.lstrip().startswith("external_url:")
             ]
             blocks[index] = (
                 name,
                 [
                     "homeassistant:",
                     f'  external_url: "{external_url}"',
-                    f'  internal_url: "{external_url}"',
                     *kept,
                 ],
             )
         elif name == "http":
+            # A previously configured proxy policy remains authoritative.
+            if any(line.lstrip().startswith("trusted_proxies:") for line in block_lines[1:]):
+                return
             kept: list[str] = []
             skipping_trusted = False
             for line in block_lines[1:]:
@@ -1334,7 +1332,6 @@ upsert_block(
     [
         "homeassistant:",
         f'  external_url: "{external_url}"',
-        f'  internal_url: "{external_url}"',
     ],
 )
 upsert_block(
@@ -1359,7 +1356,7 @@ for _, block_lines in blocks:
     output_lines.extend(block_lines)
 
 config_path.write_text("\n".join(output_lines).rstrip() + "\n", encoding="utf-8")
-print(f"Configured Home Assistant ngrok network settings in {config_path}: {external_url}")
+print(f"Configured Home Assistant tunnel network settings in {config_path}: {external_url}")
 PY
   status="$?"
   set -e
@@ -1367,162 +1364,68 @@ PY
     return 0
   fi
   if [[ "$status" == "2" ]]; then
-    warn "Set Home Assistant external/internal URL manually: Settings > System > Network > External URL = $external_url"
+    warn "Set Home Assistant external URL manually: Settings > System > Network > External URL = $external_url"
     return 0
   fi
   return "$status"
 }
 
-ngrok_forwarding_url() {
-  python3 - <<'PY'
-from __future__ import annotations
-
-import json
-import sys
-import urllib.request
-
-try:
-    with urllib.request.urlopen("http://127.0.0.1:4040/api/tunnels", timeout=5) as response:
-        payload = json.load(response)
-except Exception:
-    raise SystemExit(1)
-
-for tunnel in payload.get("tunnels") or []:
-    url = tunnel.get("public_url")
-    if isinstance(url, str) and url.startswith("https://"):
-        print(url.rstrip("/"))
-        raise SystemExit(0)
-raise SystemExit(1)
-PY
-}
-
-step_27_ngrok_home_assistant_tunnel() {
-  need_macos
-  ensure_homebrew
-  log "Installing/starting persistent ngrok tunnel for local Home Assistant."
-  if [[ -z "${NGROK_AUTHTOKEN:-}" && "$DRY_RUN" != "1" ]]; then
-    die "NGROK_AUTHTOKEN is required. Run with --prompt-secrets or export NGROK_AUTHTOKEN from your ngrok dashboard."
-  fi
-  if ! have ngrok; then
-    run brew install ngrok/ngrok/ngrok
-  fi
-  if [[ "$DRY_RUN" == "1" ]]; then
-    run ngrok config add-authtoken "<redacted>"
-  else
-    run ngrok config add-authtoken "$NGROK_AUTHTOKEN"
-  fi
-
-  local ngrok_bin
-  ngrok_bin="$(command -v ngrok 2>/dev/null || printf '/opt/homebrew/bin/ngrok')"
-  local launch_agents_dir="$HOME/Library/LaunchAgents"
-  local launch_agent="$launch_agents_dir/$NGROK_LAUNCH_AGENT_LABEL.plist"
-  local logs_dir="$HOME/Library/Logs"
-  local stdout_log="$logs_dir/ngrok-ha.log"
-  local stderr_log="$logs_dir/ngrok-ha.err.log"
-  local external_url=""
-
-  if [[ -n "$NGROK_DOMAIN" ]]; then
-    external_url="https://${NGROK_DOMAIN#https://}"
-    external_url="${external_url%/}"
-  fi
-
-  if [[ "$DRY_RUN" == "1" ]]; then
-    run mkdir -p "$launch_agents_dir" "$logs_dir"
-    if [[ -n "$NGROK_DOMAIN" ]]; then
-      printf '%s write LaunchAgent %s running: %s http --url=%s 8123\n' \
-        "$(style "$CLR_CYAN$CLR_BOLD" "DRY")" "$launch_agent" "$ngrok_bin" "$NGROK_DOMAIN"
-    else
-      printf '%s write LaunchAgent %s running: %s http 8123\n' \
-        "$(style "$CLR_CYAN$CLR_BOLD" "DRY")" "$launch_agent" "$ngrok_bin"
-    fi
-    run launchctl unload "$launch_agent"
-    run launchctl load "$launch_agent"
-    if [[ -n "$external_url" ]]; then
-      configure_ha_ngrok_network "$external_url"
-    else
-      printf '%s fetch current ngrok Forwarding URL from http://127.0.0.1:4040/api/tunnels\n' \
-        "$(style "$CLR_CYAN$CLR_BOLD" "DRY")"
-    fi
+step_27_cloudflare_home_assistant_tunnel() {
+  local external_url="https://$HA_TUNNEL_DOMAIN"
+  local agent="$HOME/Library/LaunchAgents/$HA_TUNNEL_LAUNCH_AGENT_LABEL.plist"
+  local service="gui/$(id -u)/$HA_TUNNEL_LAUNCH_AGENT_LABEL"
+  [[ "$HA_TUNNEL_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || die 'Invalid Cloudflare tunnel hostname.'
+  if [[ "$DRY_RUN" == 1 ]]; then
+    printf 'DRY configure Cloudflare Tunnel LaunchAgent %s with an owner-only token file for %s\n' "$agent" "$external_url"
     return
   fi
-
-  mkdir -p "$launch_agents_dir" "$logs_dir"
-  python3 - "$launch_agent" "$NGROK_LAUNCH_AGENT_LABEL" "$ngrok_bin" "$NGROK_DOMAIN" "$stdout_log" "$stderr_log" <<'PY'
-from __future__ import annotations
-
+  if [[ ! -e "$HA_TUNNEL_TOKEN_FILE" ]]; then
+    warn 'No Cloudflare Tunnel token assigned to this host, skipping remote access setup.'
+    return
+  fi
+  [[ -f "$HA_TUNNEL_TOKEN_FILE" && ! -L "$HA_TUNNEL_TOKEN_FILE" && -O "$HA_TUNNEL_TOKEN_FILE" &&
+     -s "$HA_TUNNEL_TOKEN_FILE" && "$(stat -f '%Lp' "$HA_TUNNEL_TOKEN_FILE")" == 600 ]] ||
+    die 'Cloudflare Tunnel requires a nonempty owner-only token file.'
+  have cloudflared || run brew install cloudflared
+  mkdir -p "$(dirname "$agent")"
+  python3 - "$agent" "$HA_TUNNEL_LAUNCH_AGENT_LABEL" "$(command -v cloudflared)" "$HA_TUNNEL_TOKEN_FILE" <<'PYTHON'
+import os
 import plistlib
 import sys
 from pathlib import Path
 
-path = Path(sys.argv[1]).expanduser()
-label = sys.argv[2]
-ngrok_bin = sys.argv[3]
-domain = sys.argv[4].strip()
-stdout_log = sys.argv[5]
-stderr_log = sys.argv[6]
-
-args = [ngrok_bin, "http"]
-if domain:
-    args.append(f"--url={domain.removeprefix('https://').rstrip('/')}")
-args.append("8123")
-
-plist = {
+agent, label, executable, token = sys.argv[1:]
+log = str(Path(token).with_suffix(".log"))
+expected = {
     "Label": label,
-    "ProgramArguments": args,
+    "ProgramArguments": [executable, "tunnel", "--no-autoupdate", "--metrics",
+                         "127.0.0.1:49123", "run", "--token-file", token],
     "RunAtLoad": True,
     "KeepAlive": True,
-    "StandardOutPath": stdout_log,
-    "StandardErrorPath": stderr_log,
+    "StandardOutPath": log,
+    "StandardErrorPath": log,
 }
-with path.open("wb") as handle:
-    plistlib.dump(plist, handle)
-print(f"Wrote {path}")
-PY
-  launchctl unload "$launch_agent" >/dev/null 2>&1 || true
-  run launchctl load "$launch_agent"
-  sleep 3
-
-  if [[ -z "$external_url" ]]; then
-    external_url="$(ngrok_forwarding_url || true)"
+os.umask(0o077)
+path = Path(agent)
+if path.exists():
+    if plistlib.loads(path.read_bytes()) != expected:
+        raise SystemExit("Existing Cloudflare LaunchAgent differs from the declared configuration.")
+else:
+    with path.open("xb") as file:
+        plistlib.dump(expected, file)
+PYTHON
+  if ! launchctl print "$service" >/dev/null 2>&1; then
+    run launchctl bootstrap "gui/$(id -u)" "$agent"
   fi
-
-  if [[ -n "$external_url" ]]; then
-    log "ngrok forwarding URL: $external_url"
-    configure_ha_ngrok_network "$external_url"
-    if have docker && docker ps -a --format '{{.Names}}' | grep -qx "$HA_CONTAINER_NAME"; then
-      run docker restart "$HA_CONTAINER_NAME" >/dev/null
-      log "Restarted Home Assistant so the ngrok URL/proxy settings are active."
-    else
-      warn "Restart Home Assistant after updating configuration.yaml."
-    fi
-    cat <<EOF
-
-ngrok tunnel is running persistently through LaunchAgent:
-  $launch_agent
-
-Use this Home Assistant external URL:
-  $external_url
-
-If it was not written automatically, set it in Home Assistant:
-  Settings > System > Network > External URL
-
-EOF
+  local code
+  code="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$external_url/api/" || true)"
+  if [[ "$code" == 401 ]]; then
+    configure_ha_tunnel_network "$external_url"
   else
-    warn "ngrok started, but no Forwarding URL was available from http://127.0.0.1:4040/api/tunnels yet."
-    cat <<EOF
-
-Open the ngrok local inspector and copy the HTTPS Forwarding URL:
-  http://127.0.0.1:4040
-
-Then set it in Home Assistant:
-  Settings > System > Network > External URL
-
-For a stable free-tier URL after reboot, reserve an ngrok static domain and rerun:
-  ./$SCRIPT_NAME --steps 28 --ngrok-domain your-domain.ngrok-free.app
-
-EOF
+    warn 'Cloudflare route did not reach the protected Home Assistant API. External URL was not updated.'
   fi
 }
+
 
 resolve_ha_compose_file() {
   if [[ -n "$HA_COMPOSE_FILE" ]]; then
@@ -2186,7 +2089,7 @@ $(style "$CLR_BOLD" "Cross Repo")
  25. Local E2E release/build smoke checks
  26. GitHub CI smoke push and workflow validation
  27. Install/start local HA voice/backend Docker Compose stack
- 28. Install/start persistent ngrok tunnel for local Home Assistant
+ 28. Install/start persistent Cloudflare Tunnel for local Home Assistant
  29. Raspberry Pi Pico 2 W tooling: MicroPython, picotool and VS Code extensions
  30. Validate Raspberry Pi Pico 2 W development readiness
 
@@ -2202,7 +2105,7 @@ $(style "$CLR_BOLD" "Examples")
   ./$SCRIPT_NAME --steps 25 --e2e-version 3.1.999
   ./$SCRIPT_NAME --steps 26 --run-ci-push
   ./$SCRIPT_NAME --steps 27
-  ./$SCRIPT_NAME --steps 28 --ngrok-domain your-domain.ngrok-free.app
+  ./$SCRIPT_NAME --steps 28
   ./$SCRIPT_NAME --steps 29,30
 
 EOF
@@ -2237,7 +2140,7 @@ run_step() {
     25) step_24_e2e_local_release_smoke ;;
     26) step_25_ci_smoke_push ;;
     27) step_26_music_assistant_server ;;
-    28) step_27_ngrok_home_assistant_tunnel ;;
+    28) step_27_cloudflare_home_assistant_tunnel ;;
     29) step_28_pico_tooling ;;
     30) step_29_pico_readiness ;;
     *) die "Unknown step: $1" ;;
@@ -2273,7 +2176,7 @@ step_label() {
     25) printf 'Local E2E release/build smoke checks' ;;
     26) printf 'GitHub CI smoke push and workflow validation' ;;
     27) printf 'Install/start local HA voice/backend Docker Compose stack' ;;
-    28) printf 'Install/start persistent ngrok tunnel for local Home Assistant' ;;
+    28) printf 'Install/start persistent Cloudflare Tunnel for local Home Assistant' ;;
     29) printf 'Raspberry Pi Pico 2 W tooling: MicroPython, picotool and VS Code extensions' ;;
     30) printf 'Validate Raspberry Pi Pico 2 W development readiness' ;;
     *) printf 'Unknown step' ;;
@@ -2402,10 +2305,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --ma-data-dir)
       MA_DATA_DIR="${2:-}"
-      shift 2
-      ;;
-    --ngrok-domain)
-      NGROK_DOMAIN="${2:-}"
       shift 2
       ;;
     --pico-tool-venv)

@@ -75,12 +75,10 @@ Python or a general YAML runtime exists. Use `--desired-state <file>` to test
 or apply another compatible desired-state manifest; unsupported schema versions
 or missing required keys fail closed.
 
-The desired state also declares the persistent Home Assistant ngrok tunnel:
-the `ngrok` cask, configuration-file location and `600` permissions, local
-authtoken requirement, LaunchAgent label, reserved HTTPS domain, loopback
-target and local inspector. Verification confirms only that an authtoken is
-present; it never reads, prints or stores its value. The selected domain is
-public tunnel routing metadata, not a credential.
+The desired state declares the persistent Cloudflare Tunnel on the HA-dev
+Mac mini. Verification checks the owner-only token file, its LaunchAgent, the
+local readiness endpoint and the HTTPS Home Assistant API. It does not read
+the token value.
 
 Tailscale is also a required private-network development dependency. The
 onboarding installs it when the client application is absent, then requires a
@@ -272,7 +270,7 @@ Development` and `Developer ID Application` certificates and local
 The report records only identity subject/name and expiry date, never PEM,
 private-key or profile contents.
 
-GitHub CLI, Docker and ngrok token expiry is reported as `TOKEN EXPIRY
+GitHub CLI, Docker and Cloudflare token expiry is reported as `TOKEN EXPIRY
 UNVERIFIED` when their local clients do not safely disclose an expiry timestamp.
 The bootstrap does not read, print or submit token values merely to infer
 expiry. Review those credentials in their issuing service when expiry evidence
@@ -365,45 +363,17 @@ The recovery keeps authentication interactive and scoped to the local user:
 - Docker Desktop presents any first-run dialogs; the recovery waits for its
   daemon, then invokes Docker Hub's device-login flow with `docker login`.
 - `xcodes` asks for Apple Developer authentication when an Xcode download is
-  requested, and ngrok can prompt invisibly for its auth token when configured.
+  requested.
 
-No GitHub, Docker, Apple or ngrok credential is accepted as a command-line
+No GitHub, Docker, Apple or Cloudflare credential is accepted as a command-line
 argument, added to repository files or printed in recovery logs.
 Use `--skip-developer-workstation` only for a deliberately minimal runner-only
 host.
 
-To recover the persistent Home Assistant tunnel too, supply the existing
-reserved domain and let the bootstrap prompt invisibly for the token:
+To recover HA-dev remote access, provision the existing Cloudflare Tunnel
+credential in `~/.cloudflared/djconnect-ha-dev.token` with mode 600, then run
+`./onboarding/dev_onboarding_macos.sh --steps 28` on that host.
 
-```sh
-./scripts/runner/bootstrap_djconnect_macos_host.sh \
-  --xcode-version <qualified-version> \
-  --ngrok-domain <reserved-domain> \
-  --prompt-ngrok-auth
-```
-
-The token is passed only in memory to the existing onboarding flow, which
-creates the runner-user LaunchAgent. It is never a command-line value or
-written to a recovery log.
-
-By default it prepares these repository-scoped macOS ARM64 runners:
-
-| Profile | Repository | Runner name | Additional labels |
-| --- | --- | --- | --- |
-| `apple` | `djconnect-music-dj/djconnect-app` | `djconnect-apple-macos-macmini` | `internal-release`, `qualification`, `apple` |
-| `private-network` | `pcvantol/djconnect` | `djconnect-private-network-relay-macmini` | `internal-release`, `private-network-deployment` |
-| `esp32` | `djconnect-music-dj/djconnect-esp32` | `djconnect-esp32-firmware-macmini` | `internal-release`, `qualification`, `firmware`, `esp32`, `private-network-deployment` |
-| `pi` | `djconnect-music-dj/djconnect-pi` | `djconnect-pi-readiness-macmini` | `internal-release`, `private-network-deployment` |
-
-All profiles run as launchd services under the current runner user. The
-bootstrap also installs and executes the daily macOS tooling-maintenance
-LaunchAgent from `djconnect-app`.
-
-The maintenance boundary is deliberate: runner-user maintenance is the single
-currency owner for every installed Homebrew formula and cask, including
-`ngrok`. The signed Tailscale application stays on its own verified auto-update
-channel. Bootstrap does not replace an independently installed Tailscale
-application with a Homebrew cask merely to update it.
 
 ## Administrator rights and persistent tasks
 
@@ -418,12 +388,11 @@ The bootstrap installs and then verifies these persistent tasks:
 - every selected GitHub Actions runner as a system service through its checked
   runner svc.sh script;
 - the Mac mini's existing 03:00 `daily-tooling-maintenance` cron entry;
-- when --ngrok-domain is supplied, the runner-user
-  dev.djconnect.homeassistant.ngrok LaunchAgent.
+- the Cloudflare Tunnel LaunchAgent on the designated HA-dev host when its token is provisioned.
 
 It stops if a selected runner is not registered, a runner service is not
 running, or a required user task is missing. The runner services need sudo;
-the cron entry and ngrok user LaunchAgent do not.
+the cron entry and Cloudflare user LaunchAgent do not.
 
 ## Completion: tooling currency, reboot gate and initial verification
 
@@ -461,8 +430,6 @@ Use `--dry-run` to inspect the complete recovery plan without changes:
 ```sh
 ./scripts/runner/bootstrap_djconnect_macos_host.sh \
   --xcode-version <qualified-version> \
-  --ngrok-domain <reserved-domain> \
-  --prompt-ngrok-auth \
   --configure-apple-internal-release \
   --dry-run
 ```

@@ -6,6 +6,10 @@ This changelog covers only
 compatibility and security changes to the development-host bootstrap independently of
 the DJConnect product release.
 
+## [2.0.33] - 2026-12-01
+
+- Verify the HA-dev Cloudflare Tunnel and require onboarding 4.5.15 and desired-state 3.3.12.
+
 ## [2.0.32] - 2026-11-29
 
 - Require onboarding 4.5.14 and desired-state 3.3.11 for the updated Pico toolchain.
@@ -84,7 +88,7 @@ the DJConnect product release.
 - Recognize the Mac mini's existing 03:00 tooling-maintenance cron instead of
   requiring the legacy MacBook LaunchAgent. Reuse that cron during repair.
 - Verify the separate 03:00 verification-artifact cleanup cron and correctly
-  treat an empty ngrok authtoken as missing.
+  treat an empty tunnel token as missing.
 - Require developer-onboarding package 4.5.1, which includes the cron installer.
 
 ## [2.0.17] - 2026-08-02
@@ -128,7 +132,7 @@ the DJConnect product release.
 ## [2.0.6] - 2026-07-17
 
 - Make scheduled maintenance the single Homebrew tooling-currency owner:
-  refresh every installed formula and cask, including ngrok.
+  refresh every installed formula and cask.
 - Keep Tailscale on its signed-app auto-update channel and enable that setting
   idempotently from macOS onboarding.
 
@@ -163,7 +167,7 @@ the DJConnect product release.
 
 ## [2.0.1] - 2026-07-16
 
-- Add the qualified persistent ngrok Home Assistant tunnel to the macOS
+- Add the qualified persistent HTTPS Home Assistant tunnel to the macOS
   desired-state manifest and verify its owner-only configuration permissions,
   non-empty locally held authtoken, LaunchAgent and loopback tunnel binding.
 - Keep the authtoken outside Git and redact its value from all verification

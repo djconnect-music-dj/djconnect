@@ -6,7 +6,7 @@ contract tests and package documentation.
 
 ## Release alignment
 
-The current onboarding package version is `4.5.14`, aligned with the current
+The current onboarding package version is `4.5.15`, aligned with the current
 DJConnect platform release for operator clarity. This is version alignment only:
 the package remains independently versioned, does not consume platform release
 artifacts, and does not require a matching platform version to run or verify.
@@ -177,7 +177,7 @@ Developer readiness remains read-only. Run:
 It reports `storage.<repository>.ignored_build_output` for each checked-out
 repository, verifies the 14-day retention result, confirms that the LaunchAgent
 is loaded, and requires the canonical `djconnect/onboarding/manifest.yml`
-package version to be `4.5.14`. It does not delete files or change the host.
+package version to be `4.5.15`. It does not delete files or change the host.
 
 Engineering Platform is not a DJConnect host-readiness prerequisite. The
 bootstrap does not check, install, repair or start legacy Inbox, dashboard,
@@ -270,11 +270,11 @@ Docker sessions. Reauthenticate those services interactively on the new Mac.
 `home_assistant_lab/configuration.yaml` and
 `home_assistant_lab/compose.yaml` capture the portable baseline of the active
 local development lab: Home Assistant, Whisper, Piper and Music Assistant,
-the ngrok proxy trust boundary and DJConnect debug logging. The onboarding
+the reverse proxy trust boundary and DJConnect debug logging. The onboarding
 seeds these files only when the target `configuration.yaml` or Compose file is
 absent; existing local files are preserved. It renders the selected container
 names, images, voice settings and local Music Assistant data path into a new
-Compose file. External URLs are added later by the ngrok step.
+Compose file. External URLs are added later by the Cloudflare Tunnel step.
 
 The templates intentionally contain no access tokens, passwords, private keys,
 tailnet identity, host-specific absolute paths or Home Assistant runtime state.
@@ -353,7 +353,7 @@ without running onboarding. The Windows script supports `-Library` for the
 same purpose. Unit tests directly exercise pure step selection, labels,
 Compose-path resolution, command quoting and Windows selection behavior.
 CLI contract tests retain coverage of dry-run plans, Docker Compose setup,
-ngrok redaction, interactive selection and guarded mutating steps.
+credential redaction, interactive selection and guarded mutating steps.
 
 ## Package manifest
 

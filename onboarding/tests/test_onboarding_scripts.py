@@ -271,9 +271,9 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertIn("--install-parallels", source)
         self.assertIn("brew install --cask parallels", source)
         self.assertIn("dev_onboarding_macos.sh --all --yes --warm-sudo", source)
-        self.assertIn("--ngrok-domain", source)
-        self.assertIn("--prompt-ngrok-auth", source)
-        self.assertIn("NGROK_AUTHTOKEN", source)
+        self.assertNotIn("--ngrok-domain", source)
+        self.assertNotIn("--prompt-ngrok-auth", source)
+        self.assertNotIn("NGROK_AUTHTOKEN", source)
         self.assertIn("docker login", source)
         self.assertIn("gh auth login --hostname github.com --git-protocol https --web", source)
         self.assertIn("--configure-apple-internal-release", source)
@@ -343,20 +343,20 @@ class DevOnboardingScriptTests(unittest.TestCase):
         desired_state = MACOS_DEVELOPMENT_HOST_DESIRED_STATE.read_text()
         self.assertIn("schema_version: 1", desired_state)
         self.assertIn("host.minimum_free_disk_gb: 5", desired_state)
-        self.assertIn("onboarding.package_version: 4.5.14", desired_state)
+        self.assertIn("onboarding.package_version: 4.5.15", desired_state)
         self.assertNotIn("engineering.", desired_state)
         self.assertIn("python@3.14", desired_state)
         self.assertNotIn("python@3.12", desired_state)
-        self.assertIn("version: 3.3.11", desired_state)
+        self.assertIn("version: 3.3.12", desired_state)
         self.assertIn("minimum_tool_version: 2.0.2", desired_state)
         self.assertIn("# runner.profiles: apple,private-network,esp32,pi,windows", desired_state)
         self.assertIn("runner.profiles: apple,private-network,esp32,pi", desired_state)
         self.assertIn("picotool", desired_state)
-        self.assertIn("# tooling.required_casks: docker,dotnet-sdk,parallels,ngrok", desired_state)
-        self.assertIn("tooling.required_casks: docker,dotnet-sdk,ngrok", desired_state)
+        self.assertIn("# tooling.required_casks: docker,dotnet-sdk,parallels", desired_state)
+        self.assertIn("tooling.required_casks: docker,dotnet-sdk", desired_state)
         self.assertNotIn("tooling.refresh_casks:", desired_state)
-        self.assertIn("network.ngrok.tunnel.domain: victory-curvy-refold.ngrok-free.dev", desired_state)
-        self.assertIn("network.ngrok.authtoken: required_local_secret", desired_state)
+        self.assertIn("network.cloudflare_tunnel.domain: ha-dev.djconnect.dev", desired_state)
+        self.assertIn("network.cloudflare_tunnel.token_relative_path: .cloudflared/djconnect-ha-dev.token", desired_state)
         self.assertIn("network.tailscale.installation: app_or_homebrew_cask", desired_state)
         self.assertIn("network.tailscale.magic_dns: enabled", desired_state)
         self.assertIn("tailscale debug prefs", source)
@@ -389,7 +389,7 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(
             result.stdout,
-            "DJConnect macOS Development Host Bootstrap 2.0.32\n",
+            "DJConnect macOS Development Host Bootstrap 2.0.33\n",
         )
         self.assertTrue(MACOS_HOST_BOOTSTRAP_CHANGELOG.is_file())
         changelog = MACOS_HOST_BOOTSTRAP_CHANGELOG.read_text(encoding="utf-8")
@@ -750,7 +750,7 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertTrue((HOST_BOOTSTRAP_PACKAGE / "apple.sh").is_file())
         self.assertTrue(HOST_BOOTSTRAP_MANIFEST.is_file())
         manifest = HOST_BOOTSTRAP_MANIFEST.read_text(encoding="utf-8")
-        self.assertIn("package.version: 2.0.32", manifest)
+        self.assertIn("package.version: 2.0.33", manifest)
         self.assertIn("package.aggregate_sha256:", manifest)
         self.assertIn("component.entry.sha256:", manifest)
         self.assertIn("component.workflow.version: 1.3.4", manifest)
@@ -762,7 +762,7 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertIn("Host-bootstrap package component", source)
         self.assertIn("aggregate SHA-256 mismatch", source)
         self.assertIn("require_canonical_onboarding_4_5_10", source)
-        self.assertIn("requires onboarding 4.5.14", source)
+        self.assertIn("requires onboarding 4.5.15", source)
         for legacy in ("engineering.platform_version", "engineering.watcher_launch_agent", "engineering.dashboard_launch_agent", "engineering.dashboard_relay_launch_agent", "engineering.dashboard_health", "engineering.local_api", "engineering.status_storage", "engineering.report_storage", "engineering.inbox_transport", "repair_engineering_platform", "tools.engineering", "8765", "8766"):
             self.assertNotIn(legacy, source)
 
@@ -773,10 +773,10 @@ class DevOnboardingScriptTests(unittest.TestCase):
             (root / "onboarding").mkdir()
             manifest = root / "onboarding" / "manifest.yml"
             for desired, actual, allowed in (
-                ("4.5.14", "4.5.14", True),
-                ("4.5.13", "4.5.14", False),
-                ("4.5.14", "4.5.13", False),
-                ("4.5.14", "", False),
+                ("4.5.15", "4.5.15", True),
+                ("4.5.14", "4.5.15", False),
+                ("4.5.15", "4.5.14", False),
+                ("4.5.15", "", False),
             ):
                 with self.subTest(desired=desired, actual=actual):
                     manifest.write_text(f"package.version: {actual}\n", encoding="utf-8")
@@ -789,7 +789,7 @@ class DevOnboardingScriptTests(unittest.TestCase):
                     )
                     self.assertEqual(result.returncode, 0 if allowed else 41, result.stderr)
                     if not allowed:
-                        self.assertIn("requires onboarding 4.5.14", result.stderr)
+                        self.assertIn("requires onboarding 4.5.15", result.stderr)
 
     def test_macos_host_bootstrap_preserves_its_active_source_checkout_during_repair(self) -> None:
         source = (HOST_BOOTSTRAP_PACKAGE / "operations.sh").read_text(encoding="utf-8")
@@ -924,10 +924,10 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertNotIn("--windows-iso", result.stdout)
         self.assertNotIn("--macos-version", result.stdout)
         self.assertIn("--ma-data-dir", result.stdout)
-        self.assertIn("--ngrok-domain", result.stdout)
+        self.assertNotIn("--ngrok-domain", result.stdout)
         self.assertIn("DJCONNECT_HA_WS_URL", result.stdout)
         self.assertIn("DJCONNECT_HA_TOKEN", result.stdout)
-        self.assertIn("NGROK_AUTHTOKEN", result.stdout)
+        self.assertIn("HA_TUNNEL_TOKEN_FILE", result.stdout)
         self.assertIn("@openai/codex", SCRIPT.read_text())
         self.assertIn("npm bin -g", SCRIPT.read_text())
         self.assertIn("Waiting for Docker Desktop", SCRIPT.read_text())
@@ -1094,39 +1094,22 @@ class DevOnboardingScriptTests(unittest.TestCase):
         self.assertIn("ghcr.io/music-assistant/server:latest", result.stdout)
         self.assertIn("DRY curl -fsS http://localhost:8095", result.stdout)
 
-    def test_ngrok_step_is_plan_addressable(self) -> None:
+    def test_cloudflare_tunnel_step_is_plan_addressable(self) -> None:
         result = run_script("--steps", "28", "--plan", "--no-color")
 
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn(
-            "PLAN 28. Install/start persistent ngrok tunnel for local Home Assistant",
+            "PLAN 28. Install/start persistent Cloudflare Tunnel for local Home Assistant",
             result.stdout,
         )
 
-    def test_ngrok_dry_run_prints_launchagent_and_ha_config(self) -> None:
-        result = run_script_with_env(
-            {"NGROK_AUTHTOKEN": "secret-ngrok-token"},
-            "--steps",
-            "28",
-            "--ngrok-domain",
-            "victory-curvy-refold.ngrok-free.dev",
-            "--dry-run",
-            "--no-log-file",
-            "--no-color",
-        )
+    def test_cloudflare_tunnel_dry_run_uses_the_protected_connector(self) -> None:
+        result = run_script("--steps", "28", "--dry-run", "--no-log-file", "--no-color")
 
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("DRY ngrok config add-authtoken \\<redacted\\>", result.stdout)
-        self.assertNotIn("secret-ngrok-token", result.stdout)
-        self.assertIn("dev.djconnect.homeassistant.ngrok.plist", result.stdout)
-        self.assertIn(
-            "ngrok http --url=victory-curvy-refold.ngrok-free.dev 8123",
-            result.stdout,
-        )
-        self.assertIn(
-            "configure Home Assistant external/internal URL and trusted proxy settings as https://victory-curvy-refold.ngrok-free.dev",
-            result.stdout,
-        )
+        self.assertIn("dev.djconnect.ha-dev.cloudflared.plist", result.stdout)
+        self.assertIn("owner-only token file", result.stdout)
+        self.assertIn("https://ha-dev.djconnect.dev", result.stdout)
 
 
 class WindowsDevOnboardingScriptTests(unittest.TestCase):

@@ -71,7 +71,7 @@ It offers Windows-native steps for preflight checks, winget-based tooling,
 GitHub/Python/Node/.NET setup, Codex CLI installation through npm, DJConnect repo checkout, Home Assistant
 integration tests, .NET MAUI workloads for the Windows client, local
 integration sync, optional HACS setup, host-service checks for the macOS Docker
-Home Assistant/Music Assistant/Wyoming stack, an optional persistent ngrok
+Home Assistant/Music Assistant/Wyoming stack, an optional persistent Cloudflare
 tunnel via Windows Task Scheduler and CI smoke pushes.
 
 Windows 11 ARM in Parallels on Apple Silicon should not run Docker Desktop
@@ -103,7 +103,6 @@ Useful Windows dry-run and planning commands:
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\onboarding\dev_onboarding_windows.ps1 -Core -Plan
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\onboarding\dev_onboarding_windows.ps1 -Steps 8,9,11 -DryRun -Yes
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\onboarding\dev_onboarding_windows.ps1 -Steps 12 -NgrokDomain your-domain.ngrok-free.app -DryRun -Yes
 ```
 
 The Windows helper is intentionally current-user only: do not run it from an
@@ -245,38 +244,23 @@ it explicitly:
 ./onboarding/dev_onboarding_macos.sh --steps 27 --ha-compose-file /path/to/docker-compose.yml
 ```
 
-To expose the local Home Assistant dev instance for iPhone, Spotify OAuth and
-remote-client testing without Nabu Casa, create a free ngrok account, reserve a
-static ngrok domain if you want the URL to survive reboot, then run:
+HA-dev uses the permanent HTTPS origin `https://ha-dev.djconnect.dev` on
+Cloudflare Tunnel. The Mac mini connector forwards to
+`http://127.0.0.1:8123`. The external address applies to remote clients and
+Spotify OAuth. The internal Home Assistant URL stays on the LAN.
+
+On a replacement HA-dev host, provision the existing tunnel token through
+Cloudflare custody into `~/.cloudflared/djconnect-ha-dev.token` with mode 600.
+Then run:
 
 ```bash
-export NGROK_AUTHTOKEN="<token from ngrok>"
-./onboarding/dev_onboarding_macos.sh --steps 28 --ngrok-domain your-domain.ngrok-free.app
+./onboarding/dev_onboarding_macos.sh --steps 28
 ```
 
-Step `28` installs ngrok with Homebrew, stores the auth token in ngrok's own
-config, creates a macOS LaunchAgent under the current user's
-`~/Library/LaunchAgents`, starts it with `RunAtLoad`/`KeepAlive`, and updates
-`$HOME/docker/homeassistant/config/configuration.yaml` with:
-
-```yaml
-homeassistant:
-  external_url: "https://your-domain.ngrok-free.app"
-  internal_url: "https://your-domain.ngrok-free.app"
-
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    - 127.0.0.1
-    - ::1
-    - 172.16.0.0/12
-    - 192.168.65.0/24
-```
-
-If you run without `--ngrok-domain`, ngrok still starts, but the free ephemeral
-Forwarding URL can change. The script prints the current URL when available and
-reminds you where to configure it manually in Home Assistant if automatic config
-is not possible.
+This starts the persistent connector and verifies that the remote API returns
+HTTP 401 for a request without credentials. Configure the new Spotify callback
+`https://ha-dev.djconnect.dev/api/djconnect/v1/spotify/callback` for the
+developer app before the next authorization.
 
 For unattended setup of only this Home Assistant integration:
 

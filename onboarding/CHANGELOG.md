@@ -1,5 +1,9 @@
 # DJConnect Developer Onboarding Changelog
 
+## 4.5.15 — 2026-12-01
+
+- Verify the HA-dev Cloudflare Tunnel in macOS onboarding.
+
 ## 4.5.14 — 2026-11-29
 
 - Update the isolated Pico developer Ruff tool to 0.17.6.
@@ -145,7 +149,7 @@
   rejects for virtual accounts; document direct elevated recovery/verification
   when the UAC wrapper reports a failure.
 - Make the scheduled macOS maintenance task the single tooling-currency owner:
-  it upgrades every installed Homebrew formula and cask, including ngrok,
+  it upgrades every installed Homebrew formula and cask,
   while retaining Tailscale's verified signed-app auto-update path.
 - Add the explicit Windows onboarding step that elevates only the migration of
   an existing GitHub Actions runner to its dedicated passwordless virtual

@@ -390,8 +390,6 @@ install_resume_terminal_continuation() {
   [[ "$CONFIGURE_KEYCHAIN_ACCESS" == '1' ]] && resume_args+=(--configure-keychain-access)
   [[ "$INSTALL_PARALLELS" == '1' ]] && resume_args+=(--install-parallels)
   [[ "$SKIP_DEVELOPER_WORKSTATION" == '1' ]] && resume_args+=(--skip-developer-workstation)
-  [[ -n "$NGROK_DOMAIN" ]] && resume_args+=(--ngrok-domain "$NGROK_DOMAIN")
-  [[ "$PROMPT_NGROK_AUTH" == '1' ]] && resume_args+=(--prompt-ngrok-auth)
   [[ "$CONFIGURE_APPLE_INTERNAL_RELEASE" == '1' ]] && resume_args+=(--configure-apple-internal-release)
   [[ -n "$APPLE_TEAM_ID" ]] && resume_args+=(--apple-team-id "$APPLE_TEAM_ID")
   [[ -n "$APPLE_DEVELOPMENT_IDENTITY" ]] && resume_args+=(--apple-development-identity "$APPLE_DEVELOPMENT_IDENTITY")

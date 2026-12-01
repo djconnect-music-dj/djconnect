@@ -21,7 +21,7 @@ The single client state model is `UNPAIRED`, `PAIRING`, `DEMO`, `PAIRED`, `ONLIN
 
 Every future cached projection must declare cache permission, encryption, freshness, TTL, privacy class and offline permission. Push contains only minimal continuation metadata for Session continuation or long-running Ask DJ completion; it is not DJMoment, Broadcast, Session Update or live commentary.
 
-External HTTP qualification is future Public Release Readiness work: HA Dev Docker Lab → ngrok HTTPS → native client → DJConnect HTTP. It supplements, never replaces, Golden or Session Intelligence Qualification. No client, pairing, transport, push, Broadcast, Runtime or CI implementation is authorized.
+External HTTP qualification is future Public Release Readiness work: HA Dev Docker Lab → Cloudflare Tunnel HTTPS → native client → DJConnect HTTP. It supplements, never replaces, Golden or Session Intelligence Qualification. No client, pairing, transport, push, Broadcast, Runtime or CI implementation is authorized.
 
 ## Client Connectivity & Resilience Qualification
 
@@ -86,7 +86,7 @@ The architecture is **partially sufficient** for Community Public Release:
 the canonical local/remote division, HTTP fallback, server-authoritative
 recovery, token boundaries and renderer-safe Broadcast recovery are established.
 The missing evidence is bounded and explicit: a real external HTTPS path from
-the HA Dev Docker Lab through ngrok to a native client, plus observed timeout,
+the HA Dev Docker Lab through Cloudflare Tunnel to a native client, plus observed timeout,
 restart, reconnect, stale-token and cache/offline behavior for the supported
 host classes. Existing Apple entitlement/background and exact storage-rotation
 unknowns remain qualifications, not evidence of a repository defect.

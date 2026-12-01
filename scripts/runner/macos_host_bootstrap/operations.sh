@@ -287,10 +287,10 @@ prepare_repositories() {
 require_canonical_onboarding_4_5_10() {
   local central_repository="$1" manifest actual_version
   manifest="$central_repository/onboarding/manifest.yml"
-  [[ "$DESIRED_ONBOARDING_PACKAGE_VERSION" == '4.5.14' ]] || die "The canonical macOS bootstrap requires onboarding 4.5.14; desired state declares $DESIRED_ONBOARDING_PACKAGE_VERSION."
+  [[ "$DESIRED_ONBOARDING_PACKAGE_VERSION" == '4.5.15' ]] || die "The canonical macOS bootstrap requires onboarding 4.5.15; desired state declares $DESIRED_ONBOARDING_PACKAGE_VERSION."
   [[ -f "$manifest" ]] || die "The canonical onboarding manifest is unavailable: $manifest"
   actual_version="$(awk -F': ' '$1 == "package.version" { print $2; exit }' "$manifest")"
-  [[ "$actual_version" == '4.5.14' ]] || die "The canonical macOS bootstrap requires onboarding 4.5.14; found ${actual_version:-missing} in $manifest."
+  [[ "$actual_version" == '4.5.15' ]] || die "The canonical macOS bootstrap requires onboarding 4.5.15; found ${actual_version:-missing} in $manifest."
 }
 
 bootstrap_developer_workstation() {
@@ -301,23 +301,10 @@ bootstrap_developer_workstation() {
   local onboarding="$central_repository/onboarding/dev_onboarding_macos.sh"
   [[ -f "$onboarding" ]] || die "The full developer onboarding script is unavailable at $onboarding."
   require_canonical_onboarding_4_5_10 "$central_repository"
-  if [[ -n "$NGROK_DOMAIN" && -z "${NGROK_AUTHTOKEN:-}" && "$PROMPT_NGROK_AUTH" == '1' ]]; then
-    prompt_secret 'ngrok authtoken'
-    export NGROK_AUTHTOKEN="$REPLY"
-    unset REPLY
-  fi
-  if [[ -z "$NGROK_DOMAIN" ]]; then
-    warn 'No ngrok domain supplied; the developer onboarding will leave the optional persistent tunnel unconfigured.'
-  elif [[ -z "${NGROK_AUTHTOKEN:-}" ]]; then
-    die 'An ngrok domain requires NGROK_AUTHTOKEN or --prompt-ngrok-auth.'
-  fi
   log 'Restoring the complete DJConnect macOS developer workstation.'
   local -a onboarding_args=(onboarding/dev_onboarding_macos.sh --all --yes --warm-sudo --no-log-file)
   if [[ "$DRY_RUN" == '1' ]]; then
     onboarding_args+=(--dry-run)
-  fi
-  if [[ -n "$NGROK_DOMAIN" ]]; then
-    onboarding_args+=(--ngrok-domain "$NGROK_DOMAIN")
   fi
   run_in_dir "$central_repository" bash "${onboarding_args[@]}"
 }
@@ -448,11 +435,5 @@ verify_launchd_services() {
   else
     launchctl print "gui/$uid_value/com.djconnect.ci-tooling-maintenance" >/dev/null || die 'macOS CI-tooling maintenance LaunchAgent is not loaded.'
   fi
-  if [[ -n "$NGROK_DOMAIN" ]]; then
-    if [[ "$DRY_RUN" == '1' ]]; then
-      printf 'DRY: verify gui/%s/dev.djconnect.homeassistant.ngrok is loaded\n' "$uid_value"
-    else
-      launchctl print "gui/$uid_value/dev.djconnect.homeassistant.ngrok" >/dev/null || die 'Home Assistant ngrok LaunchAgent is not loaded.'
-    fi
-  fi
+
 }

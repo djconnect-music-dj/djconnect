@@ -1,5 +1,5 @@
 # DJConnect local Home Assistant development-lab baseline.
-# The ngrok step adds the machine-specific external/internal URL separately.
+# The Cloudflare Tunnel step adds the external URL separately.
 
 # Loads default set of integrations. Do not remove.
 default_config:
@@ -12,7 +12,7 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
-# Required when Home Assistant is reached through the local ngrok relay.
+# Required when Home Assistant is reached through the local HTTPS tunnel connector.
 http:
   use_x_forwarded_for: true
   trusted_proxies:

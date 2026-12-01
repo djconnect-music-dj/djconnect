@@ -40,10 +40,6 @@ Options:
                         onboarding. By default the recovery restores the full
                         local DJConnect development workstation as well as the
                         development host.
-  --ngrok-domain DOMAIN Reserved ngrok static domain for the Home Assistant
-                        external URL.
-  --prompt-ngrok-auth   Prompt invisibly for the ngrok authtoken when it is
-                        not already set in NGROK_AUTHTOKEN.
   --configure-apple-internal-release
                         Open Xcode for interactive Apple Developer sign-in,
                         validate local Apple Development identity and iPhone/
@@ -191,14 +187,11 @@ load_desired_state() {
   DESIRED_HA_SERVICE="$(require_desired_state_value lab.home_assistant.service)"
   DESIRED_HA_CONTAINER_NAME="$(require_desired_state_value lab.home_assistant.container_name)"
   DESIRED_HA_URL="$(require_desired_state_value lab.home_assistant.url)"
-  DESIRED_NGROK_CONFIG_RELATIVE_PATH="$(require_desired_state_value network.ngrok.config_relative_path)"
-  DESIRED_NGROK_CONFIG_VERSION="$(require_desired_state_value network.ngrok.config_version)"
-  DESIRED_NGROK_CONFIG_PERMISSIONS="$(require_desired_state_value network.ngrok.config_permissions)"
-  DESIRED_NGROK_AUTHTOKEN="$(require_desired_state_value network.ngrok.authtoken)"
-  DESIRED_NGROK_LAUNCH_AGENT_LABEL="$(require_desired_state_value network.ngrok.launch_agent_label)"
-  DESIRED_NGROK_TUNNEL_DOMAIN="$(require_desired_state_value network.ngrok.tunnel.domain)"
-  DESIRED_NGROK_TUNNEL_TARGET="$(require_desired_state_value network.ngrok.tunnel.target)"
-  DESIRED_NGROK_INSPECTOR_URL="$(require_desired_state_value network.ngrok.inspector_url)"
+  DESIRED_TUNNEL_HOST="$(require_desired_state_value network.cloudflare_tunnel.host)"
+  DESIRED_TUNNEL_DOMAIN="$(require_desired_state_value network.cloudflare_tunnel.domain)"
+  DESIRED_TUNNEL_TOKEN_RELATIVE_PATH="$(require_desired_state_value network.cloudflare_tunnel.token_relative_path)"
+  DESIRED_TUNNEL_LAUNCH_AGENT_LABEL="$(require_desired_state_value network.cloudflare_tunnel.launch_agent_label)"
+  DESIRED_TUNNEL_READINESS_URL="$(require_desired_state_value network.cloudflare_tunnel.readiness_url)"
   DESIRED_TAILSCALE_INSTALLATION="$(require_desired_state_value network.tailscale.installation)"
   DESIRED_TAILSCALE_STATE="$(require_desired_state_value network.tailscale.state)"
   DESIRED_TAILSCALE_MAGIC_DNS="$(require_desired_state_value network.tailscale.magic_dns)"
@@ -207,17 +200,13 @@ load_desired_state() {
   DESIRED_TAILSCALE_SSH="$(require_desired_state_value network.tailscale.ssh)"
   DESIRED_TAILSCALE_SHIELDS_UP="$(require_desired_state_value network.tailscale.shields_up)"
   DESIRED_TAILSCALE_AUTO_UPDATE="$(require_desired_state_value network.tailscale.auto_update)"
+  [[ "$DESIRED_TUNNEL_HOST" =~ ^[A-Za-z0-9-]+$ && "$DESIRED_TUNNEL_DOMAIN" =~ ^[A-Za-z0-9.-]+$ &&
+    "$DESIRED_TUNNEL_TOKEN_RELATIVE_PATH" =~ ^\.cloudflared/[A-Za-z0-9_.-]+$ &&
+    "$DESIRED_TUNNEL_LAUNCH_AGENT_LABEL" =~ ^[A-Za-z0-9_.-]+$ &&
+    "$DESIRED_TUNNEL_READINESS_URL" =~ ^http://127\.0\.0\.1:[0-9]+/ready$ ]] || die 'Invalid Cloudflare Tunnel configuration.'
   [[ "$DESIRED_HA_SERVICE" == 'homeassistant' ]] || die "Unsupported Home Assistant lab service: $DESIRED_HA_SERVICE"
   [[ "$DESIRED_HA_CONTAINER_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "Invalid Home Assistant lab container name: $DESIRED_HA_CONTAINER_NAME"
   [[ "$DESIRED_HA_URL" =~ ^http://localhost:[0-9]+$ ]] || die "Invalid Home Assistant lab URL: $DESIRED_HA_URL"
-  [[ "$DESIRED_NGROK_CONFIG_RELATIVE_PATH" =~ ^[A-Za-z0-9_./[:space:]-]+$ && "$DESIRED_NGROK_CONFIG_RELATIVE_PATH" != /* && "$DESIRED_NGROK_CONFIG_RELATIVE_PATH" != *'..'* ]] || die 'Invalid ngrok config relative path.'
-  [[ "$DESIRED_NGROK_CONFIG_VERSION" == '3' ]] || die "Unsupported ngrok config version: $DESIRED_NGROK_CONFIG_VERSION"
-  [[ "$DESIRED_NGROK_CONFIG_PERMISSIONS" == '600' ]] || die "ngrok config permissions must be 600, got: $DESIRED_NGROK_CONFIG_PERMISSIONS"
-  [[ "$DESIRED_NGROK_AUTHTOKEN" == 'required_local_secret' ]] || die 'ngrok authtoken policy must be required_local_secret.'
-  [[ "$DESIRED_NGROK_LAUNCH_AGENT_LABEL" =~ ^[A-Za-z0-9_.-]+$ ]] || die 'Invalid ngrok LaunchAgent label.'
-  [[ "$DESIRED_NGROK_TUNNEL_DOMAIN" =~ ^[A-Za-z0-9.-]+\.ngrok-free\.dev$ ]] || die 'Invalid ngrok static domain.'
-  [[ "$DESIRED_NGROK_TUNNEL_TARGET" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || die 'ngrok tunnel target must bind to loopback HTTP.'
-  [[ "$DESIRED_NGROK_INSPECTOR_URL" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || die 'ngrok inspector must bind to loopback HTTP.'
   [[ "$DESIRED_TAILSCALE_INSTALLATION" == 'app_or_homebrew_cask' ]] || die 'Unsupported Tailscale installation policy.'
   [[ "$DESIRED_TAILSCALE_STATE" == 'running_authenticated' ]] || die 'Unsupported Tailscale state policy.'
   [[ "$DESIRED_TAILSCALE_MAGIC_DNS" == 'enabled' && "$DESIRED_TAILSCALE_ACCEPT_ROUTES" == 'enabled' && "$DESIRED_TAILSCALE_AUTO_UPDATE" == 'enabled' ]] || die 'Tailscale enabled policy is invalid.'
@@ -348,7 +337,7 @@ verification_artifact_cleanup_cron_line() {
 }
 
 run_desired_state_verification() {
-  local hardware_profile macos_version macos_major cpu_brand mem_bytes mem_gb cpu_count disk_probe_path disk_kb disk_gb onboarding_manifest onboarding_version formula cask profile install_dir ha_running ngrok_config ngrok_permissions ngrok_config_version ngrok_authtoken_status ngrok_authtoken_state ngrok_tunnel tailscale_installation tailscale_state
+  local hardware_profile macos_version macos_major cpu_brand mem_bytes mem_gb cpu_count disk_probe_path disk_kb disk_gb onboarding_manifest onboarding_version formula cask profile install_dir ha_running tailscale_installation tailscale_state
   VERIFY_DRIFT_COUNT=0
   VERIFY_UNVERIFIED_COUNT=0
   printf '# DJConnect macOS Development Host Desired-State Delta\n\n'
@@ -437,29 +426,22 @@ run_desired_state_verification() {
   else
     verify_delta_row 'lab.home_assistant.url' "$DESIRED_HA_URL reachable" 'HTTP probe unavailable' UNVERIFIED
   fi
-  ngrok_config="$HOME/$DESIRED_NGROK_CONFIG_RELATIVE_PATH"
-  if [[ -f "$ngrok_config" ]]; then
-    ngrok_permissions="$(stat -f '%Lp' "$ngrok_config" 2>/dev/null || printf unknown)"
-    verify_delta_row 'network.ngrok.config_permissions' "$DESIRED_NGROK_CONFIG_PERMISSIONS" "$ngrok_permissions" "$([[ "$ngrok_permissions" == "$DESIRED_NGROK_CONFIG_PERMISSIONS" ]] && printf MATCH || printf DRIFT)"
-    ngrok_config_version="$(awk -F: '/^[[:space:]]*version:[[:space:]]*/ {gsub(/[[:space:]\"]/, "", $2); print $2; exit}' "$ngrok_config")"
-    verify_delta_row 'network.ngrok.config_version' "$DESIRED_NGROK_CONFIG_VERSION" "${ngrok_config_version:-missing}" "$([[ "$ngrok_config_version" == "$DESIRED_NGROK_CONFIG_VERSION" ]] && printf MATCH || printf DRIFT)"
-    if awk -F: '/^[[:space:]]*authtoken:/ {value=$2; gsub(/[[:space:]"\047]/, "", value); if (length(value) > 0) found=1; exit} END {exit !found}' "$ngrok_config"; then ngrok_authtoken_status='configured (value redacted)'; ngrok_authtoken_state=MATCH; else ngrok_authtoken_status='missing'; ngrok_authtoken_state=DRIFT; fi
-    verify_delta_row 'network.ngrok.authtoken' "$DESIRED_NGROK_AUTHTOKEN" "$ngrok_authtoken_status" "$ngrok_authtoken_state"
-  else
-    verify_delta_row 'network.ngrok.config_permissions' "$DESIRED_NGROK_CONFIG_PERMISSIONS" absent DRIFT
-    verify_delta_row 'network.ngrok.config_version' "$DESIRED_NGROK_CONFIG_VERSION" absent DRIFT
-    verify_delta_row 'network.ngrok.authtoken' "$DESIRED_NGROK_AUTHTOKEN" absent DRIFT
-  fi
-  if launchctl print "gui/$(id -u)/$DESIRED_NGROK_LAUNCH_AGENT_LABEL" >/dev/null 2>&1; then verify_delta_row 'network.ngrok.launch_agent' "$DESIRED_NGROK_LAUNCH_AGENT_LABEL loaded" loaded MATCH; else verify_delta_row 'network.ngrok.launch_agent' "$DESIRED_NGROK_LAUNCH_AGENT_LABEL loaded" absent DRIFT; fi
-  local ngrok_desired="https://$DESIRED_NGROK_TUNNEL_DOMAIN -> $DESIRED_NGROK_TUNNEL_TARGET"
-  if ngrok_tunnel="$(curl -fsS --max-time 5 "$DESIRED_NGROK_INSPECTOR_URL/api/tunnels" 2>/dev/null |
-      jq -er --arg url "https://$DESIRED_NGROK_TUNNEL_DOMAIN" --arg target "$DESIRED_NGROK_TUNNEL_TARGET" '
-        .tunnels | select(type == "array") |
-        if any(.[]; .public_url == $url and .config.addr == $target) then "configured" else "absent" end
-      ' 2>/dev/null)"; then
-    verify_delta_row 'network.ngrok.tunnel' "$ngrok_desired" "$ngrok_tunnel" "$([[ "$ngrok_tunnel" == configured ]] && printf MATCH || printf DRIFT)"
-  else
-    verify_delta_row 'network.ngrok.tunnel' "$ngrok_desired" 'inspector unavailable' UNVERIFIED
+  if [[ "$(scutil --get LocalHostName 2>/dev/null)" == "$DESIRED_TUNNEL_HOST" ]]; then
+    local tunnel_token="$HOME/$DESIRED_TUNNEL_TOKEN_RELATIVE_PATH" tunnel_status
+    if [[ -f "$tunnel_token" && ! -L "$tunnel_token" && -O "$tunnel_token" && -s "$tunnel_token" &&
+          "$(stat -f '%Lp' "$tunnel_token")" == 600 ]]; then
+      verify_delta_row 'network.cloudflare_tunnel.token' 'owner-only local token' 'configured' MATCH
+    else
+      verify_delta_row 'network.cloudflare_tunnel.token' 'owner-only local token' 'missing or incorrect permissions' DRIFT
+    fi
+    if launchctl print "gui/$(id -u)/$DESIRED_TUNNEL_LAUNCH_AGENT_LABEL" >/dev/null 2>&1 &&
+       curl -fsS --max-time 5 "$DESIRED_TUNNEL_READINESS_URL" >/dev/null 2>&1; then
+      verify_delta_row 'network.cloudflare_tunnel.connector' 'loaded and ready' ready MATCH
+    else
+      verify_delta_row 'network.cloudflare_tunnel.connector' 'loaded and ready' unavailable DRIFT
+    fi
+    tunnel_status="$(curl -sS --max-time 8 -o /dev/null -w '%{http_code}' "https://$DESIRED_TUNNEL_DOMAIN/api/" 2>/dev/null || true)"
+    verify_delta_row 'network.cloudflare_tunnel.ha_api' 'HTTPS 401' "${tunnel_status:-unavailable}" "$([[ "$tunnel_status" == 401 ]] && printf MATCH || printf DRIFT)"
   fi
   if command -v tailscale >/dev/null 2>&1 && [[ -d /Applications/Tailscale.app ]]; then tailscale_installation='available'; tailscale_installation_state=MATCH; else tailscale_installation='missing client or application'; tailscale_installation_state=DRIFT; fi
   verify_delta_row 'network.tailscale.installation' "$DESIRED_TAILSCALE_INSTALLATION" "$tailscale_installation" "$tailscale_installation_state"

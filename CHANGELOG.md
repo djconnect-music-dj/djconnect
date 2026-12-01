@@ -564,7 +564,7 @@ All24requests/ninegates preserved; automation PAUSED.
   placeholders for both options-flow and repair-flow OAuth popups.
 - Tighten setup-route copy, including the local device setup label for ESP32 and
   Raspberry Pi.
-- Add a macOS developer onboarding step for a persistent free-tier ngrok tunnel
+- Add a macOS developer onboarding step for a persistent free-tier HTTPS tunnel
   to the local Home Assistant dev instance, including LaunchAgent persistence,
   Home Assistant external/internal URL configuration and trusted proxy settings.
 - Remove Track Insight's deterministic Music DNA per-track match output; Track Insight now

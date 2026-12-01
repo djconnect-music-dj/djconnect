@@ -173,7 +173,7 @@ safe verification-only equivalents of:
 - bridge network with IPv6 disabled;
 - Home Assistant `trusted_proxies` for local Docker Desktop networks.
 
-Do not copy production URLs, ngrok URLs, production secrets or production
+Do not copy production URLs, legacy tunnel URLs, production secrets or production
 volumes into the verification lab.
 
 ---

@@ -142,7 +142,7 @@ audit_provisioning_profile_expiry() {
 
 audit_credential_expiry() {
   CREDENTIAL_EXPIRY_HAS_WARNINGS=0
-  report_append 'Credential expiry audit' 'TOKEN EXPIRY UNVERIFIED' 'GitHub, Docker and ngrok clients do not safely disclose local token expiry through this bootstrap; no token values were read.'
+  report_append 'Credential expiry audit' 'TOKEN EXPIRY UNVERIFIED' 'GitHub, Docker and Cloudflare clients do not safely disclose local token expiry through this bootstrap; no token values were read.'
   audit_certificate_expiry 'Apple Development'
   audit_certificate_expiry 'Developer ID Application'
   audit_provisioning_profile_expiry
