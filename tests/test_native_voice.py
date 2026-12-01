@@ -81,6 +81,103 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first[0]['text'], second[0]['text'])
         self.assertEqual(self.app.effects, [])
 
+    async def test_music_origin_voice_exchange_is_saved_in_active_session_flow(self):
+        import importlib
+        import json
+
+        from custom_components.djconnect.session_conversation import query_service
+
+        music_origin = importlib.import_module("custom_components.djconnect.music_origin")
+        public_research = importlib.import_module("custom_components.djconnect.ask_dj.public_research")
+        manager = self.app.fixture.manager
+        session = await manager.async_start(owner_profile_id="profile-a", locale="nl")
+        await manager.async_update_playback_projection(
+            owner_profile_id="profile-a", session_id=session.session_id, state="paused",
+            media_identity="spotify:track:" + "X" * 22, title="Hazel Light", artist="Current Artist",
+        )
+        repository = manager._historical_projections
+        self.assertTrue(session.broadcast.state.playback.item_id)
+        self.assertIsNone(await repository.async_current_playback_entry(
+            "profile-a", session.session_id, session.broadcast.state.playback.item_id))
+
+        story = "De melodie doet denken aan Original Light. De bron laat de precieze relatie open."
+
+        async def narration(_hass, *, narration, admission, **_):
+            self.assertEqual((narration.title, narration.artist), ("Hazel Light", "Current Artist"))
+
+            async def answer(_prompt):
+                return json.dumps({
+                    "found": True, "title": "Een mogelijke link", "summary": "Een bekende melodie", "text": story,
+                    "relation": {"kind": "cover", "direction": "current_to_related", "uncertainty": "possible",
+                                 "target": {"kind": "recording", "title": "Original Light", "artist": "Source Artist"}},
+                    "source_indices": [0],
+                })
+
+            return await music_origin.realize(narration, ask=answer, admission=admission)
+
+        source = SimpleNamespace(model_data=lambda: {"title": "Fixture evidence"}, metadata=lambda: {
+            "url": "https://example.org/music", "title": "Fixture evidence", "consultation": "page_read",
+        })
+        spoken = self.input(text="Waar ken ik dit nummer van?", request="origin-first")
+        spoken.language = "nl"
+        with patch.object(public_research, "music_origin_sources", AsyncMock(return_value=[source])), \
+                patch.object(self.app.pipeline, "realize_session_narration", side_effect=narration) as model:
+            response, _, _ = await self.native.exchange(self.hass, self.runtime, spoken)
+            self.assertEqual(response["text"], story)
+            self.assertEqual(len(response["conversation"]["entry_ids"]), 2)
+            replay, _, _ = await self.native.exchange(self.hass, self.runtime, spoken)
+            self.assertEqual(replay["conversation"]["entry_ids"], response["conversation"]["entry_ids"])
+            model.assert_awaited_once()
+
+        flow = await query_service(self.hass, self.app.history).async_timeline_window(
+            "profile-a", session.session_id, window="tail")
+        turns = [row for row in flow["entries"] if row["kind"] in {"conversation_user", "conversation_dj"}]
+        self.assertEqual([(row["kind"], row["text"], row["input_type"]) for row in turns], [
+            ("conversation_user", spoken.text, "voice"), ("conversation_dj", story, "voice"),
+        ])
+
+        async def change_track(*args, **kwargs):
+            rendered = await narration(*args, **kwargs)
+            await manager.async_update_playback_projection(
+                owner_profile_id="profile-a", session_id=session.session_id, state="playing",
+                media_identity="spotify:track:" + "Y" * 22, title="Other song", artist="Other Artist",
+            )
+            return rendered
+
+        spoken.context.id = "origin-after-track-change"
+        with patch.object(public_research, "music_origin_sources", AsyncMock(return_value=[source])), \
+                patch.object(self.app.pipeline, "realize_session_narration", side_effect=change_track):
+            with self.assertRaisesRegex(self.native.SessionConversationError, "session_context_changed"):
+                await self.native.exchange(self.hass, self.runtime, spoken)
+        after = await query_service(self.hass, self.app.history).async_timeline_window(
+            "profile-a", session.session_id, window="tail")
+        self.assertEqual([row["entry_id"] for row in after["entries"] if row["kind"].startswith("conversation_")],
+                         response["conversation"]["entry_ids"])
+
+    async def test_native_help_recall_and_stop_follow_session_history_setting(self):
+        from custom_components.djconnect.session_conversation import query_service
+
+        manager = self.app.fixture.manager
+        for enabled in (True, False):
+            session = await manager.async_start(owner_profile_id="profile-a", history_enabled=enabled)
+            expected = []
+            for index, text in enumerate(("Help", "Repeat that", "Stop talking")):
+                response, _, pending = await self.native.exchange(self.hass, self.runtime, self.input(
+                    text=text, request=f"history-{enabled}-{index}"))
+                self.assertTrue(response["success"])
+                self.assertFalse(pending)
+                self.assertEqual(len(response["conversation"]["entry_ids"]), 2 if enabled else 0)
+                expected.extend([text, response["text"]])
+            if enabled:
+                flow = await query_service(self.hass, self.app.history).async_timeline_window(
+                    "profile-a", session.session_id, window="tail")
+                rows = [row for row in flow["entries"] if row["kind"].startswith("conversation_")]
+                self.assertEqual([row["text"] for row in rows], expected)
+                self.assertTrue(all(row["input_type"] == "voice" for row in rows))
+            else:
+                self.assertFalse(response["history_persisted"])
+            await manager.async_end(owner_profile_id="profile-a", session_id=session.session_id)
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -502,7 +599,7 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/'examples/client_contracts/ha_native_voice_v1/consolidated-askdj-push-20261201-personal-regression.json').read_text())
+        proof = json.loads((root/'examples/client_contracts/ha_native_voice_v1/session-voice-flow-20261201.json').read_text())
         self.assertTrue(proof['source_before_after_equal'])
         actual = {str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in (root/'custom_components/djconnect').rglob('*')

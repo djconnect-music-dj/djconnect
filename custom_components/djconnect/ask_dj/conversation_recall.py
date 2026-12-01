@@ -23,7 +23,6 @@ async def stop_reply(turn):
     await turn.guard()
     turn.clear_pending = True
     turn.clear_result_set = True
-    turn.archiveable = False
     locale = turn.style.get("language", "en")
     text = {"nl": "Ik stop dit gesprek. De muziek blijft ongemoeid.",
             "en": "I will stop this conversation. Music stays unchanged.",
@@ -45,6 +44,17 @@ async def reply(turn):
     await turn.guard()
     last = next((item for item in reversed(turn.frame.local_turns)
                  if item.get("role") == "assistant" and item.get("text")), None)
+    retained = False
+    if turn.session_id and turn.archiveable and last and (request_id := last.get("_client_id")):
+        prior = await turn.history.async_saved_exchange(turn.scope, request_id)
+        original = (prior or {}).get("assistant_message", {})
+        retained = (original.get("session_turn", {}).get("context", {}).get("session_id") == turn.session_id
+                    and original.get("text") == last["text"])
+        if retained:
+            from ..ask_dj_history import _request_hash
+
+            turn.source_request_hashes.add(_request_hash(turn.scope, request_id))
+        await turn.guard()
     locale = turn.style.get("language", "en")
     index = ("nl", "en", "de", "fr", "es").index(locale) if locale in {"nl", "en", "de", "fr", "es"} else 1
     if last is None:
@@ -61,9 +71,8 @@ async def reply(turn):
                   "Mi última respuesta en esta conversación:")[index]
         text = prefix + " " + last["text"]
     # Returning an accepted answer to HA is not a physical spoken-delivery receipt.
-    turn.archiveable = False
     return {"success": True, "text": text, "dj_text": text,
             "text_source": "original_conversation_reply" if last else "runtime_clarification",
-            "is_generated_text": False, "_private_current_context": True,
+            "is_generated_text": False, "_private_current_context": not retained,
             "intent": {"category": "informational", "intent": "conversation_recall"},
             "playback_actions": []}

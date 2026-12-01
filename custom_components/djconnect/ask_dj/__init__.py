@@ -1901,7 +1901,7 @@ def classify_ask_dj(text: str) -> AskDjIntent:
     if not nonexecuting and (lifecycle := lifecycle_requested(text)):
         return AskDjIntent("action", "session_lifecycle", lifecycle)
     from ..music_origin import is_origin_question
-    if not nonexecuting and is_origin_question(text):
+    if is_origin_question(text):
         return AskDjIntent("informational", "music_origin_story", "none")
     from .observations import forecast_question, previous_question, current_artist_question
     from .observations import release_question

@@ -1,3 +1,22 @@
+## Personal voice in the active Session flow
+
+An admitted personal voice turn uses the active Session of its bound Profile.
+When eligible for retention, its recognized question and accepted answer share
+one turn ID and appear as `conversation_user` and `conversation_dj` with
+`input_type: "voice"`. The Mac reads those same entries as any other conversation.
+
+A fresh Music Origin question uses the original current recording in the active
+Session, including while paused. The public story and question can be saved
+when that recording has no separate playback history row. If there is a readable
+original row it remains a dependency. Session, playback and owner changes during
+research still invalidate the turn. The spoken stop acknowledgement can close a
+private topic without copying its earlier contents into the flow. A repeated
+answer can be saved when its original text was already retained in the same
+Session. Withdrawal of the original also withdraws the repeat.
+
+Profile and Session history settings still govern retention. Shared voice turns,
+transient source material and raw microphone audio have no new retention grant.
+
 ## 2026-11-07 — Explicit private ephemeral paired response shape
 
 A paired Ask DJ response with `success:true`, `history_persisted:false` and

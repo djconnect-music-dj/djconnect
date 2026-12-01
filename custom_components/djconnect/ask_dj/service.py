@@ -244,13 +244,27 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             # It is not an independent public topic or authority to drop a chip.
             new_subject = None
         detached = bool(not historical_play and (target or live) and not references_selected_subject
-                        and (new_subject or (not references_topic(text) and intent.intent != "ask_music_info"))
+                        and (new_subject or (not references_topic(text) and intent.intent not in {"ask_music_info", "music_origin_story"}))
                         and not explicit_quote(text))
         reset_topic = (detached or bool(new_subject and not references_selected_subject) or independent_search
                        or payload.get("_setting_feedback") is True)
         if detached:
             target = live = None
             context = {k: v for k, v in context.items() if k not in {"selected_entry", "selected_moment"}}
+        # A fresh origin question about the current recording has its own public
+        # research scope. It does not inherit material from the previous topic.
+        playback = active.broadcast.state.playback if active else None
+        current_music_origin = bool(
+            intent.intent == "music_origin_story" and actor is None and not target and not live
+            and playback and playback.item_id and playback.title and playback.artist
+        )
+        # A spoken stop only acknowledges closing the conversation and never
+        # copies a prior answer, so it can close a transient topic safely.
+        session_voice_stop = (
+            actor is None and bool(session_id) and payload.get("input_type") == "voice"
+            and intent.intent == "conversation_stop" and not target and not live
+        )
+        reset_topic = reset_topic or current_music_origin or session_voice_stop
         if context.get("selected_moment"):
             persist_history = False
         # Body archiveability is per turn. A live reference and its next question
@@ -317,12 +331,15 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             dependencies.append(live)
         if actor is not None:
             actor.require_shared_dependencies(dependencies)
-        captured = active.broadcast.state.playback.item_id if active else ""
+        captured = playback.item_id if playback else ""
         # Only genuinely current-playback questions bind to a playback item.
-        track_bound = not target and not live and (intent.intent in {"current_track_reference", "current_artist_information", "current_release_information", "album_tracks_information", "track_insight", "dj_announcement"}
+        captures_current_subject = current_music_origin or intent.intent in {
+            "current_artist_information", "current_release_information", "album_tracks_information",
+        }
+        track_bound = not target and not live and (captures_current_subject or intent.intent in {"current_track_reference", "track_insight", "dj_announcement"}
             or (references_topic(text) and not frame.messages and not frame.subjects and not frame.result_set))
         playback_fence_session = session_id or (
-            active.session_id if active and track_bound and intent.intent in {"current_artist_information", "current_release_information", "album_tracks_information"} else ""
+            active.session_id if active and track_bound and captures_current_subject else ""
         )
         implicit = None
         if session_id:
@@ -336,7 +353,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                     else:
                         implicit = {"session_id": session_id, "entry_id": anchor}
                         dependencies.append(implicit)
-                else:
+                elif not current_music_origin:
                     persist_history = False
         if live or any("moment_id" in d for d in dependencies):
             # A live-only grant does not authorize copying its body into a durable archive.
@@ -452,7 +469,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
 
         turn = DialogueTurn(frame, scope, thread, client_id, digest, generation, guard, history_manager,
                             style=style_projection(payload, active, profile, settings=shared_settings), session_id=session_id,
-                            captured_playback_item_id=captured if track_bound and intent.intent in {"current_artist_information", "current_release_information", "album_tracks_information"} else "",
+                            captured_playback_item_id=captured if track_bound and captures_current_subject else "",
                             source_context=model_source(selected), selected_read_context=selected,
                             dependencies=dependencies, fast_control=fast, reset_topic=reset_topic,
                             archiveable=persist_history, client_device_id=client_device_id)
@@ -527,7 +544,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                     turn.delivery_validators.append(metadata_archive)
                     turn.provider_display_source = {"provider": "Spotify",
                         "source_context": deepcopy(turn.reply_source_context)}
-            if result.pop("_private_current_context", False) and metadata_archive is None:
+            if (result.pop("_private_current_context", False) and metadata_archive is None
+                    and not (session_voice_stop and result.get("text_source") == "runtime_acknowledgement")):
                 # Live mutable intent and unqualified catalog retention are not
                 # promoted into the permanent conversation/Session archive.
                 persist_history = False
