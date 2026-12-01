@@ -1256,7 +1256,7 @@ async def main(*, qualification_profile='legacy_low'):
                     public_cases = (
                         ("public-peter-nl", "Wie is Peter Luts?", "nl"),
                         ("public-eno-en", "Tell me about Brian Eno", "en"),
-                        ("public-ostinato-de", "Was ist ein Ostinato?", "de"),
+                        ("public-kraftwerk-de", "Wie wurde Kraftwerk gegründet?", "de"),
                         ("public-coldplay-fr", "Qui sont les membres de Coldplay ?", "fr"),
                         ("public-nevermind-es", "Háblame de Nevermind", "es"),
                     )

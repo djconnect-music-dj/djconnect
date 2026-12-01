@@ -25,6 +25,25 @@ disposal, revoke or expired source evidence withdraws the original purpose. No
 restore, preference signer/key/epoch, enrollment or authority tuple is invented.
 #1439 and actual Watch pairing/device acceptance retain their independent gates.
 
+## Conditional foreground disable
+
+When the server advertises `watch_widget.conditional_disable: true`, a
+paired Watch can send its original `expected_grant_id` on a v1
+`watch_widget` authorize request with `enabled: false`. Use the 32-character
+URL-safe grant ID obtained from that Watch's own original authorization.
+Current ordinary pairing, owner, active Session, source and privacy checks
+all precede the comparison.
+
+Only the matching current grant is removed. A missing or replaced addressed
+grant gives the same `disabled` acknowledgement, without changing or
+disclosing a successor grant. An old OFF operation therefore cannot clear a
+newer ON. The field is rejected on reads, enables and other surfaces. Clients
+using conditional disable need the advertised capability and a captured
+original grant, and do not fall back to an unconditional network disable.
+Existing v1 requests without the field retain their original semantics. This
+contract is limited to the paired foreground grant and has no effect on
+WidgetKit registration or Watch Moment alert consent.
+
 ## Closed minimum resource
 
 schema_version1, scope:paired_watch_widget_v1, surface:watch_widget; original

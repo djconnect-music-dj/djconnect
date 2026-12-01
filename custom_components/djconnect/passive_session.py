@@ -45,7 +45,7 @@ def capability():
             'watch_widget': {'scope': 'paired_watch_widget_v1', 'surface': 'watch_widget',
                 'client_type': 'watchos', 'contract_version': 1, 'projection_version': 1,
                 'explicit_consent_required': True, 'locked_display_required': True,
-                'background_delivery': False}}
+                'conditional_disable': True, 'background_delivery': False}}
 
 
 @dataclass(frozen=True)
@@ -347,8 +347,12 @@ def _surface_request_fields(payload, authorize):
     fields |= {'enabled', 'os_snapshot_cache', 'locked_display'} if authorize else {'grant_id'}
     if isinstance(payload, dict) and 'projection_version' in payload:
         fields.add('projection_version')
-    if authorize and isinstance(payload, dict) and payload.get('projection_version') == 4:
-        fields.add('retained_latest')
+    if authorize and isinstance(payload, dict):
+        if payload.get('projection_version') == 4:
+            fields.add('retained_latest')
+        if ('expected_grant_id' in payload and payload.get('surface') == 'watch_widget'
+                and payload.get('client_type') == 'watchos' and payload.get('enabled') is False):
+            fields.add('expected_grant_id')
     return fields
 
 
@@ -378,7 +382,8 @@ def _valid_surface_consent(payload, authorize):
         return False
     if authorize and payload.get('projection_version') == 4 and type(payload.get('retained_latest')) is not bool:
         return False
-    return True
+    return ('expected_grant_id' not in payload
+            or re.fullmatch(r'[A-Za-z0-9_-]{32}', payload['expected_grant_id']) is not None)
 
 
 def _surface_contract(payload, authorize):
@@ -389,7 +394,9 @@ def _surface_contract(payload, authorize):
 
 def _authorize_surface_grant(grants, key, payload, entry, current, error):
     if not payload['enabled']:
-        grants.pop(key, None)
+        expected, existing = payload.get('expected_grant_id'), grants.get(key)
+        if expected is None or (existing is not None and secrets.compare_digest(existing.grant_id, expected)):
+            grants.pop(key, None)
         return None, ({'success': True, 'contract_version': VERSION, 'state': 'disabled'}, 200)
     if payload.get('projection_version') == 4 and not payload['retained_latest']:
         return None, error('surface_consent_required', 403)

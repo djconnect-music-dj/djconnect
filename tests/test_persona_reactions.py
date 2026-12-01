@@ -616,7 +616,7 @@ class PersonaReactionTests(unittest.IsolatedAsyncioTestCase):
             await self.start()
             result, _ = await self.execute(raw=True)
             self.assertEqual(self.f.prompts, [])
-            answer, status = await self.f.request('What is an ostinato?', identifier='real-user-foreground', speech_contract_version=3)
+            answer, status = await self.f.request('What is an ostinato? Give a short example.', identifier='real-user-foreground', speech_contract_version=3)
             self.assertEqual(status, 200, answer)
             self.assertFalse((await result.admitted_body())['result_available'])
             self.assertEqual(len(self.f.prompts), 1)

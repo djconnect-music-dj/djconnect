@@ -352,46 +352,80 @@ def _guard(request, manager, authority):
 
 
 async def _fact(hass, request, manager, authority):
-    from .session_facts import session_facts_resolver
+    from dataclasses import replace
+    from .session_facts import catalog_facts, session_facts_resolver
 
     captured = request.captured
-    facts = captured.facts
-    candidates = [
-        f
-        for f in candidate_facts(captured, _guard(request, manager, authority))
-        if f.key in TYPE_KEYS[request.type_id]
-    ]
-    if not candidates and captured.catalog:
-        resolver = session_facts_resolver(hass)
-        if request.type_id == "artist_story":
-            from .ask_dj.public_research import operation_source_outcome
-            outcome = operation_source_outcome.get()
-            resolved = await resolver.resolve_artist_story(
-                captured.catalog, authorize=lambda: _guard(request, manager, authority),
-                source_temporary=lambda: outcome is not None and outcome.get("temporary"))
-            facts = tuple((*captured.facts, *resolved))
-        else:
-            facts = await resolver.resolve(
-                captured.catalog,
-                authorize=lambda: _guard(request, manager, authority),
-                credits_only=request.type_id in {"recording_story", "work_composers"},
-            )
-        captured.facts = facts
-        candidates = [
-            f
-            for f in candidate_facts(captured, _guard(request, manager, authority))
-            if f.key in TYPE_KEYS[request.type_id]
-        ]
-    # No query, narration or evidence from a different family is a fallback.
-    active = _guard(request, manager, authority)
-    return active.planner.select_requested_fact(
-        facts=candidates,
-        keys=TYPE_KEYS[request.type_id],
-        locale=active.locale,
-        allowed_intents=active.allowed_capability_intents,
-        media_identity=captured.catalog.get("uri")
-        or (captured.facts[0].media_identity if captured.facts else ""),
+    keys = TYPE_KEYS[request.type_id]
+    media_identity = captured.catalog.get("uri") or (
+        captured.facts[0].media_identity if captured.facts else ""
     )
+
+    def select(facts):
+        active = _guard(request, manager, authority)
+        return active.planner.select_requested_fact(
+            facts=facts,
+            keys=keys,
+            locale=active.locale,
+            allowed_intents=active.allowed_capability_intents,
+            media_identity=media_identity,
+        )
+
+    selected = select(candidate_facts(captured, _guard(request, manager, authority)))
+    if selected is not None or not captured.catalog:
+        return selected
+
+    # Album release evidence is local to the captured catalogue. An unrelated
+    # recording lookup can fail or time out without affecting that evidence.
+    if request.type_id == "album_story":
+        return select(catalog_facts(captured.catalog))
+
+    def authorize():
+        return _guard(request, manager, authority)
+
+    if request.type_id == "genre_context":
+        from .ask_dj.public_research import note_temporary_source_failure
+        from .session_facts import observed_genre_facts
+        from .spotify_backend import SpotifyBackend, SpotifyBackendError
+
+        backend = SpotifyBackend(hass, authority.runtime)
+        try:
+            observed = await asyncio.wait_for(backend.async_observe_current_playback(), timeout=3)
+        except (SpotifyBackendError, TimeoutError, OSError):
+            authorize()
+            note_temporary_source_failure()
+            return None
+        authorize()
+        if (observed.media_identity != media_identity
+                or observed.title != captured.catalog.get("title")
+                or observed.artist != captured.catalog.get("artist")):
+            return None
+        evidence = await backend.async_observe_current_genres(
+            observed, authorize=lambda: authorize() is not None, allow_paused=True
+        )
+        return select(observed_genre_facts(
+            evidence, media_identity=media_identity, title=observed.title, artist=observed.artist, allow_paused=True
+        ))
+
+    resolver = session_facts_resolver(hass)
+    if request.type_id in {"artist_story", "live_impression"}:
+        from .ask_dj.public_research import operation_source_outcome
+
+        outcome = operation_source_outcome.get()
+        resolved = await resolver.resolve_artist_story(
+            captured.catalog,
+            authorize=authorize,
+            source_temporary=lambda: outcome is not None and outcome.get("temporary"),
+        )
+    else:
+        resolved = await resolver.resolve(
+            captured.catalog,
+            authorize=authorize,
+            credits_only=request.type_id in {"recording_story", "work_composers"},
+        )
+    # Each choice uses the original captured evidence. A failed or partial
+    # lookup for this type cannot replace the evidence for the next choice.
+    return select(candidate_facts(replace(captured, facts=(*captured.facts, *resolved)), authorize()))
 
 
 async def _music(hass, request, manager, authority):
@@ -445,7 +479,7 @@ async def _music(hass, request, manager, authority):
     old = moment
     moment = replace(moment, moment_id=moment_identifier(request.identifier))
     working.moments = tuple(moment if m is old else m for m in working.moments)
-    seed = moment.content
+    sourced_moment = moment
     moment, text, _, _ = await manager._async_realize_qualified_moment(
         active,
         fact,
@@ -457,9 +491,14 @@ async def _music(hass, request, manager, authority):
     )
     if (
         type(text) not in {NarratedText, ResearchedArtistText, LiveImpressionText}
-        or str(text) == seed
+        or str(text) == sourced_moment.content
         or (request.type_id == "live_impression") != (type(text) is LiveImpressionText)
     ):
+        if request.type_id in {"album_story", "artist_story", "genre_context"}:
+            # The original Moment already contains Core-validated source
+            # copy and attribution. Model or public enrichment is optional
+            # for these three requests once the underlying fact is qualified.
+            return sourced_moment, None
         return None, None
     return moment, text
 

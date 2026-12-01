@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +137,67 @@ class PlaybackObservationTest(unittest.TestCase):
             "track": {"title": "Observed Track", "artists": ["Observed Artist"]},
             "analysis": {"summary": "Observed context."},
         }
+
+    def test_withdrawn_announcement_owner_does_not_block_track_enrichment(self):
+        async def scenario():
+            session = await self.manager.async_start(
+                owner_profile_id="profile-a", music_backend="spotify_direct",
+                history_source_context={
+                    "backend_id": "source", "music_account_id": "account",
+                    "provider_entry_id": "entry", "provider_account_id": "provider-owner",
+                },
+            )
+            session = await self.manager.async_update_presence(
+                owner_profile_id="profile-a", session_id=session.session_id,
+                selected_presence="presenter",
+            )
+            uri = "spotify:track:" + "A" * 22
+            self.spotify.SpotifyBackend.responses = [types.SimpleNamespace(
+                is_playing=True, state="playing", media_identity=uri,
+                title="Observed Track", artist="Observed Artist", target_name="",
+                target_id="output", artwork_url="", position_ms=0, duration_ms=300000,
+                catalog={"uri": uri, "album_uri": "spotify:album:" + "B" * 22},
+            )]
+            model = AsyncMock()
+            capture_authority = Mock(
+                side_effect=PermissionError("narration_owner_changed"))
+            self.manager.connect_narration(
+                "profile-a", session.session_id, model, lambda: None,
+                capture_authority=capture_authority,
+            )
+            forecast_imagery = importlib.import_module(f"{PACKAGE}.forecast_imagery")
+            queue_forecast = importlib.import_module(f"{PACKAGE}.queue_forecast")
+            session_facts = importlib.import_module(f"{PACKAGE}.session_facts")
+            storage = types.SimpleNamespace(authority_revision=1)
+            profile = types.ModuleType(f"{PACKAGE}.profile_context")
+            profile.profile_storage = lambda hass: storage
+
+            async def resolve(catalog, *, authorize):
+                authorize()
+                self.assertEqual(catalog["uri"], uri)
+                return ()
+
+            facts = AsyncMock(side_effect=resolve)
+            process = AsyncMock(wraps=self.manager.async_process_track_started)
+            with patch.dict(sys.modules, {profile.__name__: profile}), \
+                    patch.object(queue_forecast, "capture_source", return_value=(lambda: True, "queue")), \
+                    patch.object(forecast_imagery, "artist_authority", return_value=lambda: True), \
+                    patch.object(session_facts, "session_facts_resolver", return_value=types.SimpleNamespace(resolve=facts)), \
+                    patch.object(self.manager, "async_process_track_started", process):
+                await self.observer.async_start_spotify(
+                    integration_runtime=object(), session=session, insight_provider=self._insight)
+
+            capture_authority.assert_called_once()
+            model.assert_not_awaited()
+            process.assert_awaited_once()
+            self.assertEqual(process.await_args.kwargs["media_identity"], uri)
+            facts.assert_awaited_once()
+            self.assertFalse(any(
+                moment.moment_type.value == "music_announcement"
+                for moment in self.manager.current_active("profile-a").broadcast.state.dj_moments
+            ))
+
+        asyncio.run(scenario())
 
     def test_catalog_source_denial_prevents_general_insight_and_late_withdrawal_discards_it(self):
         async def scenario(initially_denied, empty_catalog):
