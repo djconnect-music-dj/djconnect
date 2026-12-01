@@ -316,8 +316,18 @@ async def exchange(hass, runtime, user_input):
                 if result.get("action") == "session_start" and result.get("success") else "")
         spoken_offer = frame is not None and _speak_album_offer(
             result, frame.result_set, user_input, history.dialogue.clock)
+        current_track_followup = False
+        if (frame is not None and frame.current_client_id == identifier and frame.result_set
+                and result.get("success") and not result.get("deduplicated")
+                and (result.get("intent") or {}).get("intent") == "current_track_reference"
+                and (result.get("result_set") or {}).get("result_set_id") == frame.result_set["result_set_id"]):
+            tracks = [item["uri"] for item in frame.result_set["items"]
+                      if item.get("kind") == "track" and item.get("uri", "").startswith("spotify:track:")]
+            if len(tracks) == 1 and frame.result_set["deadline"] > history.dialogue.clock():
+                frame.result_set["native_current_track"] = (identifier, tracks[0])
+                current_track_followup = True
         # A requested continuation is not an assertion about hardware listening support.
-        pending = spoken_offer or bool(frame and (frame.pending or (
+        pending = spoken_offer or current_track_followup or bool(frame and (frame.pending or (
             frame.result_set and frame.result_set.get("first_play_admission") is not None
             and frame.result_set["deadline"] > _history_manager(hass, runtime).dialogue.clock())))
         return result, conversation_id, pending

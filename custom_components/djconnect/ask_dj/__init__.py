@@ -264,6 +264,19 @@ class _AskDjRequestAttempt:
         if first_play_requested(self.text):
             return await first_play_response(self.hass, self.runtime)
         if self.turn is not None:
+            from ..native_voice import active_for
+            from .exploration import more_request
+
+            shown = self.turn.frame.result_set
+            if (shown and not self.turn.reset_topic and active_for(self.hass, self.runtime) is not None
+                    and more_request(self.text) and shown["deadline"] > self.turn.history.dialogue.clock()
+                    and (track := shown.get("native_current_track"))
+                    and track[0] == self.turn.frame.current_client_id):
+                from .artist_story import response
+
+                return await response(
+                    self.hass, self.runtime, self.text, None, recording=True, expected_recording_uri=track[1]
+                )
             from .artist_story import production_continuation, recording_reference
 
             continued = await production_continuation(self.hass, self.runtime, self.text)

@@ -277,6 +277,57 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             play.assert_awaited_once()
             self.assertEqual(play.await_args.args[2]["uri"], actions[0]["uri"])
 
+    async def test_current_track_offers_read_only_followup_for_the_same_recording(self):
+        import importlib
+
+        reply_artwork = importlib.import_module("custom_components.djconnect.reply_artwork")
+
+        uri = "spotify:track:" + "D" * 22
+        playback = {"uri": uri, "track_name": "Deep", "artist": "Pearl Jam",
+                    "album_name": "Ten", "is_playing": True}
+        catalogue = {"uri": uri, "title": "Deep", "artist": "Pearl Jam", "artist_id": "P" * 22}
+
+        async def command(_hass, _runtime, name, *args):
+            if name == "status":
+                return {"success": True, "playback": playback}
+            self.assertEqual((name, args), ("track_metadata", (uri,)))
+            return {"success": True, "track": catalogue}
+
+        with patch.object(self.app.core, "_playback_context", AsyncMock(return_value=playback)), \
+                patch.object(self.app.core, "run_music_command", AsyncMock(side_effect=command)) as backend, \
+                patch.object(reply_artwork, "source_admission", return_value=(None, lambda: True)), \
+                patch.object(self.app.core, "_informational_assist_response", AsyncMock(return_value={
+                    "success": True, "text": "Recording context.", "action": "none"
+                })) as research:
+            question = self.input(text="Welk nummer speelt er nu?", request="now-playing")
+            question.language = "nl"
+            answer, conversation, pending = await self.native.exchange(self.hass, self.runtime, question)
+            self.assertIn("Deep", answer["text"])
+            self.assertTrue(pending)
+            research.assert_not_awaited()
+
+            followup = self.input(text="Vertel meer.", request="recording", conversation=conversation)
+            followup.language = "nl"
+            answer, _, pending = await self.native.exchange(self.hass, self.runtime, followup)
+            self.assertEqual(answer["text"], "Recording context.")
+            self.assertFalse(pending)
+            self.assertEqual(research.await_args.kwargs["recording_lookup"], ("Pearl Jam", "Deep"))
+            self.assertEqual([call.args[2] for call in backend.await_args_list],
+                             ["status", "track_metadata", "status"])
+
+            question = self.input(text="Welk nummer speelt er nu?", request="before-track-change")
+            _, conversation, pending = await self.native.exchange(self.hass, self.runtime, question)
+            self.assertTrue(pending)
+            playback["uri"] = "spotify:track:" + "X" * 22
+            backend.reset_mock()
+            research.reset_mock()
+            followup = self.input(text="Vertel meer.", request="after-track-change", conversation=conversation)
+            answer, _, pending = await self.native.exchange(self.hass, self.runtime, followup)
+            self.assertEqual(answer["knowledge_basis"], "public_recording_research_unavailable")
+            self.assertFalse(pending)
+            research.assert_not_awaited()
+            self.assertEqual([call.args[2] for call in backend.await_args_list], ["status"])
+
     async def test_explicit_lifecycle_uses_existing_owner_without_music_effect(self):
         from unittest.mock import AsyncMock
         from custom_components.djconnect.playback_observation import PlaybackObservationManager
