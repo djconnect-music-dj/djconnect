@@ -4,7 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from tests import test_ask_dj_contextual_dialogue as fixtures
 
@@ -212,6 +212,70 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         self.devices['kitchen'] = SimpleNamespace(id='kitchen')
         with self.assertRaises(self.native.SessionConversationError):
             admission.validate()
+
+    def test_device_status_updates_do_not_withdraw_stable_configuration(self):
+        config = {"last_device_status": {"playing": False}, "spotify_refresh_token": "credential-a",
+                  "spotify_scope_evidence": {"observed_at": 1, "recently_played": True}}
+        digest = self.native._configuration_digest(SimpleNamespace(config=config))
+        config["last_device_status"] = {"playing": True}
+        config["spotify_scope_evidence"]["observed_at"] = 2
+        self.assertEqual(self.native._configuration_digest(SimpleNamespace(config=config)), digest)
+        config["spotify_scope_evidence"]["recently_played"] = False
+        self.assertNotEqual(self.native._configuration_digest(SimpleNamespace(config=config)), digest)
+        config["spotify_scope_evidence"]["recently_played"] = True
+        config["spotify_refresh_token"] = "credential-b"
+        self.assertNotEqual(self.native._configuration_digest(SimpleNamespace(config=config)), digest)
+
+    def test_native_album_offer_speaks_three_and_only_matches_a_spoken_title(self):
+        from custom_components.djconnect.ask_dj import _play_something_from_artist_request
+
+        self.assertEqual(_play_something_from_artist_request(
+            "Ik wil iets van Nirvana horen.", include_listening_request=True), "Nirvana")
+        user_input = SimpleNamespace(text="Speel iets van Pearl Jam.", language="nl")
+        albums = ("Ten", "Vs.", "Vitalogy", "Yield")
+        shown = {"result_set_id": "offer", "deadline": 10, "items": [
+            {"kind": "album", "title": title, "action_id": str(index)}
+            for index, title in enumerate(albums)
+        ]}
+        result = {"success": True, "intent": {"intent": "artist_item_list"},
+                  "result_set": {"result_set_id": "offer"}}
+        self.assertTrue(self.native._speak_album_offer(result, shown, user_input, lambda: 5))
+        self.assertIn("Ten", result["text"])
+        self.assertIn("Vitalogy", result["text"])
+        self.assertNotIn("Yield", result["text"])
+        self.assertEqual(self.native._spoken_album_choice(shown, "Ten.", lambda: 5), {
+            "operation": "play", "result_set_id": "offer", "action_id": "0"})
+        self.assertIsNone(self.native._spoken_album_choice(shown, "Yield", lambda: 5))
+        self.assertIsNone(self.native._spoken_album_choice(shown, "Ten", lambda: 10))
+
+    async def test_native_listening_request_can_play_the_spoken_album_in_same_thread(self):
+        actions = [
+            {"kind": "album", "title": title, "uri": "spotify:album:" + str(index) * 22}
+            for index, title in enumerate(("Ten", "Vs.", "Vitalogy", "Yield"), 1)
+        ]
+        from custom_components.djconnect import http
+
+        with patch.object(self.app.core, "_artist_album_playlist_options_response", AsyncMock(
+            return_value={"success": True, "text": "Choose an album.", "playback_actions": actions}
+        )) as catalogue, patch.object(http, "_handle_ask_dj_play_recommendation", AsyncMock(
+            return_value={"success": True, "text": "Playback requested."}
+        )) as play:
+            offered, conversation, pending = await self.native.exchange(
+                self.hass, self.runtime, self.input(text="Ik wil iets van Pearl Jam horen."))
+            catalogue.assert_awaited_once()
+            self.assertEqual(catalogue.await_args.args[2], "Pearl Jam")
+            self.assertTrue(pending)
+            self.assertIn("Ten", offered["text"])
+            self.assertNotIn("Yield", offered["text"])
+            self.assertEqual(self.app.prompts, [])
+            play.assert_not_awaited()
+
+            selected, _, pending = await self.native.exchange(
+                self.hass, self.runtime, self.input(text="Ten", request="choice", conversation=conversation))
+            self.assertTrue(selected["success"])
+            self.assertFalse(pending)
+            play.assert_awaited_once()
+            self.assertEqual(play.await_args.args[2]["uri"], actions[0]["uri"])
 
     async def test_explicit_lifecycle_uses_existing_owner_without_music_effect(self):
         from unittest.mock import AsyncMock

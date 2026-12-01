@@ -358,7 +358,7 @@ async def _spotify_playback_command(
     try:
         observed = await backend.playback_state()
     except SpotifyBackendError:
-        if selection is None and selected_output is None:
+        if command != "play" and selection is None and selected_output is None:
             raise
         observed = {}  # Successful dispatch is not undone by a failed readback.
     response = {"success": True, "playback": observed}

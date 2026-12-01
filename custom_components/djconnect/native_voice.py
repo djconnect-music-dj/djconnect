@@ -7,6 +7,7 @@ import hashlib
 import json
 from uuid import uuid4
 
+from .const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
 from .session_conversation import SessionConversationError
 from .domain.errors import ResolverError
 
@@ -112,7 +113,58 @@ async def admit(hass, runtime, user_input):
 
 def _configuration_digest(runtime):
     # Capture configuration identity without retaining a second plaintext secret copy.
-    return hashlib.sha256(json.dumps(dict(runtime.config), sort_keys=True, default=str).encode()).hexdigest()
+    # Status and scope timestamps can be refreshed during a turn by other clients.
+    config = {
+        key: value for key, value in runtime.config.items()
+        if key not in {CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS}
+    }
+    evidence = config.get("spotify_scope_evidence")
+    if isinstance(evidence, dict):
+        config["spotify_scope_evidence"] = {
+            key: value for key, value in evidence.items() if key != "observed_at"
+        }
+    return hashlib.sha256(json.dumps(config, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _spoken_album_choice(shown, text, clock):
+    if not shown or shown["deadline"] <= clock():
+        return None
+    offered = shown.get("native_spoken_album_ids", ())
+    spoken = text.casefold().strip(" .!")
+    matches = [
+        item["action_id"] for item in shown["items"]
+        if item["action_id"] in offered and item["title"].casefold().strip(" .!") == spoken
+    ]
+    if len(matches) == 1:
+        return {"operation": "play", "result_set_id": shown["result_set_id"], "action_id": matches[0]}
+    return None
+
+
+def _speak_album_offer(result, shown, user_input, clock):
+    from .ask_dj import _play_something_from_artist_request
+
+    if (
+        not result.get("success") or not shown or shown["deadline"] <= clock()
+        or (result.get("intent") or {}).get("intent") != "artist_item_list"
+        or (result.get("result_set") or {}).get("result_set_id") != shown["result_set_id"]
+        or not _play_something_from_artist_request(user_input.text, include_listening_request=True)
+    ):
+        return False
+    albums = {}
+    for action in shown["items"]:
+        title = action.get("title")
+        if action.get("kind") == "album" and isinstance(title, str) and 0 < len(title.strip()) <= 120:
+            key = title.casefold().strip(" .!")
+            if key:
+                albums.setdefault(key, []).append((title.strip(), action["action_id"]))
+    offered = [choices[0] for choices in albums.values() if len(choices) == 1][:3]
+    if not offered:
+        return False
+    shown["native_spoken_album_ids"] = tuple(action_id for _, action_id in offered)
+    titles = ". ".join(title.rstrip(".") for title, _ in offered)
+    prompt = copy_for("choose_album_title", user_input.language)
+    result["text"] = f"{titles}. {prompt}"
+    return True
 
 
 def source_authority(hass, runtime, owner_profile_id, expected_source=None):
@@ -246,19 +298,26 @@ async def exchange(hass, runtime, user_input):
         payload = {"text": user_input.text, "language": user_input.language,
                    "client_message_id": identifier, "conversation_context": context,
                    "audio_response": "never", "speech_contract_version": 3}
+        frame = threads.get(thread)
+        if frame is not None:
+            choice = _spoken_album_choice(frame.result_set, user_input.text, history.dialogue.clock)
+            if choice is not None:
+                payload["choice_action"] = choice
         from .api_handlers import async_handle_ask_dj_message_payload
         result, status = await async_handle_ask_dj_message_payload(
             hass, payload, voice_input=True, _ha_service_runtime=runtime)
         value.validate()
         if status >= 400:
             raise SessionConversationError(str(result.get("error") or "native_voice_unavailable"), status)
-        # A Core pending choice is not an assertion about hardware listening support.
         frame = history.dialogue.owners.get("profile:" + value.profile_id, {}).get(thread)
         if frame is not None:
             frame.native_voice_session_id = context.get("session_id") or (
                 result.get("session_lifecycle", {}).get("session", {}).get("session_id")
                 if result.get("action") == "session_start" and result.get("success") else "")
-        pending = bool(frame and (frame.pending or (
+        spoken_offer = frame is not None and _speak_album_offer(
+            result, frame.result_set, user_input, history.dialogue.clock)
+        # A requested continuation is not an assertion about hardware listening support.
+        pending = spoken_offer or bool(frame and (frame.pending or (
             frame.result_set and frame.result_set.get("first_play_admission") is not None
             and frame.result_set["deadline"] > _history_manager(hass, runtime).dialogue.clock())))
         return result, conversation_id, pending
@@ -267,6 +326,13 @@ async def exchange(hass, runtime, user_input):
 
 
 COPY = {
+    "choose_album_title": (
+        "Zeg de titel van het album dat je wilt afspelen.",
+        "Say the title of the album you want to play.",
+        "Sag den Titel des Albums, das du abspielen möchtest.",
+        "Dis le titre de l’album que tu veux écouter.",
+        "Di el título del álbum que quieres reproducir.",
+    ),
     "shared_context": (
         "De kamer-toegang is gewijzigd. Activeer Assist opnieuw en stel je vraag nog eens.",
         "Room access has changed. Activate Assist again and ask your question again.",

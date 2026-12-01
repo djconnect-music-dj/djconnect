@@ -788,7 +788,11 @@ async def _async_artist_item_response(
     music_dna_key: str | None,
 ) -> dict[str, Any] | None:
     """Return the requested artist items or albums."""
-    request = _play_something_from_artist_request(text)
+    from ..native_voice import active_for
+
+    request = _play_something_from_artist_request(
+        text, include_listening_request=active_for(hass, runtime) is not None
+    )
     if request:
         result = await _artist_album_playlist_options_response(hass, runtime, request)
     else:
@@ -2089,7 +2093,25 @@ async def _volume_delta_response(hass: HomeAssistant, runtime: Any, classificati
 async def _playback_action_response(hass: HomeAssistant, runtime: Any, text: str, action: str) -> dict[str, Any]:
     if action in {"next", "previous"}:
         return await _skip_playback_action_response(hass, runtime, text, action)
-    result = await run_music_command(hass, runtime, action)
+    from ..spotify_backend import SpotifyBackendError
+
+    try:
+        result = await run_music_command(hass, runtime, action)
+    except SpotifyBackendError as exc:
+        if action != "play" or not _looks_like_no_active_output_error(exc):
+            raise
+        from .dialogue import current_turn
+
+        turn = current_turn.get()
+        language = turn.style["language"] if turn is not None else _response_language(runtime)
+        message = {
+            "en": "Spotify has no active speaker to resume on. Activate a speaker and try again.",
+            "nl": "Spotify heeft geen actieve speaker om op te hervatten. Activeer een speaker en probeer het opnieuw.",
+            "de": "Spotify hat keinen aktiven Lautsprecher. Aktiviere einen Lautsprecher und versuche es erneut.",
+            "fr": "Spotify n’a aucune enceinte active. Active une enceinte et réessaie.",
+            "es": "Spotify no tiene ningún altavoz activo. Activa uno y vuelve a intentarlo.",
+        }[language]
+        return _failed_backend_action({"success": False, "error": "no_active_output", "text": message})
     if failure := _failed_backend_action(result):
         return failure
     text_response = _control_dispatch_text(action)
@@ -7569,12 +7591,14 @@ def _playlist_question_wants_track_choices(text: str) -> bool:
     )
 
 
-def _play_something_from_artist_request(text: str) -> str:
-    value = str(text or "").strip()
+def _play_something_from_artist_request(text: str, *, include_listening_request: bool = False) -> str:
+    value = str(text or "").strip().rstrip(".!")
     patterns = (
         r"^\s*(?:speel|draai|zet)\s+(?:maar\s+|eens\s+|even\s+|graag\s+)?(?:wat|iets|something|some)\s+van\s+(.+?)\s*\??\s*$",
         r"^\s*(?:play|put\s+on)\s+(?:something|some)\s+(?:by|from)\s+(.+?)\s*\??\s*$",
     )
+    if include_listening_request:
+        patterns += (r"^\s*ik\s+wil\s+(?:wel\s+|graag\s+)?iets\s+van\s+(.+?)\s+(?:horen|luisteren)\s*\??\s*$",)
     for pattern in patterns:
         match = re.match(pattern, value, flags=re.IGNORECASE)
         if match:

@@ -64,6 +64,21 @@ class SpotifyBackendTest(unittest.TestCase):
         self.issues.clear()
         install_backend_stubs.deleted.clear()
 
+    def test_resume_acknowledgement_survives_failed_playback_readback(self):
+        error = self.backend.SpotifyBackendError("Unavailable", http_status=503)
+        backend = types.SimpleNamespace(
+            play=AsyncMock(return_value=None), playback_state=AsyncMock(side_effect=error),
+            pause=AsyncMock(), next=AsyncMock(), previous=AsyncMock(), start_liked_proxy=AsyncMock(),
+        )
+        result = asyncio.run(self.backend._spotify_playback_command(backend, "play", None, None, "play"))
+        self.assertEqual(result, {"success": True, "playback": {}})
+        backend.play.assert_awaited_once_with(None)
+        backend.play.side_effect = error
+        backend.playback_state.reset_mock()
+        with self.assertRaises(self.backend.SpotifyBackendError):
+            asyncio.run(self.backend._spotify_playback_command(backend, "play", None, None, "play"))
+        backend.playback_state.assert_not_awaited()
+
     def test_named_artist_search_qualifies_all_candidates_and_all_artist_entrypoints(self):
         from urllib.parse import parse_qs, urlsplit
         for query, name in (("nirvana", "Nirvana"), ("pearl jam", "Pearl Jam")):
