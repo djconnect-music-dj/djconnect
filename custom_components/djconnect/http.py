@@ -4733,7 +4733,9 @@ async def _transcribe_voice_request(
     _set_device_state(runtime, "processing")
     runtime.update(last_error=None)
     try:
-        return await transcribe_wav_with_assist(hass, wav, runtime.config), None
+        from .ai_costs import cost_scope
+        with cost_scope(getattr(voice_owner, "profile_id", None), "stt"):
+            return await transcribe_wav_with_assist(hass, wav, runtime.config), None
     except Exception as exc:  # noqa: BLE001
         if voice_owner is not None:
             try:

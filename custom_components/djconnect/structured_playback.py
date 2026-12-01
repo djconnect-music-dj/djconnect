@@ -247,7 +247,11 @@ async def generate(hass, *, agent_id, task_id, prompt, brief=None, admission, ar
         seconds = (60 if artist is not None
                    and artist.operation == "artist_word_review_v1" else 30)
         async with asyncio.timeout(seconds):
-            result = await ai_task.async_generate_data(hass, **args, llm_api=None, attachments=None)
+            from .ai_costs import current_cost_scope, record_cost
+            try:
+                result = await ai_task.async_generate_data(hass, **args, llm_api=None, attachments=None)
+            finally:
+                await record_cost(hass, current_cost_scope(), None)
             if (task := asyncio.current_task()) is not None and task.cancelling():
                 raise asyncio.CancelledError
             if type(result) is not ai_task.GenDataTaskResult:

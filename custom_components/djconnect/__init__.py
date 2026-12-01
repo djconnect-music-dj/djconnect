@@ -1881,9 +1881,10 @@ def register_http_views(hass: HomeAssistant) -> None:
         from .visual_director_http import VibeScapeContextView, VibeScapeInterpretView, VibeScapeRevokeView
 
         from .music_canvas_http import CanvasView, CanvasAssetView
+        from .ai_costs_http import AiCostsView
         for view in [
             CanvasView(hass), CanvasAssetView(hass),
-            HelpContextView(hass),
+            HelpContextView(hass), AiCostsView(hass),
             InstallationManagementPrepareView(hass),
             *surface_views(hass),
             *registration_views(hass),

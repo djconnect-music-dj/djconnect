@@ -45,6 +45,7 @@ class AnnouncementAdmission:
     settings: object
     locale: str
     guard: object
+    owner_profile_id: str
 
 
 async def capture_announcement_admission(hass, runtime):
@@ -109,4 +110,4 @@ async def capture_announcement_admission(hass, runtime):
     # HA pipeline's qualified locale rather than inventing one from UI language.
     from .speech_processor import voice_options
     locale = (voice_options(hass, runtime.config).get('provider_voice') or {}).get('locale', '')
-    return AnnouncementAdmission(selected, locale.replace('_', '-').split('-', 1)[0], guard)
+    return AnnouncementAdmission(selected, locale.replace('_', '-').split('-', 1)[0], guard, context.profile_id)
