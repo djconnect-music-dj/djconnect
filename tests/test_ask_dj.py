@@ -6939,6 +6939,7 @@ class AskDjTest(unittest.TestCase):
         self.assertEqual(result["images"], [])
         self.assertEqual(result["assistant_message"]["images"], [])
         self.assertIn("Dit zijn je Spotify-playlists", result["text"])
+        self.assertEqual(result["text"].splitlines()[2:], [f"- My Playlist {i}" for i in range(1, 11)])
 
     def test_my_playlists_question_tolerates_typos(self) -> None:
         runtime = make_runtime()

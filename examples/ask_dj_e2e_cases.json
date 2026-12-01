@@ -891,7 +891,10 @@
         "status",
         "playlists"
       ],
-      "forbid_spotify_mutations": true
+      "forbid_spotify_mutations": true,
+      "contains_all": [
+        "Liked Proxy"
+      ]
     }
   },
   {
@@ -2508,6 +2511,284 @@
         "status"
       ],
       "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_history_today_tracks",
+    "request": {
+      "text": "Welke nummers heb ik vandaag geluisterd?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "recently_played_history",
+      "intent_category": "informational",
+      "intent_item_type": "tracks",
+      "contains_all": [
+        "Bella"
+      ],
+      "not_contains": [],
+      "source_values_include": [
+        "spotify_recently_played"
+      ],
+      "items_min_count": 1,
+      "playback_actions_count": 0,
+      "allowed_music_commands": [
+        "status",
+        "recently_played"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_history_week_albums",
+    "request": {
+      "text": "Welke albums heb ik afgelopen week geluisterd?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "recently_played_history",
+      "intent_category": "informational",
+      "intent_item_type": "albums",
+      "contains_all": [
+        "Fixture Album"
+      ],
+      "not_contains": [],
+      "source_values_include": [
+        "spotify_recently_played"
+      ],
+      "items_min_count": 1,
+      "playback_actions_count": 0,
+      "allowed_music_commands": [
+        "status",
+        "recently_played"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_history_day_artists",
+    "request": {
+      "text": "Welke artiesten heb ik afgelopen dag geluisterd?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "recently_played_history",
+      "intent_category": "informational",
+      "intent_item_type": "artists",
+      "contains_all": [
+        "Finnebassen"
+      ],
+      "not_contains": [],
+      "source_values_include": [
+        "spotify_recently_played"
+      ],
+      "items_min_count": 1,
+      "playback_actions_count": 0,
+      "allowed_music_commands": [
+        "status",
+        "recently_played"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_history_week_playlists",
+    "request": {
+      "text": "Welke playlists heb ik afgelopen week geluisterd?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "recently_played_history",
+      "intent_category": "informational",
+      "intent_item_type": "playlists",
+      "contains_all": [
+        "Fixture Night Mix"
+      ],
+      "not_contains": [],
+      "source_values_include": [
+        "spotify_recently_played"
+      ],
+      "items_min_count": 1,
+      "playback_actions_count": 0,
+      "allowed_music_commands": [
+        "status",
+        "recently_played"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_history_three_hours_tracks",
+    "request": {
+      "text": "Welke nummers heb ik afgelopen 3 uur geluisterd?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "recently_played_history",
+      "intent_category": "informational",
+      "intent_item_type": "tracks",
+      "contains_all": [
+        "Old Song"
+      ],
+      "not_contains": [],
+      "source_values_include": [
+        "spotify_recently_played"
+      ],
+      "items_min_count": 1,
+      "playback_actions_count": 0,
+      "allowed_music_commands": [
+        "status",
+        "recently_played"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_history_two_hours_artists",
+    "request": {
+      "text": "Welke artiesten heb ik afgelopen twee uur geluisterd?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "recently_played_history",
+      "intent_category": "informational",
+      "intent_item_type": "artists",
+      "contains_all": [
+        "Rossi."
+      ],
+      "not_contains": [],
+      "source_values_include": [
+        "spotify_recently_played"
+      ],
+      "items_min_count": 1,
+      "playback_actions_count": 0,
+      "allowed_music_commands": [
+        "status",
+        "recently_played"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_shuffle_disable",
+    "request": {
+      "text": "Zet shuffle uit.",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "playback_control",
+      "intent_category": "action",
+      "action": "set_shuffle",
+      "contains_all": [
+        "Shuffle staat uit"
+      ],
+      "required_music_commands": [
+        "set_shuffle"
+      ],
+      "allowed_music_commands": [
+        "set_shuffle"
+      ]
+    }
+  },
+  {
+    "id": "text_golden_repeat_enable",
+    "request": {
+      "text": "Herhaal dit album.",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "playback_control",
+      "intent_category": "action",
+      "action": "set_repeat",
+      "contains_all": [],
+      "required_music_commands": [
+        "set_repeat"
+      ],
+      "allowed_music_commands": [
+        "set_repeat"
+      ],
+      "contains_any": [
+        "Repeat",
+        "herhaal"
+      ]
+    }
+  },
+  {
+    "id": "text_golden_repeat_status",
+    "request": {
+      "text": "Hoe staat repeat ingesteld?",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "playback_mode_status",
+      "intent_category": "informational",
+      "action": "status",
+      "contains_any": [
+        "Repeat",
+        "repeat"
+      ],
+      "allowed_music_commands": [
+        "status"
+      ],
+      "forbid_spotify_mutations": true
+    }
+  },
+  {
+    "id": "text_golden_favorite_remove",
+    "request": {
+      "text": "Haal dit nummer uit mijn favorieten.",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "playback_control",
+      "intent_category": "action",
+      "action": "set_current_track_favorite",
+      "contains_all": [],
+      "images_count": 0,
+      "items_count": 0,
+      "playback_actions_count": 0,
+      "required_music_commands": [
+        "set_current_track_favorite"
+      ],
+      "allowed_music_commands": [
+        "set_current_track_favorite"
+      ],
+      "contains_any": [
+        "favorieten"
+      ]
+    }
+  },
+  {
+    "id": "text_golden_sleep_pause",
+    "request": {
+      "text": "Ik ga slapen.",
+      "client_type": "ios"
+    },
+    "expect": {
+      "success": true,
+      "intent": "playback_control",
+      "intent_category": "action",
+      "action": "pause",
+      "contains_any": [
+        "gepauzeerd",
+        "pauze"
+      ],
+      "required_music_commands": [
+        "pause"
+      ],
+      "allowed_music_commands": [
+        "pause"
+      ]
     }
   }
 ]

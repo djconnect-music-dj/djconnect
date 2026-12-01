@@ -573,6 +573,87 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(pending)
         self.assertEqual(self.app.effects, [])
 
+    async def test_unverified_artist_generation_uses_literal_source_and_keeps_voice_open(self):
+        self.app.reply = "Pearl Jam is een Amerikaanse rockband uit Seattle. De band begon op Mars."
+        utterances = (
+            ("nl", "Vertel me iets over Pearl Jam.", "Pearl Jam is een Amerikaanse rockband uit Seattle.",
+             "Wat wil je nog weten over Pearl Jam?"),
+            ("nl", "vertel eens wat over Pearl Jam", "Pearl Jam is een Amerikaanse rockband uit Seattle.",
+             "Wat wil je nog weten over Pearl Jam?"),
+            ("nl", "Wat weet je over Pearl Jam?", "Pearl Jam is een Amerikaanse rockband uit Seattle.",
+             "Wat wil je nog weten over Pearl Jam?"),
+            ("en", "Tell me about Pearl Jam", "Pearl Jam is an American rock band from Seattle.",
+             "What else would you like to know about Pearl Jam?"),
+            ("en", "Tell me a bit about Pearl Jam.", "Pearl Jam is an American rock band from Seattle.",
+             "What else would you like to know about Pearl Jam?"),
+            ("en", "Tell me something about Pearl Jam?", "Pearl Jam is an American rock band from Seattle.",
+             "What else would you like to know about Pearl Jam?"),
+        )
+        for index, (language, text, identity, invitation) in enumerate(utterances):
+            with self.subTest(text=text):
+                with self.app.research_http(title="Pearl Jam", text=f"<p>{identity}</p>"), self.app.grounding_agent(accepted=False):
+                    question = self.input(text=text, request=f"grounded-intro-{index}")
+                    question.language = language
+                    answer, conversation, pending = await self.native.exchange(self.hass, self.runtime, question)
+                self.assertEqual(answer.get("research_answer_qualification"), "literal_group_identity_v1", answer)
+                self.assertEqual(answer["text"], identity + " " + invitation)
+                self.assertEqual(answer["assistant_message"]["text"], answer["text"])
+                self.assertFalse(answer.get("audio_url"))
+                self.assertTrue(pending)
+                self.assertEqual(conversation, "conversation-1")
+        self.assertEqual(self.app.effects, [])
+
+    async def test_malformed_and_ambiguous_turns_never_dispatch_or_invent_artist_context(self):
+        turns = (
+            ("nl", "Vertel meer."),
+            ("nl", "dsfdsfdsfdsfds"),
+            ("nl", "Vertel iets over"),
+            ("nl", "Welke dan?"),
+            ("en", "Tell me more."),
+            ("en", "Which one?"),
+            ("en", "play"),
+            ("en", "qwrtsdfghjkl"),
+        )
+        for index, (language, text) in enumerate(turns):
+            with self.subTest(text=text):
+                question = self.input(text=text, request=f"unclear-{index}")
+                question.language = language
+                answer, _, pending = await self.native.exchange(self.hass, self.runtime, question)
+                self.assertTrue(answer.get("text"), answer)
+                self.assertFalse(answer.get("audio_url"))
+                self.assertFalse(answer.get("playback_actions"))
+                self.assertFalse(pending)
+        self.assertEqual(self.app.effects, [])
+
+    async def test_no_session_questions_and_session_only_commands(self):
+        manager = self.app.fixture.manager
+        original_profile = self.storage.household.profiles["profile-a"]
+        allowed = (
+            ("Wat voor commando's ken je?", "Vraag het gerust"),
+            ("Op welke speaker speelt nu de muziek?", "Garage"),
+            ("Welk nummer speelt er nu?", "Black"),
+        )
+        blocked = (
+            ("Zet de stemming op groove.", "Er is geen actieve DJ-sessie."),
+            ("Zet de dj aanwezigheid op gebalanceerd.", "Er is geen actieve DJ-sessie."),
+            ("Zet het dj karakter op thuis-dj.", "Er is geen actieve DJ-sessie."),
+        )
+        current = {"is_playing": True, "track_name": "Black", "artist": "Pearl Jam",
+                   "device": {"name": "Garage"}}
+        backend = AsyncMock(return_value={"success": True, "playback": current})
+        with patch.object(self.app.core, "run_music_command", backend):
+            for index, (text, expected) in enumerate(allowed + blocked):
+                with self.subTest(text=text):
+                    question = self.input(text=text, request=f"outside-session-{index}")
+                    question.language = "nl"
+                    answer, _, _ = await self.native.exchange(self.hass, self.runtime, question)
+                    self.assertIn(expected, answer["text"])
+                    self.assertFalse(answer.get("audio_url"))
+                    self.assertIsNone(manager.current_active("profile-a"))
+                    self.assertEqual(self.storage.household.profiles["profile-a"], original_profile)
+        self.assertTrue(all(call.args[2] == "status" for call in backend.await_args_list))
+        self.assertEqual(self.app.effects, [])
+
     async def test_ended_session_does_not_supply_an_unrelated_latest_spoken_story(self):
         active = await self.app.fixture.manager.async_start(owner_profile_id='profile-a', locale='en')
         await self.native.exchange(self.hass, self.runtime, self.input())
@@ -745,7 +826,7 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(answer["intent"]["intent"], "spotify_user_playlists")
         self.assertTrue(answer["text"].endswith(". ".join(names) + "."), answer["text"])
-        self.assertNotIn("Roadtrip", answer["assistant_message"]["text"])
+        self.assertIn("- Roadtrip", answer["assistant_message"]["text"])
         self.assertEqual([action["title"] for action in answer["playback_actions"]], names)
         self.assertEqual([call.args[2] for call in backend.await_args_list], ["status", "playlists"])
         self.assertFalse(pending)

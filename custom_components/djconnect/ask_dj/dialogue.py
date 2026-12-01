@@ -1591,8 +1591,8 @@ def deictic_subject(subject: str) -> bool:
 def explicit_subject(text: str) -> str | None:
     """Small reference lens, not an answer/knowledge engine; explicit names win chips."""
     match = re.match(
-        r"^(?:who (?:is|was)|tell me (?:(?:a bit|a little|something|more) )?about|explain|"
-        r"wie (?:is|was)|vertel (?:me )?(?:eens )?(?:(?:wat|iets|meer) )?over|"
+        r"^(?:who (?:is|was)|what do you know about|tell me (?:(?:a bit|a little|something|more) )?about|explain|"
+        r"wie (?:is|was)|wat weet je over|vertel (?:me )?(?:eens )?(?:(?:wat|iets|meer) )?over|"
         r"wer (?:ist|war)|erz[aä]hl(?:e)? (?:mir )?(?:mal )?(?:(?:etwas|mehr|ein wenig) )?[uü]ber|"
         r"qui (?:est|était)|parle-moi (?:un peu )?de|"
         r"quién (?:es|era)|h[aá]blame (?:un poco )?de)\s+(.+?)[?.!]*$",

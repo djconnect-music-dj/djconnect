@@ -157,3 +157,15 @@ def text(key, **values):
     turn=current_turn.get()
     locale=turn.style.get('language','nl') if turn else 'nl'
     return ROWS[key][LANGUAGES.index(locale if locale in LANGUAGES else 'nl')].format(**values)
+
+
+def playlist_inventory_names(actions):
+    """Use only the bounded, displayable titles of the returned playlist choices."""
+    names = []
+    for action in (actions or ())[:10]:
+        if action.get("kind") != "playlist" or not isinstance(action.get("title"), str):
+            continue
+        title = " ".join(action["title"].split()).rstrip(".")
+        if 0 < len(title) <= 120 and not title.casefold().startswith("spotify:"):
+            names.append(title)
+    return names
