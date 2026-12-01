@@ -324,3 +324,28 @@ real producers; ordinary UI enrollment does not manufacture them. The owning
 Apple implementation must test conflict, lost reply, withdrawal during each await,
 context/pair/Profile changes and independent-readback mismatch, without extra
 provider effects or positive restoration from a persisted local boolean.
+
+### Widget consent generation binding
+
+The paired Widget consent route supports contract version 2 on explicit
+negotiation with `X-DJConnect-Widget-Consent-Contract: 2`. The current response
+includes an opaque `consent_epoch` as well as `enabled` and `revision`. A
+mutation carries `contract_version: 2`, `expected_epoch`, `expected_revision`,
+`operation_id` and `enabled`. Core checks the epoch and revision before applying
+consent. An epoch conflict reports `native_widget_consent_epoch_changed`.
+
+An authenticated, definitively retired registration returns HTTP 409 with
+`native_widget_registration_revoked` and its own terminal `consent_epoch`.
+Only a fresh explicit enable after observing that terminal state may submit
+revision zero against the terminal epoch. The new consent is revision one in a
+new epoch. An old operation may retry with its exact original values after a
+lost reply. Core acknowledges a transition replay only while that same decision
+is still current. The client must discard an older pending intent when its
+epoch no longer matches and use independent readback before enrollment.
+
+The first successful version 2 mutation atomically fences version 1 consent
+writes for the same ordinary pairing. Earlier clients can read the original
+version 1 response and can continue their version 1 writes until that pairing
+adopts version 2. A transient provider or network failure supplies no terminal
+epoch. The generation binding changes no native first-key, device, issuer,
+placement or clock authority.

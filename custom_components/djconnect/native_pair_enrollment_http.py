@@ -9,6 +9,7 @@ from homeassistant.components.http import HomeAssistantView
 from .const import API_BASE, DOMAIN
 from .direct_rich_wire import RichError, canonical, one_header
 from .native_pair_enrollment import KEY, NativePairEnrollment
+from .native_widget_consent_epoch import WidgetEpochRetired, contract_version
 from .surface_push_contract import SurfacePushError, require
 
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
@@ -40,7 +41,7 @@ def _request_headers(request, path):
             "invalid_request")
 
 
-async def _payload(request, *, limit, fields, optional_fields=frozenset()):
+async def _payload(request, *, limit, fields, optional_fields=frozenset(), version=1):
     require(one_header(request.headers, "Content-Type").lower() == "application/json", "invalid_request")
     require(request.content_length is None or request.content_length <= limit, "payload_too_large", 413)
     raw = bytearray()
@@ -52,12 +53,14 @@ async def _payload(request, *, limit, fields, optional_fields=frozenset()):
     required_fields = fields | {"contract_version"}
     require(type(payload) is dict and required_fields <= payload.keys() <= required_fields | optional_fields
             and type(payload["contract_version"]) is int
-            and payload["contract_version"] == 1, "invalid_request")
+            and payload["contract_version"] == version, "invalid_request")
     del payload["contract_version"]
     return payload
 
 
 def _failed(error):
+    if isinstance(error, WidgetEpochRetired):
+        return _response({"error": error.code, "contract_version": 2, "consent_epoch": error.epoch}, error.status)
     if isinstance(error, (SurfacePushError, RichError)):
         return _response({"error": error.code}, error.status)
     if isinstance(error, (ValueError, RecursionError)):
@@ -108,7 +111,7 @@ class NativeWidgetConsentView(HomeAssistantView):
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
             require(not request.can_read_body, "invalid_request")
-            return _response(await service.consent(request.headers))
+            return _response(await service.consent(request.headers, contract_version=contract_version(request.headers)))
         except Exception as error:
             return _failed(error)
 
@@ -116,9 +119,13 @@ class NativeWidgetConsentView(HomeAssistantView):
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
-            payload = await _payload(request, limit=1024, fields={"enabled", "operation_id", "expected_revision"})
+            version = contract_version(request.headers)
+            fields = {"enabled", "operation_id", "expected_revision"}
+            if version == 2:
+                fields.add("expected_epoch")
+            payload = await _payload(request, limit=1024, fields=fields, version=version)
             require(type(payload["operation_id"]) is str, "invalid_request")
-            return _response(await service.consent(request.headers, **payload))
+            return _response(await service.consent(request.headers, contract_version=version, **payload))
         except Exception as error:
             return _failed(error)
 

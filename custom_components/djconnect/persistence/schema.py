@@ -127,8 +127,18 @@ NATIVE_WIDGET_EPOCH_DDL = (
 )
 MIGRATIONS = (*MIGRATIONS, Migration(24, "0024_native_widget_epochs",
     hashlib.sha256(NATIVE_WIDGET_EPOCH_DDL.encode()).hexdigest()[:8]))
+NATIVE_WIDGET_V2_DDL = (
+    "CREATE TABLE djconnect_native_widget_v2 ("
+    "ordinary_binding TEXT PRIMARY KEY NOT NULL CHECK(length(ordinary_binding)=64),"
+    "native_binding TEXT NOT NULL REFERENCES djconnect_surface_pairs(binding),"
+    "operation_id TEXT NOT NULL CHECK(length(operation_id)=36),"
+    "predecessor_epoch TEXT NOT NULL CHECK(length(predecessor_epoch) IN (0,64)))"
+)
+MIGRATIONS = (*MIGRATIONS, Migration(25, "0025_native_widget_v2",
+    hashlib.sha256(NATIVE_WIDGET_V2_DDL.encode()).hexdigest()[:8]))
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].version
 REQUIRED_TABLES = {
+    "djconnect_native_widget_v2": {"ordinary_binding", "native_binding", "operation_id", "predecessor_epoch"},
     "djconnect_native_widget_epochs": {"ordinary_binding", "native_binding", "entry_id"},
     "djconnect_music_canvas": {"singleton", "body"},
     "djconnect_native_widget_consent": {"local_binding", "operation_id", "enabled", "revision"},
@@ -533,6 +543,8 @@ def apply_migration(transaction: ProviderTransaction, version: int) -> None:
         transaction.execute(NATIVE_WIDGET_CONSENT_DDL)
     elif version == 24:
         transaction.execute(NATIVE_WIDGET_EPOCH_DDL)
+    elif version == 25:
+        transaction.execute(NATIVE_WIDGET_V2_DDL)
     timestamp = datetime.now(UTC).isoformat()
     transaction.execute(
         "INSERT OR REPLACE INTO djconnect_schema_metadata "
