@@ -99,6 +99,10 @@
       "file": "tests/test_ask_dj_golden_conversation_chains.py",
       "method": "test_common_music_definition_requires_one_qualified_question"
     },
+    "common_music_definition_starts_new_topic": {
+      "file": "tests/test_mood_music_steering.py",
+      "method": "test_known_definition_clears_a_previous_mood_clarification_without_model"
+    },
     "requested_moment_source_quality_matrix": {
       "file": "tests/test_requested_moments.py",
       "method": "test_golden_requested_artist_album_genre_across_persona_mood_and_language"
