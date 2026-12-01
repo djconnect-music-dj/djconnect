@@ -8,7 +8,7 @@ import time
 from datetime import datetime, UTC, timedelta
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tests import test_session_conversation_history as history_fixtures
 
@@ -209,6 +209,45 @@ class AnnouncementRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(moment)
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(moment.as_dict()['music_announcement']['realization'], 'generated')
+
+    async def test_queue_owner_withdrawal_does_not_wedge_later_preparation(self):
+        await self.sample()
+        observed = SimpleNamespace(state='playing', position_ms=165000, duration_ms=180000)
+        preview = {'_announcement_candidates': [{'uri': 'spotify:track:' + 'B' * 22}],
+                   'deadline': time.monotonic() + 30}
+        registered = self.manager._narration_providers['profile-a']
+        capture_authority = Mock(side_effect=[
+            PermissionError('narration_owner_changed'),
+            RuntimeError('unexpected authority failure'),
+            self.authorize,
+        ])
+        self.manager.connect_narration('profile-a', self.active.session_id, registered[1],
+            self.authorize, capture_authority=capture_authority, archive_admission=registered[4])
+
+        async def prepare():
+            await self.module.prepare_next(self.manager, owner_profile_id='profile-a',
+                session_id=self.active.session_id, observed=observed, preview=preview,
+                authorize=lambda: self.valid)
+
+        state = self.manager.current_active('profile-a').broadcast.track_announcements
+        await prepare()
+        await prepare()
+        capture_authority.assert_called_once()
+        self.assertFalse(state.preparing)
+        self.assertEqual(state.preparations, ())
+        self.assertEqual(self.calls, [])
+
+        preview['_announcement_candidates'] = [{'uri': 'spotify:track:' + 'C' * 22}]
+        with self.assertRaisesRegex(RuntimeError, 'unexpected authority failure'):
+            await prepare()
+        self.assertFalse(state.preparing)
+        self.assertEqual(self.calls, [])
+
+        preview['_announcement_candidates'] = [{'uri': 'spotify:track:' + 'D' * 22}]
+        await prepare()
+        self.assertFalse(state.preparing)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(state.preparations), 1)
 
     async def test_queued_hint_cannot_survive_reorder_or_source_withdrawal(self):
         await self.sample()

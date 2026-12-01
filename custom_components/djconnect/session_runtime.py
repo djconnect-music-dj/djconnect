@@ -5772,7 +5772,8 @@ class DJSessionRuntime:
         announcement = getattr(self.broadcast, 'track_announcements', None)
         pending_intro = bool(announcement is not None and announcement.current_occurrence is not None
             and announcement.current_occurrence.current(self.presence_ledger.clock())
-            and announcement.published_id != announcement.current_occurrence.occurrence_id)
+            and announcement.current_occurrence.occurrence_id not in (
+                announcement.published_id, announcement.owner_withdrawn_id))
         return (not getattr(self.broadcast, 'explicit_moment_pending', False)
                 and not getattr(self.broadcast, 'opening_pending', False) and not pending_intro
                 and self.publication_context_is_current()
