@@ -80,6 +80,8 @@ Vijf talen NL/EN/DE/FR/ES voor type/copy/bijschriften/alttekst/a11y. Machinecode
 
 Keten: geverifieerde artiest → enkele kandidaatoptredens → per optreden verhaal- en beeldbronnen ophalen → oorspronkelijke captions/galerijen en claims valideren → beste combinatie kiezen → bestaande narratie/review → publicatie.
 
+Als websearch geen bronnen oplevert, mag de originele fotobron op zichzelf een korte, toegeschreven beschrijving dragen. Dat kan alleen wanneer het originele bijschrift de artiest, het concert, de locatie en de plaats vastlegt en de originele fotodatum een geldige, afgelopen dag geeft. Core toont dan het bevestigde fotomoment met de bijbehorende foto. Uitgebreide verhalen blijven afhankelijk van aanvullende brongegevens en inhoudelijke beoordeling.
+
 Gebruik officiële artiest-/festival-/zaalarchieven, oorspronkelijke fotografen, interviews/omroepen, muziekpublicaties/concertverslagen, passende concert/setlistdata en open/gelicentieerde beeldarchieven. Een sterke primaire bron kan een eenvoudige gebeurtenis voldoende staven; betwiste/vergaande claims onafhankelijk corroboreren. Twee taalversies of gekopieerde persberichten zijn niet twee onafhankelijke bronnen.
 
 Naam/aliassearch op een eerder geverifieerde artiest is toegestaan voor kandidaten. Een dedicated event-QID/MBID is niet verplicht als oorspronkelijke concert-/galerijbronnen de avond betrouwbaar identificeren. Deze eventresearchscope **verruimt niet stilzwijgend de bestaande v2-artistfoto- of Spotifyrechten**.

@@ -374,6 +374,38 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(str(sample),sample.accepted.text)
 
 
+    async def test_unavailable_web_search_keeps_verified_live_photo_and_attributed_story(self):
+        from unittest.mock import AsyncMock
+        from custom_components.djconnect import artist_photo, live_impression_research as live
+        from custom_components.djconnect import public_artist_narration
+        sample = accepted_text(self.fact)
+        title = 'File:Fixture concert.jpg'
+        source = artist_photo.file_url(title)
+        photo = artist_photo.Candidate(title, 'https://upload.wikimedia.org/wikipedia/commons/a/ab/fixture.png',
+            1024, 768, 'Fixture Photographer', 'Original photograph', 'Fixture Photographer · CC BY-SA 4.0',
+            'CC-BY-SA-4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'a'*40, True)
+        caption = 'Nora Vale 1 with the band in concert at Fixture Hall, Fixture City, Fixture Country'
+        brief = SimpleNamespace(fact=self.fact, locale='nl', persona='home_dj', mood='energy',
+            recent_public_stories=(), current=lambda: True)
+        fetch = SimpleNamespace(requests=3, maximum_requests=12, image=AsyncMock(return_value=(sample.pixels,sample.mime)))
+        ask = AsyncMock(side_effect=AssertionError('The authored caption path does not call the model'))
+        with patch.object(public_artist_narration,'eligible_subject',return_value='Nora Vale 1'), \
+             patch.object(live,'discover',AsyncMock(return_value=[(photo,caption,'2020-06-02')])), \
+             patch.object(live.research,'web_references',AsyncMock(side_effect=live.research.ResearchUnavailable('search'))):
+            result = await live.realize(brief,ask=ask,admission=lambda: None,fetch=fetch)
+        self.assertTrue(result.accepted.valid())
+        data = json.loads(result.accepted.payload_json)
+        self.assertEqual((data['event']['city'],data['event']['date'],data['event']['relationship']),
+                         ('Fixture City','2020-06-02','same_artist'))
+        self.assertIn('Volgens het originele fotobijschrift',str(result))
+        self.assertEqual(json.loads(result.accepted.sources_json)[0]['url'],source)
+        self.assertEqual(result.pixels,sample.pixels)
+        self.assertEqual(set(data['photos'][0]['alt_text']),live.LANGUAGES)
+        self.assertIn('Fixture Hall',live.event_topic('Nora Vale 1',caption,'2020-06-02'))
+        self.assertIsNone(live._caption_story('Nora Vale 1',caption,'2099-06-02','nl'))
+        self.assertIsNone(live._caption_story('Nora Vale 1','Nora Vale 1 in concert','2020-06-02','nl'))
+        ask.assert_not_awaited()
+
     async def test_future_exact_original_date_cannot_be_coarsened_to_current_year(self):
         from datetime import UTC, datetime, date
         from custom_components.djconnect import live_impression_research as research
