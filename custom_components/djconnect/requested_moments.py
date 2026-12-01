@@ -432,7 +432,8 @@ async def _fact(hass, request, manager, authority):
         resolved = await resolver.resolve(
             captured.catalog,
             authorize=authorize,
-            credits_only=request.type_id in {"recording_story", "work_composers"},
+            credits_only=request.type_id == "recording_story",
+            composers_only=request.type_id == "work_composers",
         )
     # Each choice uses the original captured evidence. A failed or partial
     # lookup for this type cannot replace the evidence for the next choice.
@@ -508,10 +509,10 @@ async def _music(hass, request, manager, authority):
         or str(text) == sourced_moment.content
         or (request.type_id == "live_impression") != (type(text) is LiveImpressionText)
     ):
-        if request.type_id in {"album_story", "artist_story", "genre_context"}:
+        if request.type_id in {"album_story", "artist_story", "genre_context", "work_composers"}:
             # The original Moment already contains Core-validated source
             # copy and attribution. Model or public enrichment is optional
-            # for these three requests once the underlying fact is qualified.
+            # once the underlying fact is qualified.
             return sourced_moment, None
         return None, None
     return moment, text

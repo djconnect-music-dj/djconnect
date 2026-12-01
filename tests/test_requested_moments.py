@@ -741,6 +741,73 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 self.producer_mode = False
                 self.composer_mode = False
 
+    async def test_composer_remaster_uses_verified_work_credits_and_rejects_conflict(self):
+        from types import SimpleNamespace
+        from custom_components.djconnect import session_facts
+
+        catalog = {**self.catalog, "title": "You Oughta Know - 2015 Remaster",
+                   "artist": "Alanis Morissette", "isrc": "USMV21500002"}
+        work_id = "b6025a57-0821-3bdd-9b03-ca24e2e08b37"
+        recordings = [
+            {"id": f"00000000-0000-0000-0000-00000000000{i}", "title": title,
+             "artist-credit": [{"artist": {"name": catalog["artist"]}}]}
+            for i, title in enumerate(("You Oughta Know", "You Oughta Know (2015 remaster)",
+                                       "You Oughta Know - 2015 (remaster)"), start=1)
+        ]
+        credits = [{"type": "composer", "target-type": "artist", "artist": {"name": name}}
+                   for name in ("Glen Ballard", "Alanis Morissette")]
+        paths = []
+
+        def performance(identifier):
+            return {"type": "performance", "target-type": "work", "work": {"id": identifier}}
+
+        async def public_get(path, params, *, authorize):
+            authorize()
+            paths.append(path)
+            if path == "isrc/" + catalog["isrc"]:
+                return {"recordings": recordings}
+            if path == "work/" + work_id:
+                return {"id": work_id, "relations": credits}
+            if path == "recording/" + recordings[1]["id"]:
+                return {**recordings[1], "relations": []}
+            if path == "recording/" + recordings[2]["id"]:
+                return {**recordings[2], "relations": [performance(work_id)]}
+            self.fail(f"Unexpected lookup: {path}")
+
+        await self.manager.async_update_allowed_capability_intents(
+            owner_profile_id="profile-a", session_id=self.session.session_id,
+            allowed_capability_intents=frozenset({"track_context"}),
+        )
+        self.session = self.manager.current_active("profile-a")
+        self.hass.data["djconnect"]["playback_observation_manager"] = SimpleNamespace(
+            _spotify_sessions={"profile-a": SimpleNamespace(
+                session_id=self.session.session_id, moment_catalog=catalog,
+                moment_catalog_observed_at=time.monotonic(),
+            )}
+        )
+        resolver = session_facts.session_facts_resolver(self.hass)
+        with self.production(), patch.object(resolver, "_get", side_effect=public_get):
+            menu = await self.menu()
+            result, status, _ = await self.submit(menu, "work_composers")
+        self.assertEqual((status, result["state"]), (200, "accepted"), result)
+        moment = result["result"]["moment"]
+        self.assertIn("Glen Ballard", moment["content"])
+        self.assertIn("Alanis Morissette", moment["content"])
+        self.assertEqual(moment["source_attribution"]["url"], "https://musicbrainz.org/work/" + work_id)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(paths, ["isrc/" + catalog["isrc"], "recording/" + recordings[1]["id"],
+                                 "recording/" + recordings[2]["id"], "work/" + work_id])
+
+        async def conflicting_get(path, params, *, authorize):
+            if path == "recording/" + recordings[1]["id"]:
+                return {**recordings[1], "relations": [performance("00000000-0000-0000-0000-000000000020")]}
+            return await public_get(path, params, authorize=authorize)
+
+        with patch.object(resolver, "_get", side_effect=conflicting_get):
+            facts = await resolver.resolve(catalog, authorize=lambda: None, composers_only=True)
+        self.assertFalse(any(fact.key == "work_composers" for fact in facts))
+        self.assertEqual(paths.count("work/" + work_id), 1)
+
     async def test_live_request_is_same_photo_story_media3_and_artist_cannot_replace_it(self):
         from custom_components.djconnect.image_proxy import ManagedSessionImages
 
