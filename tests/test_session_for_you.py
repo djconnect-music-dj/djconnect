@@ -283,6 +283,35 @@ class ForYouTests(IsolatedAsyncioTestCase):
         self.assertEqual(dismissed['for_you']['state'], 'dismissed')
         self.assertEqual(self.reads, reads)
 
+    async def test_unprepared_and_failed_offers_include_manual_refresh_context_without_actions(self):
+        _, prepared = await self.prepared()
+        active = self.active
+        reads = list(self.reads)
+        expected = prepared['conversation_context']
+        for offer in (None, {
+            'schema_version': 1, 'offer_id': self.steering.unprepared_for_you_offer_id(active),
+            'state': 'unavailable', 'reason': 'preparation_unavailable', 'options': [],
+        }):
+            with self.subTest(offer=offer):
+                active.broadcast.first_play_offer = offer
+                projection = self.steering.for_you_projection(
+                    self.hass, self.runtime, 'synthetic-owner', active,
+                )
+                self.assertEqual(projection['conversation_context'], expected)
+                self.assertEqual(projection['state'], 'unavailable')
+                self.assertFalse(projection['refresh_request']['automatic'])
+                self.assertFalse(projection.get('actions_available', False))
+                self.assertEqual(projection['options'], [])
+                self.assertIsNone(projection.get('result_set'))
+        self.assertEqual(self.reads, reads)
+        self.new_turn('explicit-refresh-after-failed-preparation')
+        self.turn.thread_id = projection['conversation_context']['thread_id']
+        self.turn.session_id = projection['conversation_context']['session_id']
+        refreshed = await self.offer()
+        self.assertEqual(len(refreshed['result_set']['items']), 3)
+        self.assertEqual(len(self.reads), len(reads) + 3)
+        self.assertEqual(self.effects, [])
+
     async def test_late_exact_playback_can_reconcile_unknown_result(self):
         await self.offer()
         original = self.use_cases.run_music_command
