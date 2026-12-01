@@ -102,6 +102,8 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
              ("baslijn", "akkoorden"), 2),
             ("Leg in één zin uit wat een syncope is in muziek, zonder iets af te spelen.",
              ("accent", "zwakke tel"), 1),
+            ("Wat is een syncope? Leg het in één zin uit, zonder iets af te spelen.",
+             ("accent", "zwakke tel"), 1),
             ("Noem in één zin het verschil tussen een backbeat en een offbeat. Speel niets af.",
              ("twee en vier", "tussen"), 1),
         )
