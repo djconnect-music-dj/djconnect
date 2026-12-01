@@ -1291,6 +1291,11 @@ def for_you_projection(hass, runtime, profile_id, active, *, client_device_id=""
             result.update(state='unavailable', reason='session_or_source_unavailable', options=[], actions_available=False)
             result.pop('result_set', None)
             result['intro'] = ''
+        # A failed or not-yet-prepared offer has no result set. Refresh still
+        # needs the original Session's dedicated conversation, not an action.
+        result.setdefault('conversation_context', {
+            'session_id': active.session_id, 'thread_id': 'for-you-' + active.session_id,
+        })
         result['refresh_request'] = {'prompt': FIRST_PLAY_COPY.get(locale, FIRST_PLAY_COPY['en'])[1],
                                      'automatic': False}
     # A locale change is a pure projection: preserve action identity and leases.
