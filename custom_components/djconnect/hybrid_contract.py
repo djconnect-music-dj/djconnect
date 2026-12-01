@@ -10,28 +10,91 @@ FRAME_LIMIT = 65_536
 APPLE_ACTION_CLIENTS = ("ios", "macos", "watchos")
 MOMENTS_READ_OPERATIONS = frozenset({"ask_dj/moments", "ask_dj/moments/status"})
 MOMENTS_ACTION_OPERATIONS = frozenset({"ask_dj/moments/request", "ask_dj/moments/cancel"})
-PI_READ_OPERATIONS = MOMENTS_READ_OPERATIONS | {
-    "session/active", "session/broadcast/snapshot", "session/broadcast/recover", "command",
-}
-PI_ACTION_OPERATIONS = MOMENTS_ACTION_OPERATIONS | {"command", "ask_dj/message"}
-PI_READ_COMMANDS = frozenset({"status", "devices", "queue", "playlists", "search_tracks", "search_albums",
-                              "search_playlists", "search_media"})
-PI_ACTION_COMMANDS = frozenset({"play", "play_uris", "pause", "next", "previous", "set_output", "set_volume",
-                                "volume_delta", "set_shuffle", "set_repeat", "seek_relative",
-                                "ask_dj_play_recommendation", "ask_dj_followup_response"})
-PI_SOCKET_COMMANDS = ("djconnect/read", "djconnect/operation/execute", "djconnect/operation/status")
-APPLE_SOCKET_COMMANDS = (*PI_SOCKET_COMMANDS, "djconnect/profile/settings/update",
-                         "djconnect/profile/settings/subscribe", "djconnect/persona/reaction/observe")
+ACTION_OPERATIONS = frozenset(
+    {
+        "command",
+        "ask_dj/message",
+        "track_insight",
+        "session/mood",
+        "session/presence",
+        "session/persona",
+        "session/speech/play",
+        "speech/preview",
+        "session/persona/reaction",
+        "session/persona/reaction/cancel",
+    }
+) | MOMENTS_ACTION_OPERATIONS
+READ_OPERATIONS = frozenset(
+    {
+        "session/active",
+        "session/broadcast/snapshot",
+        "session/broadcast/recover",
+        "session/forecast",
+        "profile/settings",
+        "profile/settings/operation",
+    }
+) | MOMENTS_READ_OPERATIONS
+PI_READ_OPERATIONS = READ_OPERATIONS | {"command"}
+
+# No arbitrary HA service, device firmware, administrative or retired-client action.
+COMMANDS = frozenset(
+    {
+        "devices",
+        "set_output",
+        "queue",
+        "playlists",
+        "search_playlists",
+        "search_tracks",
+        "search_albums",
+        "search_media",
+        "status",
+        "play",
+        "play_uris",
+        "pause",
+        "next",
+        "previous",
+        "set_volume",
+        "volume_delta",
+        "save_current_track",
+        "set_current_track_favorite",
+        "toggle_current_track_favorite",
+        "recently_played",
+        "artist_recommendations",
+        "listening_profile",
+        "set_shuffle",
+        "set_repeat",
+        "seek_relative",
+        "ask_dj_play_recommendation",
+        "ask_dj_play_recommendation_on_output",
+        "ask_dj_play_request_on_output",
+        "ask_dj_followup_response",
+        "ask_dj_message",
+    }
+)
+
+# Pi additionally supports a read envelope for this subset of the shared commands.
+PI_READ_COMMANDS = frozenset({
+    "status", "devices", "queue", "playlists", "search_tracks", "search_albums",
+    "search_playlists", "search_media",
+})
+SOCKET_COMMANDS = (
+    "djconnect/read",
+    "djconnect/operation/execute",
+    "djconnect/operation/status",
+    "djconnect/profile/settings/update",
+    "djconnect/profile/settings/subscribe",
+    "djconnect/persona/reaction/observe",
+)
 
 
 def pi_wss_policy():
     return {
         "requires_authenticated_tls": True,
-        "commands": list(PI_SOCKET_COMMANDS),
+        "commands": list(SOCKET_COMMANDS),
         "read_operations": sorted(PI_READ_OPERATIONS),
-        "action_operations": sorted(PI_ACTION_OPERATIONS),
+        "action_operations": sorted(ACTION_OPERATIONS),
         "read_commands": sorted(PI_READ_COMMANDS),
-        "action_commands": sorted(PI_ACTION_COMMANDS),
+        "action_commands": sorted(COMMANDS),
         "after_send_retry": "reconcile_original_operation_only",
     }
 
@@ -69,7 +132,7 @@ def hybrid_transport_capability():
         "path": "/api/djconnect/v1/actions/paired",
         "auth": "paired_device_first_frame",
         "ha_credentials_issued": False,
-        "commands": list(APPLE_SOCKET_COMMANDS),
+        "commands": list(SOCKET_COMMANDS),
         "read_path": "/api/djconnect/v1/transport/read",
         "context_path": "/api/djconnect/v1/transport/context",
         "operation_path": "/api/djconnect/v1/transport/operation",

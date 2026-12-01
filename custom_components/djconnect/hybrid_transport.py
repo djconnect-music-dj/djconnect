@@ -18,7 +18,7 @@ from .hybrid_service import (
     operations,
 )
 from .transport_delivery import OwnerDeliveryResult
-from .hybrid_contract import APPLE_SOCKET_COMMANDS, FRAME_LIMIT, PI_SOCKET_COMMANDS, bounded_frame
+from .hybrid_contract import FRAME_LIMIT, SOCKET_COMMANDS, bounded_frame
 from .hybrid_local_policy import same_origin, transport_security_policy
 from .hybrid_ingress_qualification import read_qualification, qualify, qualification_current_now
 
@@ -299,7 +299,7 @@ class HybridActionsView(HomeAssistantView):
                     "audience": "paired_owner_actions",
                     "lease_seconds": LEASE_SECONDS,
                     "connection_id": connection_id,
-                    "commands": list(PI_SOCKET_COMMANDS if authority.pi_wss else APPLE_SOCKET_COMMANDS),
+                    "commands": list(SOCKET_COMMANDS),
                 }
             )
             authenticated = True
@@ -359,8 +359,6 @@ class HybridActionsView(HomeAssistantView):
                 base = {"id": rid, "connection_id": connection_id, "type": "result"}
                 try:
                     data = {k: v for k, v in command.items() if k not in {"id", "type"}}
-                    if authority.pi_wss and command["type"] not in PI_SOCKET_COMMANDS:
-                        raise OperationError("unsupported_command", 400)
                     if command["type"] == "djconnect/read":
                         if set(data) != {"operation", "payload"}:
                             raise OperationError("invalid_command", 400)

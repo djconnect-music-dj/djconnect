@@ -147,26 +147,27 @@ this route nor the legacy `/websocket/session` path issues HA credentials.
 
 The action socket advertises the Pi policy at
 `hybrid_transport.client_policy.raspberry_pi` and returns it as `pi_wss` in
-authenticated context. A Pi can use only `djconnect/read`,
-`djconnect/operation/execute` and `djconnect/operation/status`. Each command is
-checked against the applicable allowlist before dispatch and then goes through
-the existing Pi-authorized domain handler.
+authenticated context. The same Core read operations, action operations and
+socket commands are available to paired Apple and Pi clients. The capability
+advertises the exact operation and command names.
 
 | Envelope | Permitted operation or command |
 | --- | --- |
 | Broadcast | Subscribe to, or recover, the authorized active Session using the original opaque cursor. Use a fresh connection after disconnect. |
-| Read | `session/active`, `session/broadcast/snapshot`, `session/broadcast/recover`, `ask_dj/moments`, `ask_dj/moments/status`. |
+| Read | Active Session, broadcast snapshot and recovery, forecast, Moments inventory and status, Profile settings and settings operation status. |
 | Read `command` | `status`, `devices`, `queue`, `playlists`, `search_tracks`, `search_albums`, `search_playlists`, `search_media`. |
-| Execute | `ask_dj/message`, `ask_dj/moments/request`, `ask_dj/moments/cancel`. |
-| Execute `command` | `play`, `play_uris`, `pause`, `next`, `previous`, `set_output`, `set_volume`, `volume_delta`, `set_shuffle`, `set_repeat`, `seek_relative`, `ask_dj_play_recommendation`, `ask_dj_followup_response`. |
+| Execute | Ask DJ, Moments request and cancellation, Track Insight, Mood, Presence, Persona, speech playback and preview, and Persona reaction and cancellation. |
+| Execute `command` | Core's shared allowlist for playback, output, favorites, recent playback, catalog search, listening profile, artist recommendations, and Ask DJ commands. |
+| Dedicated socket commands | Profile settings update and subscription, and observation of an authorized Persona reaction. |
 | Operation status | Receipt for the original operation ID and epoch on the same bound device. |
 
-Mutating `command` payloads include the active `session_id`. Core checks it against
-the bound Profile at acceptance and immediately before dispatch.
+The Pi's execute `command` payloads include the active `session_id`. Core checks
+it against the bound Profile at acceptance and immediately before dispatch.
+Other operations retain their existing device, Profile, Session, revision,
+provider and effect checks as applicable.
 
-Profile settings, Apple-specific observers, and commands outside the matrix
-remain outside the Pi socket grant. Pairing, uploads, media and paged reads use
-their existing HTTPS routes. Existing Pi HTTPS Moments grants stay scoped to those
+Pairing, uploads, media and paged reads use their existing HTTPS routes.
+Existing Pi HTTPS Moments grants stay scoped to those
 operations. If a socket drops after sending a mutation, reconnect and query the
 original receipt. An unknown outcome never starts a new operation over HTTPS.
 
