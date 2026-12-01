@@ -240,9 +240,9 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
         from custom_components.djconnect import live_impression_research as research
         from custom_components.djconnect import artist_photo
         from unittest.mock import AsyncMock
-        title='File:Nora concert fixture.jpg'
+        title='File:Nora concert (fixture).jpg'
         info={'url':'https://upload.wikimedia.org/wikipedia/commons/a/ab/Nora.jpg',
-            'descriptionurl':artist_photo.file_url(title),'width':1600,'height':1200,
+            'descriptionurl':artist_photo.file_url(title).replace('%28','(').replace('%29',')'),'width':1600,'height':1200,
             'mime':'image/jpeg','mediatype':'BITMAP','sha1':'a'*40,
             'extmetadata':{k:{'value':v} for k,v in {'Artist':'Fixture creator','Credit':'Original photograph',
                 'LicenseShortName':'CC BY 4.0','LicenseUrl':'https://creativecommons.org/licenses/by/4.0/',
@@ -254,6 +254,16 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(candidates),1)
         self.assertEqual(candidates[0][2],'')  # Upload metadata never dates the event.
         self.assertIn('generator=search',fetch.request.call_args.args[0])
+        self.assertIn('iiurlwidth=960',fetch.request.call_args.args[0])
+        blocked=deepcopy(data)
+        blocked['query']['pages'][0]['imageinfo'][0]['extmetadata']['Restrictions']={'value':'personality'}
+        fallback=SimpleNamespace(request=AsyncMock(side_effect=[
+            (200,json.dumps(blocked),artist_photo.API),(200,json.dumps(data),artist_photo.API),
+        ]))
+        after_fallback=await research.discover(fallback,'Nora Vale 1')
+        self.assertEqual(after_fallback,candidates)
+        self.assertIn('gsrsearch=Nora+Vale+1+concert',fallback.request.call_args_list[0].args[0])
+        self.assertIn('gsrsearch=Nora+Vale+1+live',fallback.request.call_args_list[1].args[0])
         for field,value in [('LicenseShortName','unknown'),('ImageDescription','Other Artist Live at Fixture Hall'),
             ('ImageDescription','Nora Vale 1 at the meet and greet of her concert at Fixture Hall'),
             ('ImageDescription','Nora Vale 1 backstage at Fixture Hall concert'),
@@ -262,6 +272,31 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
             bad['query']['pages'][0]['imageinfo'][0]['extmetadata'][field]['value']=value
             fetch.request.return_value=(200,json.dumps(bad),'https://commons.wikimedia.org/w/api.php')
             self.assertEqual(await research.discover(fetch,'Nora Vale 1'),[])
+
+    async def test_concert_caption_with_singer_preserves_location_and_event_passage(self):
+        from unittest.mock import AsyncMock
+        from custom_components.djconnect.live_impression_research import event_topic
+        from custom_components.djconnect.ask_dj import public_research as research
+
+        caption = "Pearl Jam with singer Eddie Vedder in concert at Piaza Duomo, Pistoia, Italy"
+        hint = event_topic("Pearl Jam", caption, "2006-09-20")
+        self.assertEqual(hint, "Piaza Duomo Pistoia Italy 2006")
+        concert = "<p>Pearl Jam performed at Piazza del Duomo in Pistoia in 2006.</p>"
+        generic = "<p>Pearl Jam concert listings and music news.</p>" * 20
+        href = "https://concert.example/pearl-jam"
+        fetch = SimpleNamespace(
+            robots=AsyncMock(return_value=True), requests=0, maximum_requests=12,
+            request=AsyncMock(side_effect=[
+                (200, f'<a href="{href}">Concert</a>', "https://html.duckduckgo.com/html/"),
+                (200, generic + concert, href),
+            ]),
+        )
+        sources = await research.web_references(
+            fetch, "Pearl Jam", "Tell a story about a historical concert", "nl", event_topic=hint
+        )
+        self.assertIn("Pistoia", fetch.request.call_args_list[0].args[0])
+        self.assertEqual(len(sources), 1)
+        self.assertIn("Piazza del Duomo in Pistoia in 2006", sources[0].text)
 
     async def test_event_identity_accepts_only_original_date_and_fetched_location(self):
         from custom_components.djconnect import live_impression_research as research
@@ -316,10 +351,15 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
         async def guard():
             pass
         image=AsyncMock(return_value=(sample.pixels,sample.mime))
-        with patch.object(media.EventPublicFetch,'request',AsyncMock(return_value=(200,json.dumps(data),'https://commons.wikimedia.org/'))), \
+        request=AsyncMock(return_value=(200,json.dumps(data),media.artist_photo.API))
+        with patch.object(media.EventPublicFetch,'request',request), \
              patch.object(media.EventPublicFetch,'image',image), \
              patch.object(media.artist_photo,'candidates',return_value=[photo]):
             self.assertEqual(await media.refetch(reference,guard),(sample.pixels,sample.mime))
+            self.assertIn('iiurlwidth=1600',request.await_args.args[0])
+            updated_reference={**reference,'thumbnail_request_width':960}
+            self.assertEqual(await media.refetch(updated_reference,guard),(sample.pixels,sample.mime))
+            self.assertIn('iiurlwidth=960',request.await_args.args[0])
         for field,value in [('ImageDescription','Corrected: a different concert'),('DateTimeOriginal','2021-06-02')]:
             changed=deepcopy(data)
             changed['query']['pages'][0]['imageinfo'][0]['extmetadata'][field]['value']=value
@@ -333,6 +373,38 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(sample.accepted.valid())
             self.assertEqual(str(sample),sample.accepted.text)
 
+
+    async def test_unavailable_web_search_keeps_verified_live_photo_and_attributed_story(self):
+        from unittest.mock import AsyncMock
+        from custom_components.djconnect import artist_photo, live_impression_research as live
+        from custom_components.djconnect import public_artist_narration
+        sample = accepted_text(self.fact)
+        title = 'File:Fixture concert.jpg'
+        source = artist_photo.file_url(title)
+        photo = artist_photo.Candidate(title, 'https://upload.wikimedia.org/wikipedia/commons/a/ab/fixture.png',
+            1024, 768, 'Fixture Photographer', 'Original photograph', 'Fixture Photographer · CC BY-SA 4.0',
+            'CC-BY-SA-4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', 'a'*40, True)
+        caption = 'Nora Vale 1 with the band in concert at Fixture Hall, Fixture City, Fixture Country'
+        brief = SimpleNamespace(fact=self.fact, locale='nl', persona='home_dj', mood='energy',
+            recent_public_stories=(), current=lambda: True)
+        fetch = SimpleNamespace(requests=3, maximum_requests=12, image=AsyncMock(return_value=(sample.pixels,sample.mime)))
+        ask = AsyncMock(side_effect=AssertionError('The authored caption path does not call the model'))
+        with patch.object(public_artist_narration,'eligible_subject',return_value='Nora Vale 1'), \
+             patch.object(live,'discover',AsyncMock(return_value=[(photo,caption,'2020-06-02')])), \
+             patch.object(live.research,'web_references',AsyncMock(side_effect=live.research.ResearchUnavailable('search'))):
+            result = await live.realize(brief,ask=ask,admission=lambda: None,fetch=fetch)
+        self.assertTrue(result.accepted.valid())
+        data = json.loads(result.accepted.payload_json)
+        self.assertEqual((data['event']['city'],data['event']['date'],data['event']['relationship']),
+                         ('Fixture City','2020-06-02','same_artist'))
+        self.assertIn('Volgens het originele fotobijschrift',str(result))
+        self.assertEqual(json.loads(result.accepted.sources_json)[0]['url'],source)
+        self.assertEqual(result.pixels,sample.pixels)
+        self.assertEqual(set(data['photos'][0]['alt_text']),live.LANGUAGES)
+        self.assertIn('Fixture Hall',live.event_topic('Nora Vale 1',caption,'2020-06-02'))
+        self.assertIsNone(live._caption_story('Nora Vale 1',caption,'2099-06-02','nl'))
+        self.assertIsNone(live._caption_story('Nora Vale 1','Nora Vale 1 in concert','2020-06-02','nl'))
+        ask.assert_not_awaited()
 
     async def test_future_exact_original_date_cannot_be_coarsened_to_current_year(self):
         from datetime import UTC, datetime, date
@@ -356,7 +428,7 @@ class LiveImpressionTest(unittest.IsolatedAsyncioTestCase):
     def test_tracked_actual_ha_http_receipt_binds_final_source_and_declared_fixture_scope(self):
         from pathlib import Path
         root=Path(__file__).resolve().parents[1]
-        proof=json.loads((root/'examples/client_contracts/live_impression_v1/consolidated-askdj-push-20261201-6ec59f7d.json').read_text())
+        proof=json.loads((root/'examples/client_contracts/live_impression_v1/core-consolidation-actual-ha-20261201.json').read_text())
         self.assertTrue(proof['source_before_after_equal'])
         self.assertEqual(len(proof['source_pins']),371)
         for path,digest in proof['source_pins'].items():

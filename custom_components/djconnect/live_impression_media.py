@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 from . import artist_photo
 from .live_impression import BASIS, admitted, checked
-from .live_impression_research import EventPublicFetch,metadata_revision,original_metadata
+from .live_impression_research import EventPublicFetch,PHOTO_REQUEST_WIDTH,metadata_revision,original_metadata
 
 
 def authority(hass, owner):
@@ -73,10 +73,13 @@ async def refetch(reference,guard):
     title=unquote(reference['source_url'].removeprefix('https://commons.wikimedia.org/wiki/')).replace('_',' ')
     if not title.startswith('File:') or artist_photo.file_url(title)!=reference['source_url']:
         raise ValueError('original_photo_identity_invalid')
+    request_width=reference.get('thumbnail_request_width',1600)
+    if type(request_width) is not int or request_width not in (1600,PHOTO_REQUEST_WIDTH):
+        raise ValueError('original_photo_thumbnail_width_invalid')
     async with EventPublicFetch(guard) as fetch:
         status,body,_=await fetch.request(artist_photo.API+'?'+urlencode({
             'action':'query','titles':title,'prop':'imageinfo','iiprop':'url|size|mime|mediatype|sha1|extmetadata',
-            'iiurlwidth':1600,'format':'json','formatversion':2}),maximum=512000)
+            'iiurlwidth':request_width,'format':'json','formatversion':2}),maximum=512000)
         if status!=200:
             raise ValueError('original_photo_unavailable')
         data=json.loads(body)

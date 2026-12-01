@@ -13,6 +13,7 @@ from .api_handlers import (
     async_handle_session_broadcast_subscribe_payload,
 )
 from .const import DOMAIN
+from .hybrid_service import OperationError, PairedAuthority
 from .profile_context import async_resolve_device_bound_request_context
 from .request_auth import authorize_runtime_device_request, resolve_runtime, runtime_matches_device
 
@@ -22,6 +23,7 @@ from .paired_live_contract import (
     AUTH_TIMEOUT_SECONDS,
     LEASE_SECONDS,
     RECHECK_SECONDS,
+    CLIENT_TYPES,
     COMMANDS,
 )
 
@@ -63,8 +65,11 @@ class DJConnectPairedLiveView(HomeAssistantView):
             identity = {key: frame[key] for key in ("device_id", "client_type")}
             if any(
                 not isinstance(value, str) or not value for value in identity.values()
-            ) or identity["client_type"] not in {"ios", "macos", "watchos"}:
+            ) or identity["client_type"] not in CLIENT_TYPES:
                 await ws.send_json({"type": "auth_invalid", "code": "invalid_identity"})
+                return ws
+            if identity["client_type"] == "raspberry_pi" and not request.secure:
+                await ws.send_json({"type": "auth_invalid", "code": "transport_security_required"})
                 return ws
             token = frame["device_token"]
             if not isinstance(token, str) or not token:
@@ -82,13 +87,16 @@ class DJConnectPairedLiveView(HomeAssistantView):
             ):
                 await ws.send_json({"type": "auth_invalid", "code": "unauthorized"})
                 return ws
+            pi_authority = None
             try:
-                context = await asyncio.wait_for(
-                    async_resolve_device_bound_request_context(
-                        self.hass, runtime, identity, request_source="paired_live_auth"
-                    ),
-                    AUTH_TIMEOUT_SECONDS,
-                )
+                async with asyncio.timeout(AUTH_TIMEOUT_SECONDS):
+                    if identity["client_type"] == "raspberry_pi":
+                        pi_authority = await PairedAuthority.resolve(self.hass, identity, headers, pi_wss=True)
+                        context = pi_authority.context
+                    else:
+                        context = await async_resolve_device_bound_request_context(
+                            self.hass, runtime, identity, request_source="paired_live_auth"
+                        )
             except Exception:  # Fail closed; no private resolver details in transport.
                 await ws.send_json({"type": "auth_invalid", "code": "profile_unavailable"})
                 return ws
@@ -117,6 +125,11 @@ class DJConnectPairedLiveView(HomeAssistantView):
                             and manager.receiver_entry_generation(entry_id) != generation
                         ):
                             return "pairing_revoked"
+                        if pi_authority is not None:
+                            try:
+                                pi_authority.validate_now()
+                            except OperationError as exc:
+                                return exc.code
                         return None
 
                     async def authority() -> str | None:

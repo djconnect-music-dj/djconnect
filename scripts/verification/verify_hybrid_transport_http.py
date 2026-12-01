@@ -120,8 +120,6 @@ async def main():
         h.config.language = "en"
         device_registry.async_setup(h)
         await device_registry.async_load(h, load_empty=True)
-        await entity_registry.async_load(h, load_empty=True)
-        await area_registry.async_load(h, load_empty=True)
         h.auth = await auth.auth_manager_from_config(h, [{"type": "homeassistant"}], [])
         h.http = HomeAssistantHTTP(h, None, None, None, ["127.0.0.1"], 0, [], "modern")
         await h.http.async_initialize(
@@ -159,11 +157,21 @@ async def main():
                 "spotify_refresh_token": "SYNTHETIC_SOURCE_GRANT",
             },
         )
+        pi_entries = []
+        if os.environ.get("DJC_PI_WSS_PROBE") == "1":
+            for suffix, code, profile_id in (("ABCDEF654321", "123457", "profile-a"),
+                                              ("ABCDEF654322", "123458", "profile-pi-b")):
+                pi_entries.append(configured_entry("pi-" + suffix, "djconnect", {
+                    **owner.data, "device_id": "djconnect-raspberry-pi-" + suffix,
+                    "client_type": "raspberry_pi", "pair_code": code, "profile_id": profile_id,
+                }))
         await ConfigEntryStore(h).async_save(
-            {"entries": [e.as_storage_fragment for e in (owner, source)]}
+            {"entries": [e.as_storage_fragment for e in (owner, source, *pi_entries)]}
         )
         h.config_entries = ConfigEntries(h, {})
         await h.config_entries.async_initialize()
+        await entity_registry.async_load(h, load_empty=True)
+        await area_registry.async_load(h, load_empty=True)
         owner, source = [h.config_entries.async_get_entry(e.entry_id) for e in (owner, source)]
         for e in (owner, source):
             e._async_set_state(h, ConfigEntryState.LOADED, None)
@@ -196,6 +204,20 @@ async def main():
             preferences=replace(profile.preferences, default_music_account_id="source-account"),
         )
         await storage.async_upsert_device(device, "ios", linked_profile_id="profile-a")
+        if pi_entries:
+            await storage.async_create_profile(
+                "Synthetic separate Pi owner", profile_id="profile-pi-b", default_backend_id="spotify_direct"
+            )
+        for incoming in pi_entries:
+            entry = h.config_entries.async_get_entry(incoming.entry_id)
+            entry._async_set_state(h, ConfigEntryState.LOADED, None)
+            pi_runtime = DJConnectRuntime(entry, device_token=secrets.token_urlsafe(32))
+            pi_runtime.device_status.update(device_id=entry.data["device_id"], client_type="raspberry_pi")
+            pi_runtime.ask_dj_history = history
+            h.data["djconnect"][entry.entry_id] = pi_runtime
+            await storage.async_upsert_device(entry.data["device_id"], "raspberry_pi",
+                                              linked_profile_id=entry.data["profile_id"])
+
         persistence = await async_initialize_persistence(h)
         manager = SessionRuntimeManager(
             PersistentSessionRepository(persistence), HistoricalProjectionRepository(persistence)
@@ -461,6 +483,14 @@ async def main():
                         201,
                     )
                     session_id = start["session"]["session_id"]
+                    if pi_entries:
+                        from scripts.verification.pi_wss_probe import probe
+
+                        receipt = await probe(h, client, secure, session_id, pi_entries, storage, state, new_id)
+                        (LAB / "pi-wss-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+                        print(json.dumps(receipt))
+                        return
+
                     recovery = await post(
                         "session/broadcast/recovery",
                         {

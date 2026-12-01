@@ -3008,6 +3008,10 @@
             },
             {
               "file": "tests/test_session_artist_images.py",
+              "method": "test_commons_standard_width_uses_the_bound_file_aspect_ratio"
+            },
+            {
+              "file": "tests/test_session_artist_images.py",
               "method": "test_wrong_entity_no_rights_changed_bytes_or_withdrawal_stop_without_next_photo_retry"
             },
             {
@@ -4098,6 +4102,10 @@
         {
           "file": "tests/test_ask_dj_playback_request_truth.py",
           "method": "test_interpretation_cannot_replace_current_request_with_old_track"
+        },
+        {
+          "file": "tests/test_ask_dj_playback_request_truth.py",
+          "method": "test_artist_playlist_cannot_be_replaced_by_a_previous_track"
         }
       ],
       "fixture_boundary": "Actual Core interpretation/effect/storage owners; only external provider and agent I/O are fixtures. Native/installed/paid evidence remains separate."

@@ -2,7 +2,7 @@
 
 Assignment: `DJC-CORE-PAIRED-LIVE-AUTH-V1-20261010`.
 
-Ordinary Apple pairing returns the existing per-device `device_token` from
+Ordinary Apple and Raspberry Pi pairing returns the existing per-device `device_token` from
 `POST /api/djconnect/v1/pair`. That token is not an HA access token. The native
 HA `/api/websocket` endpoint continues to require HA authentication. Core does
 not implement an HA credential issuer at `/api/djconnect/v1/websocket/session`.
@@ -13,13 +13,14 @@ Read `session_broadcast.paired_owner_websocket` in the existing public discovery
 response from `GET /api/djconnect/v1/capabilities`. Discovery metadata is not
 an access grant. Version 1 advertises path
 `/api/djconnect/v1/session/broadcast/paired`, audience `active_owner_broadcast`,
-client types `ios`, `macos`, `watchos`, and only these commands:
+client types `ios`, `macos`, `watchos`, `raspberry_pi`, and only these commands:
 
 - `djconnect/session/broadcast/subscribe`
 - `djconnect/session/broadcast/recover`
 
 Connect to the advertised relative path on the same trusted HA origin using
-`wss` for HTTPS, `ws` for HTTP. Preserve the client's existing TLS policy.
+`wss` for HTTPS, `ws` for existing Apple HTTP compatibility. Raspberry Pi requires
+authenticated TLS (`wss`), as stated by its discovery policy.
 Never put credentials or identity in the URL. All query parameters are rejected
 with HTTP 400 `query_not_allowed`. No redirect, external issuer, HA account,
 HA refresh/access token, shared VibeCast token or broader service grant is needed.
@@ -36,7 +37,8 @@ Success is `auth_ok` with `protocol_version:1`, `lease_seconds:300`,
 returned. Device identity and Profile are resolved from existing HA pairing and
 Profile Store; the caller cannot choose an owner. A fresh connection has a
 five-minute lease; incoming messages cannot extend it. Reconnect with the same
-current pairing, then subscribe or recover. No reset or new pairing is needed.
+current pairing, then subscribe or recover. Raspberry Pi uses its own
+`djconnect-raspberry-pi-…` identity and the same Profile binding and withdrawal fences as paired actions. No reset or new pairing is needed.
 
 ## Commands and envelopes
 

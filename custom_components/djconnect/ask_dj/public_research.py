@@ -1031,11 +1031,16 @@ async def web_references(fetch, subject, question, locale, *, album=None, angle=
             from ..album_narration import web_source
             result = web_source(page, final_url, album, question)
         else:
+            passage = (
+                paragraph_excerpt(text, event_topic, 600)[0]
+                if event_topic
+                else excerpt(text, question, 600, lookup_topic=lookup_topic)
+            )
             result = _source(
                 "Public web",
                 parsed.hostname,
                 final_url,
-                excerpt(text, question, 600, lookup_topic=lookup_topic),
+                passage,
                 page.language,
                 current=bool(not event_topic and (direct_question(question)[0] == "current_events" or re.search(r"concert|tour|live|optreden|tournée|gira", question, re.I))),
                 source_anchors=source_work_anchors(text, page.source_anchors) if lookup_topic else (),

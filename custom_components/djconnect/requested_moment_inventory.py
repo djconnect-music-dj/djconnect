@@ -33,7 +33,7 @@ FAMILIES = (
     ),
     (
         "artist_story",
-        ("artist_begin", "artist_description"),
+        ("artist_begin", "artist_description", "artist_catalogue"),
         (
             "Artist story",
             "Artiestenverhaal",

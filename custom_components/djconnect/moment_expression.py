@@ -543,11 +543,13 @@ def realize(
             elif core.kind == "genre_context":
                 from .context_expression import genre_copy
                 body = genre_copy(locale=lang, persona=persona, form=form, genre=core.subject,
-                    title=core.roles[0][1][0], artist=core.roles[1][1][0], qualified_artist=True)
+                    title=core.roles[0][1][0], artist=core.roles[1][1][0], qualified_artist=True, provider=fact.provider)
                 if body is None:
                     return None
             elif core.kind == "work_composers":
                 body = COMPOSERS[lang][profile].format(n=joined(core.roles[0][1], lang))
+            elif core.kind == "artist_catalogue":
+                body = fact.copy_for(locale)[1]
             else:
                 templates = (
                     (EDITION_ALTERNATE if form % 2 else EDITION)[lang]

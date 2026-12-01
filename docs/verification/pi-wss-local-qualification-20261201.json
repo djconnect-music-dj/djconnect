@@ -1,0 +1,43 @@
+{
+  "base": "f80ac5b4100e106d5fbd7e36bcf8a31ca5e27780",
+  "ha_image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
+  "scope": "Isolated actual Home Assistant and paired TLS connections with two Raspberry Pi identities and a synthetic Spotify provider.",
+  "reproduction": {
+    "entrypoint": "scripts/verification/verify_hybrid_transport_http.py",
+    "pi_environment": {
+      "DJC_PI_WSS_PROBE": "1"
+    }
+  },
+  "source_sha256": {
+    "custom_components/djconnect/hybrid_contract.py": "e322b33fa3a8dda5269fc6df440f52ea9b2d31a528152fe5ba8d8c75e24a7a72",
+    "custom_components/djconnect/hybrid_service.py": "a1c016b6f9b6e12f60fba06f6034cb8c2f8e3f0607407363f68d96bf8f66c5b8",
+    "custom_components/djconnect/hybrid_transport.py": "2e5cf094b0f647d7a750e91b8de1ce49fb8ab5032a296bb5ad227872836033ba",
+    "custom_components/djconnect/paired_live.py": "fc5f3832b6c80d40903c554bf00230b17f35d54270d75eb64964bfd7ba30815a",
+    "custom_components/djconnect/paired_live_contract.py": "761153d54a4e1250cfc70635f27fe2c08591a18bf29bd9d109721582e8956870",
+    "scripts/verification/verify_hybrid_transport_http.py": "90e5846f2e491265a0bf524fd08dbf6a25250517c486716d430191659fd56ff9",
+    "scripts/verification/pi_wss_probe.py": "cc1895cdec6f17a80a661abe3b65511da8e6433722240722db5935486fb6d77a"
+  },
+  "raspberry_pi": {
+    "result": "PASS",
+    "cases": [
+      "advertised_pi_policy_matches_socket",
+      "wrong_device_and_client_type_rejected",
+      "paired_broadcast_subscribe_and_reconnect_recovery",
+      "other_profile_cannot_recover",
+      "read_write_and_apple_only_grants_are_separate",
+      "disconnect_after_send_reconciles_original_without_https_retry",
+      "profile_rebinding_withdraws_both_sockets",
+      "revoked_pairing_cannot_reconnect"
+    ],
+    "fixture_mutations": 1,
+    "client_type": "raspberry_pi",
+    "transport": "real_local_ha_tls",
+    "cloudflare_and_physical_pi": "NOT_RUN"
+  },
+  "apple_regression": {
+    "qualification": "PASS_CORE_TLS_AND_QUALIFIED_DIRECT_LOOPBACK",
+    "cases": 66,
+    "mutations": 4
+  },
+  "installed_ha_dev": "NOT_RUN"
+}

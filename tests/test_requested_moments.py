@@ -353,6 +353,28 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(subject_context(original), {"subject_ref": "original-capture",
             "track_title": "Original track", "artist": "Band, With & Symbol"})
 
+    async def test_artist_story_timeout_uses_the_original_spotify_credit_and_release_year(self):
+        class Resolver:
+            async def resolve_artist_story(self, catalog, *, authorize, source_temporary):
+                authorize()
+                raise TimeoutError
+
+        self.hass.data["djconnect"]["session_facts_resolver"] = Resolver()
+        with self.production():
+            menu = await self.menu()
+            captured = self.hass.data["djconnect"]["requested_moments"].captures[
+                menu["subject_context"]["subject_ref"]]
+            captured.facts = ()
+            captured.catalog = {**self.catalog, "artist_ids": ["D" * 22],
+                                "release_date": "2025-03-14", "release_date_precision": "day"}
+            result, status, _ = await self.submit(menu, "artist_story")
+        self.assertEqual((status, result["state"]), (200, "accepted"), result)
+        moment = result["result"]["moment"]
+        self.assertEqual(moment["type"], "artist")
+        self.assertIn(self.catalog["artist"], moment["content"])
+        self.assertIn("2025", moment["content"])
+        self.assertIn("Spotify", moment["content"])
+
     async def test_bulletin_pending_is_typed_without_io_or_a_false_research_claim(self):
         from custom_components.djconnect.bulletin_service import BulletinService
         from custom_components.djconnect.bulletin_intake import PRIVATE_SOURCES
@@ -718,6 +740,73 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 self.calls.clear()
                 self.producer_mode = False
                 self.composer_mode = False
+
+    async def test_composer_remaster_uses_verified_work_credits_and_rejects_conflict(self):
+        from types import SimpleNamespace
+        from custom_components.djconnect import session_facts
+
+        catalog = {**self.catalog, "title": "You Oughta Know - 2015 Remaster",
+                   "artist": "Alanis Morissette", "isrc": "USMV21500002"}
+        work_id = "b6025a57-0821-3bdd-9b03-ca24e2e08b37"
+        recordings = [
+            {"id": f"00000000-0000-0000-0000-00000000000{i}", "title": title,
+             "artist-credit": [{"artist": {"name": catalog["artist"]}}]}
+            for i, title in enumerate(("You Oughta Know", "You Oughta Know (2015 remaster)",
+                                       "You Oughta Know - 2015 (remaster)"), start=1)
+        ]
+        credits = [{"type": "composer", "target-type": "artist", "artist": {"name": name}}
+                   for name in ("Glen Ballard", "Alanis Morissette")]
+        paths = []
+
+        def performance(identifier):
+            return {"type": "performance", "target-type": "work", "work": {"id": identifier}}
+
+        async def public_get(path, params, *, authorize):
+            authorize()
+            paths.append(path)
+            if path == "isrc/" + catalog["isrc"]:
+                return {"recordings": recordings}
+            if path == "work/" + work_id:
+                return {"id": work_id, "relations": credits}
+            if path == "recording/" + recordings[1]["id"]:
+                return {**recordings[1], "relations": []}
+            if path == "recording/" + recordings[2]["id"]:
+                return {**recordings[2], "relations": [performance(work_id)]}
+            self.fail(f"Unexpected lookup: {path}")
+
+        await self.manager.async_update_allowed_capability_intents(
+            owner_profile_id="profile-a", session_id=self.session.session_id,
+            allowed_capability_intents=frozenset({"track_context"}),
+        )
+        self.session = self.manager.current_active("profile-a")
+        self.hass.data["djconnect"]["playback_observation_manager"] = SimpleNamespace(
+            _spotify_sessions={"profile-a": SimpleNamespace(
+                session_id=self.session.session_id, moment_catalog=catalog,
+                moment_catalog_observed_at=time.monotonic(),
+            )}
+        )
+        resolver = session_facts.session_facts_resolver(self.hass)
+        with self.production(), patch.object(resolver, "_get", side_effect=public_get):
+            menu = await self.menu()
+            result, status, _ = await self.submit(menu, "work_composers")
+        self.assertEqual((status, result["state"]), (200, "accepted"), result)
+        moment = result["result"]["moment"]
+        self.assertIn("Glen Ballard", moment["content"])
+        self.assertIn("Alanis Morissette", moment["content"])
+        self.assertEqual(moment["source_attribution"]["url"], "https://musicbrainz.org/work/" + work_id)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(paths, ["isrc/" + catalog["isrc"], "recording/" + recordings[1]["id"],
+                                 "recording/" + recordings[2]["id"], "work/" + work_id])
+
+        async def conflicting_get(path, params, *, authorize):
+            if path == "recording/" + recordings[1]["id"]:
+                return {**recordings[1], "relations": [performance("00000000-0000-0000-0000-000000000020")]}
+            return await public_get(path, params, authorize=authorize)
+
+        with patch.object(resolver, "_get", side_effect=conflicting_get):
+            facts = await resolver.resolve(catalog, authorize=lambda: None, composers_only=True)
+        self.assertFalse(any(fact.key == "work_composers" for fact in facts))
+        self.assertEqual(paths.count("work/" + work_id), 1)
 
     async def test_live_request_is_same_photo_story_media3_and_artist_cannot_replace_it(self):
         from custom_components.djconnect.image_proxy import ManagedSessionImages
@@ -1120,6 +1209,66 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 result["result"]["presentation_admission"]["requires_spotify_attribution"]
             )
             self.assertEqual(len(self.calls), 2)
+
+    async def test_genre_falls_back_to_public_exact_artist_when_spotify_cannot_observe(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        from custom_components.djconnect import session_facts
+        from custom_components.djconnect.spotify_backend import SpotifyBackend
+
+        artist_id = "6ogn9necmbUdCppmNnGOdi"
+        catalog = {**self.catalog, "title": "You Oughta Know - 2015 Remaster",
+                   "artist": "Alanis Morissette", "artist_ids": [artist_id]}
+
+        def claim(value, rank="normal", references=None):
+            return {"rank": rank, "mainsnak": {"datavalue": {"value": value}},
+                    "references": references or []}
+
+        async def public_get(path, params, *, wikidata, authorize):
+            self.assertEqual(path, "")
+            self.assertTrue(wikidata)
+            authorize()
+            if params["action"] == "wbsearchentities":
+                self.assertEqual(params["search"], catalog["artist"])
+                return {"search": [{"id": "Q123"}, {"id": "Q130742"}]}
+            if params["props"] == "claims":
+                return {"entities": {
+                    "Q123": {"id": "Q123", "claims": {"P1902": [claim("B" * 22)]}},
+                    "Q130742": {"id": "Q130742", "claims": {
+                        "P1902": [claim(artist_id)],
+                        "P136": [claim({"id": "Q11399"}), claim({"id": "Q11366"}, references=[{}])],
+                    }},
+                }}
+            self.assertEqual(params["ids"], "Q11366")
+            return {"entities": {"Q11366": {"labels": {"en": {"value": "alternative rock"}}}}}
+
+        await self.manager.async_update_allowed_capability_intents(
+            owner_profile_id="profile-a", session_id=self.session.session_id,
+            allowed_capability_intents=frozenset({"genre_story"}),
+        )
+        self.session = self.manager.current_active("profile-a")
+        self.hass.data["djconnect"]["playback_observation_manager"] = SimpleNamespace(
+            _spotify_sessions={"profile-a": SimpleNamespace(
+                session_id=self.session.session_id, moment_catalog=catalog,
+                moment_catalog_observed_at=time.monotonic(),
+            )}
+        )
+        resolver = session_facts.session_facts_resolver(self.hass)
+        with (self.production(), patch.object(resolver, "_get", side_effect=public_get) as lookup,
+              patch.object(SpotifyBackend, "async_observe_current_playback", AsyncMock(side_effect=TimeoutError))):
+            menu = await self.menu()
+            result, status, _ = await self.submit(menu, "genre_context")
+
+        self.assertEqual((status, result["state"]), (200, "accepted"), result)
+        self.assertEqual(lookup.await_count, 3)
+        moment = result["result"]["moment"]
+        self.assertEqual(moment["type"], "genre")
+        self.assertIn("alternative rock", moment["content"])
+        self.assertIn(catalog["artist"], moment["content"])
+        self.assertIn(catalog["title"], moment["content"])
+        self.assertIn("Wikidata", moment["content"])
+        self.assertEqual(moment["source_attribution"]["url"], "https://www.wikidata.org/wiki/Q130742")
 
     async def test_album_story_uses_existing_exact_edition_research_owner(self):
         from tests import test_personal_dj_narration_album as album_fixture
@@ -1684,7 +1833,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/paired-session-voice-flow-20261201.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/paired-core-consolidation-https-20261201.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),

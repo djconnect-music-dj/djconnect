@@ -201,7 +201,7 @@ class SettingsConfirmationTests(unittest.IsolatedAsyncioTestCase):
         for key in ('installed','native','audible'):
             self.assertEqual(d[key],'NOT_RUN')
         self.assertEqual(hashlib.sha256((root/'scripts/verification/verify_settings_confirmation_http.py').read_bytes()).hexdigest(),d['harness_sha256'])
-        current = json.loads((root / 'examples/client_contracts/settings_confirmation_v1/consolidated-askdj-push-20261201-fc590876.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/settings_confirmation_v1/core-open-changes-20261201-fc590876.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(len(current['source_pins']), 371)
         self.assertEqual(hashlib.sha256((root / current['harness']).read_bytes()).hexdigest(), current['harness_sha256'])
@@ -225,7 +225,7 @@ class SettingsConfirmationTests(unittest.IsolatedAsyncioTestCase):
         await self.manager.async_update_persona(owner_profile_id='owner',session_id=active.session_id,dj_persona=self.r.DJPersona.RADIO_DJ)
         await self.manager.async_update_persona(owner_profile_id='owner',session_id=active.session_id,dj_persona=self.r.DJPersona.HOME_DJ)
         active = self.manager.current_active('owner')
-        self.assertEqual(active.settings_revision,revision)
+        self.assertEqual(active.settings_revision,revision + 2)
         self.assertEqual(active.dj_persona.value,result['settings_confirmation']['settings']['persona'])
         self.assertFalse(active.allows_moment(original))
         await self.manager.async_get_active('owner')

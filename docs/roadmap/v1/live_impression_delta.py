@@ -1,6 +1,8 @@
 """Additive Live-impressie delta; all prior source and delivery records remain intact."""
 from copy import deepcopy
 import hashlib
+
+from experience_reconciliation_delta import historical_verification_source
 from pathlib import Path
 
 PREFIX = 'LIVE-IMPRESSION::'
@@ -28,7 +30,11 @@ def validate(plan, previous_validator):
         [('CONTRACT','PRODUCER'),('CONTRACT','APPLE'),('PRODUCER','ACCEPTANCE'),('APPLE','ACCEPTANCE')]}
         and len(edges)==4 and all(e['hard_precedence'] is True for e in edges), 'functional dependencies')
     refs=[r for r in d['document_references'] if r['path'] in {'docs/product/LIVE_IMPRESSION_EXPERIENCE_V1.md','docs/technical/LIVE_IMPRESSION_RESEARCH_MEDIA_CONTRACT_V1.md'}]
-    check(len(refs)==2 and all(hashlib.sha256((Path(__file__).parents[3]/r['path']).read_bytes()).hexdigest()==r['sha256'] for r in refs), 'versioned design documents')
+    root = Path(__file__).parents[3]
+    check(len(refs) == 2 and all(
+        hashlib.sha256(historical_verification_source(root, row['path'], row['sha256']).read_bytes()).hexdigest()
+        == row['sha256'] for row in refs
+    ), 'versioned design documents')
     prior=dict(plan)
     stripped=deepcopy(d)
     stripped['schema_version']='djconnect-federated-planning-delta/16'

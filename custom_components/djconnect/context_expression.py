@@ -258,7 +258,7 @@ def transition_copy(*, locale: str, persona: str, context: dict, relation: str) 
 
 def genre_copy(
     *, locale: str, persona: str, form: int, genre: str, title: str, artist: str,
-    qualified_artist: bool = False
+    qualified_artist: bool = False, provider: str = "Spotify",
 ) -> str | None:
     lang = locale[:2].lower()
     if lang not in GENRE or persona not in PERSONAS:
@@ -272,7 +272,8 @@ def genre_copy(
     ):
         return None
     forms = ARTIST_GENRE if qualified_artist else GENRE
-    return forms[lang][PERSONAS.index(persona)][form % 2].format(g=genre, t=title, a=artist)
+    template = forms[lang][PERSONAS.index(persona)][form % 2]
+    return template.replace("Spotify", provider).format(g=genre, t=title, a=artist)
 
 
 MONTHS = {

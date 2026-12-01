@@ -353,7 +353,7 @@ def _guard(request, manager, authority):
 
 async def _fact(hass, request, manager, authority):
     from dataclasses import replace
-    from .session_facts import catalog_facts, session_facts_resolver
+    from .session_facts import captured_artist_catalogue_facts, catalog_facts, session_facts_resolver
 
     captured = request.captured
     keys = TYPE_KEYS[request.type_id]
@@ -394,38 +394,53 @@ async def _fact(hass, request, manager, authority):
         except (SpotifyBackendError, TimeoutError, OSError):
             authorize()
             note_temporary_source_failure()
-            return None
+            observed = None
         authorize()
-        if (observed.media_identity != media_identity
-                or observed.title != captured.catalog.get("title")
-                or observed.artist != captured.catalog.get("artist")):
-            return None
-        evidence = await backend.async_observe_current_genres(
-            observed, authorize=lambda: authorize() is not None, allow_paused=True
-        )
-        return select(observed_genre_facts(
-            evidence, media_identity=media_identity, title=observed.title, artist=observed.artist, allow_paused=True
-        ))
+        if (observed is not None and observed.media_identity == media_identity
+                and observed.title == captured.catalog.get("title")
+                and observed.artist == captured.catalog.get("artist")):
+            evidence = await backend.async_observe_current_genres(
+                observed, authorize=lambda: authorize() is not None, allow_paused=True
+            )
+            selected = select(observed_genre_facts(
+                evidence, media_identity=media_identity, title=observed.title,
+                artist=observed.artist, allow_paused=True
+            ))
+            if selected is not None:
+                return selected
+
+        public = await session_facts_resolver(hass).resolve_requested_genre(captured.catalog, authorize=authorize)
+        return select(public)
 
     resolver = session_facts_resolver(hass)
     if request.type_id in {"artist_story", "live_impression"}:
         from .ask_dj.public_research import operation_source_outcome
 
         outcome = operation_source_outcome.get()
-        resolved = await resolver.resolve_artist_story(
-            captured.catalog,
-            authorize=authorize,
-            source_temporary=lambda: outcome is not None and outcome.get("temporary"),
-        )
+        try:
+            resolved = await resolver.resolve_artist_story(
+                captured.catalog,
+                authorize=authorize,
+                source_temporary=lambda: outcome is not None and outcome.get("temporary"),
+            )
+        except TimeoutError:
+            if request.type_id != "artist_story":
+                raise
+            authorize()
+            resolved = ()
     else:
         resolved = await resolver.resolve(
             captured.catalog,
             authorize=authorize,
-            credits_only=request.type_id in {"recording_story", "work_composers"},
+            credits_only=request.type_id == "recording_story",
+            composers_only=request.type_id == "work_composers",
         )
     # Each choice uses the original captured evidence. A failed or partial
     # lookup for this type cannot replace the evidence for the next choice.
-    return select(candidate_facts(replace(captured, facts=(*captured.facts, *resolved)), authorize()))
+    selected = select(candidate_facts(replace(captured, facts=(*captured.facts, *resolved)), authorize()))
+    if selected is None and request.type_id == "artist_story":
+        return select(captured_artist_catalogue_facts(captured.catalog))
+    return selected
 
 
 async def _music(hass, request, manager, authority):
@@ -494,10 +509,10 @@ async def _music(hass, request, manager, authority):
         or str(text) == sourced_moment.content
         or (request.type_id == "live_impression") != (type(text) is LiveImpressionText)
     ):
-        if request.type_id in {"album_story", "artist_story", "genre_context"}:
+        if request.type_id in {"album_story", "artist_story", "genre_context", "work_composers"}:
             # The original Moment already contains Core-validated source
             # copy and attribution. Model or public enrichment is optional
-            # for these three requests once the underlying fact is qualified.
+            # once the underlying fact is qualified.
             return sourced_moment, None
         return None, None
     return moment, text

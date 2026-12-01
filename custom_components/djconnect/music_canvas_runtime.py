@@ -22,7 +22,8 @@ from . import music_canvas_adapters as adapters
 from . import music_canvas_render as render
 
 KEY = "music_canvas"
-PREPARE_AHEAD_SECONDS = 45
+# Allow the image provider's 120-second deadline plus polling and composition time.
+PREPARE_AHEAD_SECONDS = 150
 PREPARED_LIFETIME_SECONDS = 180
 MAX_PREPARED_BYTES = 64 * 1024 * 1024
 MAX_PREPARED_ENTRIES = 128

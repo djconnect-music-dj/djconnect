@@ -176,12 +176,14 @@ class NativeWidgetPreparationTests(IsolatedAsyncioTestCase):
             await self.pool.prepare(data, self.unit.f.headers)
         self.assertEqual(self.calls, calls)
 
-    async def test_prepare_route_accepts_closed_ios_and_watch_requests(self):
+    async def test_prepare_route_accepts_closed_ios_macos_and_watch_requests(self):
         from custom_components.djconnect.surface_push_http import validate, surface_views
         data = self.payload()
         validate("widget/prepare", data)
         self.assertIn("/api/djconnect/v1/push/surface/widget/prepare",
             [view.url for view in surface_views(self.unit.f.hass)])
+        data.update(client_type="macos", device_id="djconnect-macos-ABCDEF123457")
+        validate("widget/prepare", data)
         data.update(client_type="watchos", device_id="djconnect-watchos-ABCDEF123458")
         validate("widget/prepare", data)
         with self.assertRaises(SurfacePushError):

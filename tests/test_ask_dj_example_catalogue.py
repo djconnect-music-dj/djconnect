@@ -112,7 +112,7 @@ class ExampleCatalogueDraftTests(unittest.TestCase):
                 token=current_turn.set(SimpleNamespace(style={'language':locale}))
                 try:
                     values={'artist':'Volbeat','label':'albums','count':3,'period':'X','kind':'tracks','title':'T','album':'A',
-                            'artist_part':' — Volbeat','album_part':' · A'}
+                            'artist_part':' — Volbeat','album_part':' · A','name':'Volbeat'}
                     self.assertEqual(read_copy.text(key,**values),expected.format(**values))
                 finally:
                     current_turn.reset(token)
