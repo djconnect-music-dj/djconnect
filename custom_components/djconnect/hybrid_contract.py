@@ -7,6 +7,35 @@ from .hybrid_local_policy import transport_security_policy
 FRAME_LIMIT = 65_536
 
 
+APPLE_ACTION_CLIENTS = ("ios", "macos", "watchos")
+MOMENTS_READ_OPERATIONS = frozenset({"ask_dj/moments", "ask_dj/moments/status"})
+MOMENTS_ACTION_OPERATIONS = frozenset({"ask_dj/moments/request", "ask_dj/moments/cancel"})
+PI_READ_OPERATIONS = MOMENTS_READ_OPERATIONS | {
+    "session/active", "session/broadcast/snapshot", "session/broadcast/recover", "command",
+}
+PI_ACTION_OPERATIONS = MOMENTS_ACTION_OPERATIONS | {"command", "ask_dj/message"}
+PI_READ_COMMANDS = frozenset({"status", "devices", "queue", "playlists", "search_tracks", "search_albums",
+                              "search_playlists", "search_media"})
+PI_ACTION_COMMANDS = frozenset({"play", "play_uris", "pause", "next", "previous", "set_output", "set_volume",
+                                "volume_delta", "set_shuffle", "set_repeat", "seek_relative",
+                                "ask_dj_play_recommendation", "ask_dj_followup_response"})
+PI_SOCKET_COMMANDS = ("djconnect/read", "djconnect/operation/execute", "djconnect/operation/status")
+APPLE_SOCKET_COMMANDS = (*PI_SOCKET_COMMANDS, "djconnect/profile/settings/update",
+                         "djconnect/profile/settings/subscribe", "djconnect/persona/reaction/observe")
+
+
+def pi_wss_policy():
+    return {
+        "requires_authenticated_tls": True,
+        "commands": list(PI_SOCKET_COMMANDS),
+        "read_operations": sorted(PI_READ_OPERATIONS),
+        "action_operations": sorted(PI_ACTION_OPERATIONS),
+        "read_commands": sorted(PI_READ_COMMANDS),
+        "action_commands": sorted(PI_ACTION_COMMANDS),
+        "after_send_retry": "reconcile_original_operation_only",
+    }
+
+
 def bounded_frame(item):
     """Bound server frames without inventing or truncating private projections."""
     encoded = json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
@@ -34,14 +63,13 @@ def hybrid_transport_capability():
         "version": 1,
         "requires_authenticated_tls": True,
         "transport_security": transport_security_policy(),
-        "client_types": ["ios", "macos", "watchos"],
+        "client_types": [*APPLE_ACTION_CLIENTS, "raspberry_pi"],
+        "client_policy": {"raspberry_pi": pi_wss_policy()},
         "audience": "paired_owner_actions",
         "path": "/api/djconnect/v1/actions/paired",
         "auth": "paired_device_first_frame",
         "ha_credentials_issued": False,
-        "commands": ["djconnect/read", "djconnect/operation/execute", "djconnect/operation/status",
-                     "djconnect/profile/settings/update", "djconnect/profile/settings/subscribe",
-                     "djconnect/persona/reaction/observe"],
+        "commands": list(APPLE_SOCKET_COMMANDS),
         "read_path": "/api/djconnect/v1/transport/read",
         "context_path": "/api/djconnect/v1/transport/context",
         "operation_path": "/api/djconnect/v1/transport/operation",

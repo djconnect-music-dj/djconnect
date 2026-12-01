@@ -1,0 +1,162 @@
+"""Real paired Raspberry Pi identities on the existing isolated HA TLS fixture."""
+
+import asyncio
+
+from custom_components.djconnect.hybrid_contract import pi_wss_policy
+from custom_components.djconnect.paired_live_contract import PAIRED_LIVE_PATH
+
+
+async def probe(hass, client, secure, session_id, entries, storage, state, new_id):
+    cases = []
+    actions = secure + "/api/djconnect/v1/actions/paired"
+    broadcast = secure + PAIRED_LIVE_PATH
+
+    async def paired(entry):
+        identity = {"device_id": entry.data["device_id"], "client_type": "raspberry_pi"}
+        # The existing completed-entry pairing endpoint uses the selected
+        # integration runtime. Select the corresponding setup slot in the lab.
+        registry = hass.data["djconnect"]
+        selected = registry["runtime"]
+        registry["runtime"] = registry[entry.entry_id]
+        try:
+            async with client.post(secure + "/api/djconnect/v1/pair", json={
+                **identity, "pair_code": entry.data["pair_code"],
+            }) as response:
+                result = await response.json()
+                if response.status != 200 or not result.get("success"):
+                    print({"pair_status": response.status, "error": result.get("error")})
+                    raise AssertionError("isolated Pi pairing failed")
+        finally:
+            registry["runtime"] = selected
+        return identity, result["device_token"]
+
+    async with client.get(secure + "/api/djconnect/v1/capabilities") as advertised:
+        metadata = await advertised.json()
+    assert metadata["hybrid_transport"]["client_policy"]["raspberry_pi"] == pi_wss_policy()
+    assert "raspberry_pi" in metadata["session_broadcast"]["paired_owner_websocket"]["client_types"]
+    cases.append("advertised_pi_policy_matches_socket")
+
+    own, token = await paired(entries[0])
+    other, other_token = await paired(entries[1])
+
+    async def auth(socket, identity, secret, *, command=True, browser_identity=None):
+        required = await socket.receive_json(timeout=4)
+        assert required["type"] == "auth_required"
+        await socket.send_json({
+            "type": "auth", "protocol_version": 1, **(browser_identity or identity),
+            "device_token": secret, **({"audience": "paired_owner_actions"} if command else {}),
+        })
+        return await socket.receive_json(timeout=4)
+
+    async def request(socket, command, **fields):
+        await socket.send_json({"id": fields.pop("id", 1), "type": command, **fields})
+        return await socket.receive_json(timeout=5)
+
+    for path, is_action in ((actions, True), (broadcast, False)):
+        for mismatch in (other, {**own, "client_type": "ios"}):
+            async with client.ws_connect(path) as socket:
+                denied = await auth(socket, own, token, command=is_action, browser_identity=mismatch)
+                assert denied["type"] == "auth_invalid", denied
+    cases.append("wrong_device_and_client_type_rejected")
+
+    async with client.ws_connect(broadcast) as socket:
+        accepted = await auth(socket, own, token, command=False)
+        assert accepted["type"] == "auth_ok", accepted
+        subscribed = await request(socket, "djconnect/session/broadcast/subscribe", session_id=session_id)
+        assert subscribed["success"], subscribed
+        cursor = subscribed["result"]["recovery_cursor"]
+        manager = hass.data["djconnect"]["session_runtime_manager"]
+        await manager.async_update_presence(
+            owner_profile_id="profile-a", session_id=session_id, selected_presence="music_only",
+        )
+        for _ in range(4):
+            update = await socket.receive_json(timeout=4)
+            assert update["type"] == "event" and update["event_type"] == "djconnect/session/broadcast", update
+            if update["data"].get("event_type") == "presence_changed":
+                break
+        assert update["data"]["event_type"] == "presence_changed", update
+    async with client.ws_connect(broadcast) as socket:
+        assert (await auth(socket, own, token, command=False))["type"] == "auth_ok"
+        recovered = await request(socket, "djconnect/session/broadcast/recover",
+                                  session_id=session_id, recovery_cursor=cursor)
+        assert recovered["success"] and recovered["result"]["session_id"] == session_id, recovered
+    cases.append("paired_broadcast_subscribe_and_reconnect_recovery")
+
+    async with client.ws_connect(broadcast) as socket:
+        assert (await auth(socket, other, other_token, command=False))["type"] == "auth_ok"
+        denied = await request(socket, "djconnect/session/broadcast/recover",
+                               session_id=session_id, recovery_cursor=cursor)
+        assert not denied["success"], denied
+    cases.append("other_profile_cannot_recover")
+
+    async with client.ws_connect(actions) as socket:
+        context = await auth(socket, own, token)
+        assert context["type"] == "auth_ok" and context["pi_wss"] == pi_wss_policy(), context
+        assert context["commands"] == pi_wss_policy()["commands"]
+        active = await request(socket, "djconnect/read", operation="session/active", payload={})
+        assert active["success"] and active["result"]["session"]["session_id"] == session_id, active
+        status = await request(socket, "djconnect/read", id=2, operation="command", payload={"command": "status"})
+        assert status["success"], status
+        for offset, (operation, payload, expected) in enumerate((
+            ("session/active", {"profile_id": "profile-pi-b"}, "profile_device_mismatch"),
+            ("profile/settings", {}, "unsupported_read"),
+            ("command", {"command": "next"}, "unsupported_command"),
+        ), start=3):
+            denied = await request(socket, "djconnect/read", id=offset, operation=operation, payload=payload)
+            assert denied["error"]["code"] == expected, denied
+        refused = await request(socket, "djconnect/profile/settings/subscribe", id=6, contract_version=3, enabled=True)
+        assert refused["error"]["code"] == "unsupported_command", refused
+
+        envelope = {"contract_version": 1, "operation_id": new_id(), "operation_epoch": context["operation_epoch"]}
+        refused = await request(socket, "djconnect/operation/execute", id=7, **envelope,
+                                operation="command", payload={"command": "status"})
+        assert refused["error"]["code"] == "unsupported_command", refused
+
+        wrong_session = await request(socket, "djconnect/operation/execute", id=9, **envelope,
+                                      operation="command", payload={"command": "next", "session_id": "wrong-session"})
+        assert wrong_session["error"]["code"] == "session_context_changed", wrong_session
+        baseline = state["mutations"]
+        state["token_gate"], state["token_entered"] = asyncio.Event(), asyncio.Event()
+        await socket.send_json({"id": 8, "type": "djconnect/operation/execute", **envelope,
+                                "operation": "command", "payload": {"command": "next", "session_id": session_id}})
+        await asyncio.wait_for(state["token_entered"].wait(), 5)
+    cases.append("read_write_and_apple_only_grants_are_separate")
+
+    async with client.ws_connect(actions) as replacement:
+        second = await auth(replacement, own, token)
+        assert second["type"] == "auth_ok" and second["connection_id"] != context["connection_id"]
+        original = await request(replacement, "djconnect/operation/status", **envelope)
+        assert original["result"]["operation_receipt"]["phase"] == "accepted", original
+        # The provider applies one effect but drops its acknowledgement.
+        state["fail_after_effect"] = True
+        state["token_gate"].set()
+        for rid in range(2, 30):
+            original = await request(replacement, "djconnect/operation/status", id=rid, **envelope)
+            if original["result"]["operation_receipt"]["phase"] in {"confirmed", "unknown"}:
+                break
+            await asyncio.sleep(.05)
+        assert original["result"]["operation_receipt"]["phase"] in {"confirmed", "unknown"}, original
+        assert state["mutations"] == baseline + 1
+        async with client.post(secure + "/api/djconnect/v1/transport/operation", json={
+            "identity": own, **envelope, "operation": "command", "payload": {"command": "next", "session_id": session_id},
+        }, headers={"Authorization": "Bearer " + token, "X-DJConnect-Device-ID": own["device_id"]}) as rejected:
+            assert rejected.status == 400
+        assert state["mutations"] == baseline + 1
+    cases.append("disconnect_after_send_reconciles_original_without_https_retry")
+
+    async with client.ws_connect(actions) as action_socket, client.ws_connect(broadcast) as live_socket:
+        assert (await auth(action_socket, own, token))["type"] == "auth_ok"
+        assert (await auth(live_socket, own, token, command=False))["type"] == "auth_ok"
+        await storage.async_upsert_device(own["device_id"], "raspberry_pi", linked_profile_id="profile-pi-b")
+        for socket in (action_socket, live_socket):
+            assert (await socket.receive_json(timeout=5))["type"] == "auth_invalid"
+    cases.append("profile_rebinding_withdraws_both_sockets")
+
+    hass.data["djconnect"].pop(entries[0].entry_id)
+    for path, is_action in ((actions, True), (broadcast, False)):
+        async with client.ws_connect(path) as socket:
+            assert (await auth(socket, own, token, command=is_action))["type"] == "auth_invalid"
+    cases.append("revoked_pairing_cannot_reconnect")
+    return {"result": "PASS", "cases": cases, "fixture_mutations": state["mutations"] - baseline,
+            "client_type": "raspberry_pi", "transport": "real_local_ha_tls",
+            "cloudflare_and_physical_pi": "NOT_RUN"}

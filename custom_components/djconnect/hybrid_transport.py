@@ -18,7 +18,7 @@ from .hybrid_service import (
     operations,
 )
 from .transport_delivery import OwnerDeliveryResult
-from .hybrid_contract import FRAME_LIMIT, bounded_frame
+from .hybrid_contract import APPLE_SOCKET_COMMANDS, FRAME_LIMIT, PI_SOCKET_COMMANDS, bounded_frame
 from .hybrid_local_policy import same_origin, transport_security_policy
 from .hybrid_ingress_qualification import read_qualification, qualify, qualification_current_now
 
@@ -283,7 +283,9 @@ class HybridActionsView(HomeAssistantView):
             }
             manager = operations(self.hass)
             async with asyncio.timeout_at(auth_deadline):
-                authority = await PairedAuthority.resolve(self.hass, identity, headers)
+                if identity["client_type"] == "raspberry_pi" and not request.secure:
+                    raise OperationError("transport_security_required", 426)
+                authority = await PairedAuthority.resolve(self.hass, identity, headers, pi_wss=True)
                 bind_ingress_guard(self.hass, authority, request)
                 if sum(device == authority.device for device in self.connections.values()) >= 2:
                     raise OperationError("connection_capacity", 429)
@@ -297,14 +299,7 @@ class HybridActionsView(HomeAssistantView):
                     "audience": "paired_owner_actions",
                     "lease_seconds": LEASE_SECONDS,
                     "connection_id": connection_id,
-                    "commands": [
-                        "djconnect/read",
-                        "djconnect/operation/execute",
-                        "djconnect/operation/status",
-                        'djconnect/profile/settings/update',
-                        'djconnect/profile/settings/subscribe',
-                        'djconnect/persona/reaction/observe',
-                    ],
+                    "commands": list(PI_SOCKET_COMMANDS if authority.pi_wss else APPLE_SOCKET_COMMANDS),
                 }
             )
             authenticated = True
@@ -364,6 +359,8 @@ class HybridActionsView(HomeAssistantView):
                 base = {"id": rid, "connection_id": connection_id, "type": "result"}
                 try:
                     data = {k: v for k, v in command.items() if k not in {"id", "type"}}
+                    if authority.pi_wss and command["type"] not in PI_SOCKET_COMMANDS:
+                        raise OperationError("unsupported_command", 400)
                     if command["type"] == "djconnect/read":
                         if set(data) != {"operation", "payload"}:
                             raise OperationError("invalid_command", 400)
