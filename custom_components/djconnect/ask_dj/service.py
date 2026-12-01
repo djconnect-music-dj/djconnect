@@ -519,6 +519,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         turn.effect_grants = () if historical_play or actor is not None else request_effect_grants(text, intent)
         token = current_turn.set(turn)
         saved = await history_manager.async_saved_exchange(scope, client_id) if persist_history and not historical_play else None
+        native_public_followup = False
         if saved:
             if not await query().async_conversation_source_visible(profile_id,saved["assistant_message"]):
                 raise SessionConversationError("conversation_source_withdrawn",409)
@@ -569,6 +570,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 playback = await query().async_find_playback(profile_id, artist=artist) if artist else None
                 result = await delegate(payload, scope, selected, playback)
             await turn.guard()
+            from ..native_voice import offer_public_followup
+            native_public_followup = offer_public_followup(hass, runtime, turn, result)
             if turn.explicit_research_subject:
                 context = {k:v for k,v in context.items() if k not in {"selected_entry","selected_moment"}}
             if metadata_history_allowed:
@@ -785,6 +788,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 "metrics": {"agent_calls": turn.agent_calls, "lookup_calls": turn.lookup_calls, "prompt_bytes": turn.prompt_bytes}}}
         if actor is not None:
             response['_guest_request_mode'] = bool(participant_request)
+        if native_public_followup:
+            response['_native_public_followup'] = True
         from ..session_speech import remember
         from . import _should_generate_audio_response
         requested_audio = (False if turn.first_play_request

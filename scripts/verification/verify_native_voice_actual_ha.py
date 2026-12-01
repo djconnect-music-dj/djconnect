@@ -175,6 +175,23 @@ async def qualify(hass, manager, history, request, client):
         assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
         assert len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_spoken_persona_updates_only_active_session', 'status': 'PASS'})
+
+        async def qualified_artist_reply(*args, **kwargs):
+            current_turn.get().public_research = {'resolved_public_subject': 'Pearl Jam'}
+            return ask_dj._core_answer('Pearl Jam is een Amerikaanse rockband uit Seattle.',
+                                       knowledge_basis='fetched_public_music_research_v1',
+                                       model_processing_basis='qualified_dialogue_v1')
+
+        with patch.object(ask_dj, '_informational_assist_response', qualified_artist_reply):
+            artist = await agent.async_process(user(text='Vertel me iets over Pearl Jam.',
+                                                    conv='native-help', language='nl'))
+        assert artist.conversation_id == 'native-help'
+        assert artist.continue_conversation
+        assert artist.response.as_dict()['speech']['plain']['speech'] == (
+            'Pearl Jam is een Amerikaanse rockband uit Seattle. Wat wil je nog weten over Pearl Jam?')
+        stopped = await agent.async_process(user(text='Stop met praten.', conv=artist.conversation_id, language='nl'))
+        assert not stopped.continue_conversation
+        records.append({'scenario': 'actual_native_public_artist_answer_opens_spoken_followup', 'status': 'PASS'})
         await manager.async_end(owner_profile_id='profile-a', session_id=session.session_id)
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())

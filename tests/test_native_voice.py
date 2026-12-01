@@ -533,6 +533,46 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(any(subject['name'] == 'Brian Eno' for subject in frame.subjects), frame.subjects)
         self.assertEqual(self.app.effects, [])
 
+    async def test_public_artist_answer_invites_and_accepts_a_spoken_followup(self):
+        session = await self.app.fixture.manager.async_start(owner_profile_id="profile-a", locale="nl")
+        self.app.reply = "Pearl Jam is een Amerikaanse rockband uit Seattle."
+        first = self.input(text="Vertel me iets over Pearl Jam.", request="public-artist-first")
+        first.language = "nl"
+        answer, conversation, pending = await self.native.exchange(self.hass, self.runtime, first)
+        self.assertEqual(answer.get("knowledge_basis"), "fetched_public_music_research_v1", answer)
+        self.assertTrue(pending, answer)
+        self.assertEqual(answer["text"], self.app.reply + " Wat wil je nog weten over Pearl Jam?")
+        self.assertEqual(answer["assistant_message"]["text"], answer["text"])
+        self.assertEqual(answer["conversation"]["context"]["session_id"], session.session_id)
+        thread = answer["conversation"]["thread_id"]
+        replay, _, pending = await self.native.exchange(self.hass, self.runtime, first)
+        self.assertEqual(replay["text"], answer["text"])
+        self.assertFalse(pending)
+
+        self.app.reply = "Het debuutalbum van Pearl Jam heet Ten."
+        followup = self.input(text="Vertel meer.", conversation=conversation, request="public-artist-next")
+        followup.language = "nl"
+        answer, _, pending = await self.native.exchange(self.hass, self.runtime, followup)
+        self.assertIn("Pearl Jam", answer["text"])
+        self.assertTrue(pending)
+        self.assertEqual(answer["conversation"]["thread_id"], thread)
+        self.assertIn("Ten", answer["text"])
+        self.assertEqual(answer["text"].count("?"), 1)
+
+        self.app.reply = "Nirvana is een Amerikaanse rockband."
+        pivot = self.input(text="Vertel me iets over Nirvana.", conversation=conversation, request="public-artist-pivot")
+        pivot.language = "nl"
+        answer, _, pending = await self.native.exchange(self.hass, self.runtime, pivot)
+        self.assertEqual(answer["conversation"]["thread_id"], thread)
+        self.assertEqual(answer["text"], self.app.reply + " Wat wil je nog weten over Nirvana?")
+        self.assertTrue(pending)
+
+        stop = self.input(text="Stop met praten.", conversation=conversation, request="public-artist-stop")
+        stop.language = "nl"
+        _, _, pending = await self.native.exchange(self.hass, self.runtime, stop)
+        self.assertFalse(pending)
+        self.assertEqual(self.app.effects, [])
+
     async def test_ended_session_does_not_supply_an_unrelated_latest_spoken_story(self):
         active = await self.app.fixture.manager.async_start(owner_profile_id='profile-a', locale='en')
         await self.native.exchange(self.hass, self.runtime, self.input())
@@ -881,6 +921,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         self.assertIn({'scenario': 'actual_native_spoken_presence_updates_only_active_session', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         self.assertIn({'scenario': 'actual_native_spoken_persona_updates_only_active_session', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
+        self.assertIn({'scenario': 'actual_native_public_artist_answer_opens_spoken_followup', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {

@@ -320,6 +320,29 @@ def conversation_reference(user_input, entry_id, endpoint_id):
     return uuid4().hex
 
 
+def offer_public_followup(hass, runtime, turn, result):
+    """Keep a grounded personal conversation open without adding a factual claim."""
+    if (active_for(hass, runtime) is None or turn.effect_started or turn.fast_control
+            or result.get("success") is not True or result.get("error")
+            or result.get("knowledge_basis") != "fetched_public_music_research_v1"
+            or result.get("model_processing_basis") != "qualified_dialogue_v1"
+            or result.get("playback_actions") or result.get("confirmation_actions")):
+        return False
+    from .ask_dj.public_research import safe_subject
+
+    subject = safe_subject(turn.public_research.get("resolved_public_subject"), qualified=True)
+    answer = str(result.get("text") or "").strip()
+    if not subject or not answer:
+        return False
+    if not answer.endswith("?"):
+        prompt = copy_for("public_followup", turn.style["language"]).format(subject=subject)
+        if len(answer) + len(prompt) + 1 > 4000:
+            return False
+        answer += " " + prompt
+        result.update(text=answer, dj_text=answer, message=answer)
+    return True
+
+
 async def exchange(hass, runtime, user_input):
     """Translate HA transport once; the existing app boundary owns the complete turn."""
     if current_admission.get() is not None:
@@ -384,6 +407,8 @@ async def exchange(hass, runtime, user_input):
         if speech := _spoken_playlist_inventory(result, user_input.language):
             result = {**result, "text": speech}
         frame = history.dialogue.owners.get("profile:" + value.profile_id, {}).get(thread)
+        public_followup = (result.pop("_native_public_followup", False) is True and frame is not None
+                           and frame.current_client_id == identifier and not result.get("deduplicated"))
         if frame is not None:
             frame.native_voice_session_id = context.get("session_id") or (
                 result.get("session_lifecycle", {}).get("session", {}).get("session_id")
@@ -405,7 +430,7 @@ async def exchange(hass, runtime, user_input):
                 frame.result_set["native_current_track"] = (identifier, tracks[0])
                 current_track_followup = True
         # A requested continuation is not an assertion about hardware listening support.
-        pending = spoken_offer or current_track_followup or bool(frame and (frame.pending or (
+        pending = public_followup or spoken_offer or current_track_followup or bool(frame and (frame.pending or (
             frame.result_set and frame.result_set.get("first_play_admission") is not None
             and frame.result_set["deadline"] > _history_manager(hass, runtime).dialogue.clock())))
         return result, conversation_id, pending
@@ -414,6 +439,13 @@ async def exchange(hass, runtime, user_input):
 
 
 COPY = {
+    "public_followup": (
+        "Wat wil je nog weten over {subject}?",
+        "What else would you like to know about {subject}?",
+        "Was möchtest du noch über {subject} wissen?",
+        "Qu’aimerais-tu savoir d’autre sur {subject} ?",
+        "¿Qué más quieres saber sobre {subject}?",
+    ),
     "choose_track_option": (
         "Zeg het nummer van de versie die je wilt horen.",
         "Say the option number for the version you want to hear.",

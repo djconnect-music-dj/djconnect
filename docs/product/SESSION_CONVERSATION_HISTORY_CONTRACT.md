@@ -5,6 +5,11 @@ When eligible for retention, its recognized question and accepted answer share
 one turn ID and appear as `conversation_user` and `conversation_dj` with
 `input_type: "voice"`. The Mac reads those same entries as any other conversation.
 
+A qualified public music answer can invite an open follow-up about its subject.
+The invitation is part of the spoken and retained answer. DJConnect asks Home
+Assistant to listen for another turn in the same conversation, where the listener
+can ask for more, change the subject or end the conversation.
+
 A fresh Music Origin question uses the original current recording in the active
 Session, including while paused. The public story and question can be saved
 when that recording has no separate playback history row. If there is a readable
