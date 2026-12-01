@@ -750,6 +750,39 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             play.assert_awaited_once()
             self.assertEqual(play.await_args.args[2]["uri"], actions[0]["uri"])
 
+    async def test_ambiguous_spoken_play_repeats_choices_and_waits_for_a_number(self):
+        actions = [
+            {"kind": "album", "title": title, "uri": "spotify:album:" + str(index) * 22}
+            for index, title in enumerate(("Ten", "Vs.", "Vitalogy", "Yield"), 1)
+        ]
+        from custom_components.djconnect import http
+
+        with patch.object(self.app.core, "_artist_album_playlist_options_response", AsyncMock(
+            return_value={"success": True, "text": "Choose an album.", "playback_actions": actions}
+        )), patch.object(http, "_handle_ask_dj_play_recommendation", AsyncMock(
+            return_value={"success": True, "text": "Playback requested."}
+        )) as play:
+            offer, conversation, _ = await self.native.exchange(
+                self.hass, self.runtime, self.input(text="Ik wil iets van Pearl Jam horen."))
+            clarification, _, pending = await self.native.exchange(
+                self.hass, self.runtime,
+                self.input(text="Speel af.", request="ambiguous", conversation=conversation))
+            self.assertEqual(clarification["intent"]["intent"], "clarification_needed")
+            self.assertEqual(clarification["result_set"]["result_set_id"], offer["result_set"]["result_set_id"])
+            self.assertTrue(pending)
+            for title in ("Ten", "Vs.", "Vitalogy"):
+                self.assertIn(title, clarification["text"])
+            self.assertNotIn("Yield", clarification["text"])
+            play.assert_not_awaited()
+
+            selected, _, pending = await self.native.exchange(
+                self.hass, self.runtime,
+                self.input(text="Twee.", request="number", conversation=conversation))
+            self.assertTrue(selected["success"])
+            self.assertFalse(pending)
+            play.assert_awaited_once()
+            self.assertEqual(play.await_args.args[2]["uri"], actions[1]["uri"])
+
     async def test_current_track_offers_read_only_followup_for_the_same_recording(self):
         import importlib
 
