@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.0-40563-ipad-pro",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation of build 40563 on the iPad Pro.",
+    "authority_record": "Operational after exact Core pull-request authorization for the named asset and merge to protected Core main. Apple source 10a1d8823fddd13dd70a1d8572bade8662418e68 passed main CI 46616250318 and Final 46617827818."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "10a1d8823fddd13dd70a1d8572bade8662418e68",
+      "version": "4.1.0",
+      "build_number": "40563"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad",
+      "artifact_id": "816768413",
+      "artifact_sha256": "cc6266c933bb88a817fcc52b6852bc8bf4409bc5cd299827f117b69e68372f46",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 816768413,
+      "signing": "local_developer_provisioning_required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad"
+    ]
+  }
+}
