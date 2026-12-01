@@ -663,6 +663,7 @@ class PublicSource:
     source_anchors: tuple[str, ...] = ()
     original_text: str = ''
     paragraph_ranges: tuple[tuple[int,int], ...] = ()
+    identity_lead: str = ""
 
     def metadata(self):
         return {
@@ -733,7 +734,7 @@ def without_duplicate_source_footer(answer, sources):
 
 
 def _source(provider, title, url, text, language, *, revision_url="", entity_id="", current=False, source_anchors=(),
-            original_text='',paragraph_ranges=()):
+            original_text='',paragraph_ranges=(), identity_lead=""):
     if not text or not public_url(url):
         return None
     now = time.time()
@@ -749,7 +750,7 @@ def _source(provider, title, url, text, language, *, revision_url="", entity_id=
         revision_url,
         entity_id if re.fullmatch(r"Q[1-9][0-9]*", str(entity_id)) else "",
         tuple(dict.fromkeys(anchor for anchor in source_anchors if anchor in text))[:24],
-        original_text,paragraph_ranges,
+        original_text,paragraph_ranges,identity_lead,
     )
 
 
@@ -927,6 +928,7 @@ async def wikipedia(fetch, subject, question, locale, *, expected_roles=(), expe
             entity_id=chosen.get("pageprops", {}).get("wikibase_item", ""),
             source_anchors=source_work_anchors(text,parser.source_anchors),
             original_text=text if original_paragraphs else '',paragraph_ranges=ranges,
+            identity_lead=lead,
         )
     return None
 
@@ -1271,6 +1273,44 @@ def rich_introduction(text):
         r"^(?:what do you know about|wat weet je over|was weißt du über|"
         r"que sais-tu (?:de|sur)|qu[eé] sabes de|tell me (?:more )?about|"
         r"vertel (?:me )?(?:meer )?over)\b", text.strip(), re.I))
+
+
+_GROUP_IDENTITY_LEADS = {
+    "nl": re.compile(
+        r" is een (?:[^\W\d_]+ )?(?:rock|pop|grunge|metal|jazz|punk|indie|folk)band"
+        r"(?: uit [A-ZÀ-Þ][^\W\d_'-]*(?:[ '-][A-ZÀ-Þ][^\W\d_'-]*){0,3})?(?=\.|, opgericht\b)"
+    ),
+    "en": re.compile(
+        r" is an? (?:[^\W\d_]+ )?(?:rock|pop|grunge|metal|jazz|punk|indie|folk) band"
+        r"(?: from [A-ZÀ-Þ][^\W\d_'-]*(?:[ '-][A-ZÀ-Þ][^\W\d_'-]*){0,3})?"
+        r"(?=\.|, [A-ZÀ-Þ]| (?:that|which) formed\b)"
+    ),
+}
+
+
+def literal_group_introduction(sources, subject, question, language):
+    """Recover a brief band identity from a fetched, exact-title revision lead."""
+    pattern = _GROUP_IDENTITY_LEADS.get(language)
+    opening = re.match(
+        r"^(?:wat weet je over|what do you know about|"
+        r"vertel (?:me )?(?:eens )?(?:(?:meer|iets|wat) )?over|"
+        r"tell me (?:(?:more|something|a bit|a little) )?about)\s+",
+        question.strip(), re.I,
+    )
+    if not pattern or not opening or not subject:
+        return None
+    for source in sources:
+        if (source.provider != "Wikipedia" or source.language != language
+                or source.title.casefold() != subject.casefold() or not source.revision_url):
+            continue
+        lead = source.identity_lead
+        if (not lead.startswith(source.title)
+                or NON_MUSIC_IDENTITY.search((_sentences(lead) or [lead])[0])):
+            continue
+        match = pattern.match(lead, len(source.title))
+        if match and source.text.startswith(lead[:match.end()]):
+            return lead[:match.end()] + ".", source
+    return None
 
 
 def direct_question(text):

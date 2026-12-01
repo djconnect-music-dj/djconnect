@@ -35,6 +35,14 @@ REGRESSIONS = (
     'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_dutch_selected_composer_keeps_role',
     'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_new_topic_detaches_prior_source_dependencies',
     'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_dutch_new_topic_detaches_prior_source_dependencies',
+    'tests.test_ask_dj_e2e_contract',
+    'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_common_music_questions_answer_directly_without_provider_or_playback',
+    'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_current_prince_album_period_refinement_keeps_real_titles_and_original_expiry',
+    'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_period_empty_result_replaces_old_offer_and_cannot_revive_old_album',
+    'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_morning_no_new_proposal_yes_and_sleep_are_one_owner_conversation',
+    'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_search_live_titles_choice_volume_and_play_keep_one_exact_result',
+    'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_taste_surprise_select_then_play_keeps_the_actual_recommendation',
+    'tests.test_native_voice.NativeVoiceTest',
 )
 
 

@@ -37,6 +37,17 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           jq -e '.version == "4.1.0"' custom_components/djconnect/manifest.json >/dev/null
           printf '%s\n' 'Ask DJ qualification is deferred during migration; it has not passed for this candidate.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Require audio-free Ask DJ Golden regression
+        run: |
+          python3 tools/verification/run_golden_en_nl_features.py \
+            --output "${RUNNER_TEMP}/core-text-golden"
+      - name: Save audio-free Golden release evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-text-golden-${{ github.event.workflow_run.head_sha }}
+          path: ${{ runner.temp }}/core-text-golden/report.json
+          if-no-files-found: ignore
       - name: Package the exact integration artifact
         run: |
           set -euo pipefail

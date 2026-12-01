@@ -4348,6 +4348,21 @@ class _InformationalAnswerAttempt:
                 self.answer_state = "supported_prefix"
 
     def _project_grounding_result(self):
+        actual_sources = self.fetched_sources
+        if not self.accepted:
+            literal = self.public_research.literal_group_introduction(
+                self.fetched_sources, self.turn.public_research.get("resolved_public_subject"),
+                self.text, self.turn.style.get("language", "en"),
+            )
+            if literal:
+                self.message, source = literal
+                actual_sources = [source]
+                self.response.update(text=self.message, dj_text=self.message, message=self.message,
+                    text_source="core", is_generated_text=False,
+                    research_answer_qualification="literal_group_identity_v1")
+                self.response.pop("model_processing_basis", None)
+                self.accepted = True
+                self.answer_state = "literal_group_identity"
         if not self.accepted:
             self.message = self.public_research.unavailable_answer(
                 self.turn.style.get("language", "en"), answer_unverified=True
@@ -4362,8 +4377,9 @@ class _InformationalAnswerAttempt:
             self.response.pop("model_processing_basis", None)
         else:
             self.response["knowledge_basis"] = "fetched_public_music_research_v1"
-            actual_sources = [source.metadata() for source in self.fetched_sources]
-            self.response["sources"] = self.response.get("sources", []) + actual_sources
+            self.response["sources"] = self.response.get("sources", []) + [
+                source.metadata() for source in actual_sources
+            ]
             self.response["links"] = [
                 {
                     "kind": "source",
@@ -4506,6 +4522,10 @@ async def _spotify_user_playlists_response(
     playlists = result.get("playlists") if isinstance(result, dict) else []
     actions = _playlist_search_playback_actions(hass, playlists, limit=10, runtime=runtime)
     message = _read_text('playlists' if actions else 'playlists_empty')
+    from .read_copy import playlist_inventory_names
+    names = playlist_inventory_names(actions)
+    if names:
+        message += "\n\n" + "\n".join(f"- {name}" for name in names)
     return _core_answer(message,
         action="none",
         images=[],
@@ -4986,6 +5006,9 @@ def _proxy_recent_image(hass: HomeAssistant, url: str) -> str:
     return register_image_proxy_url(hass, url) if url.startswith(("http://", "https://")) else url
 
 
+_RECENTLY_PLAYED_HOURS = re.compile(r"\b(?:afgelopen|laatste|last|past)\s+(\d+)\s*(?:uur|uren|hour|hours)\b")
+
+
 def _recently_played_window(text: str) -> timedelta:
     normalized = _normalize(text)
     if any(term in normalized for term in ("vandaag", "today")):
@@ -5016,7 +5039,7 @@ def _recently_played_window(text: str) -> timedelta:
         return timedelta(days=1)
     if any(term in normalized for term in ("afgelopen paar uur", "last few hours", "past few hours")):
         return timedelta(hours=3)
-    match = re.search(r"(?:afgelopen|laatste|last|past)\s+(\d+)\s*(?:uur|uren|hour|hours)", normalized)
+    match = _RECENTLY_PLAYED_HOURS.search(normalized)
     if match:
         return timedelta(hours=max(1, min(24, int(match.group(1)))))
     if any(term in normalized for term in ("afgelopen twee uur", "laatste twee uur", "last two hours", "past two hours")):
@@ -6774,7 +6797,7 @@ def _normalized_response_payload(
             "text": text,
             **text_generation_fields,
             **({"research_answer_qualification": result["research_answer_qualification"]}
-               if result.get("research_answer_qualification") in {"supported_prefix_v1"} else {}),
+               if result.get("research_answer_qualification") in {"supported_prefix_v1", "literal_group_identity_v1"} else {}),
             "images": images,
             "links": links,
             "sources": sources,
@@ -7151,6 +7174,7 @@ def _is_recently_played_history_request(normalized: str) -> bool:
         and any(term in normalized for term in playback_terms)
         and (
             any(term in normalized for term in period_terms)
+            or _RECENTLY_PLAYED_HOURS.search(normalized) is not None
             or re.search(r"\b(?:om|rond|around|at)\s+\d{1,2}(?::\d{2})?\s*(?:uur|u|am|pm)?\b", normalized)
             is not None
         )
@@ -10814,6 +10838,8 @@ def _is_help_request(normalized: str) -> bool:
         "welke commandos",
         "welke commando's kan ik gebruiken",
         "welke commandos kan ik gebruiken",
+        "wat voor commando's ken je",
+        "wat voor commandos ken je",
         "welke opdrachten",
         "toon commando's",
         "toon commandos",

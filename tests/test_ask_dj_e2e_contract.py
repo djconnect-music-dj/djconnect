@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 import importlib
 from pathlib import Path
 import types
 import unittest
+from unittest.mock import patch
 
 from tests.ask_dj_e2e_contract import AskDjE2ETrace, load_cases, materialize_case, validate_case_result
 from tests.ask_dj_operational_fixture import ask_operational
@@ -63,7 +64,11 @@ class AskDjE2EContractTest(unittest.TestCase):
         cls.cases = load_cases(CASES_PATH)
 
     def test_case_file_is_not_empty(self) -> None:
-        self.assertGreaterEqual(len(self.cases), 1)
+        prompts = {
+            " ".join(materialize_case(case)["request"]["text"].casefold().strip(" .!?").split())
+            for case in self.cases
+        }
+        self.assertGreaterEqual(len(prompts), 100)
 
     def test_case_file_covers_all_implemented_intents(self) -> None:
         covered = {
@@ -106,6 +111,8 @@ class AskDjE2EContractTest(unittest.TestCase):
                 errors = validate_case_result(case, response, trace)
                 failures.extend(errors)
                 self.assertEqual(errors, [])
+                self.assertEqual(trace.tts_requests, [])
+                self.assertFalse(response.get("audio_url"))
         if failures:
             self.fail("\n".join(failures))
 
@@ -144,6 +151,12 @@ class AskDjE2EContractTest(unittest.TestCase):
             **case["request"],
         }
         runtime.device_status["client_type"] = payload.get("client_type") or "watchos"
+
+        class FixtureClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                current = cls(2026, 12, 1, 15, tzinfo=timezone.utc)
+                return current.astimezone(tz) if tz else current.replace(tzinfo=None)
 
         async def command(hass, runtime_arg, command_name, value=None, *, play=None):
             trace.music_commands.append(command_name)
@@ -211,6 +224,9 @@ class AskDjE2EContractTest(unittest.TestCase):
                             "artist": "Finnebassen",
                             "played_at": (now - timedelta(minutes=10)).isoformat(),
                             "album_image_url": "https://img.example/bella.jpg",
+                            "album_name": "Fixture Album",
+                            "context_uri": "spotify:playlist:fixture-night-mix",
+                            "context_name": "Fixture Night Mix",
                             "uri": "spotify:track:bella",
                         },
                         {
@@ -430,8 +446,8 @@ class AskDjE2EContractTest(unittest.TestCase):
             }
         self.ask_dj.run_text_command = process_text
         try:
-            response = asyncio.run(
-                ask_operational(
+            with patch.object(self.ask_dj, "datetime", FixtureClock):
+                response = asyncio.run(ask_operational(
                     self.ask_dj,
                     types.SimpleNamespace(
                         services=types.SimpleNamespace(),
@@ -440,8 +456,7 @@ class AskDjE2EContractTest(unittest.TestCase):
                     runtime,
                     payload,
                     user_id="e2e-user",
-                )
-            )
+                ))
         finally:
             self.ask_dj.run_music_command = original_command
             self.ask_dj.async_send_dj_response_best_effort = original_tts

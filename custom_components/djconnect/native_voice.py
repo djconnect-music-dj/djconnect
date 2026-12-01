@@ -225,13 +225,8 @@ def _speak_numbered_offer(result, shown, language, clock, *, selected_by_voice=F
 def _spoken_playlist_inventory(result, language):
     if not result.get("success") or (result.get("intent") or {}).get("intent") != "spotify_user_playlists":
         return None
-    names = []
-    for action in (result.get("playback_actions") or ())[:10]:
-        if action.get("kind") != "playlist" or not isinstance(action.get("title"), str):
-            continue
-        title = " ".join(action["title"].split()).rstrip(".")
-        if 0 < len(title) <= 120 and not title.casefold().startswith("spotify:"):
-            names.append(title)
+    from .ask_dj.read_copy import playlist_inventory_names
+    names = playlist_inventory_names(result.get("playback_actions"))
     if names:
         return copy_for("playlist_inventory", language) + " " + ". ".join(names) + "."
     return None
@@ -325,7 +320,8 @@ def offer_public_followup(hass, runtime, turn, result):
     if (active_for(hass, runtime) is None or turn.effect_started or turn.fast_control
             or result.get("success") is not True or result.get("error")
             or result.get("knowledge_basis") != "fetched_public_music_research_v1"
-            or result.get("model_processing_basis") != "qualified_dialogue_v1"
+            or (result.get("model_processing_basis") != "qualified_dialogue_v1"
+                and result.get("research_answer_qualification") != "literal_group_identity_v1")
             or result.get("playback_actions") or result.get("confirmation_actions")):
         return False
     from .ask_dj.public_research import safe_subject

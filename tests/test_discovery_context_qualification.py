@@ -11,7 +11,7 @@ class DiscoveryContextQualificationTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         p = json.loads(
             (
-                root / 'examples/client_contracts/discovery_context_v1/pi-wss-parity-20261201-d097706b.json'
+                root / 'examples/client_contracts/discovery_context_v1/ask-dj-text-golden-20261201-d097706b.json'
             ).read_text()
         )
         r = p["receipt"]

@@ -559,6 +559,11 @@ class ContextualReleaseGateTest(unittest.TestCase):
         self.assertIn('.version == "4.1.0"', scope)
         self.assertLess(package['steps'].index(steps['Enforce temporary Ask DJ deferral scope']),
                         package['steps'].index(steps['Package the exact integration artifact']))
+        golden = steps['Require audio-free Ask DJ Golden regression']
+        self.assertIn('tools/verification/run_golden_en_nl_features.py', golden['run'])
+        self.assertNotIn('continue-on-error', golden)
+        self.assertLess(package['steps'].index(golden),
+                        package['steps'].index(steps['Package the exact integration artifact']))
         evidence = steps['Publish artifact evidence']['run']
         self.assertIn('"ask_dj_qualification": "DEFERRED_CORE_4_1_0"', evidence)
         self.assertIn('"ask_dj_deferred_report_sha256": None', evidence)

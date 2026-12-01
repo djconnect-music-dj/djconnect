@@ -19,8 +19,10 @@ async def qualify(hass, manager, history, request, client):
     from homeassistant.config_entries import ConfigEntryState
     from homeassistant.core import Context
     from homeassistant.helpers import device_registry
-    from custom_components.djconnect import DJConnectRuntime, pipeline
+    from custom_components.djconnect import DJConnectRuntime, _register_developer_services, pipeline
     from custom_components.djconnect.conversation import DJConnectConversationAgent
+    from custom_components.djconnect.domain.music_account import MusicAccountKind
+    from custom_components.djconnect.domain.profile import ProfilePreferences
     from custom_components.djconnect.native_voice import exchange, current_admission
     from custom_components.djconnect.profile_context import profile_storage
     from custom_components.djconnect import ask_dj
@@ -41,6 +43,14 @@ async def qualify(hass, manager, history, request, client):
     devices = [registry.async_get_or_create(config_entry_id=entry.entry_id,
         identifiers={('native_voice_fixture', name)}, name=name) for name in ('Kitchen', 'Study')]
     storage = profile_storage(hass)
+    await storage.async_upsert_device(
+        'djconnect-conversation-agent', 'conversation_agent', linked_profile_id='profile-other')
+    await storage.async_upsert_music_account(
+        'text-fixture-account', 'source-spotify', kind=MusicAccountKind.PERSONAL,
+        display_name='Text fixture account', linked_profile_ids=frozenset({'profile-other'}))
+    await storage.async_update_profile('profile-other', preferences=ProfilePreferences(
+        default_backend_id='source-spotify', default_music_account_id='text-fixture-account'))
+    _register_developer_services(hass, entry, runtime)
     for device in devices:
         await storage.async_set_profile_mapping('personal_voice_endpoint', device.id, 'profile-a')
     calls = []
@@ -97,6 +107,29 @@ async def qualify(hass, manager, history, request, client):
         assert len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_spoken_current_speaker_uses_backend_status', 'status': 'PASS'})
         from custom_components.djconnect.ask_dj.dialogue import current_turn
+
+        async def playlists(_hass, _runtime, command, *args):
+            if command == 'status':
+                return {'success': True, 'playback': {}}
+            assert (command, args) == ('playlists', ({'limit': 10},))
+            return {'success': True, 'playlists': [
+                {'uri': 'spotify:playlist:' + '3' * 22, 'title': 'Jazz bij het eten'},
+                {'uri': 'spotify:playlist:' + '4' * 22, 'title': 'Roadtrip'},
+            ]}
+
+        assert manager.current_active('profile-a') is None
+        with patch.object(ask_dj, 'run_music_command', playlists), patch(
+                'custom_components.djconnect.profile_backend.profile_backend_entry_id', return_value=''):
+            inventory = await hass.services.async_call(
+                'djconnect', 'ask_dj', {'text': 'Welke playlists heb ik?', 'locale': 'nl',
+                                      'audio_response': 'never'},
+                blocking=True, return_response=True)
+        assert inventory['success'], inventory.get('error')
+        assert inventory['text'].splitlines()[2:] == ['- Jazz bij het eten', '- Roadtrip'], inventory['text']
+        assert not inventory.get('audio_url')
+        assert manager.current_active('profile-other') is None
+        records.append({'scenario': 'actual_ha_developer_text_service_lists_playlists_without_session_or_audio',
+                        'status': 'PASS'})
 
         writes = []
 
