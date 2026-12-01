@@ -1900,9 +1900,10 @@ def classify_ask_dj(text: str) -> AskDjIntent:
     from .lifecycle import requested as lifecycle_requested
     if not nonexecuting and (lifecycle := lifecycle_requested(text)):
         return AskDjIntent("action", "session_lifecycle", lifecycle)
-    from ..session_mood import spoken_mood
-    if not nonexecuting and (mood := spoken_mood(text)):
-        return AskDjIntent("action", "session_mood_setting", "set_session_mood", mood)
+    from ..session_mood import spoken_setting
+    if not nonexecuting and (setting := spoken_setting(text)):
+        axis, value = setting
+        return AskDjIntent("action", f"session_{axis}_setting", f"set_session_{axis}", value)
     from ..music_origin import is_origin_question
     if is_origin_question(text):
         return AskDjIntent("informational", "music_origin_story", "none")

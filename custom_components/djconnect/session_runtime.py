@@ -10024,6 +10024,12 @@ class SessionRuntimeManager:
                 if legacy_user_choice
                 else None
             )
+            settings_revision = await self._accept_runtime_setting_storage(
+                owner_profile_id=owner_profile_id, session_id=session_id, active=active,
+                patch={"presence": selected_presence},
+                settings_revision=active.settings_revision + bool(confirmation),
+                authorize=authorize, legacy_user_choice=legacy_user_choice,
+            )
             if selected_presence == "music_only":
                 active.published_album_context.close_lines()
             if active.planner.discover_narrative_line is not None:
@@ -10035,7 +10041,7 @@ class SessionRuntimeManager:
                     **active.__dict__,
                     "selected_presence": selected_presence,
                     "presence_revision": revision,
-                    "settings_revision": active.settings_revision + bool(confirmation),
+                    "settings_revision": settings_revision,
                 }
             )
             self._active_by_profile[owner_profile_id] = updated
@@ -10110,11 +10116,11 @@ class SessionRuntimeManager:
                 else None
             )
             settings_revision = active.settings_revision + bool(confirmation)
-            settings_revision = await self._accept_runtime_mood_storage(
+            settings_revision = await self._accept_runtime_setting_storage(
                 owner_profile_id=owner_profile_id,
                 session_id=session_id,
                 active=active,
-                selected_mood=selected_mood,
+                patch={"mood": selected_mood},
                 settings_revision=settings_revision,
                 authorize=authorize,
                 legacy_user_choice=legacy_user_choice,
@@ -10150,19 +10156,19 @@ class SessionRuntimeManager:
             )
             return updated
 
-    async def _accept_runtime_mood_storage(
+    async def _accept_runtime_setting_storage(
         self,
         *,
         owner_profile_id,
         session_id,
         active,
-        selected_mood,
+        patch,
         settings_revision,
         authorize,
         legacy_user_choice,
     ):
         if self._settings_repository is not None and active.settings_contract_version >= 2:
-            settings_revision = await self._settings_repository.async_accept_runtime_mood(
+            settings_revision = await self._settings_repository.async_accept_runtime_setting(
                 owner_profile_id,
                 session=SessionSettingsContext(
                     active.session_id,
@@ -10170,13 +10176,13 @@ class SessionRuntimeManager:
                     active.settings_revision,
                     active.effective_dj_settings(),
                 ),
-                selected_mood=selected_mood,
+                patch=patch,
                 defaults_revision=active.defaults_revision,
                 authorize=authorize or (lambda: True),
             )
-        elif self._historical_projections is not None and (not legacy_user_choice):
+        elif "mood" in patch and self._historical_projections is not None and not legacy_user_choice:
             await self._historical_projections.async_accept_mood(
-                owner_profile_id, session_id, selected_mood, authorize=authorize
+                owner_profile_id, session_id, patch["mood"], authorize=authorize
             )
         return settings_revision
 

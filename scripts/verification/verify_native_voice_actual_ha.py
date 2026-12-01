@@ -151,6 +151,17 @@ async def qualify(hass, manager, history, request, client):
         assert replay.response.as_dict()['speech']['plain']['speech'] == mood_answer.response.as_dict()['speech']['plain']['speech']
         assert manager.current_active('profile-a').mood_revision == 1 and len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_spoken_mood_updates_only_active_session', 'status': 'PASS'})
+        prior = await manager.async_update_presence(owner_profile_id='profile-a', session_id=session.session_id,
+                                                    selected_presence='occasional', expected_revision=0)
+        spoken_presence = user(text='Zet de DJ aanwezigheid op gebalanceerd.', conv='native-help', language='nl')
+        presence_answer = await agent.async_process(spoken_presence)
+        assert presence_answer.response.as_dict()['speech']['plain']['speech'] == 'De DJ-aanwezigheid van deze sessie staat nu op Gebalanceerd.'
+        current = manager.current_active('profile-a')
+        assert (current.session_id, current.selected_presence, current.presence_revision) == (session.session_id, 'balanced', 2)
+        assert current.mood_revision == 1 and current.presence_ledger is prior.presence_ledger
+        assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_presence_updates_only_active_session', 'status': 'PASS'})
         await manager.async_end(owner_profile_id='profile-a', session_id=session.session_id)
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())

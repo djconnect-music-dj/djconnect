@@ -11,7 +11,9 @@ VERSION = 1
 MOODS = ("chill", "groove", "energy", "party")
 
 
-def spoken_mood(text):
+def spoken_setting(text):
+    from .session_opening import COPY, PRESENCES
+
     words = " ".join(text.casefold().split()).rstrip(" .!?")
     match = re.fullmatch(
         r"(?:zet (?:de |sessie)?(?:stemming|mood) op|set (?:the )?(?:session )?mood to"
@@ -19,45 +21,65 @@ def spoken_mood(text):
         r"|pon (?:el )?(?:ánimo|ambiente) en) (" + "|".join(MOODS) + ")",
         words,
     )
-    return match[1] if match else None
+    if match:
+        return "mood", match[1]
+    match = re.fullmatch(
+        r"(?:zet (?:de )?(?:dj[- ]?)?aanwezigheid op|set (?:the )?dj presence to"
+        r"|stell(?:e)? (?:die )?dj[- ]präsenz auf|mets la présence (?:du )?dj (?:sur|à)"
+        r"|pon la presencia (?:del )?dj en) (.+)", words,
+    )
+    if match:
+        for copy in COPY.values():
+            for presence, label in zip(PRESENCES, copy[4], strict=True):
+                if match[1] == label.casefold():
+                    return "presence", presence
+    return None
 
 
-def spoken_mood_reply(language, mood, *, error=None):
+def _spoken_setting_reply(language, axis, value, *, error=None):
     index = ("en", "nl", "de", "fr", "es").index(language)
     if error == "active_session_not_found":
         text = ("There is no active DJ session.", "Er is geen actieve DJ-sessie.",
                 "Es gibt keine aktive DJ-Session.", "Il n’y a pas de session DJ active.",
                 "No hay ninguna sesión DJ activa.")[index]
     elif error:
-        text = ("The session mood changed. Please try again.", "De sessiestemming is gewijzigd. Probeer het opnieuw.",
-                "Die Stimmung hat sich geändert. Versuche es erneut.", "L’ambiance de la session a changé. Réessaie.",
-                "El ambiente de la sesión ha cambiado. Inténtalo otra vez.")[index]
+        text = ("The session setting changed. Please try again.", "De sessie-instelling is gewijzigd. Probeer het opnieuw.",
+                "Die Session-Einstellung hat sich geändert. Versuche es erneut.", "Le réglage de la session a changé. Réessaie.",
+                "El ajuste de la sesión ha cambiado. Inténtalo otra vez.")[index]
+    elif axis == "presence":
+        from .session_opening import COPY, PRESENCES
+
+        label = COPY[language][4][PRESENCES.index(value)]
+        text = ("DJ presence for this session is now {label}.", "De DJ-aanwezigheid van deze sessie staat nu op {label}.",
+                "Die DJ-Präsenz dieser Session ist jetzt {label}.", "La présence du DJ pour cette session est maintenant {label}.",
+                "La presencia del DJ en esta sesión ahora es {label}.")[index].format(label=label)
     else:
         text = ("The mood for this session is now {mood}.", "De stemming van deze sessie staat nu op {mood}.",
                 "Die Stimmung dieser Session ist jetzt {mood}.", "L’ambiance de cette session est maintenant {mood}.",
-                "El ambiente de esta sesión ahora es {mood}.")[index].format(mood=mood.title())
-    return {"success": error is None, "text": text, "action": "set_session_mood", "error": error}
+                "El ambiente de esta sesión ahora es {mood}.")[index].format(mood=value.title())
+    return {"success": error is None, "text": text, "action": f"set_session_{axis}", "error": error}
 
 
-async def apply_spoken_mood(manager, active, turn, mood, *, authorize):
+async def apply_spoken_setting(manager, active, turn, axis, value, *, authorize):
     from .persistence.dj_settings import SettingsCommitError
-    from .session_runtime import MoodRevisionConflictError
+    from .session_runtime import MoodRevisionConflictError, PresenceRevisionConflictError
 
     language = turn.style["language"]
     if active is None:
-        return spoken_mood_reply(language, mood, error="active_session_not_found"), None
-    turn.require_effect("set_session_mood")
+        return _spoken_setting_reply(language, axis, value, error="active_session_not_found"), None
+    turn.require_effect(f"set_session_{axis}")
     await turn.before_effect()
+    update = {"mood": manager.async_update_mood, "presence": manager.async_update_presence}[axis]
     try:
-        confirmed = await manager.async_update_mood(
+        confirmed = await update(
             owner_profile_id=active.owner_profile_id, session_id=active.session_id,
-            selected_mood=mood, expected_revision=active.mood_revision, authorize=authorize,
+            **{f"selected_{axis}": value}, expected_revision=getattr(active, f"{axis}_revision"), authorize=authorize,
         )
-    except (MoodRevisionConflictError, SettingsCommitError):
-        return spoken_mood_reply(language, mood, error="mood_revision_conflict"), None
+    except (MoodRevisionConflictError, PresenceRevisionConflictError, SettingsCommitError):
+        return _spoken_setting_reply(language, axis, value, error=f"{axis}_revision_conflict"), None
     if confirmed is None:
-        return spoken_mood_reply(language, mood, error="active_session_not_found"), None
-    return spoken_mood_reply(language, confirmed.selected_mood), confirmed
+        return _spoken_setting_reply(language, axis, value, error="active_session_not_found"), None
+    return _spoken_setting_reply(language, axis, getattr(confirmed, f"selected_{axis}")), confirmed
 
 
 def capability() -> dict[str, Any]:

@@ -352,6 +352,44 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             await self.native.exchange(self.hass, self.runtime, question)
         self.assertEqual(manager.current_active("profile-a").selected_mood, "party")
 
+    async def test_native_spoken_presence_updates_the_active_session_only(self):
+        from custom_components.djconnect.persistence.dj_settings import ProfileDJSettingsRepository
+
+        manager = self.app.fixture.manager
+        repository = manager._settings_repository = ProfileDJSettingsRepository(self.app.fixture.service)
+        initial = await manager.async_start(owner_profile_id="profile-a", inherit_settings=True,
+            explicit_mood_choice=True, selected_mood="chill", locale="nl")
+        earlier = await manager.async_update_presence(owner_profile_id="profile-a", session_id=initial.session_id,
+            selected_presence="occasional", expected_revision=0)
+        defaults = await repository.async_read("profile-a", authorize=lambda: True)
+        playback = earlier.broadcast.state.playback
+        spoken = self.input(text="Zet de DJ aanwezigheid op Gebalanceerd.", request="explicit-balanced")
+        spoken.language = "nl"
+        answer, _, pending = await self.native.exchange(self.hass, self.runtime, spoken)
+        current = manager.current_active("profile-a")
+        self.assertEqual((current.session_id, current.selected_presence, current.presence_revision),
+                         (initial.session_id, "balanced", 2))
+        self.assertEqual(current.broadcast.as_dict()["session"]["selected_presence"], "balanced")
+        self.assertEqual(current.selected_mood, "chill")
+        self.assertEqual(current.broadcast.state.playback, playback)
+        self.assertIs(current.presence_ledger, earlier.presence_ledger)
+        self.assertEqual(answer["text"], "De DJ-aanwezigheid van deze sessie staat nu op Gebalanceerd.")
+        self.assertEqual(len(answer["conversation"]["entry_ids"]), 2)
+        self.assertFalse(pending)
+        stored = await repository.async_read("profile-a", session_id=initial.session_id, authorize=lambda: True)
+        self.assertEqual(stored["session"]["settings"]["presence"], "balanced")
+        self.assertEqual(stored["defaults"], defaults["defaults"])
+        self.assertEqual(stored["defaults_revision"], defaults["defaults_revision"])
+        await self.native.exchange(self.hass, self.runtime, spoken)
+        self.assertEqual(manager.current_active("profile-a").presence_revision, 2)
+        await manager.async_update_presence(owner_profile_id="profile-a", session_id=initial.session_id,
+            selected_presence="presenter", expected_revision=2)
+        with self.assertRaisesRegex(self.native.SessionConversationError, "conversation_context_changed"):
+            await self.native.exchange(self.hass, self.runtime, spoken)
+        self.assertEqual(manager.current_active("profile-a").selected_presence, "presenter")
+        self.assertEqual(self.app.prompts, [])
+        self.assertEqual(self.app.effects, [])
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -796,6 +834,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         self.assertIn({'scenario': 'actual_native_named_speaker_command_resumes_on_exact_output', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         self.assertIn({'scenario': 'actual_native_spoken_mood_updates_only_active_session', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
+        self.assertIn({'scenario': 'actual_native_spoken_presence_updates_only_active_session', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {

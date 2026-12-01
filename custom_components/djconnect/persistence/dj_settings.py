@@ -288,13 +288,15 @@ class ProfileDJSettingsRepository(PersistenceRepository):
         return await self._async_in_transaction(
             accept, authorize=authorize, finalize_authorize=final_admission)
 
-    async def async_accept_runtime_mood(self, owner, *, session, selected_mood,
-                                       defaults_revision, authorize):
-        """Automatic evolution shares acceptance but never remembers a default."""
+    async def async_accept_runtime_setting(self, owner, *, session, patch,
+                                          defaults_revision, authorize):
+        """Persist one Session-only Mood or Presence update."""
         from .summary import mood_tx
         _identifier(owner)
         _revision(defaults_revision)
-        next_settings = session.effective.patched({'mood': selected_mood})
+        if set(patch) not in ({'mood'}, {'presence'}):
+            raise SettingsCommitError('invalid_session_setting')
+        next_settings = session.effective.patched(patch)
 
         def accept(tx):
             lifecycle = tx.fetchone(
@@ -314,7 +316,8 @@ class ProfileDJSettingsRepository(PersistenceRepository):
             revision = session.expected_revision + int(changed)
             if changed:
                 stamp = datetime.now(UTC).isoformat()
-                mood_tx(tx, session.session_id, selected_mood, stamp)
+                if 'mood' in patch:
+                    mood_tx(tx, session.session_id, next_settings.mood, stamp)
                 tx.execute('UPDATE djconnect_persistent_sessions SET history_revision=history_revision+1 WHERE session_id=?',
                            (session.session_id,))
                 tx.execute(

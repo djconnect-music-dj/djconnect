@@ -143,9 +143,12 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         # this same accepted operation created or ended the active Session.
         context = {key: value for key, value in context.items() if key == "thread_id"}
     historical_play = (payload.get("_command_action") or (None,))[0] == "play_history_item"
-    mood_setting = intent.action == "set_session_mood"
+    setting_axis = (intent.action.removeprefix("set_session_")
+                    if intent.action in {"set_session_mood", "set_session_presence"} else "")
+    setting_revision_field = f"{setting_axis}_revision"
+    accepted_setting_key = f"accepted_{setting_revision_field}"
     fast = not historical_play and intent.category == "action"
-    explicit_action = (not mood_setting and intent.category in {"action", "hybrid"}
+    explicit_action = (not setting_axis and intent.category in {"action", "hybrid"}
                        and intent.action not in {None, "none", "announce"})
     explicit_action = historical_play or explicit_action
     digest = hashlib.sha256(json.dumps({"context": context, "text": text,
@@ -191,7 +194,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         # active Session. Never relabel or accept old prose after a live CAS.
         style_session = active.session_id if active else ""
         style_revision = active.persona_revision if active else None
-        accepted_mood_revision = None
+        accepted_setting_revision = None
         def disposed_by_this_turn(identifier):
             return (turn is not None and turn.accepted_lifecycle == ("session_end", identifier)
                     and manager.current_active(profile_id) is None)
@@ -209,14 +212,15 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 current = manager.current_active(profile_id)
                 if (current is None or current.session_id != style_session
                     or current.persona_revision != style_revision
-                    or (accepted_mood_revision is not None and current.mood_revision != accepted_mood_revision)):
+                    or (accepted_setting_revision is not None
+                        and getattr(current, setting_revision_field) != accepted_setting_revision)):
                     raise SessionConversationError("conversation_context_changed")
 
         session_id = context.get("session_id") or ""
-        if mood_setting and not session_id and style_session:
+        if setting_axis and not session_id and style_session:
             session_id = style_session
             context = {**context, "session_id": session_id}
-        if mood_setting:
+        if setting_axis:
             context = {key: value for key, value in context.items() if key in {"thread_id", "session_id"}}
         if session_id and (active is None or active.session_id != session_id):
             raise SessionConversationError("session_context_changed")
@@ -273,7 +277,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             actor is None and bool(session_id) and payload.get("input_type") == "voice"
             and intent.intent == "conversation_stop" and not target and not live
         )
-        reset_topic = reset_topic or current_music_origin or session_voice_stop or mood_setting
+        reset_topic = reset_topic or current_music_origin or session_voice_stop or bool(setting_axis)
         if context.get("selected_moment"):
             persist_history = False
         # Body archiveability is per turn. A live reference and its next question
@@ -345,7 +349,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         captures_current_subject = current_music_origin or intent.intent in {
             "current_artist_information", "current_release_information", "album_tracks_information",
         }
-        track_bound = not mood_setting and not target and not live and (captures_current_subject or intent.intent in {"current_track_reference", "track_insight", "dj_announcement"}
+        track_bound = not setting_axis and not target and not live and (captures_current_subject or intent.intent in {"current_track_reference", "track_insight", "dj_announcement"}
             or (references_topic(text) and not frame.messages and not frame.subjects and not frame.result_set))
         playback_fence_session = session_id or (
             active.session_id if active and track_bound and captures_current_subject else ""
@@ -521,10 +525,10 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             old = saved["user_message"].get("session_turn", {})
             if old.get("request_digest") != digest:
                 raise SessionConversationError("client_message_conflict")
-            if mood_setting:
-                accepted_mood_revision = old.get("accepted_mood_revision")
+            if setting_axis:
+                accepted_setting_revision = old.get(accepted_setting_key)
                 if (not session_id or old.get("context", {}).get("session_id") != session_id
-                        or type(accepted_mood_revision) is not int):
+                        or type(accepted_setting_revision) is not int):
                     raise SessionConversationError("session_context_changed")
                 validate_persona()
             if intent.intent == "session_lifecycle":
@@ -544,15 +548,16 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             result = {**saved["assistant_message"], "success": True,
                       "dj_text": saved["assistant_message"]["text"], "deduplicated": True}
         else:
-            if mood_setting:
-                from ..session_mood import apply_spoken_mood
+            if setting_axis:
+                from ..session_mood import apply_spoken_setting
 
-                result, updated = await apply_spoken_mood(manager, active, turn, intent.value,
-                                                         authorize=lambda: guard_now() is None)
+                result, updated = await apply_spoken_setting(manager, active, turn, setting_axis, intent.value,
+                                                            authorize=lambda: guard_now() is None)
                 if updated is not None:
                     # Permit precisely the accepted settings revision of this turn.
-                    accepted_mood_revision = updated.mood_revision
-                    turn.style["mood"] = updated.selected_mood
+                    accepted_setting_revision = getattr(updated, setting_revision_field)
+                    if setting_axis == "mood":
+                        turn.style["mood"] = updated.selected_mood
                     if settings_token is not None:
                         settings_token = (settings_token[0], (updated.session_id, updated.settings_generation,
                                                               updated.settings_revision))
@@ -585,7 +590,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             if not result.get("success"):
                 if requests_withdrawn():
                     raise SessionConversationError("source_withdrawn", 409)
-                if not mood_setting:
+                if not setting_axis:
                     frame.retry = {"text": text, "uncertain": turn.effect_started}
                 future.set_result((deepcopy(result), joined_admission))
                 return result
@@ -621,8 +626,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                        "dependency_entries": [d for d in dependencies if "entry_id" in d]}
         if turn.accepted_lifecycle is not None:
             turn_record["accepted_lifecycle"] = list(turn.accepted_lifecycle)
-        if accepted_mood_revision is not None:
-            turn_record["accepted_mood_revision"] = accepted_mood_revision
+        if accepted_setting_revision is not None:
+            turn_record[accepted_setting_key] = accepted_setting_revision
         turn_record['dependency_request_hashes'] = sorted(source_request_hashes)
         turn_record['dependency_moments'] = [d for d in dependencies if 'moment_id' in d]
         if turn.provider_display_source is not None:

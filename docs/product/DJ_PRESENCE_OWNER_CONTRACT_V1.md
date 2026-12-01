@@ -32,6 +32,12 @@ Every change increments presence revision exactly once and emits
 GET `/api/djconnect/v1/session/active` and ordinary paired-live snapshot/recovery
 read back the same additive fields; shared Broadcast exposes no owner identity.
 
+An explicit Ask DJ command such as “Zet de DJ-aanwezigheid op Gebalanceerd”
+uses the authenticated Profile’s active Session and its captured Presence
+revision. It persists a Session-only setting through the same Runtime owner.
+The spoken question and confirmation use ordinary Session conversation history
+where enabled. Profile defaults, Mood and contribution budgets are independent.
+
 400: strict schema/type/value/version failure (`invalid_request`,
 `unsupported_contract_version`, `invalid_selected_presence`,
 `invalid_presence_revision`). Integers reject bool/float. 401 `unauthorized`

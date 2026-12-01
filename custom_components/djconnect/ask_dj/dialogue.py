@@ -92,10 +92,10 @@ def request_effect_grants(text, intent):
     from .lifecycle import requested
     if intent.action in {"session_start", "session_end"} and requested(text) == intent.action:
         return (EffectGrant(frozenset({intent.action}), "explicit_session_lifecycle"),)
-    if intent.action == "set_session_mood":
-        from ..session_mood import spoken_mood
-        if intent.value and spoken_mood(text) == intent.value:
-            return (EffectGrant(frozenset({"set_session_mood"}), "explicit_session_setting"),)
+    if intent.action in {"set_session_mood", "set_session_presence"}:
+        from ..session_mood import spoken_setting
+        if spoken_setting(text) == (intent.action.removeprefix("set_session_"), intent.value):
+            return (EffectGrant(frozenset({intent.action}), "explicit_session_setting"),)
         return ()
     from . import _execution_request
     if not _execution_request(text):
