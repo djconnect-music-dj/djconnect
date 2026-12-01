@@ -290,11 +290,11 @@ class ProfileDJSettingsRepository(PersistenceRepository):
 
     async def async_accept_runtime_setting(self, owner, *, session, patch,
                                           defaults_revision, authorize):
-        """Persist one Session-only Mood or Presence update."""
+        """Persist one Session-only Mood, Presence or Persona update."""
         from .summary import mood_tx
         _identifier(owner)
         _revision(defaults_revision)
-        if set(patch) not in ({'mood'}, {'presence'}):
+        if set(patch) not in ({'mood'}, {'presence'}, {'persona'}):
             raise SettingsCommitError('invalid_session_setting')
         next_settings = session.effective.patched(patch)
 

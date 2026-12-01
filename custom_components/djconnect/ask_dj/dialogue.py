@@ -90,11 +90,11 @@ def command_family(command, value=None):
 
 def request_effect_grants(text, intent):
     from .lifecycle import requested
+    from ..session_mood import SPOKEN_SESSION_ACTIONS, spoken_setting
     if intent.action in {"session_start", "session_end"} and requested(text) == intent.action:
         return (EffectGrant(frozenset({intent.action}), "explicit_session_lifecycle"),)
-    if intent.action in {"set_session_mood", "set_session_presence"}:
-        from ..session_mood import spoken_setting
-        if spoken_setting(text) == (intent.action.removeprefix("set_session_"), intent.value):
+    if axis := SPOKEN_SESSION_ACTIONS.get(intent.action):
+        if spoken_setting(text) == (axis, intent.value):
             return (EffectGrant(frozenset({intent.action}), "explicit_session_setting"),)
         return ()
     from . import _execution_request

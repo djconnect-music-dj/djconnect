@@ -6,9 +6,18 @@ import re
 from typing import Any
 
 from .const import API_SESSION_MOOD, CLIENT_TYPES, DOMAIN
+from .session_opening import PERSONA_NAMES, PERSONAS
 
 VERSION = 1
 MOODS = ("chill", "groove", "energy", "party")
+SPOKEN_SESSION_ACTIONS = {f"set_session_{axis}": axis for axis in ("mood", "presence", "persona")}
+_PERSONA_LABELS = {
+    "en": PERSONA_NAMES,
+    "nl": ("Thuis-dj", "Radio-dj", "Club-dj", "Festival-dj"),
+    "de": ("DJ zu Hause", "Radio-DJ", "Club-DJ", "Festival-DJ"),
+    "fr": ("DJ à la maison", "DJ radio", "DJ de club", "DJ de festival"),
+    "es": ("DJ en casa", "DJ de radio", "DJ de club", "DJ de festival"),
+}
 
 
 def spoken_setting(text):
@@ -33,6 +42,17 @@ def spoken_setting(text):
             for presence, label in zip(PRESENCES, copy[4], strict=True):
                 if match[1] == label.casefold():
                     return "presence", presence
+    match = re.fullmatch(
+        r"(?:zet (?:het )?(?:dj[- ]?)?karakter op|set (?:the )?dj (?:character|persona) to"
+        r"|stell(?:e)? (?:den )?dj[- ]charakter auf|mets le caractère du dj (?:sur|à)"
+        r"|pon el carácter del dj en) (.+)", words,
+    )
+    if match:
+        choice = match[1].replace("-", " ")
+        for labels in _PERSONA_LABELS.values():
+            for persona, label in zip(PERSONAS, labels, strict=True):
+                if choice == label.casefold().replace("-", " "):
+                    return "persona", persona
     return None
 
 
@@ -53,6 +73,11 @@ def _spoken_setting_reply(language, axis, value, *, error=None):
         text = ("DJ presence for this session is now {label}.", "De DJ-aanwezigheid van deze sessie staat nu op {label}.",
                 "Die DJ-Präsenz dieser Session ist jetzt {label}.", "La présence du DJ pour cette session est maintenant {label}.",
                 "La presencia del DJ en esta sesión ahora es {label}.")[index].format(label=label)
+    elif axis == "persona":
+        label = _PERSONA_LABELS[language][PERSONAS.index(value)]
+        text = ("The DJ character for this session is now {label}.", "Het DJ-karakter van deze sessie staat nu op {label}.",
+                "Der DJ-Charakter dieser Session ist jetzt {label}.", "Le caractère du DJ pour cette session est maintenant {label}.",
+                "El carácter del DJ en esta sesión ahora es {label}.")[index].format(label=label)
     else:
         text = ("The mood for this session is now {mood}.", "De stemming van deze sessie staat nu op {mood}.",
                 "Die Stimmung dieser Session ist jetzt {mood}.", "L’ambiance de cette session est maintenant {mood}.",
@@ -62,24 +87,26 @@ def _spoken_setting_reply(language, axis, value, *, error=None):
 
 async def apply_spoken_setting(manager, active, turn, axis, value, *, authorize):
     from .persistence.dj_settings import SettingsCommitError
-    from .session_runtime import MoodRevisionConflictError, PresenceRevisionConflictError
+    from .session_runtime import MoodRevisionConflictError, PersonaRevisionConflictError, PresenceRevisionConflictError
 
     language = turn.style["language"]
     if active is None:
         return _spoken_setting_reply(language, axis, value, error="active_session_not_found"), None
     turn.require_effect(f"set_session_{axis}")
     await turn.before_effect()
-    update = {"mood": manager.async_update_mood, "presence": manager.async_update_presence}[axis]
+    update = {"mood": manager.async_update_mood, "presence": manager.async_update_presence,
+              "persona": manager.async_update_persona}[axis]
+    field = "dj_persona" if axis == "persona" else f"selected_{axis}"
     try:
         confirmed = await update(
             owner_profile_id=active.owner_profile_id, session_id=active.session_id,
-            **{f"selected_{axis}": value}, expected_revision=getattr(active, f"{axis}_revision"), authorize=authorize,
+            **{field: value}, expected_revision=getattr(active, f"{axis}_revision"), authorize=authorize,
         )
-    except (MoodRevisionConflictError, PresenceRevisionConflictError, SettingsCommitError):
+    except (MoodRevisionConflictError, PersonaRevisionConflictError, PresenceRevisionConflictError, SettingsCommitError):
         return _spoken_setting_reply(language, axis, value, error=f"{axis}_revision_conflict"), None
     if confirmed is None:
         return _spoken_setting_reply(language, axis, value, error="active_session_not_found"), None
-    return _spoken_setting_reply(language, axis, getattr(confirmed, f"selected_{axis}")), confirmed
+    return _spoken_setting_reply(language, axis, getattr(confirmed, field)), confirmed
 
 
 def capability() -> dict[str, Any]:

@@ -390,6 +390,49 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.app.prompts, [])
         self.assertEqual(self.app.effects, [])
 
+    async def test_native_spoken_persona_changes_the_active_session_only(self):
+        from custom_components.djconnect.persistence.dj_settings import ProfileDJSettingsRepository
+        from custom_components.djconnect.session_runtime import DJPersona
+
+        manager = self.app.fixture.manager
+        repository = manager._settings_repository = ProfileDJSettingsRepository(self.app.fixture.service)
+        initial = await manager.async_start(owner_profile_id="profile-a", inherit_settings=True,
+            explicit_mood_choice=True, selected_mood="chill", locale="nl")
+        original = await manager.async_update_persona(owner_profile_id="profile-a", session_id=initial.session_id,
+            dj_persona=DJPersona.RADIO_DJ, expected_revision=0)
+        profile_defaults = await repository.async_read("profile-a", authorize=lambda: True)
+        playback = original.broadcast.state.playback
+        moments = original.broadcast.state.dj_moments
+        question = self.input(text="Zet het DJ karakter op thuis-dj.", request="explicit-home-dj")
+        question.language = "nl"
+        answer, _, pending = await self.native.exchange(self.hass, self.runtime, question)
+        current = manager.current_active("profile-a")
+        self.assertEqual((current.session_id, current.dj_persona, current.persona_revision),
+                         (initial.session_id, DJPersona.HOME_DJ, 2))
+        self.assertEqual(current.broadcast.as_dict()["session"]["dj_persona"], "home_dj")
+        self.assertEqual(current.selected_presence, original.selected_presence)
+        self.assertEqual(current.selected_mood, original.selected_mood)
+        self.assertEqual(current.broadcast.state.playback, playback)
+        self.assertEqual(current.broadcast.state.dj_moments, moments)
+        self.assertEqual(answer["text"], "Het DJ-karakter van deze sessie staat nu op Thuis-dj.")
+        self.assertEqual(answer["conversation"]["style"]["persona"], "home_dj")
+        self.assertEqual(len(answer["conversation"]["entry_ids"]), 2)
+        self.assertFalse(pending)
+        stored = await repository.async_read("profile-a", session_id=initial.session_id, authorize=lambda: True)
+        self.assertEqual(stored["session"]["settings"]["persona"], "home_dj")
+        self.assertEqual(stored["defaults"], profile_defaults["defaults"])
+        self.assertEqual(stored["defaults_revision"], profile_defaults["defaults_revision"])
+        replay, _, _ = await self.native.exchange(self.hass, self.runtime, question)
+        self.assertEqual(replay["conversation"]["entry_ids"], answer["conversation"]["entry_ids"])
+        self.assertEqual(manager.current_active("profile-a").persona_revision, 2)
+        await manager.async_update_persona(owner_profile_id="profile-a", session_id=initial.session_id,
+            dj_persona=DJPersona.CLUB_DJ, expected_revision=2)
+        with self.assertRaisesRegex(self.native.SessionConversationError, "conversation_context_changed"):
+            await self.native.exchange(self.hass, self.runtime, question)
+        self.assertEqual(manager.current_active("profile-a").dj_persona, DJPersona.CLUB_DJ)
+        self.assertEqual(self.app.prompts, [])
+        self.assertEqual(self.app.effects, [])
+
     async def test_first_delivery_without_ha_conversation_id_retries_original_reference(self):
         value = self.input(conversation=None)
         first = await self.native.exchange(self.hass, self.runtime, value)
@@ -836,6 +879,8 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         self.assertIn({'scenario': 'actual_native_spoken_mood_updates_only_active_session', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         self.assertIn({'scenario': 'actual_native_spoken_presence_updates_only_active_session', 'status': 'PASS'},
+                      proof['executions'][0]['receipt']['extension']['requests'])
+        self.assertIn({'scenario': 'actual_native_spoken_persona_updates_only_active_session', 'status': 'PASS'},
                       proof['executions'][0]['receipt']['extension']['requests'])
         cases = proof['executions'][1]['receipt']['extension']['cases']
         self.assertEqual({key for key in cases if key.startswith('native_')}, {

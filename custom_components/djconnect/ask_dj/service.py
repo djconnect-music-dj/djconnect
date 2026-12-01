@@ -143,8 +143,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         # this same accepted operation created or ended the active Session.
         context = {key: value for key, value in context.items() if key == "thread_id"}
     historical_play = (payload.get("_command_action") or (None,))[0] == "play_history_item"
-    setting_axis = (intent.action.removeprefix("set_session_")
-                    if intent.action in {"set_session_mood", "set_session_presence"} else "")
+    from ..session_mood import SPOKEN_SESSION_ACTIONS
+    setting_axis = SPOKEN_SESSION_ACTIONS.get(intent.action, "")
     setting_revision_field = f"{setting_axis}_revision"
     accepted_setting_key = f"accepted_{setting_revision_field}"
     fast = not historical_play and intent.category == "action"
@@ -558,6 +558,9 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                     accepted_setting_revision = getattr(updated, setting_revision_field)
                     if setting_axis == "mood":
                         turn.style["mood"] = updated.selected_mood
+                    elif setting_axis == "persona":
+                        style_revision = updated.persona_revision
+                        turn.style["persona"] = updated.dj_persona.value
                     if settings_token is not None:
                         settings_token = (settings_token[0], (updated.session_id, updated.settings_generation,
                                                               updated.settings_revision))

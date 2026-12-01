@@ -3232,6 +3232,39 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result.get("audio_url"))
         self.assertEqual(self.prompts, [])
 
+    async def test_app_microphone_changes_the_current_session_persona(self):
+        from types import SimpleNamespace
+        from custom_components.djconnect import http
+        from custom_components.djconnect.session_runtime import DJPersona
+
+        manager = self.fixture.manager
+        session = await manager.async_start(owner_profile_id="profile-a", dj_persona=DJPersona.RADIO_DJ)
+        self.runtime.update = lambda **values: self.runtime.__dict__.update(values)
+        phrase = "Zet het DJ-karakter op thuis dj."
+
+        async def read():
+            return b"RIFFxxxxWAVEdata"
+
+        async def transcribe(*args):
+            return phrase
+
+        headers = {**self.headers, "X-DJConnect-Device-ID": self.identity["device_id"],
+                   "X-DJConnect-Client-Type": "ios", "Content-Type": "audio/wav",
+                   "X-DJConnect-Language": "nl", "X-DJConnect-Client-Message-ID": "app-voice-persona",
+                   "X-DJConnect-Conversation-Scope": "profile", "X-DJConnect-Session-ID": session.session_id}
+        request = SimpleNamespace(app={"hass": self.hass}, headers=headers, read=read)
+        with patch.object(http, "transcribe_wav_with_assist", transcribe):
+            response = await http.DJConnectVoiceView(self.hass).post(request)
+        result = json.loads(response.text)
+        self.assertEqual(response.status, 200, result)
+        self.assertEqual(result["transcript"], phrase)
+        self.assertEqual(result["text"], "Het DJ-karakter van deze sessie staat nu op Thuis-dj.")
+        self.assertEqual(len(result["conversation"]["entry_ids"]), 2)
+        self.assertEqual(result["conversation"]["input_type"], "voice")
+        self.assertEqual(manager.current_active("profile-a").dj_persona, DJPersona.HOME_DJ)
+        self.assertEqual(self.prompts, [])
+        self.assertEqual(self.effects, [])
+
     async def test_voice_owner_withdrawal_at_body_stt_and_model_boundaries_leaks_nothing(self):
         from types import SimpleNamespace
         from custom_components.djconnect import http

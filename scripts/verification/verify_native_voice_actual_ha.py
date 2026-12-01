@@ -162,6 +162,19 @@ async def qualify(hass, manager, history, request, client):
         assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
         assert len(calls) == before_speaker_question
         records.append({'scenario': 'actual_native_spoken_presence_updates_only_active_session', 'status': 'PASS'})
+        from custom_components.djconnect.session_runtime import DJPersona
+
+        prior = await manager.async_update_persona(owner_profile_id='profile-a', session_id=session.session_id,
+                                                   dj_persona=DJPersona.RADIO_DJ, expected_revision=0)
+        spoken_persona = user(text='Zet het DJ karakter op thuis-dj.', conv='native-help', language='nl')
+        persona_answer = await agent.async_process(spoken_persona)
+        assert persona_answer.response.as_dict()['speech']['plain']['speech'] == 'Het DJ-karakter van deze sessie staat nu op Thuis-dj.'
+        current = manager.current_active('profile-a')
+        assert (current.session_id, current.dj_persona, current.persona_revision) == (session.session_id, DJPersona.HOME_DJ, 2)
+        assert current.mood_revision == prior.mood_revision and current.presence_revision == prior.presence_revision
+        assert current.broadcast.state.playback == playback and storage.household.profiles['profile-a'] == profile
+        assert len(calls) == before_speaker_question
+        records.append({'scenario': 'actual_native_spoken_persona_updates_only_active_session', 'status': 'PASS'})
         await manager.async_end(owner_profile_id='profile-a', session_id=session.session_id)
         await storage.async_set_profile_mapping('personal_voice_endpoint', devices[0].id, '')
         denied = await agent.async_process(user())

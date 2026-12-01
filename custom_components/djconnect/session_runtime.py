@@ -10228,6 +10228,12 @@ class SessionRuntimeManager:
                 if legacy_user_choice
                 else None
             )
+            settings_revision = await self._accept_runtime_setting_storage(
+                owner_profile_id=owner_profile_id, session_id=session_id, active=active,
+                patch={"persona": dj_persona.value},
+                settings_revision=active.settings_revision + bool(confirmation),
+                authorize=authorize, legacy_user_choice=legacy_user_choice,
+            )
             if (
                 active.planner.discover_narrative_line is not None
                 and dj_persona is not active.dj_persona
@@ -10241,7 +10247,7 @@ class SessionRuntimeManager:
                     "dj_persona": dj_persona,
                     "persona_revision": active.persona_revision
                     + (dj_persona is not active.dj_persona),
-                    "settings_revision": active.settings_revision + bool(confirmation),
+                    "settings_revision": settings_revision,
                 }
             )
             active.broadcast.state = DJBroadcastState(
