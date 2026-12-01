@@ -101,7 +101,8 @@ New relative path `/api/djconnect/v1/actions/paired`, protocol1, audience
 silently add commands to Broadcast v1. Allow only declared domain operations.
 Session/owner/Profile resolve server-side and are revalidated before acceptance,
 private result delivery and actual provider dispatch. Shared rooms, retired Windows,
-Pi/Cast/TV and guest renderer credentials do not acquire action grants.
+Cast/TV and guest renderer credentials do not acquire action grants. A paired
+Raspberry Pi uses the explicit WSS-only policy below.
 
 One reader, request-ID demultiplexing and one bounded writer queue. At most8
 outstanding commands,64 queued responses,64KiB text frame and256 distinct IDs per
@@ -134,6 +135,46 @@ loss. `auth_timeout`, `auth_expired`, `slow_consumer`, `connection_capacity`,
 `invalid_request_id` and `invalid_projection` never by themselves revoke stored
 pairing. A post-auth send timeout is `slow_consumer`, not invalid credentials.
 Only a qualified authenticated owner/source rejection withdraws its authority.
+
+## Raspberry Pi paired WSS policy
+
+Use the trusted paired HA origin, including `wss://ha-dev.djconnect.dev` on
+HA-dev. Discover the two relative paths from capabilities and verify the
+installation from the owner-authenticated transport context. Use the existing
+`raspberry_pi` device ID and pairing token in the first auth frame. Protected
+authority is tied to the device, current Profile binding and Session. Neither
+this route nor the legacy `/websocket/session` path issues HA credentials.
+
+The action socket advertises the Pi policy at
+`hybrid_transport.client_policy.raspberry_pi` and returns it as `pi_wss` in
+authenticated context. A Pi can use only `djconnect/read`,
+`djconnect/operation/execute` and `djconnect/operation/status`. Each command is
+checked against the applicable allowlist before dispatch and then goes through
+the existing Pi-authorized domain handler.
+
+| Envelope | Permitted operation or command |
+| --- | --- |
+| Broadcast | Subscribe to, or recover, the authorized active Session using the original opaque cursor. Use a fresh connection after disconnect. |
+| Read | `session/active`, `session/broadcast/snapshot`, `session/broadcast/recover`, `ask_dj/moments`, `ask_dj/moments/status`. |
+| Read `command` | `status`, `devices`, `queue`, `playlists`, `search_tracks`, `search_albums`, `search_playlists`, `search_media`. |
+| Execute | `ask_dj/message`, `ask_dj/moments/request`, `ask_dj/moments/cancel`. |
+| Execute `command` | `play`, `play_uris`, `pause`, `next`, `previous`, `set_output`, `set_volume`, `volume_delta`, `set_shuffle`, `set_repeat`, `seek_relative`, `ask_dj_play_recommendation`, `ask_dj_followup_response`. |
+| Operation status | Receipt for the original operation ID and epoch on the same bound device. |
+
+Mutating `command` payloads include the active `session_id`. Core checks it against
+the bound Profile at acceptance and immediately before dispatch.
+
+Profile settings, Apple-specific observers, and commands outside the matrix
+remain outside the Pi socket grant. Pairing, uploads, media and paged reads use
+their existing HTTPS routes. Existing Pi HTTPS Moments grants stay scoped to those
+operations. If a socket drops after sending a mutation, reconnect and query the
+original receipt. An unknown outcome never starts a new operation over HTTPS.
+
+The consumer handoff requires the installed Core commit and read-back capabilities,
+plus authenticated `auth_ok`, owner Session delivery, reconnect recovery and
+an authorized read from both Pi clients through Cloudflare. A WebSocket upgrade
+alone is transport-only evidence. Pi 4.1.9 must be updated separately to use
+these advertised routes.
 
 ## Recovery and consumer acceptance
 

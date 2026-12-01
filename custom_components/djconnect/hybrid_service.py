@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import suppress
 from contextvars import ContextVar
+from copy import copy
 import hashlib
 import json
 import re
@@ -18,8 +19,10 @@ from .transport_delivery import (
     OwnerDeliveryResult,
 )
 
-MOMENTS_READ_OPERATIONS = frozenset({"ask_dj/moments", "ask_dj/moments/status"})
-MOMENTS_ACTION_OPERATIONS = frozenset({"ask_dj/moments/request", "ask_dj/moments/cancel"})
+from .hybrid_contract import (
+    APPLE_ACTION_CLIENTS, MOMENTS_ACTION_OPERATIONS, MOMENTS_READ_OPERATIONS,
+    PI_ACTION_COMMANDS, PI_ACTION_OPERATIONS, PI_READ_COMMANDS, PI_READ_OPERATIONS, pi_wss_policy,
+)
 
 ACTION_OPERATIONS = frozenset(
     {"command", "ask_dj/message", "track_insight", "session/mood", "session/presence", "session/persona", "session/speech/play", "speech/preview",
@@ -91,12 +94,13 @@ def digest(value):
 class PairedAuthority:
     """Resolved server binding; never accepts a client-selected Profile or account."""
 
-    client_types = frozenset({"ios", "macos", "watchos"})
+    client_types = frozenset(APPLE_ACTION_CLIENTS)
 
-    def __init__(self, hass, identity, headers, runtime, context, binding, *, pi_moments=False):
+    def __init__(self, hass, identity, headers, runtime, context, binding, *, pi_moments=False, pi_wss=False):
         self.hass, self.identity, self.headers = hass, identity, headers
         self.runtime, self.context, self.binding = runtime, context, binding
         self.pi_moments = pi_moments
+        self.pi_wss = pi_wss and identity["client_type"] == "raspberry_pi"
         self.transport_guard = None
         self.transport_guard_now = None
         self.owner_final_guard = None
@@ -104,7 +108,7 @@ class PairedAuthority:
         self.device = hashlib.sha256(identity["device_id"].encode()).hexdigest()
 
     @classmethod
-    async def resolve(cls, hass, identity, headers, *, pi_moments=False):
+    async def resolve(cls, hass, identity, headers, *, pi_moments=False, pi_wss=False):
         from .request_auth import (
             resolve_runtime,
             authorize_runtime_device_request,
@@ -120,7 +124,7 @@ class PairedAuthority:
             or set(identity) != {"device_id", "client_type"}
             or not isinstance(identity.get("client_type"), str)
             or (identity.get("client_type") not in cls.client_types
-                and not (pi_moments and identity.get("client_type") == "raspberry_pi"))
+                and not ((pi_moments or pi_wss) and identity.get("client_type") == "raspberry_pi"))
             or not isinstance(identity.get("device_id"), str)
         ):
             raise OperationError("invalid_identity", 400)
@@ -166,7 +170,7 @@ class PairedAuthority:
                 "grant": grant,
             }
         )
-        authority = cls(hass, dict(identity), dict(headers), runtime, context, binding, pi_moments=pi_moments)
+        authority = cls(hass, dict(identity), dict(headers), runtime, context, binding, pi_moments=pi_moments, pi_wss=pi_wss)
 
         def owner_final_guard():
             from .api_handlers import _conversation_profile_fence
@@ -191,6 +195,8 @@ class PairedAuthority:
 
     async def validate(self):
         scope = {"pi_moments": True} if self.pi_moments else {}
+        if self.pi_wss:
+            scope["pi_wss"] = True
         current = await self.resolve(self.hass, self.identity, self.headers, **scope)
         if current.runtime is not self.runtime or current.binding != self.binding:
             raise OperationError("operation_context_changed", 403)
@@ -204,6 +210,27 @@ class PairedAuthority:
         self.owner_final_guard()
         if self.transport_guard_now is not None:
             self.transport_guard_now()
+
+    def for_active_session(self, session_id):
+        """Fence this operation to the Pi's current Session until provider dispatch."""
+        if not isinstance(session_id, str) or not session_id:
+            raise OperationError("session_id_required", 400)
+        manager = self.hass.data.get(DOMAIN, {}).get("session_runtime_manager")
+        original_guard = self.owner_final_guard
+
+        def guard():
+            original_guard()
+            if (manager is None
+                    or self.hass.data.get(DOMAIN, {}).get("session_runtime_manager") is not manager):
+                raise OperationError("session_context_changed", 409)
+            active = manager.current_active(self.context.profile_id)
+            if active is None or active.session_id != session_id:
+                raise OperationError("session_context_changed", 409)
+
+        bound = copy(self)
+        bound.owner_final_guard = guard
+        bound.validate_now()
+        return bound
 
     def payload(self, value):
         if not isinstance(value, dict):
@@ -384,17 +411,30 @@ class HybridOperations:
             "server_time_ms": clock,
             "operation_lifetime_ms": 300_000,
             "requires_authenticated_tls": True,
-            "action_operations": sorted(MOMENTS_ACTION_OPERATIONS if pi else ACTION_OPERATIONS),
+            "action_operations": sorted(PI_ACTION_OPERATIONS if authority.pi_wss else
+                                        MOMENTS_ACTION_OPERATIONS if pi else ACTION_OPERATIONS),
             "http_operations": sorted(MOMENTS_ACTION_OPERATIONS if pi else HTTP_OPERATIONS),
-            "read_operations": sorted(MOMENTS_READ_OPERATIONS if pi else READ_OPERATIONS),
+            "read_operations": sorted(PI_READ_OPERATIONS if authority.pi_wss else
+                                      MOMENTS_READ_OPERATIONS if pi else READ_OPERATIONS),
+            **({"pi_wss": pi_wss_policy()} if pi else {}),
         }
 
     async def read(self, authority, operation, payload):
         self._require_open()
-        if not isinstance(operation, str) or operation not in READ_OPERATIONS:
+        pi_wss = getattr(authority, "pi_wss", False)
+        allowed = (PI_READ_OPERATIONS if pi_wss else
+                   MOMENTS_READ_OPERATIONS if getattr(authority, "pi_moments", False) else READ_OPERATIONS)
+        if not isinstance(operation, str) or operation not in allowed:
             raise OperationError("unsupported_read", 400)
+        payload = authority.payload(payload)
+        if pi_wss and operation == "command":
+            self._require_pi_command(payload, PI_READ_COMMANDS)
+            from .api_handlers import _current_track_question_text
+
+            if _current_track_question_text(payload, payload["command"], payload.get("value")):
+                raise OperationError("unsupported_read", 400)
         await authority.validate()
-        result = await invoke(self.hass, authority, operation, authority.payload(payload))
+        result = await invoke(self.hass, authority, operation, payload)
         await authority.validate()
         return result
 
@@ -441,15 +481,28 @@ class HybridOperations:
             return result, receipt.get("response_status") or 409
         return result, 200
 
+    @staticmethod
+    def _require_pi_command(payload, allowed):
+        command = payload.get("command")
+        if not isinstance(command, str) or command not in allowed:
+            raise OperationError("unsupported_command", 400)
+
     async def execute(self, authority, request, *, transport):
         self._require_open()
         self._envelope(request)
         operation = request["operation"]
-        if not isinstance(operation, str) or operation not in (
-            ACTION_OPERATIONS if transport == "websocket" else HTTP_OPERATIONS
-        ):
+        pi_wss = getattr(authority, "pi_wss", False)
+        allowed = PI_ACTION_OPERATIONS if pi_wss else ACTION_OPERATIONS
+        if getattr(authority, "pi_moments", False):
+            allowed = MOMENTS_ACTION_OPERATIONS if transport == "http" else frozenset()
+        elif transport != "websocket":
+            allowed = frozenset() if pi_wss else HTTP_OPERATIONS
+        if not isinstance(operation, str) or operation not in allowed:
             raise OperationError("unsupported_operation", 400)
         payload = authority.payload(request["payload"])
+        if pi_wss and operation == "command":
+            self._require_pi_command(payload, PI_ACTION_COMMANDS)
+            authority = authority.for_active_session(payload.get("session_id"))
         await authority.validate()
         key, receipt, created = await self.journal.reserve(
             owner=authority.owner,
