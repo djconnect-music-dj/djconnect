@@ -167,6 +167,21 @@ def _speak_album_offer(result, shown, user_input, clock):
     return True
 
 
+def _spoken_playlist_inventory(result, language):
+    if not result.get("success") or (result.get("intent") or {}).get("intent") != "spotify_user_playlists":
+        return None
+    names = []
+    for action in (result.get("playback_actions") or ())[:10]:
+        if action.get("kind") != "playlist" or not isinstance(action.get("title"), str):
+            continue
+        title = " ".join(action["title"].split()).rstrip(".")
+        if 0 < len(title) <= 120 and not title.casefold().startswith("spotify:"):
+            names.append(title)
+    if names:
+        return copy_for("playlist_inventory", language) + " " + ". ".join(names) + "."
+    return None
+
+
 def source_authority(hass, runtime, owner_profile_id, expected_source=None):
     """Qualify the actual native principal and existing provider owner, never fabricate pairing.
 
@@ -309,6 +324,8 @@ async def exchange(hass, runtime, user_input):
         value.validate()
         if status >= 400:
             raise SessionConversationError(str(result.get("error") or "native_voice_unavailable"), status)
+        if speech := _spoken_playlist_inventory(result, user_input.language):
+            result = {**result, "text": speech}
         frame = history.dialogue.owners.get("profile:" + value.profile_id, {}).get(thread)
         if frame is not None:
             frame.native_voice_session_id = context.get("session_id") or (
@@ -336,6 +353,13 @@ async def exchange(hass, runtime, user_input):
 
 
 COPY = {
+    "playlist_inventory": (
+        "Dit zijn playlists uit je Spotify-bibliotheek.",
+        "Here are playlists from your Spotify library.",
+        "Hier sind Playlists aus deiner Spotify-Bibliothek.",
+        "Voici des playlists de ta bibliothèque Spotify.",
+        "Estas son listas de tu biblioteca de Spotify.",
+    ),
     "choose_album_title": (
         "Zeg de titel van het album dat je wilt afspelen.",
         "Say the title of the album you want to play.",

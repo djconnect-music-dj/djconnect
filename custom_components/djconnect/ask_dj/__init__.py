@@ -4494,7 +4494,7 @@ async def _spotify_user_playlists_response(
 ) -> dict[str, Any]:
     result = await _spotify_user_playlists(hass, runtime, limit=10)
     playlists = result.get("playlists") if isinstance(result, dict) else []
-    actions = _playlist_search_playback_actions(hass, playlists, limit=10)
+    actions = _playlist_search_playback_actions(hass, playlists, limit=10, runtime=runtime)
     message = _read_text('playlists' if actions else 'playlists_empty')
     return _core_answer(message,
         action="none",
@@ -9174,6 +9174,7 @@ def _playlist_search_playback_actions(
     playlists: Any,
     *,
     limit: int = 10,
+    runtime: Any | None = None,
 ) -> list[dict[str, Any]]:
     if not isinstance(playlists, list):
         return []
@@ -9201,7 +9202,7 @@ def _playlist_search_playback_actions(
         title = str(playlist.get("title") or playlist.get("name") or uri).strip()
         subtitle = str(playlist.get("subtitle") or playlist.get("owner") or "Spotify playlist").strip()
         action = build_playback_action(
-            _first_runtime(hass),
+            runtime if runtime is not None else _first_runtime(hass),
             {
                 **playlist,
                 "uri": uri,

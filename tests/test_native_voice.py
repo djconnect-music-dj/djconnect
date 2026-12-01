@@ -328,6 +328,36 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             research.assert_not_awaited()
             self.assertEqual([call.args[2] for call in backend.await_args_list], ["status"])
 
+    async def test_native_reads_owned_playlist_names_without_playback(self):
+        from custom_components.djconnect.domain.profile import ProfilePreferences
+
+        await self.storage.async_update_profile("profile-a", preferences=ProfilePreferences(
+            default_backend_id="source-spotify", default_music_account_id="source-account"))
+        names = ["Roadtrip", "Rustig wakker worden", "Jazz bij het eten"]
+        playlists = [
+            {"uri": "spotify:playlist:" + str(index) * 22, "title": title}
+            for index, title in enumerate(names, 1)
+        ]
+
+        async def command(_hass, _runtime, name, *args):
+            if name == "status":
+                return {"success": True, "playback": {}}
+            self.assertEqual((name, args), ("playlists", ({"limit": 10},)))
+            return {"success": True, "playlists": playlists}
+
+        with patch("custom_components.djconnect.profile_backend.profile_backend_entry_id", return_value=""), \
+                patch.object(self.app.core, "run_music_command", AsyncMock(side_effect=command)) as backend:
+            question = self.input(text="Welke playlists heb ik?", request="my-playlists")
+            question.language = "nl"
+            answer, _, pending = await self.native.exchange(self.hass, self.runtime, question)
+
+        self.assertEqual(answer["intent"]["intent"], "spotify_user_playlists")
+        self.assertTrue(answer["text"].endswith(". ".join(names) + "."), answer["text"])
+        self.assertNotIn("Roadtrip", answer["assistant_message"]["text"])
+        self.assertEqual([action["title"] for action in answer["playback_actions"]], names)
+        self.assertEqual([call.args[2] for call in backend.await_args_list], ["status", "playlists"])
+        self.assertFalse(pending)
+
     async def test_explicit_lifecycle_uses_existing_owner_without_music_effect(self):
         from unittest.mock import AsyncMock
         from custom_components.djconnect.playback_observation import PlaybackObservationManager
