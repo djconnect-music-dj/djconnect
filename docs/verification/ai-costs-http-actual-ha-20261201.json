@@ -1,0 +1,20 @@
+{
+  "candidate": "839421311d6b062e406e37b2003c0bc324948c09",
+  "checks": [
+    "paired Profile read through the real HTTP registration",
+    "real private HA Store save and reload",
+    "own HA conversation trace selected over unrelated traces",
+    "EUR estimate, private cache policy and unpriced Canvas value",
+    "missing bearer and caller-supplied Profile rejected"
+  ],
+  "qualification_origin": "isolated network-none extension of the existing Help context fixture using real Home Assistant",
+  "harness_sha256": "94db50becc69fecc42a3c89351facc5a2d80f8efda56eb018adf6325731221c7",
+  "run_log_sha256": "31a02f40a2b6c4ea4dbf79a887e983bd140af1598459bbae0ebbbd72d488510a",
+  "raw_receipt_sha256": "1ee8b228047e870e652fad075795851b1b56fb1c0069b48f20f58d5ed9a78f15",
+  "matrix": {
+    "path": "docs/verification/ai-costs-actual-ha-matrix-20261201.json",
+    "sha256": "d58359d103775e8a8ce0e0ee40956f97ed7ad45b08711c4cb96432a7bd7346ca"
+  },
+  "provider_calls": 0,
+  "installed": "NOT_RUN"
+}
