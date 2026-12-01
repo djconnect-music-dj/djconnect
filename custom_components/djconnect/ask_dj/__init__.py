@@ -185,6 +185,11 @@ class _AskDjRequestAttempt:
         if self.action_request is None and current_guest.get() is None:
             language = self.turn.style.get("language") if self.turn is not None else self.payload.get("language")
             if definition := music_definition(self.text, language):
+                pending = self.turn.pending_at_start if self.turn is not None else None
+                if isinstance(pending, dict) and pending.get("type") == "mood_direction":
+                    self.turn.clear_pending = True
+                    self.turn.clear_result_set = True
+                    self.turn.reset_topic = True
                 return _core_answer(
                     definition, action="none",
                     intent={"category": "informational", "intent": "ask_music_info"},

@@ -116,7 +116,7 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             return result
         with patch.object(self.app.pipeline, '_call_conversation_process_transport', withdrawn):
             with self.assertRaises(self.native.SessionConversationError):
-                await self.native.exchange(self.hass, self.runtime, self.input())
+                await self.native.exchange(self.hass, self.runtime, self.input(text='What is an ostinato? Give a short example.'))
         self.assertIsNone(self.native.current_admission.get())
         self.assertEqual(self.app.effects, [])
 
