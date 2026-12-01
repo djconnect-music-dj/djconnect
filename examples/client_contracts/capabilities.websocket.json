@@ -153,8 +153,59 @@
     "client_types": [
       "ios",
       "macos",
-      "watchos"
+      "watchos",
+      "raspberry_pi"
     ],
+    "client_policy": {
+      "raspberry_pi": {
+        "requires_authenticated_tls": true,
+        "commands": [
+          "djconnect/read",
+          "djconnect/operation/execute",
+          "djconnect/operation/status"
+        ],
+        "read_operations": [
+          "ask_dj/moments",
+          "ask_dj/moments/status",
+          "command",
+          "session/active",
+          "session/broadcast/recover",
+          "session/broadcast/snapshot"
+        ],
+        "action_operations": [
+          "ask_dj/message",
+          "ask_dj/moments/cancel",
+          "ask_dj/moments/request",
+          "command"
+        ],
+        "read_commands": [
+          "devices",
+          "playlists",
+          "queue",
+          "search_albums",
+          "search_media",
+          "search_playlists",
+          "search_tracks",
+          "status"
+        ],
+        "action_commands": [
+          "ask_dj_followup_response",
+          "ask_dj_play_recommendation",
+          "next",
+          "pause",
+          "play",
+          "play_uris",
+          "previous",
+          "seek_relative",
+          "set_output",
+          "set_repeat",
+          "set_shuffle",
+          "set_volume",
+          "volume_delta"
+        ],
+        "after_send_retry": "reconcile_original_operation_only"
+      }
+    },
     "audience": "paired_owner_actions",
     "path": "/api/djconnect/v1/actions/paired",
     "auth": "paired_device_first_frame",
@@ -167,6 +218,7 @@
       "djconnect/profile/settings/subscribe",
       "djconnect/persona/reaction/observe"
     ],
+    "read_path": "/api/djconnect/v1/transport/read",
     "context_path": "/api/djconnect/v1/transport/context",
     "operation_path": "/api/djconnect/v1/transport/operation",
     "status_path": "/api/djconnect/v1/transport/operation/status",
@@ -186,8 +238,7 @@
     "after_send_retry": "reconcile_original_operation_only",
     "cross_origin_redirects": "forbidden",
     "browser_origin": "same_https_origin_only",
-    "native_adoption": "separate_consumer_qualification",
-    "read_path": "/api/djconnect/v1/transport/read"
+    "native_adoption": "separate_consumer_qualification"
   },
   "ask_dj_examples": {
     "schema_version": 1,
