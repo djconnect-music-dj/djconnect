@@ -1,0 +1,29 @@
+{
+  "candidate": "07257d8fb63a593db81710b51df06078b8f4fa9d",
+  "source_sha256": {
+    "custom_components/djconnect/hybrid_contract.py": "cfee6a722628a4ba9cbdd279be1e78d9532cbe130be8ebc3194f863b20f8812e",
+    "custom_components/djconnect/hybrid_service.py": "86ae470dc6b6ded45b71952147b2f817df6402171837a949d22aed990e214708",
+    "custom_components/djconnect/hybrid_transport.py": "e97a32ec33724bd2a0b475c592dea334518bc1fb6ff86beefc34bbdbdea0eb88"
+  },
+  "probe_sha256": "8c44c280111d7ef672b48eea99ca65e70562fe30d95863c03c579dce9738f796",
+  "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
+  "receipt": {
+    "result": "PASS",
+    "cases": [
+      "advertised_pi_policy_matches_socket",
+      "wrong_device_and_client_type_rejected",
+      "paired_broadcast_subscribe_and_reconnect_recovery",
+      "other_profile_cannot_recover",
+      "shared_mood_and_settings_over_wss_only",
+      "bounded_command_and_session_scope",
+      "disconnect_after_send_reconciles_original_without_https_retry",
+      "other_profile_cannot_change_active_mood",
+      "profile_rebinding_withdraws_both_sockets",
+      "revoked_pairing_cannot_reconnect"
+    ],
+    "fixture_mutations": 1,
+    "client_type": "raspberry_pi",
+    "transport": "real_local_ha_tls",
+    "cloudflare_and_physical_pi": "NOT_RUN"
+  }
+}
