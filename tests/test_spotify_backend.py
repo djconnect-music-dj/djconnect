@@ -703,6 +703,30 @@ class SpotifyBackendTest(unittest.TestCase):
         self.assertFalse(hasattr(runtime,"last_playback"))
         self.assertFalse(hasattr(runtime,"memory"))
 
+    def test_explicit_moment_artist_genre_does_not_inherit_the_legacy_batch_failure(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+
+        backend = self.backend.SpotifyBackend(object(), types.SimpleNamespace(config={}, backend_cache={}))
+        artist_id = "A" * 22
+        calls = []
+
+        async def request(method, path):
+            calls.append((method, path))
+            return {"id": artist_id, "genres": ["synth-pop"]}
+
+        backend._request = request
+        legacy_key = backend._scoped_cache_key(f"artists:{artist_id}:error_backoff")
+        backend.runtime.backend_cache[legacy_key] = (100, True)
+        observed = replace(self._genre_observation(), is_playing=False, state="paused")
+        with patch.object(self.backend.time, "monotonic", return_value=101):
+            result = asyncio.run(backend.async_observe_current_genres(
+                observed, authorize=lambda: True, allow_paused=True
+            ))
+        self.assertEqual(calls, [("GET", f"/artists/{artist_id}")])
+        self.assertEqual(result["genres"], ["synth-pop"])
+        self.assertFalse(result["is_playing"])
+
     def test_observed_genres_refuse_pause_ambiguous_or_mismatched_source_before_lookup(self):
         from dataclasses import replace
         observed = self._genre_observation()

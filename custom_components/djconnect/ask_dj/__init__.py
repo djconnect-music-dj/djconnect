@@ -179,6 +179,22 @@ class _AskDjRequestAttempt:
         return await self._selected_result_response()
 
     async def _direct_request_response(self):
+        from ..guest_conversation import current_guest
+        from .music_definitions import answer as music_definition
+
+        if self.action_request is None and current_guest.get() is None:
+            language = self.turn.style.get("language") if self.turn is not None else self.payload.get("language")
+            if definition := music_definition(self.text, language):
+                pending = self.turn.pending_at_start if self.turn is not None else None
+                if isinstance(pending, dict) and pending.get("type") == "mood_direction":
+                    self.turn.clear_pending = True
+                    self.turn.clear_result_set = True
+                    self.turn.reset_topic = True
+                return _core_answer(
+                    definition, action="none",
+                    intent={"category": "informational", "intent": "ask_music_info"},
+                    knowledge_basis="core_music_definition_v1",
+                )
         from .conversation_recall import stop_requested, stop_reply
         if self.action_request is None and self.turn is not None and stop_requested(self.text):
             return await stop_reply(self.turn)

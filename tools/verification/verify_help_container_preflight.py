@@ -15,8 +15,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/widget-consent-epoch-v2-verification-product-manifest-20261130.json'
-PRODUCT_FILE_COUNT = 370
+PRODUCT_MANIFEST = 'docs/verification/consolidated-askdj-push-verification-product-manifest-20261201.json'
+PRODUCT_FILE_COUNT = 371
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
     IMAGE, container_absent, product_hashes, profile_source_hashes as historical_profile_source_hashes, write_json,

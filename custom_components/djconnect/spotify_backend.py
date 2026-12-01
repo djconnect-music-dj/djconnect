@@ -780,7 +780,7 @@ class SpotifyBackend:
             catalog={key: playback[key] for key in ("uri", "title", "artist", "album_name", "album_uri", "release_date", "release_date_precision", "isrc", "artist_ids", "artist_credits") if key in playback},
         )
 
-    async def async_observe_current_genres(self, observed: SpotifyPlaybackObservation, *, authorize) -> dict[str, Any]:
+    async def async_observe_current_genres(self, observed: SpotifyPlaybackObservation, *, authorize, allow_paused=False) -> dict[str, Any]:
         """Bounded exact-artist evidence beside catalog facts; no playback or AI read.
 
         Artist genres describe catalog context, never measured recording audio.
@@ -789,7 +789,9 @@ class SpotifyBackend:
         if not isinstance(observed, SpotifyPlaybackObservation) or not callable(authorize):
             return {}
         catalog = observed.catalog
-        if (observed.is_playing is not True or observed.state != "playing"
+        playing = observed.is_playing is True and observed.state == "playing"
+        paused = allow_paused and observed.is_playing is False and observed.state == "paused"
+        if (not (playing or paused)
                 or not isinstance(catalog, dict)
                 or not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", observed.media_identity)
                 or catalog.get("uri") != observed.media_identity
@@ -814,14 +816,16 @@ class SpotifyBackend:
         scope = (runtime_scope(self.runtime), credential_cache_scope(self.runtime))
         playback = {"artist_ids": list(ids)}
         try:
-            await asyncio.wait_for(self._enrich_playback_artist_genres(playback), timeout=3)
+            lookup = (self._enrich_playback_artist_genres(playback, single_artist_endpoint=True)
+                      if allow_paused else self._enrich_playback_artist_genres(playback))
+            await asyncio.wait_for(lookup, timeout=3)
         except Exception:
             # Optional evidence cannot buy a different provider/model fallback.
             return {}
         if not current() or (runtime_scope(self.runtime), credential_cache_scope(self.runtime)) != scope:
             return {}
         return {"source": "spotify_playback_status", "backend": "spotify_direct",
-                "is_playing": True, "media_identity": observed.media_identity,
+                "is_playing": playing, "playback_state": observed.state, "media_identity": observed.media_identity,
                 "title": observed.title, "artist": observed.artist,
                 "artist_ids": playback["artist_ids"], "genres": playback.get("genres", []),
                 "genre_source_expires_at": playback.get("_artist_genres_expires_monotonic")}
@@ -952,7 +956,7 @@ class SpotifyBackend:
         return {"title": str(item["title"])[:256], "artist": str(item["artist"])[:256], "artwork_url": str(item.get("image_url") or ""),
                 "expires_at": datetime.fromtimestamp(time.time() + remaining, UTC).isoformat()}
 
-    async def _enrich_playback_artist_genres(self, playback: dict[str, Any]) -> None:
+    async def _enrich_playback_artist_genres(self, playback: dict[str, Any], *, single_artist_endpoint=False) -> None:
         artist_ids = [
             str(artist_id or "").strip()
             for artist_id in (playback.get("artist_ids") or [])
@@ -960,7 +964,8 @@ class SpotifyBackend:
         ][:10]
         if not artist_ids:
             return
-        cache_key = "artists:" + ",".join(sorted(set(artist_ids)))
+        cache_prefix = "artist:" if single_artist_endpoint else "artists:"
+        cache_key = cache_prefix + ",".join(sorted(set(artist_ids)))
         backoff_key = self._scoped_cache_key(f"{cache_key}:error_backoff")
         cache = getattr(self.runtime, "backend_cache", None)
         if cache is None:
@@ -973,6 +978,9 @@ class SpotifyBackend:
             return
 
         async def load():
+            if single_artist_endpoint:
+                artist = await self._request("GET", f"/artists/{artist_ids[0]}")
+                return {"artists": [artist]}
             return await self._request("GET", f"/artists?ids={','.join(artist_ids)}")
 
         try:

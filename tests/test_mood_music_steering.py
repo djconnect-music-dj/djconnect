@@ -534,13 +534,35 @@ class MoodMusicSteeringTests(unittest.IsolatedAsyncioTestCase):
             first,status=await self.request('before-new-topic')
             self.assertEqual(status,200,first)
             with patch.object(f.core,'_informational_assist_response',common):
-                result,status=await f.request('What does ostinato mean?',identifier='new-topic',
+                result,status=await f.request('What does ostinato mean? Give a short example.',identifier='new-topic',
                     context={'session_id':self.session.session_id})
         self.assertEqual(status,200,result)
-        self.assertEqual(routed,['What does ostinato mean?'])
+        self.assertEqual(routed,['What does ostinato mean? Give a short example.'])
         self.assertNotEqual(result['text'],first['text'])
         self.assertIsNone(f.history.dialogue.owners['profile:profile-a']['default'].pending)
         self.assertEqual(f.effects,[])
+
+    async def test_known_definition_clears_a_previous_mood_clarification_without_model(self):
+        async def empty(*args, **kwargs):
+            return {'queue': [], 'playlists': []}
+
+        f = self.f
+        with patch('custom_components.djconnect.use_cases.run_music_command', empty), patch.object(
+            f.pipeline, '_call_conversation_process_transport', self.agent,
+        ):
+            first, status = await self.request('before-definition')
+        self.assertEqual(status, 200, first)
+        frame = f.history.dialogue.owners['profile:profile-a']['default']
+        self.assertEqual(frame.pending['type'], 'mood_direction')
+        with patch.object(f.pipeline, '_call_conversation_process_transport', side_effect=AssertionError):
+            result, status = await f.request(
+                'What does ostinato mean?', identifier='definition-after-mood',
+                context={'session_id': self.session.session_id},
+            )
+        self.assertEqual(status, 200, result)
+        self.assertIn('short musical pattern', result['text'])
+        self.assertIsNone(frame.pending)
+        self.assertEqual(f.effects, [])
 
     async def test_topic_change_preserves_its_new_confirmation_pending(self):
         f=self.f

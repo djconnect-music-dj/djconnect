@@ -80,6 +80,7 @@ class AnnouncementState:
     sample_state: str = ''
     current_occurrence: Occurrence | None = None
     attempted_id: str = ''
+    owner_withdrawn_id: str = ''
     published_id: str = ''
     recent_frames: tuple[str, ...] = ()
     preparations: tuple[PreparedIntro, ...] = ()
@@ -350,8 +351,12 @@ async def prepare_next(manager, *, owner_profile_id, session_id, observed, previ
     attempt = (revision, context, source)
     if state.preparation_attempt == attempt:
         return
-    state.preparation_attempt, state.preparing = attempt, True
-    source_guard = registration[3]() if registration[3] is not None else registration[2]
+    state.preparation_attempt = attempt
+    try:
+        source_guard = registration[3]() if registration[3] is not None else registration[2]
+    except PermissionError:
+        return
+    state.preparing = True
     def guard():
         source_guard()
         current = manager.current_active(owner_profile_id)
@@ -414,7 +419,6 @@ async def publish(manager, *, owner_profile_id, session_id, occurrence, authoriz
     if registration is None or registration[0] != session_id:
         state.miss('provider_unavailable')
         return None
-    source_guard = registration[3]() if registration[3] is not None else registration[2]
     def guard():
         source_guard()
         current = manager.current_active(owner_profile_id)
@@ -426,6 +430,12 @@ async def publish(manager, *, owner_profile_id, session_id, occurrence, authoriz
                 or current.broadcast.state.playback.item_id != occurrence.item_id):
             raise PermissionError('announcement_context_changed')
     try:
+        try:
+            source_guard = registration[3]() if registration[3] is not None else registration[2]
+        except PermissionError:
+            # Playback still owns the occurrence. Only this intro is withdrawn.
+            state.owner_withdrawn_id = occurrence.occurrence_id
+            raise
         guard()
         value = Contribution(occurrence, active.locale, scope)
         requested = manager._display_admission.participation.requests.was_requested(
