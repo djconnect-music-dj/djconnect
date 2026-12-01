@@ -81,9 +81,22 @@ class DisplayFactCore:
             return self._album_matches(fact)
         if self.kind == "artist_begin":
             return self._artist_matches(fact)
+        if self.kind == "artist_catalogue":
+            return self._artist_catalogue_matches(fact)
         if self.kind == "work_composers":
             return self._composers_match(fact)
         return False
+
+    def _artist_catalogue_matches(self, fact):
+        if (not label(self.subject, 160)
+                or len(self.roles) != 1 or self.roles[0][0] != "track"
+                or len(self.roles[0][1]) != 1 or not label(self.roles[0][1][0], 160)
+                or (self.date and not qualified_date(self.date, "year"))):
+            return False
+        return (fact.source_url == "https://open.spotify.com/track/" + fact.media_identity.rsplit(":", 1)[-1]
+                and fact.summaries == tuple((lang, self.subject) for lang in LANGUAGES)
+                and fact.contents == tuple(zip(LANGUAGES, _artist_catalogue_bodies(
+                    self.subject, self.roles[0][1][0], self.date))))
 
     def _genre_matches(self, fact):
         if (self.entity_type != "ArtistGenre" or not label(self.subject, 160)
@@ -273,6 +286,7 @@ class QualifiedSessionFact:
             "work_composers": ("MusicBrainz", "track_context", "CC0-1.0", r"https://musicbrainz\.org/work/" + MBID.pattern),
             "artist_begin": ("MusicBrainz", "artist_story", "CC0-1.0", r"https://musicbrainz\.org/artist/" + MBID.pattern),
             "artist_description": ("Wikidata", "artist_story", "CC0-1.0", r"https://www\.wikidata\.org/wiki/Q[1-9]\d*"),
+            "artist_catalogue": ("Spotify", "artist_story", "Spotify metadata display", r"https://open\.spotify\.com/track/[A-Za-z0-9]{22}"),
         }
         qualified = fields.get(self.key)
         return bool(qualified is not None
@@ -294,6 +308,8 @@ class QualifiedSessionFact:
                     and re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", media_identity)
                     and self.media_identity == media_identity
                     and 0 <= now - self.observed_at <= 1800
+                    and (self.key != "artist_catalogue"
+                         or (self.display_core is not None and self.display_core.validates(self)))
                     and self._original_source_current(now) and self._genre_display_valid())
 
 
@@ -673,6 +689,44 @@ def _genre_bodies(genre: str, title: str, artist: str) -> list[str]:
         f"Le contexte de genre de {title} par {artist} est {genre}.",
         f"El contexto de género de {title} de {artist} es {genre}.",
     ]
+
+
+def _artist_catalogue_bodies(artist: str, title: str, year: str) -> list[str]:
+    if year:
+        return [
+            f"Spotify lists {year} as the release year for this version of {title} by {artist}.",
+            f"Spotify vermeldt {year} als releasejaar voor deze versie van {title} door {artist}.",
+            f"Spotify nennt {year} als Erscheinungsjahr dieser Version von {title} von {artist}.",
+            f"Spotify indique {year} comme année de sortie de cette version de {title} par {artist}.",
+            f"Spotify indica {year} como año de lanzamiento de esta versión de {title} de {artist}.",
+        ]
+    return [
+        f"You’re hearing {artist}’s recording of {title}, as credited by Spotify.",
+        f"Je hoort de opname van {title} die Spotify aan {artist} toeschrijft.",
+        f"Du hörst die Aufnahme von {title}, die Spotify {artist} zuordnet.",
+        f"Tu écoutes l’enregistrement de {title} attribué à {artist} par Spotify.",
+        f"Estás escuchando la grabación de {title} que Spotify atribuye a {artist}.",
+    ]
+
+
+def captured_artist_catalogue_facts(catalog: dict[str, Any]) -> tuple[QualifiedSessionFact, ...]:
+    """Keep the original artist credit when public biography sources are unavailable."""
+    uri = str(catalog.get("uri") or "")
+    title = label(catalog.get("title"), 160)
+    if not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", uri) or not title:
+        return ()
+    candidates = _catalog_artist_candidates(catalog)
+    if len(candidates) != 1:
+        return ()
+    artist, identifier, _ = candidates[0]
+    if not _public_catalog_artist_url(artist, identifier):
+        return ()
+    year = qualified_date(catalog.get("release_date"), catalog.get("release_date_precision"))[:4]
+    fact = _fact("artist_catalogue", catalog, "artist_story", [artist] * 5,
+                 _artist_catalogue_bodies(artist, title, year), "Spotify",
+                 "https://open.spotify.com/track/" + uri.rsplit(":", 1)[-1],
+                 DisplayFactCore("artist_catalogue", artist, roles=(("track", (title,)),), date=year))
+    return (fact,)
 
 
 def _genre_current_source(evidence, media_identity, *, allow_paused=False):
