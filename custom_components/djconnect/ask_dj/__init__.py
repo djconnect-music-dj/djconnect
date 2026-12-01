@@ -1290,7 +1290,7 @@ def _is_current_track_album_question(text: str) -> bool:
 
 
 def _is_current_album_play_request(text: str) -> bool:
-    normalized = _normalize(text)
+    normalized = _normalize(text).rstrip(" .!")
     return normalized in {
         "speel album",
         "speel het album",
@@ -1912,6 +1912,8 @@ def classify_ask_dj(text: str) -> AskDjIntent:
     from .album_tracks import album_tracks_question
     if album_tracks_question(normalized):
         return AskDjIntent("informational", "album_tracks_information")
+    if not nonexecuting and _is_current_album_play_request(text):
+        return AskDjIntent("hybrid", "play_current_album", "play_music", play=True)
     from .dialogue import affirmed_play_reference
     if affirmed_play_reference(normalized):
         return AskDjIntent("hybrid", "play_music", "play_music", play=True)
@@ -1991,6 +1993,12 @@ def _execution_request(text: str) -> bool:
     value = re.sub(r"^(?:can|could|would) you\s+|^(?:kun|wil|zou) je\s+|^(?:kannst|könntest) du\s+|^(?:peux|pourrais)-tu\s+|^(?:puedes|podrías)\s+", "", value)
     if _nonexecuting_speech_act(value):
         return False
+    if re.fullmatch(
+        r"haal (?:dit nummer|dit liedje|deze track|het huidige nummer) uit "
+        r"(?:mijn |de )?favorieten(?: alsjeblieft)?",
+        value,
+    ):
+        return True
     return bool(re.match(r"^(?:speel|draai|zet|start(?:e)?|hervat|pauzeer|stop|volgende|vorige|harder|zachter|shuffle|repeat|herhaal|skip|play|resume|pause|next|previous|put on|turn|set|save|sla|bewaar|verwijder|like|unlike|voeg|queue|enqueue|spiel\w*|mach|schalte|pausier\w*|joue\w*|mets|arrête|reprends|reprodu\w*|pon|pausa|sube|baja)\b", value)
                 or value in {"ik ga slapen", "ga slapen", "i'm going to sleep", "i am going to sleep"})
 
@@ -11335,11 +11343,13 @@ async def _dialogue_album_period_response(hass, payload, text):
             intent={'category':'informational','intent':'shown_result_list'})
 
 
-async def _dialogue_result_list_response(hass, payload, text):
+async def _dialogue_result_list_response(hass, payload, text, *, clarify_play=False):
     """Re-present frozen local results without extending or selecting the offer."""
     from .dialogue import current_turn, result_list_requested, catalogue_result_text, DialogueError
     turn = current_turn.get()
-    if turn is None or turn.reset_topic or turn.source_context or not result_list_requested(text):
+    if turn is None or turn.reset_topic or turn.source_context or (
+        not clarify_play and not result_list_requested(text)
+    ):
         return None
     shown = turn.frame.result_set
     language = turn.style.get("language", "en")
@@ -11380,6 +11390,10 @@ async def _dialogue_result_list_response(hass, payload, text):
     presentation = deepcopy(shown.get('presentation'))
     message = (presentation['caption'] if presentation and presentation.get('kind') == 'album_tracks'
                else catalogue_result_text(items, language))
+    if clarify_play:
+        from ..native_voice import copy_for
+
+        message = f"{message}\n{copy_for('choose_result_option', language)}"
     # No playback_actions: complete() must retain the exact set, original IDs,
     # chosen item and deadline, rather than minting a fresh600s offer.
     return _core_answer(message, action="none",
@@ -11389,7 +11403,8 @@ async def _dialogue_result_list_response(hass, payload, text):
                            "expires_in": max(0, shown["deadline"] - turn.history.dialogue.clock()),
                            "items": deepcopy(items),
                            **({'presentation': presentation} if presentation else {})},
-            intent={"category": "informational", "intent": "shown_result_list"})
+            intent={"category": "informational",
+                    "intent": "clarification_needed" if clarify_play else "shown_result_list"})
 
 
 _NO_DIALOGUE_CHOICE_RESPONSE = object()
@@ -11451,6 +11466,15 @@ class _DialogueChoiceAttempt:
             return response
         self._admit_result_set()
         self._bound_choice_action()
+        if (
+            self.play_reference and self.value is None and self.chosen is None
+            and len(self.shown["items"]) > 1 and not self.turn.frame.chosen_action_id
+        ):
+            response = await _dialogue_result_list_response(
+                self.hass, self.payload, self.text, clarify_play=True
+            )
+            if response is not None:
+                return response
         self._preferred_index()
         self._version_index()
         self._admit_selected_action()
@@ -11474,9 +11498,7 @@ class _DialogueChoiceAttempt:
             "(?:(?:de|die|the|la|le|el|speel|play|joue|spiel|pon)\\s+)*(live|acoustic|akoestische|akustische|acoustique|acústica)(?:\\s*(?:versie|version|versión|one))?",
             self.text.casefold().strip(" .!?"),
         )
-        self.play_reference = self.play_selected(self.text) and (
-            not (_is_current_album_play_request(self.text) and self.turn.frame.result_set is None)
-        )
+        self.play_reference = self.play_selected(self.text)
         self.activate_reference = self.explicit_activate(self.text) and (
             self.references_topic(self.text)
             or self.text.casefold().strip(" .!?")
@@ -11752,6 +11774,8 @@ async def _dialogue_choice_response(hass, runtime, payload, text, *, index=None)
     from .dialogue import current_turn, choice_index, explicit_play, explicit_activate, play_selected, references_topic, DialogueError, valid_uri
     turn = current_turn.get()
     if turn is None:
+        return None
+    if index is None and payload.get("choice_action") is None and _is_current_album_play_request(text):
         return None
     return await _DialogueChoiceAttempt(
         hass=hass, runtime=runtime, payload=payload, text=text,

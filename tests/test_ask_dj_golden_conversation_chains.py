@@ -569,6 +569,13 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(yes["success"], yes)
             self.assertEqual(effects, [("play", target)])
             self.assertIsNone(frame.pending)
+            active, status = await f.request("Goedemorgen", identifier="morning-active", language="nl")
+            self.assertEqual(status, 200, active)
+            self.assertEqual(active["intent"]["intent"], "morning_music_suggestion")
+            self.assertEqual(active["intent"]["category"], "informational")
+            self.assertFalse(active.get("confirmation_actions"))
+            self.assertIsNone(frame.pending)
+            self.assertEqual(effects, [("play", target)])
             slept, status = await f.request(
                 "Ik ga slapen", identifier="morning-sleep", language="nl"
             )

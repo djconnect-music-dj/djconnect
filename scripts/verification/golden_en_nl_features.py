@@ -36,6 +36,8 @@ REGRESSIONS = (
     'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_new_topic_detaches_prior_source_dependencies',
     'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_dutch_new_topic_detaches_prior_source_dependencies',
     'tests.test_ask_dj_e2e_contract',
+    'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_current_album_bypasses_open_catalogue_choices',
+    'tests.test_ask_dj_contextual_dialogue.SharedDialogueTest.test_explicit_dutch_favorite_removal_reaches_guarded_dispatch',
     'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_common_music_questions_answer_directly_without_provider_or_playback',
     'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_current_prince_album_period_refinement_keeps_real_titles_and_original_expiry',
     'tests.test_ask_dj_golden_conversation_chains.GoldenConversationChains.test_period_empty_result_replaces_old_offer_and_cannot_revive_old_album',
