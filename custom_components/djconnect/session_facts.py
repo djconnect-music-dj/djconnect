@@ -1,7 +1,7 @@
 """Bounded source-qualified current-track facts, never AI-created trivia.
 
 Only exact Spotify catalog metadata, MusicBrainz core CC0 relationships and
-Wikidata CC0 descriptions are eligible. Provider payloads remain transient.
+Wikidata CC0 descriptions and artist genres are eligible. Provider payloads remain transient.
 """
 
 from __future__ import annotations
@@ -279,6 +279,9 @@ class QualifiedSessionFact:
         return (summary, content) if summary and content else None
 
     def _source_basis_valid(self):
+        if self.key == "genre_context" and self.provider == "Wikidata":
+            return (self.intent == "genre_story" and self.license == "CC0-1.0"
+                    and re.fullmatch(r"https://www\.wikidata\.org/wiki/Q[1-9]\d*", self.source_url) is not None)
         fields = {
             "album_release": ("Spotify", "album_story", "Spotify metadata display", r"https://open\.spotify\.com/album/[A-Za-z0-9]{22}"),
             "genre_context": ("Spotify", "genre_story", "Spotify metadata display", r"https://open\.spotify\.com/artist/[A-Za-z0-9]{22}"),
@@ -769,11 +772,17 @@ def observed_genre_facts(evidence: Any, *, media_identity: str, title: str, arti
     genre = next((value for value in genres if isinstance(value, str) and label(value, 160) == value), "")
     if not genre:
         return ()
+    return (_artist_genre_fact(
+        media_identity, title, artist, genre, "Spotify", "https://open.spotify.com/artist/"+ids[0], deadline
+    ),)
+
+
+def _artist_genre_fact(media_identity, title, artist, genre, provider, url, deadline):
     fact = _fact("genre_context", {"uri": media_identity}, "genre_story", [genre]*5,
-        _genre_bodies(genre, title, artist), "Spotify", "https://open.spotify.com/artist/"+ids[0],
+        _genre_bodies(genre, title, artist), provider, url,
         DisplayFactCore("genre_context", genre, roles=(("track", (title,)), ("artist", (artist,))),
                         entity_type="ArtistGenre"))
-    return (replace(fact, source_expires_at=min(deadline, fact.observed_at+1800)),)
+    return replace(fact, source_expires_at=min(deadline, fact.observed_at+1800))
 
 
 def _album_with_performer(fact, catalog):
@@ -926,6 +935,42 @@ def _catalog_artist_candidates(catalog):
     return tuple((name, identifier, {**catalog, "artist": name,
                   "artist_ids": [identifier], "artist_credits": [{"id": identifier, "name": name}]})
                  for name, identifier in rows[:4])
+
+
+async def _public_artist_genre(get, artist, spotify_id):
+    """Use only the unique Wikidata artist that confirms the exact Spotify ID."""
+    search = await get({"action": "wbsearchentities", "search": artist, "language": "en", "limit": "5"})
+    ids = list(dict.fromkeys(row["id"] for row in search.get("search", [])[:5]
+        if isinstance(row, dict) and re.fullmatch(r"Q[1-9]\d*", str(row.get("id", "")))))
+    if not ids:
+        return None
+    data = await get({"action": "wbgetentities", "ids": "|".join(ids), "props": "claims"})
+    entities = data.get("entities", {})
+    matched = [entities[qid] for qid in ids if qid in entities
+               and entities[qid].get("id") == qid
+               and _public_identity_claims(entities[qid], "P1902") == {spotify_id}]
+    if len(matched) != 1:
+        return None
+    entity = matched[0]
+    genres = []
+    for statement in entity.get("claims", {}).get("P136", []):
+        rank = statement.get("rank")
+        if rank not in {"preferred", "normal"} or not statement.get("references"):
+            continue
+        value = statement.get("mainsnak", {}).get("datavalue", {}).get("value")
+        if isinstance(value, dict) and re.fullmatch(r"Q[1-9]\d*", str(value.get("id", ""))):
+            genres.append((rank != "preferred", value["id"]))
+    if not genres:
+        return None
+    genre_ids = list(dict.fromkeys(qid for _, qid in sorted(genres, key=lambda row: row[0])))[:5]
+    data = await get({"action": "wbgetentities", "ids": "|".join(genre_ids),
+                      "props": "labels", "languages": "en"})
+    entities = data.get("entities", {})
+    for qid in genre_ids:
+        value = entities.get(qid, {}).get("labels", {}).get("en", {}).get("value")
+        if isinstance(value, str) and label(value, 160) == value:
+            return value, "https://www.wikidata.org/wiki/" + entity["id"]
+    return None
 
 
 async def _credited_artist_context(get, candidates, *, source_temporary=None):
@@ -1136,6 +1181,27 @@ class SessionFactsResolver:
             self._backoff_until[source] = time.monotonic() + 60
             return {}
         return result if isinstance(result, dict) else {}
+
+    async def resolve_requested_genre(self, catalog, *, authorize):
+        authorize()
+        uri, title = catalog.get("uri", ""), catalog.get("title", "")
+        spotify_id, _ = _catalog_artist_lookup(catalog)
+        artist = catalog.get("artist", "")
+        if (not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", uri)
+                or not label(title, 160) or not _public_catalog_artist_url(artist, spotify_id)):
+            return ()
+
+        async def get(params):
+            result = await self._get("", {**params, "format": "json", "maxlag": "5"},
+                                     wikidata=True, authorize=authorize)
+            authorize()
+            return result
+
+        result = await _public_artist_genre(get, artist, spotify_id)
+        if result is None:
+            return ()
+        genre, url = result
+        return (_artist_genre_fact(uri, title, artist, genre, "Wikidata", url, time.monotonic()+1800),)
 
     async def resolve_artist_story(self, catalog, *, authorize, source_temporary=None):
         """Explicit artist identity is independent of recording/remix availability."""

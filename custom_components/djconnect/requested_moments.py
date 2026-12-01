@@ -394,18 +394,23 @@ async def _fact(hass, request, manager, authority):
         except (SpotifyBackendError, TimeoutError, OSError):
             authorize()
             note_temporary_source_failure()
-            return None
+            observed = None
         authorize()
-        if (observed.media_identity != media_identity
-                or observed.title != captured.catalog.get("title")
-                or observed.artist != captured.catalog.get("artist")):
-            return None
-        evidence = await backend.async_observe_current_genres(
-            observed, authorize=lambda: authorize() is not None, allow_paused=True
-        )
-        return select(observed_genre_facts(
-            evidence, media_identity=media_identity, title=observed.title, artist=observed.artist, allow_paused=True
-        ))
+        if (observed is not None and observed.media_identity == media_identity
+                and observed.title == captured.catalog.get("title")
+                and observed.artist == captured.catalog.get("artist")):
+            evidence = await backend.async_observe_current_genres(
+                observed, authorize=lambda: authorize() is not None, allow_paused=True
+            )
+            selected = select(observed_genre_facts(
+                evidence, media_identity=media_identity, title=observed.title,
+                artist=observed.artist, allow_paused=True
+            ))
+            if selected is not None:
+                return selected
+
+        public = await session_facts_resolver(hass).resolve_requested_genre(captured.catalog, authorize=authorize)
+        return select(public)
 
     resolver = session_facts_resolver(hass)
     if request.type_id in {"artist_story", "live_impression"}:
