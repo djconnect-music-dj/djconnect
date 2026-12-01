@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-5baf4a3",
-  "generated_at": "2026-11-30T20:36:48Z",
+  "manifest_id": "release-4.1.0-api-worker-6f33c23",
+  "generated_at": "2026-12-01T07:08:17Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner approved exact API PR #306 and explicitly authorized its production deployment. Official Owner Authorization run 46507230174 passed. Exact protected producer enrollment 46505502612 produced verified artifact 15420650979 for the independently approved iPad mini scope.",
-    "approved_statement": "Deploy the qualified public API 4.1.0 artifact with its single binding to the existing private DJ Moments Core authority. Preserve the existing Apple push and consent boundaries."
+    "authority_record": "The owner explicitly approved the qualified push changes and authorized the public production deployment. Official Owner Authorization run 46594447071 passed for exact API PR #314.",
+    "approved_statement": "Deploy the exact qualified API 4.1.0 artifact for Ask DJ notification locale normalization, preserving the existing private Moments service binding and all push consent boundaries."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "5baf4a3a75626aff6e1307ad294ea6b5513a15f5",
-      "tree": "5078b16748ae32f17f35b740d2344cfb49dc4746",
+      "source_sha": "6f33c235dd515ff40e28fb9ec7a737c55ad4f7a4",
+      "tree": "267614be8ea6cdfce7ba973ffa918381a76153e6",
       "version": "4.1.0",
-      "validate_run": "46507341810",
-      "artifact_run": "46507796421",
-      "release_evidence_run": "46507797297"
+      "validate_run": "46594479093",
+      "artifact_run": "46594761443",
+      "release_evidence_run": "46594761895"
     }
   ],
   "required_targets": [
@@ -33,20 +33,20 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15420063986",
-      "artifact_sha256": "f8a176cb342306b40296394ff1282b335ad4524f8e29b6a93b2a476c1d639565"
+      "artifact_id": "15461032428",
+      "artifact_sha256": "4e8630cad740ec38d464420f26ca5f3ba0e6f3657c7c02d9d6960f8dc87cb500"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "af0b586900058bad88a4222fc77ced9603d16568",
-    "cloudflare_deployment_version_id": "e71bd542-f5a1-47de-8bdf-704cc93495cb",
+    "source_sha": "5baf4a3a75626aff6e1307ad294ea6b5513a15f5",
+    "cloudflare_deployment_version_id": "a3715020-5b58-4473-80ac-91e603ddc8db",
     "health_check": "PASS",
-    "deployment_identity_source": "Protection-approved read-only readiness artifact 15420747861 binds exact public health and the single Cloudflare version at 100 percent before and after the migration readback. The source matches the rollback release. The ledger contains migrations 0001 through 0025.",
-    "read_only_preflight_run": "46506915106",
+    "deployment_identity_source": "Production readiness artifact 15460973229 bound public health to one verified Cloudflare Worker version at 100 percent and read back 25 D1 migrations. That Worker version is the rollback baseline.",
+    "read_only_preflight_run": "46595185951",
     "read_only_preflight_result": "PASS"
   },
-  "next_authorized_action": "Dispatch this exact artifact through the protected API production workflow and run the independent exact health smoke. Preserve the live baseline for rollback. The manifest authorizes the public binding only. The HA-dev assignment and iPad mini acceptance use their separately authorized routes.",
+  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, then capture independent exact health smoke. Preserve the active Cloudflare version for rollback.",
   "migration_boundary": {
     "preflight_pending": [],
     "pending_sha256": {}
