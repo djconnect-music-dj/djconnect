@@ -99,12 +99,13 @@ class DisplayFactCore:
                     self.subject, self.roles[0][1][0], self.date))))
 
     def _genre_matches(self, fact):
-        if (self.entity_type != "ArtistGenre" or not label(self.subject, 160)
+        if (self.entity_type not in {"ArtistGenre", "CreditedArtistGenre"} or not label(self.subject, 160)
                 or len(self.roles) != 2 or tuple(r for r, _ in self.roles) != ("track", "artist")
                 or any(len(names) != 1 or not label(names[0], 160) for _, names in self.roles)):
             return False
         return fact.contents == tuple(zip(LANGUAGES, _genre_bodies(self.subject,
-            self.roles[0][1][0], self.roles[1][1][0])))
+            self.roles[0][1][0], self.roles[1][1][0],
+            credited_artist=self.entity_type == "CreditedArtistGenre")))
 
     def _valid_credit_roles(self):
         return bool(self.roles and len({r for r, _ in self.roles}) == len(self.roles)
@@ -684,7 +685,15 @@ def _fact(
     )
 
 
-def _genre_bodies(genre: str, title: str, artist: str) -> list[str]:
+def _genre_bodies(genre: str, title: str, artist: str, *, credited_artist=False) -> list[str]:
+    if credited_artist:
+        return [
+            f"{artist}, credited on {title}, is associated with {genre}.",
+            f"{artist}, een van de artiesten op {title}, wordt in verband gebracht met {genre}.",
+            f"{artist} ist auf {title} vertreten und wird mit {genre} in Verbindung gebracht.",
+            f"{artist}, qui figure au générique de {title}, est associé au genre {genre}.",
+            f"{artist}, que figura en los créditos de {title}, se asocia con {genre}.",
+        ]
     return [
         f"The genre context for {title} by {artist} is {genre}.",
         f"De genrecontext bij {title} van {artist} is {genre}.",
@@ -759,7 +768,7 @@ def _genre_artist_fields_valid(ids, genres):
 
 
 def observed_genre_facts(evidence: Any, *, media_identity: str, title: str, artist: str,
-                         allow_paused=False) -> tuple[QualifiedSessionFact, ...]:
+                         allow_paused=False, credited_artist=False) -> tuple[QualifiedSessionFact, ...]:
     """Reuse exact-ID current status evidence, never a name-search genre guess."""
     if not _genre_observation_matches(evidence, media_identity, title, artist, allow_paused=allow_paused):
         return ()
@@ -773,15 +782,16 @@ def observed_genre_facts(evidence: Any, *, media_identity: str, title: str, arti
     if not genre:
         return ()
     return (_artist_genre_fact(
-        media_identity, title, artist, genre, "Spotify", "https://open.spotify.com/artist/"+ids[0], deadline
+        media_identity, title, artist, genre, "Spotify", "https://open.spotify.com/artist/"+ids[0], deadline,
+        credited_artist=credited_artist,
     ),)
 
 
-def _artist_genre_fact(media_identity, title, artist, genre, provider, url, deadline):
+def _artist_genre_fact(media_identity, title, artist, genre, provider, url, deadline, *, credited_artist=False):
     fact = _fact("genre_context", {"uri": media_identity}, "genre_story", [genre]*5,
-        _genre_bodies(genre, title, artist), provider, url,
+        _genre_bodies(genre, title, artist, credited_artist=credited_artist), provider, url,
         DisplayFactCore("genre_context", genre, roles=(("track", (title,)), ("artist", (artist,))),
-                        entity_type="ArtistGenre"))
+                        entity_type="CreditedArtistGenre" if credited_artist else "ArtistGenre"))
     return replace(fact, source_expires_at=min(deadline, fact.observed_at+1800))
 
 
@@ -937,6 +947,16 @@ def _catalog_artist_candidates(catalog):
                  for name, identifier in rows[:4])
 
 
+def requested_genre_credits(catalog):
+    """Return bounded credit evidence for this exact Spotify recording."""
+    uri, title = catalog.get("uri"), catalog.get("title")
+    if (not isinstance(uri, str) or not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", uri)
+            or not label(title, 160) or label(title, 160) != title):
+        return ()
+    return tuple(credit for credit in _catalog_artist_candidates(catalog)
+                 if _public_catalog_artist_url(*credit[:2]))
+
+
 async def _public_artist_genre(get, artist, spotify_id):
     """Use only the unique Wikidata artist that confirms the exact Spotify ID."""
     search = await get({"action": "wbsearchentities", "search": artist, "language": "en", "limit": "5"})
@@ -951,7 +971,10 @@ async def _public_artist_genre(get, artist, spotify_id):
                and _public_identity_claims(entities[qid], "P1902") == {spotify_id}]
     if len(matched) != 1:
         return None
-    entity = matched[0]
+    return await _referenced_artist_genre(get, matched[0])
+
+
+async def _referenced_artist_genre(get, entity):
     genres = []
     for statement in entity.get("claims", {}).get("P136", []):
         rank = statement.get("rank")
@@ -1235,24 +1258,33 @@ class SessionFactsResolver:
 
     async def resolve_requested_genre(self, catalog, *, authorize):
         authorize()
-        uri, title = catalog.get("uri", ""), catalog.get("title", "")
-        spotify_id, _ = _catalog_artist_lookup(catalog)
-        artist = catalog.get("artist", "")
-        if (not re.fullmatch(r"spotify:track:[A-Za-z0-9]{22}", uri)
-                or not label(title, 160) or not _public_catalog_artist_url(artist, spotify_id)):
+        candidates = requested_genre_credits(catalog)
+        if not candidates:
             return ()
 
-        async def get(params):
-            result = await self._get("", {**params, "format": "json", "maxlag": "5"},
-                                     wikidata=True, authorize=authorize)
+        async def get(path, params, *, wikidata=False):
+            authorize()
+            result = await self._get(path, params, wikidata=wikidata, authorize=authorize)
             authorize()
             return result
 
-        result = await _public_artist_genre(get, artist, spotify_id)
-        if result is None:
-            return ()
-        genre, url = result
-        return (_artist_genre_fact(uri, title, artist, genre, "Wikidata", url, time.monotonic()+1800),)
+        async def wikidata(params):
+            return await get("", {**params, "format": "json", "maxlag": "5"}, wikidata=True)
+
+        async with asyncio.timeout(15):
+            for artist, spotify_id, _ in candidates:
+                result = await _public_artist_genre(wikidata, artist, spotify_id)
+                if result is None:
+                    # Wikidata can lack the direct Spotify property. The existing
+                    # reciprocal MusicBrainz identity still qualifies this artist.
+                    identity = await public_artist_identity(get, artist, spotify_id)
+                    if identity is not None:
+                        result = await _referenced_artist_genre(wikidata, identity[1])
+                if result is not None:
+                    genre, url = result
+                    return (_artist_genre_fact(catalog["uri"], catalog["title"], artist, genre,
+                        "Wikidata", url, time.monotonic() + 1800, credited_artist=len(candidates) > 1),)
+        return ()
 
     async def resolve_artist_story(self, catalog, *, authorize, source_temporary=None):
         """Explicit artist identity is independent of recording/remix availability."""
