@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.2-40570-iphone-only",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.2",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private iPhone-only installation of exact build 40570.",
+    "authority_record": "The owner explicitly approved Apple PR #564 and the checksum-verified iPhone-only build 40570 package 823765454 in the release conversation on 2 December 2026. Package source 4b8b039e1a7108f41905459fdf0b99c22c5c6412 passed Apple Final 46951004509. Operational after protected Core delivery and Apple workflow merge."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "4b8b039e1a7108f41905459fdf0b99c22c5c6412",
+      "version": "4.1.2",
+      "build_number": "40570"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "artifact_id": "823765454",
+      "artifact_sha256": "ad921d7e983a42471cf602bbf69580d5ac030f978b9c1684975d852878869c04",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 823765454,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "iphone"
+    ],
+    "iphone_and_watch": "NOT_AUTHORIZED_FOR_THIS_MANIFEST",
+    "paired_watch_validation": "disabled",
+    "iphone_only_route": "APPROVED"
+  }
+}
