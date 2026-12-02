@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-6c2c42d",
-  "generated_at": "2026-12-02T08:55:31Z",
+  "manifest_id": "release-4.1.0-api-worker-e1572d3",
+  "generated_at": "2026-12-02T14:09:16Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner explicitly approved the exact public API production deployment of source 6c2c42d3d08d55b67ff9b65f504cddc6a655e326 and artifact 15509921928 on 2026-12-02.",
+    "authority_record": "The owner approved public production deployment of the WidgetKit API artifact 15615311835 on 2026-12-02 after verification of source e1572d3d822db10bf84ca5dc730cf2fc1f595bfd and the rollback version.",
     "approved_statement": "Deploy this exact qualified public API 4.1.0 artifact through the protected production workflow, preserving the existing migration and consent boundaries."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "6c2c42d3d08d55b67ff9b65f504cddc6a655e326",
-      "tree": "a808973af9bb1c357c609ca56444e8f6b01e7aa1",
+      "source_sha": "e1572d3d822db10bf84ca5dc730cf2fc1f595bfd",
+      "tree": "77481675c2d195de02329fc8e1fa474a70e18be7",
       "version": "4.1.0",
-      "validate_run": "46687132112",
-      "artifact_run": "46688231876",
-      "release_evidence_run": "46688232670"
+      "validate_run": "46897861106",
+      "artifact_run": "46898511844",
+      "release_evidence_run": "46898512373"
     }
   ],
   "required_targets": [
@@ -33,20 +33,20 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15509921928",
-      "artifact_sha256": "e7592c28085beef8e3befe0e614e482a521b04454641aa4946ef6c7ae7be0ac3"
+      "artifact_id": "15615311835",
+      "artifact_sha256": "12f63a682129b07edb78b1fe00ab02cce49d2348e0e79b8311847f7ddf36fbeb"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "add3e681382c0f53422969b7e44064102500ae93",
-    "cloudflare_deployment_version_id": "4e2f7218-1d1e-4377-b97b-6c6280c9a143",
+    "source_sha": "6c2c42d3d08d55b67ff9b65f504cddc6a655e326",
+    "cloudflare_deployment_version_id": "41a104a7-ec09-488b-85e2-65c86a67d99e",
     "health_check": "PASS",
-    "deployment_identity_source": "Production readiness run 46843954983 independently verified exact public health, one Cloudflare version at 100 percent and the 25 applied D1 migrations.",
-    "read_only_preflight_run": "46843954983",
+    "deployment_identity_source": "Production readiness verified exact public health, one Cloudflare version at 100 percent and the 25 applied D1 migrations.",
+    "read_only_preflight_run": "46898640947",
     "read_only_preflight_result": "PASS"
   },
-  "next_authorized_action": "Dispatch the exact API artifact through the production workflow, then verify the exact live identity with the independent smoke. The separate private Live Activity service has its own protected manifest and signed installation requirements.",
+  "next_authorized_action": "Dispatch the exact API artifact through the production workflow, then verify the exact live identity with the independent smoke.",
   "migration_boundary": {
     "preflight_pending": [],
     "pending_sha256": {}

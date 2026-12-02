@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.0-40566-iphone-only",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation and physical Ask DJ validation of build 40566 on the configured iPhone 17 Pro.",
+    "authority_record": "Operational only after exact owner authorization and protected merge of this Core proposal, verification of the signed relay, and Apple main qualification for the bound source."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "a4bebfb44466104c97e17400d214048ff484a56c",
+      "version": "4.1.0",
+      "build_number": "40566"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "artifact_id": "821307703",
+      "artifact_sha256": "753d24cbe815924205008f4a467a3aa6c44c43bf59a5a3ced0e9d00f1be7aa0f",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 821307703,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "iphone"
+    ],
+    "iphone_and_watch": "NOT_AUTHORIZED_FOR_THIS_MANIFEST",
+    "paired_watch_validation": "disabled",
+    "iphone_only_route": "APPROVED"
+  }
+}
