@@ -101,8 +101,16 @@ def runtime_matches_device(runtime: Any, device_id: str) -> bool:
 
 def runtime_device_id(runtime: Any) -> str:
     """Resolve paired identity independently of replaceable status telemetry."""
-    config = getattr(runtime, "config", {}) or {}
-    configured = str(config.get(CONF_DEVICE_ID) or "").strip()
+    entry = getattr(runtime, "entry", None)
+    if entry is not None:
+        # The runtime configuration getter can resolve shared provider state.
+        # Authorization may read only the already-loaded entry coordinates.
+        data = getattr(entry, "data", {}) or {}
+        options = getattr(entry, "options", {}) or {}
+        configured_id = options.get(CONF_DEVICE_ID, data.get(CONF_DEVICE_ID))
+    else:
+        configured_id = (getattr(runtime, "config", {}) or {}).get(CONF_DEVICE_ID)
+    configured = str(configured_id or "").strip()
     learned = str(getattr(runtime, "pairing_device_id", "") or "").strip()
     if re.fullmatch(r"djconnect-\d{6}", configured) and is_real_device_id(learned):
         return learned  # Preserve the authenticated setup-code to real-ID transition.
