@@ -285,7 +285,7 @@ class CurrentTrackInsightTests(IsolatedAsyncioTestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        fixture = json.loads((root / 'examples/client_contracts/track_insight/ha-dev-core-411-20261201-22a66460.json').read_text())
+        fixture = json.loads((root / 'examples/client_contracts/track_insight/ha-dev-core-pi-genre-canvas-20261201-22a66460.json').read_text())
         self.assertEqual(len(fixture["source_files_sha256"]), 373)
         for relative, digest in fixture["source_files_sha256"].items():
             self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), digest, relative)

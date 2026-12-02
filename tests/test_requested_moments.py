@@ -1270,6 +1270,99 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Wikidata", moment["content"])
         self.assertEqual(moment["source_attribution"]["url"], "https://www.wikidata.org/wiki/Q130742")
 
+    async def test_pi_genre_uses_reciprocal_artist_credit_when_direct_search_misses(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        from custom_components.djconnect import session_facts
+        from custom_components.djconnect.spotify_backend import SpotifyBackend
+
+        artist_id, other_id = "A" * 22, "B" * 22
+        artist, other = "First Artist", "Other Artist"
+        catalogue = {**self.catalog, "artist": f"{artist}, {other}", "artist_ids": [artist_id, other_id],
+                     "artist_credits": [{"id": artist_id, "name": artist}, {"id": other_id, "name": other}]}
+        mbid = "00000000-0000-0000-0000-000000000001"
+        resource = f"https://open.spotify.com/artist/{artist_id}"
+        entity_url = "https://www.wikidata.org/wiki/Q123"
+        calls = []
+
+        async def public_get(path, params, *, wikidata, authorize):
+            authorize()
+            calls.append((path, params.get("action")))
+            if not wikidata:
+                if path == "url":
+                    self.assertEqual(params["resource"], resource)
+                    return {"resource": resource, "relations": [
+                        {"target-type": "artist", "artist": {"id": mbid}},
+                    ]}
+                self.assertEqual(path, "artist/" + mbid)
+                return {"id": mbid, "name": artist, "type": "Person", "relations": [
+                    {"type": "streaming", "url": {"resource": resource}},
+                    {"type": "wikidata", "url": {"resource": entity_url}},
+                ]}
+            if params["action"] == "wbsearchentities":
+                self.assertEqual(params["search"], artist)
+                return {"search": []}
+            if params["ids"] == "Q123":
+                return {"entities": {"Q123": {"id": "Q123", "claims": {
+                    "P434": [{"rank": "normal", "mainsnak": {"datavalue": {"value": mbid}}}],
+                    "P136": [
+                        {"rank": "normal", "mainsnak": {"datavalue": {"value": {"id": "Q11399"}}}},
+                        {"rank": "normal", "references": [{}],
+                         "mainsnak": {"datavalue": {"value": {"id": "Q11366"}}}},
+                    ],
+                }}}}
+            self.assertEqual(params["ids"], "Q11366")
+            return {"entities": {"Q11366": {"labels": {"en": {"value": "alternative rock"}}}}}
+
+        await self.manager.async_update_allowed_capability_intents(
+            owner_profile_id="profile-a", session_id=self.session.session_id,
+            allowed_capability_intents=frozenset({"genre_story"}),
+        )
+        self.session = self.manager.current_active("profile-a")
+        pi, headers, _ = await self.other_client("raspberry_pi")
+        authority = await self.hybrid.PairedAuthority.resolve(self.hass, pi, headers, pi_wss=True)
+        fresh_catalogue = SimpleNamespace(session_id=self.session.session_id, moment_catalog=catalogue,
+                                         moment_catalog_observed_at=time.monotonic())
+        self.hass.data["djconnect"]["playback_observation_manager"] = SimpleNamespace(
+            _spotify_sessions={"profile-a": fresh_catalogue}
+        )
+        resolver = session_facts.session_facts_resolver(self.hass)
+        payload = {"contract_version": 1, "session_id": self.session.session_id}
+        with (self.production(), patch.object(resolver, "_get", side_effect=public_get),
+              patch.object(SpotifyBackend, "async_observe_current_playback", AsyncMock(return_value=None))):
+            unavailable = {**catalogue, "artist_credits": catalogue["artist_credits"][::-1]}
+            fresh_catalogue.moment_catalog = unavailable
+            menu, code = await self.operations.read(authority, "ask_dj/moments", payload)
+            genre = next(row for row in menu["types"] if row["type_id"] == "genre_context")
+            self.assertEqual((code, genre["available"], genre["reason"]), (200, False, "subject_evidence_unavailable"))
+            self.assertEqual(calls, [])
+            capture = self.hass.data["djconnect"]["requested_moments"].captures[genre["subject"]["subject_ref"]]
+            capture.captured_at -= self.requested.CAPTURE_SECONDS
+
+            fresh_catalogue.moment_catalog = catalogue
+            menu, code = await self.operations.read(authority, "ask_dj/moments", payload)
+            genre = next(row for row in menu["types"] if row["type_id"] == "genre_context")
+            self.assertEqual((code, genre["available"], calls), (200, True, []))
+            operation = self.make_request(menu, "genre_context")
+            result, code = await self.operations.execute(authority, operation, transport="websocket")
+            result = await result.admitted_body()
+            self.assertEqual((code, result["state"]), (200, "accepted"), result)
+            status, code = await self.operations.read(authority, "ask_dj/moments/status", {
+                **payload, "operation_id": operation["operation_id"],
+            })
+            self.assertEqual((code, status["state"], status["moment_id"]), (200, "accepted", result["moment_id"]))
+
+        self.assertEqual(len(calls), 5)
+        moment = result["result"]["moment"]
+        self.assertEqual(moment["source_attribution"]["url"], entity_url)
+        self.assertIn(artist, moment["content"])
+        self.assertIn("alternative rock", moment["content"])
+        self.assertNotIn(other, moment["content"])
+        self.assertIn("bij de genres van deze artiest", moment["content"])
+        fact = self.session.broadcast.state.dj_moments[-1].source_fact
+        self.assertIn("een van de artiesten", fact.copy_for("nl")[1])
+
     async def test_album_story_uses_existing_exact_edition_research_owner(self):
         from tests import test_personal_dj_narration_album as album_fixture
         from custom_components.djconnect.session_facts import catalog_facts
@@ -1833,7 +1926,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/paired-ha-dev-core-411-https-20261202.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/paired-ha-dev-core-411-genre-canvas-20261202.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
@@ -1863,6 +1956,11 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(status, [200, 400, 400, 200, 200, 200, 200, 401, 200]
                                  if client_type == "raspberry_pi" else [200, 200, 200, 200, 200, 401])
                 self.assertEqual({row["scheme"] for row in extension["requests"]}, {"https"})
+        pi_wss = proof["pi_wss"]["receipt"]
+        self.assertEqual((pi_wss["result"], pi_wss["client_type"], pi_wss["transport"]),
+                         ("PASS", "raspberry_pi", "real_local_ha_tls"))
+        self.assertIn("genre_context_qualified_credited_artist_request_and_status", pi_wss["cases"])
+        self.assertEqual(pi_wss["cloudflare_and_physical_pi"], "NOT_RUN")
         self.assertEqual((proof["installed"], proof["live_model"], proof["native"]),
                          ("NOT_RUN", "NOT_RUN", "NOT_RUN"))
 

@@ -1,3 +1,10 @@
+## 4.1.2
+
+- Return genre context for qualified artist credits, including recordings
+  with multiple credited artists.
+- Report Samsung Music Canvas previews only when the currently displayed
+  artwork is available to the paired client.
+
 ## 4.1.1
 
 - Add an Ask DJ catalogue search for the artist currently playing.
