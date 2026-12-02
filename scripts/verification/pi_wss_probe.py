@@ -1,6 +1,9 @@
 """Real paired Raspberry Pi identities on the existing isolated HA TLS fixture."""
 
 import asyncio
+import time
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from custom_components.djconnect.domain.profile.dj_settings import DJSettings
 from custom_components.djconnect.persistence import persistence_service
@@ -214,6 +217,57 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
         assert not denied["success"], denied
         assert manager.current_active("profile-a").selected_mood == "party"
     cases.append("other_profile_cannot_change_active_mood")
+
+    from custom_components.djconnect import pipeline
+    from custom_components.djconnect.playback_observation import PlaybackObservationManager
+    from custom_components.djconnect.spotify_backend import SpotifyBackend
+
+    artist_id, other_id = "a" * 22, "b" * 22
+    media = "spotify:track:" + "c" * 22
+    artists = [{"id": artist_id, "name": "Qualified artist"}, {"id": other_id, "name": "Other artist"}]
+    requests = []
+
+    async def genre_source(backend, method, path):
+        requests.append((method, path))
+        if path == "/me/player":
+            return {"is_playing": True, "item": {"name": "Fixture recording", "uri": media, "artists": artists}}
+        assert path == f"/artists/{artist_id}"
+        return {"id": artist_id, "genres": ["synth-pop"]}
+
+    async def fallback_text(hass, *, fallback_text, **kwargs):
+        return fallback_text
+
+    await manager.async_update_playback_projection(owner_profile_id="profile-a", session_id=session_id,
+        state="playing", media_identity=media, title="Fixture recording", artist="Qualified artist, Other artist")
+    observer = PlaybackObservationManager(hass)
+    observed = SimpleNamespace(session_id=session_id, moment_catalog_observed_at=time.monotonic(), moment_catalog={
+        "uri": media, "title": "Fixture recording", "artist": "Qualified artist, Other artist",
+        "artist_credits": artists, "artist_ids": [artist_id, other_id],
+    })
+    observer._spotify_sessions["profile-a"] = observed
+    with (patch.dict(hass.data["djconnect"], playback_observation_manager=observer),
+          patch.object(SpotifyBackend, "_request", genre_source),
+          patch.object(pipeline, "_assist_context", return_value={"agent_id": "fixture_only"}),
+          patch.object(pipeline, "realize_session_narration", fallback_text)):
+        async with client.ws_connect(actions) as socket:
+            context = await auth(socket, own, token)
+            payload = {"contract_version": 1, "session_id": session_id}
+            menu = await request(socket, "djconnect/read", operation="ask_dj/moments", payload=payload)
+            genre = next(row for row in menu["result"]["types"] if row["type_id"] == "genre_context")
+            assert genre["available"] and requests == [], genre
+            operation_id = new_id()
+            result = await request(socket, "djconnect/operation/execute", id=2, contract_version=1,
+                operation="ask_dj/moments/request", operation_epoch=context["operation_epoch"], operation_id=operation_id,
+                payload={**payload, "subject_ref": genre["subject"]["subject_ref"], "type_id": "genre_context"})
+            assert result["success"] and result["result"]["state"] == "accepted", result
+            moment = result["result"]["result"]["moment"]
+            assert moment["source_attribution"]["url"] == f"https://open.spotify.com/artist/{artist_id}"
+            assert "synth-pop" in moment["content"] and "Other artist" not in moment["content"]
+            status = await request(socket, "djconnect/read", id=3, operation="ask_dj/moments/status",
+                payload={**payload, "operation_id": operation_id})
+            assert status["result"]["state"] == "accepted" and status["result"]["moment_id"] == moment["moment_id"], status
+            assert requests == [("GET", "/me/player"), ("GET", f"/artists/{artist_id}")]
+    cases.append("genre_context_qualified_credited_artist_request_and_status")
 
     async with client.ws_connect(actions) as action_socket, client.ws_connect(broadcast) as live_socket:
         assert (await auth(action_socket, own, token))["type"] == "auth_ok"

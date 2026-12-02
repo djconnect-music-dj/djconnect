@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.0-40567-ipad-mini",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation of exact build 40567 on the iPad mini.",
+    "authority_record": "The owner approved this exact iPad mini package in the release conversation on 2 December 2026. Operational after protected Core delivery. Exact Apple source 16b05bd5aec4d6660f0817462b0f7dcfdffa050b passed main CI 46848454557 and Final 46852322353."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "16b05bd5aec4d6660f0817462b0f7dcfdffa050b",
+      "version": "4.1.0",
+      "build_number": "40567"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "artifact_id": "821492197",
+      "artifact_sha256": "1048ff3b5e08939d81b1a24326a58ad9a63b63a35af792c3cc2785b032a4d849",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 821492197,
+      "signing": "local_developer_provisioning_required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad-mini"
+    ]
+  }
+}

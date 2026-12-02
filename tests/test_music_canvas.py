@@ -9,7 +9,7 @@ import tempfile
 import time
 import types
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, Mock, call, patch
 from uuid import uuid4
 
 package = types.ModuleType("custom_components.djconnect")
@@ -670,6 +670,117 @@ class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
+    async def test_waiting_music_advertises_only_live_eligible_samsung_preview(self):
+        from PIL import Image
+        from custom_components.djconnect import music_canvas_runtime as canvas
+
+        owner = "owner"
+        targets = {"live": "192.0.2.1", "standby": "192.0.2.2", "private": "192.0.2.3", "offline": "192.0.2.4"}
+        state = fresh_state()
+        preferences = state["profiles"][owner] = profile(state, owner)
+        preferences["preferences"].update(enabled=True, selected_targets=[*targets, "switchbot"])
+        for name, address in targets.items():
+            state["devices"][name] = dict(name=name, host=address, adapter="samsung", state="ready", epoch=1,
+                token="fixture", screen={}, owned_content=[])
+        state["devices"]["private"]["owned_content"] = ["private-owner-art"]
+        revision = "a" * 64
+        state["devices"]["live"].update(owned_content=["previous-upload"], last_selected_content="previous-upload",
+            preview="previous.jpg", preview_owner=owner, preview_content_id="previous-upload", artwork_preview_revision=revision)
+        state["devices"]["switchbot"] = dict(name="SwitchBot", adapter="switchbot", state="ready", epoch=1,
+            screen={}, preview="frame.jpg", preview_owner=owner)
+
+        image = io.BytesIO()
+        Image.new("RGB", (12, 9)).save(image, "JPEG")
+        televisions = {address: Mock() for address in targets.values()}
+        for tv in televisions.values():
+            tv.get_artmode.return_value = "on"
+            tv.get_current.return_value = {"content_id": "current-art"}
+        televisions[targets["standby"]].get_artmode.return_value = "off"
+        televisions[targets["private"]].get_current.return_value = {"content_id": "private-owner-art"}
+        televisions[targets["offline"]].get_artmode.side_effect = OSError
+        televisions[targets["live"]].get_thumbnail_list.return_value = {"current-art.jpg": image.getvalue()}
+        module = types.SimpleNamespace(SamsungTVWS=lambda address, **_: types.SimpleNamespace(art=lambda: televisions[address]))
+        errors = types.SimpleNamespace(ResponseError=type("ResponseError", (Exception,), {}))
+        with tempfile.TemporaryDirectory() as folder, patch.object(canvas, "persistence_service"), \
+                patch.object(canvas.render, "generation_available", return_value=False), \
+                patch.dict(sys.modules, {"samsungtvws": module, "samsungtvws.exceptions": errors}):
+            hass = types.SimpleNamespace(config=types.SimpleNamespace(path=lambda *_: folder), data={},
+                async_add_executor_job=AsyncMock(side_effect=lambda work, *args: work(*args)))
+            runtime = canvas.CanvasRuntime(hass)
+            runtime.repository = types.SimpleNamespace(read=AsyncMock(return_value=state), mutate=AsyncMock())
+            (runtime.asset_root / "frame.jpg").write_bytes(image.getvalue())
+            (runtime.asset_root / "previous.jpg").write_bytes(image.getvalue())
+            snapshot = await runtime.snapshot(owner, lambda: True)
+            available = {target["id"]: (target["state"], target["preview_available"]) for target in snapshot["targets"]}
+            self.assertEqual(available, {name: ("waiting_music", name in {"live", "switchbot"}) for name in available})
+            self.assertEqual(set(available), {*targets, "switchbot"})
+            live_tv = televisions[targets["live"]]
+            live_tv.get_thumbnail_list.assert_called_once_with("current-art")
+            for name in ("standby", "private", "offline"):
+                televisions[targets[name]].get_thumbnail_list.assert_not_called()
+            for tv in televisions.values():
+                tv.select_image.assert_not_called()
+                tv.upload.assert_not_called()
+            runtime.repository.mutate.assert_not_awaited()
+
+            def live_offer(document):
+                return next(target for target in document["targets"] if target["id"] == "live")
+
+            self.assertIsNone(live_offer(snapshot)["artwork_preview_revision"])
+            result = await runtime.preview(owner, "live", lambda: True)
+            with Image.open(io.BytesIO(result)) as jpeg:
+                self.assertEqual((jpeg.format, jpeg.size), ("JPEG", (12, 9)))
+            self.assertEqual(live_tv.get_thumbnail_list.call_args_list, [call("current-art"), call("current-art")])
+
+            # A different work without a usable thumbnail must hide the offer.
+            # A request without a revision must never serve the previous image.
+            live_tv.get_current.return_value = {"content_id": "unreadable-art"}
+            self.assertFalse(live_offer(await runtime.snapshot(owner, lambda: True))["preview_available"])
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "live", lambda: True)
+            live_tv.get_current.return_value = {"content_id": "new-manual-art"}
+            new_image = io.BytesIO()
+            Image.new("RGB", (8, 6)).save(new_image, "JPEG")
+            live_tv.get_thumbnail_list.return_value = {"new-manual-art.jpg": new_image.getvalue()}
+            replacement = await runtime.preview(owner, "live", lambda: True)
+            with Image.open(io.BytesIO(replacement)) as jpeg:
+                self.assertEqual((jpeg.format, jpeg.size), ("JPEG", (8, 6)))
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "live", lambda: True, revision=revision)
+
+            pending = canvas.ArtworkReplacement(str(uuid4()), "session", 1, None, None)
+            runtime.awaiting_artwork_previews[owner, "live"] = pending
+            pending_offer = live_offer(await runtime.snapshot(owner, lambda: True))
+            self.assertTrue(pending_offer["artwork_request_pending"])
+            self.assertFalse(pending_offer["preview_available"])
+            self.assertIsNone(pending_offer["artwork_preview_revision"])
+            self.assertIs(runtime.awaiting_artwork_previews[owner, "live"], pending)
+            runtime.repository.mutate.assert_not_awaited()
+
+            televisions[targets["live"]].get_current.return_value = {"content_id": "previous-upload"}
+            matched = live_offer(await runtime.snapshot(owner, lambda: True))
+            self.assertTrue(matched["preview_available"])
+            self.assertEqual(matched["artwork_preview_revision"], revision)
+            self.assertIs(runtime.awaiting_artwork_previews[owner, "live"], pending)
+            live_tv.get_current.return_value = {"content_id": "current-art"}
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "live", lambda: True, revision=revision)
+            self.assertIs(runtime.awaiting_artwork_previews[owner, "live"], pending)
+            live_tv.get_current.return_value = {"content_id": "previous-upload"}
+            self.assertEqual(await runtime.preview(owner, "live", lambda: True, revision=revision), image.getvalue())
+            self.assertNotIn((owner, "live"), runtime.awaiting_artwork_previews)
+            self.assertEqual(await runtime.preview(owner, "switchbot", lambda: True), image.getvalue())
+            for unavailable in ("standby", "private", "offline"):
+                with self.assertRaises(CanvasError):
+                    await runtime.preview(owner, unavailable, lambda: True)
+
+            standby_tv = televisions[targets["standby"]]
+            standby_tv.get_artmode.return_value = "on"
+            standby_tv.get_thumbnail_list.return_value = {"current-art.jpg": image.getvalue()}
+            recovered = await runtime.snapshot(owner, lambda: True)
+            self.assertTrue(next(target for target in recovered["targets"] if target["id"] == "standby")["preview_available"])
+            standby_tv.get_thumbnail_list.assert_called_once_with("current-art")
+
     async def test_samsung_displayed_upload_survives_interrupted_selection(self):
         from custom_components.djconnect import music_canvas_runtime as canvas
 
@@ -1129,12 +1240,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/ha-dev-core-complete-20261201-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/ha-dev-core-413-samsung-20261201-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 373)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/ha-dev-core-complete-actual-ha-matrix-20261201.json").read_text())
+        matrix = json.loads((root/"docs/verification/ha-dev-core-413-samsung-actual-ha-matrix-20261201.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)

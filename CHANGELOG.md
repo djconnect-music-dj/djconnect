@@ -1,3 +1,20 @@
+## 4.1.3
+
+- Offer a Samsung Music Canvas preview only after confirming that the current artwork can be read.
+
+## 4.1.2
+
+- Return genre context for qualified artist credits, including recordings
+  with multiple credited artists.
+- Report Samsung Music Canvas previews only when the currently displayed
+  artwork is available to the paired client.
+
+## 4.1.1
+
+- Add an Ask DJ catalogue search for the artist currently playing.
+- Scope the rolling 30-day AI cost summary to the active paired Profile and
+  attribute eligible VibeCast generation costs to that Profile.
+
 ## 4.1.0
 
 - Prepare the Core 4.1.0 source candidate and migrated policy references.

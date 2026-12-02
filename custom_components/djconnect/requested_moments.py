@@ -385,8 +385,8 @@ async def _fact(hass, request, manager, authority):
 
     if request.type_id == "genre_context":
         from .ask_dj.public_research import note_temporary_source_failure
-        from .session_facts import observed_genre_facts
-        from .spotify_backend import SpotifyBackend, SpotifyBackendError
+        from .session_facts import observed_genre_facts, requested_genre_credits
+        from .spotify_backend import SpotifyBackend, SpotifyBackendError, SpotifyPlaybackObservation
 
         backend = SpotifyBackend(hass, authority.runtime)
         try:
@@ -396,20 +396,30 @@ async def _fact(hass, request, manager, authority):
             note_temporary_source_failure()
             observed = None
         authorize()
-        if (observed is not None and observed.media_identity == media_identity
+        if (isinstance(observed, SpotifyPlaybackObservation) and observed.media_identity == media_identity
                 and observed.title == captured.catalog.get("title")
                 and observed.artist == captured.catalog.get("artist")):
-            evidence = await backend.async_observe_current_genres(
-                observed, authorize=lambda: authorize() is not None, allow_paused=True
-            )
-            selected = select(observed_genre_facts(
-                evidence, media_identity=media_identity, title=observed.title,
-                artist=observed.artist, allow_paused=True
-            ))
-            if selected is not None:
-                return selected
+            captured_credits = requested_genre_credits(captured.catalog)
+            current_credits = requested_genre_credits(observed.catalog)
+            if captured_credits and [credit[:2] for credit in captured_credits] == [credit[:2] for credit in current_credits]:
+                artist, _, catalog = current_credits[0]
+                evidence = await backend.async_observe_current_genres(
+                    replace(observed, artist=artist, catalog=catalog),
+                    authorize=lambda: authorize() is not None, allow_paused=True,
+                )
+                selected = select(observed_genre_facts(
+                    evidence, media_identity=media_identity, title=observed.title, artist=artist,
+                    allow_paused=True, credited_artist=len(captured_credits) > 1,
+                ))
+                if selected is not None:
+                    return selected
 
-        public = await session_facts_resolver(hass).resolve_requested_genre(captured.catalog, authorize=authorize)
+        try:
+            public = await session_facts_resolver(hass).resolve_requested_genre(captured.catalog, authorize=authorize)
+        except TimeoutError:
+            authorize()
+            note_temporary_source_failure()
+            return None
         return select(public)
 
     resolver = session_facts_resolver(hass)

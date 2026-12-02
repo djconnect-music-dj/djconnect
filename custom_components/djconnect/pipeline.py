@@ -121,11 +121,14 @@ async def _call_observed_conversation(hass, data):
     key = llm_backend_observation_key(agent)
     metering_scope = None
     context = None
+    pricing = None
     if agent is not None:
-        from .ai_costs import current_cost_scope, openai_model
+        from .ai_costs import conversation_pricing, current_cost_scope
+
         metering_scope = current_cost_scope()
-        model = openai_model(agent, "conversation")
-        if metering_scope is not None and model:
+        if metering_scope is not None:
+            pricing = conversation_pricing(agent)
+        if pricing is not None:
             from homeassistant.core import Context
             context = Context()
     try:
@@ -137,10 +140,13 @@ async def _call_observed_conversation(hass, data):
         raise
     finally:
         if metering_scope is not None:
-            from .ai_costs import conversation_token_usage, record_cost, text_cost
+            from .ai_costs import conversation_cost, conversation_token_usage, record_cost
+
             stats = conversation_token_usage(context.id) if context is not None else []
-            amount = text_cost(model, stats) if llm_backend_observation_key(agent) == key else None
-            await record_cost(hass, metering_scope, amount)
+            if llm_backend_observation_key(agent) != key or conversation_pricing(agent) != pricing:
+                pricing = None
+            amount, partial = conversation_cost(pricing, stats)
+            await record_cost(hass, metering_scope, amount, partial=partial)
     response = result.get("response") if isinstance(result, dict) else None
     if agent is not None and isinstance(response, dict):
         if response.get("response_type") == "error":

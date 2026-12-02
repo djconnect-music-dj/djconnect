@@ -356,6 +356,8 @@ def candidate_facts(captured, active):
 
 
 def descriptors(captured, manager):
+    from .session_facts import requested_genre_credits
+
     active = captured.original_active
     facts = candidate_facts(captured, active)
     rows = []
@@ -366,6 +368,8 @@ def descriptors(captured, manager):
             "producer_recommendation",
             "album_continuity",
         }
+        if name == "genre_context":
+            has_catalog = bool(requested_genre_credits(captured.catalog))
         intent = (
             "artist_story"
             if name in {"artist_story", "live_impression"}
