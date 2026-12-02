@@ -670,6 +670,65 @@ class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
+    async def test_waiting_music_advertises_only_live_eligible_samsung_preview(self):
+        from PIL import Image
+        from custom_components.djconnect import music_canvas_runtime as canvas
+
+        owner = "owner"
+        targets = {"live": "192.0.2.1", "standby": "192.0.2.2", "private": "192.0.2.3", "offline": "192.0.2.4"}
+        state = fresh_state()
+        preferences = state["profiles"][owner] = profile(state, owner)
+        preferences["preferences"].update(enabled=True, selected_targets=[*targets, "switchbot"])
+        for name, address in targets.items():
+            state["devices"][name] = dict(name=name, host=address, adapter="samsung", state="ready", epoch=1,
+                token="fixture", screen={}, owned_content=[])
+        state["devices"]["private"]["owned_content"] = ["private-owner-art"]
+        state["devices"]["switchbot"] = dict(name="SwitchBot", adapter="switchbot", state="ready", epoch=1,
+            screen={}, preview="frame.jpg", preview_owner=owner)
+
+        image = io.BytesIO()
+        Image.new("RGB", (12, 9)).save(image, "JPEG")
+        televisions = {address: Mock() for address in targets.values()}
+        for tv in televisions.values():
+            tv.get_artmode.return_value = "on"
+            tv.get_current.return_value = {"content_id": "current-art"}
+        televisions[targets["standby"]].get_artmode.return_value = "off"
+        televisions[targets["private"]].get_current.return_value = {"content_id": "private-owner-art"}
+        televisions[targets["offline"]].get_artmode.side_effect = OSError
+        televisions[targets["live"]].get_thumbnail_list.return_value = {"current-art.jpg": image.getvalue()}
+        module = types.SimpleNamespace(SamsungTVWS=lambda address, **_: types.SimpleNamespace(art=lambda: televisions[address]))
+        errors = types.SimpleNamespace(ResponseError=type("ResponseError", (Exception,), {}))
+        with tempfile.TemporaryDirectory() as folder, patch.object(canvas, "persistence_service"), \
+                patch.object(canvas.render, "generation_available", return_value=False), \
+                patch.dict(sys.modules, {"samsungtvws": module, "samsungtvws.exceptions": errors}):
+            hass = types.SimpleNamespace(config=types.SimpleNamespace(path=lambda *_: folder), data={},
+                async_add_executor_job=AsyncMock(side_effect=lambda work, *args: work(*args)))
+            runtime = canvas.CanvasRuntime(hass)
+            runtime.repository = types.SimpleNamespace(read=AsyncMock(return_value=state), mutate=AsyncMock())
+            (runtime.asset_root / "frame.jpg").write_bytes(image.getvalue())
+            snapshot = await runtime.snapshot(owner, lambda: True)
+            available = {target["id"]: (target["state"], target["preview_available"]) for target in snapshot["targets"]}
+            self.assertEqual(available, {name: ("waiting_music", name in {"live", "switchbot"}) for name in available})
+            self.assertEqual(set(available), {*targets, "switchbot"})
+            for tv in televisions.values():
+                tv.get_thumbnail_list.assert_not_called()
+                tv.select_image.assert_not_called()
+                tv.upload.assert_not_called()
+            runtime.repository.mutate.assert_not_awaited()
+
+            result = await runtime.preview(owner, "live", lambda: True)
+            with Image.open(io.BytesIO(result)) as jpeg:
+                self.assertEqual((jpeg.format, jpeg.size), ("JPEG", (12, 9)))
+            self.assertEqual(await runtime.preview(owner, "switchbot", lambda: True), image.getvalue())
+            for unavailable in ("standby", "private", "offline"):
+                with self.assertRaises(CanvasError):
+                    await runtime.preview(owner, unavailable, lambda: True)
+
+            televisions[targets["standby"]].get_artmode.return_value = "on"
+            recovered = await runtime.snapshot(owner, lambda: True)
+            self.assertTrue(next(target for target in recovered["targets"] if target["id"] == "standby")["preview_available"])
+            televisions[targets["standby"]].get_thumbnail_list.assert_not_called()
+
     async def test_samsung_displayed_upload_survives_interrupted_selection(self):
         from custom_components.djconnect import music_canvas_runtime as canvas
 
