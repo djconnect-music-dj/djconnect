@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import io
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -30,6 +31,114 @@ from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProv
 def update(revision=0, **patch):
     return dict(contract_version=1, device_id="ios-test", client_type="ios", binding="a"*64,
                 operation_id=str(uuid4()), expected_revision=revision, patch=patch)
+
+
+class CanvasPairedAdmissionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_paired_reads_survive_status_cache_updates_only(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect import music_canvas_http
+        from custom_components.djconnect.music_canvas_runtime import KEY
+        from custom_components.djconnect.request_auth import request_token
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        for change, expected in (("status", (200, 200)), ("pairing", (401, 200)), ("profile", (401, 200))):
+            with self.subTest(change=change):
+                entries, devices, pairs = {}, {}, {}
+                requests = []
+                started = asyncio.Queue()
+                resume = asyncio.Event()
+                for index in ("1", "2"):
+                    device_id = f"djconnect-raspberry-pi-{index:0>12}"
+                    token = f"synthetic-pair-token-{index}"
+                    client_type = "raspberry_pi"
+                    entry = types.SimpleNamespace(
+                        entry_id=index, disabled_by=None, state=types.SimpleNamespace(value="loaded"),
+                        data={"device_id": device_id, "device_token": token, "client_type": client_type},
+                        options={},
+                    )
+                    entries[index] = entry
+                    devices[device_id] = types.SimpleNamespace(
+                        binding_generation=1, pairing_state=types.SimpleNamespace(value="paired")
+                    )
+
+                    def authorize(headers, device, kind, entry=entry):
+                        return (entry.data["device_id"], entry.data["client_type"], entry.data["device_token"]) == (
+                            device, kind, request_token(headers)
+                        )
+
+                    pairs[device_id] = types.SimpleNamespace(
+                        entry=entry, device_token=token, authorize_device_request=authorize
+                    )
+                    payload = json.dumps(dict(contract_version=1, device_id=device_id, client_type=client_type)).encode()
+                    requests.append(types.SimpleNamespace(
+                        query_string="", content_type="application/json", content_length=len(payload),
+                        headers={"Authorization": f"Bearer {token}"},
+                        content=types.SimpleNamespace(read=AsyncMock(side_effect=[payload, b""])),
+                    ))
+
+                async def snapshot(owner, authorized):
+                    self.assertTrue(authorized())
+                    await started.put(owner)
+                    await resume.wait()
+                    if not authorized():
+                        raise CanvasError("unauthorized", 401)
+                    return {"targets": []}
+
+                async def profile_context(hass, identity, **kwargs):
+                    runtime = pairs[identity["device_id"]]
+                    profile = types.SimpleNamespace(profile_type=types.SimpleNamespace(value="personal"))
+                    return runtime, types.SimpleNamespace(profile=profile, profile_id=runtime.entry.entry_id), None, 200
+
+                def update_entry(entry, *, data):
+                    entry.data = data
+
+                storage = types.SimpleNamespace(
+                    authority_revision=1,
+                    household=types.SimpleNamespace(
+                        devices=devices, shared=types.SimpleNamespace(ha_user_profile_ids={}),
+                    ),
+                )
+                hass = types.SimpleNamespace(
+                    config_entries=types.SimpleNamespace(async_get_entry=entries.get),
+                    data={"djconnect": {
+                        **{pair.entry.entry_id: pair for pair in pairs.values()},
+                        KEY: types.SimpleNamespace(stopped=False, snapshot=snapshot),
+                    }},
+                )
+                api_handlers = types.SimpleNamespace(
+                    _session_profile_context=profile_context, _conversation_profile_fence=Mock()
+                )
+                def json_response(_data, *, status=200, **_kwargs):
+                    return types.SimpleNamespace(status=status)
+
+                with (
+                    patch.dict(sys.modules, {"custom_components.djconnect.api_handlers": api_handlers}),
+                    patch("custom_components.djconnect.profile_context.profile_storage", return_value=storage),
+                    patch.object(music_canvas_http, "web", types.SimpleNamespace(json_response=json_response)),
+                ):
+                    view = music_canvas_http.CanvasView(hass)
+                    tasks = [asyncio.create_task(view.post(request, "read")) for request in requests]
+                    try:
+                        self.assertEqual(
+                            {await asyncio.wait_for(started.get(), 1), await asyncio.wait_for(started.get(), 1)},
+                            {"1", "2"},
+                        )
+                        for pair in pairs.values():
+                            persist_pair_cache(
+                                pair, update_entry, field=CONF_LAST_DEVICE_STATUS,
+                                value={"device_id": pair.entry.data["device_id"]},
+                            )
+                        if change == "pairing":
+                            entries["1"].data = {**entries["1"].data, "device_token": "rotated"}
+                        if change == "profile":
+                            device_id = entries["1"].data["device_id"]
+                            devices[device_id] = types.SimpleNamespace(
+                                binding_generation=2, pairing_state=types.SimpleNamespace(value="paired")
+                            )
+                    finally:
+                        resume.set()
+                        responses = await asyncio.gather(*tasks)
+                self.assertEqual(tuple(response.status for response in responses), expected)
 
 
 class CanvasSwitchBotRotationTests(unittest.IsolatedAsyncioTestCase):
@@ -1240,12 +1349,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/ha-dev-core-live-consent-20261201-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/ha-dev-core-414-canvas-status-20261201-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 374)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/ha-dev-core-live-consent-actual-ha-matrix-20261201.json").read_text())
+        matrix = json.loads((root/"docs/verification/ha-dev-core-414-canvas-status-actual-ha-matrix-20261201.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
