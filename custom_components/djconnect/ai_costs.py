@@ -48,6 +48,32 @@ def current_cost_scope():
     return turn_cost_scope() if override is _NO_SCOPE_OVERRIDE else override
 
 
+def paired_cost_profile(hass, headers):
+    """Observe the committed Profile of this exact paired device."""
+    from .ask_dj.help_observation import paired_runtime
+    from .profile_observation import capture_committed
+
+    pair = paired_runtime(hass, headers)
+    _, device_id, client_type = pair
+    snapshot = capture_committed(hass)
+    if snapshot is None:
+        raise ValueError("observation_unavailable")
+    device = snapshot.household.devices.get(device_id)
+    if (device is None or device.client_type != client_type
+            or str(device.pairing_state) != "paired" or not device.binding_generation):
+        raise PermissionError
+    profile = snapshot.household.profiles.get(device.linked_profile_id)
+    if profile is None or str(profile.state) != "active":
+        raise PermissionError
+    return pair, snapshot, device.linked_profile_id
+
+
+def paired_cost_profile_current(hass, headers, pair, snapshot):
+    from .ask_dj.help_observation import paired_runtime
+
+    return snapshot.current() and paired_runtime(hass, headers) == pair
+
+
 def _profile_key(profile_id):
     return hashlib.sha256(("DJCONNECT-AI-COST-V1\0" + profile_id).encode()).hexdigest()
 
@@ -151,6 +177,30 @@ def text_cost(model, statistics):
             rate_in, rate_out = Decimal("0.20"), Decimal("0.75")
         usd += (count_in * rate_in + count_out * rate_out) / 1_000_000
     return _eur_nanos(usd)
+
+
+def conversation_pricing(entity):
+    """Capture only pricing-relevant options from an actual OpenAI HA entity."""
+    model = openai_model(entity, "conversation")
+    if model is None:
+        return None
+    options = entity.subentry.data
+    tier = options.get("service_tier") or "auto"
+    if not isinstance(tier, str):
+        tier = "unknown"
+    optional_fees = bool(options.get("web_search") or options.get("code_interpreter"))
+    return model, tier, optional_fees
+
+
+def conversation_cost(pricing, statistics):
+    """Return a standard-list estimate plus any outstanding billing uncertainty."""
+    if pricing is None:
+        return None, False
+    model, tier, optional_fees = pricing
+    if tier not in {"auto", "default"}:
+        # The HA trace does not say which tier actually served this call.
+        return None, False
+    return text_cost(model, statistics), tier == "auto" or optional_fees
 
 
 def duration_cost(model, seconds):

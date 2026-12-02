@@ -105,6 +105,16 @@ async def async_handle_vibecast_payload(
     if gate:
         _debug_disabled(hass, gate, runtime=runtime, identity=identity, client_type=client_type)
         return _disabled(gate), 200
+    from .ai_costs import cost_scope, paired_cost_profile, paired_cost_profile_current
+
+    cost_owner = None
+    try:
+        pair, snapshot, profile_id = paired_cost_profile(hass, headers)
+        if pair[0] is runtime and pair[1:] == (identity.get(CONF_DEVICE_ID), client_type):
+            cost_owner = (pair, snapshot, profile_id)
+    except (PermissionError, ValueError, AttributeError, KeyError, TypeError):
+        # Only the existing feed admission decides whether the request can proceed.
+        pass
     try:
         status = await run_music_command(hass, runtime, "status")
     except MusicBackendCapabilityError:
@@ -167,7 +177,16 @@ async def async_handle_vibecast_payload(
         return response, 200
     await _enrich_context_with_artist_image(hass, runtime, context, playback)
     try:
-        items = await _generate_items(hass, runtime, context, locale, payload)
+        profile_id = None
+        if cost_owner is not None:
+            pair, snapshot, original_profile = cost_owner
+            try:
+                if paired_cost_profile_current(hass, headers, pair, snapshot):
+                    profile_id = original_profile
+            except (PermissionError, ValueError, AttributeError, KeyError, TypeError):
+                pass
+        with cost_scope(profile_id, "other"):
+            items = await _generate_items(hass, runtime, context, locale, payload)
     except Exception as exc:  # noqa: BLE001
         _LOGGER.debug(
             "DJConnect VibeCast generation failed client_type=%s device_id=%s backend=%s locale=%s render_profile=%s error=%s",

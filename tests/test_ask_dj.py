@@ -3139,8 +3139,9 @@ class AskDjTest(unittest.TestCase):
         self.assertTrue(all(action["image_url"].startswith(self.const.API_IMAGE_PROXY_BASE) for action in result["playback_actions"]))
         self.assertEqual(result["items"], result["playback_actions"])
 
-    def test_more_artist_button_prompt_returns_ordered_media_rows(self) -> None:
+    def test_more_artist_requests_return_ten_mixed_clickable_results(self) -> None:
         runtime = make_runtime()
+        runtime.last_playback.update(artist="Kebu", uri="spotify:track:kebu-1")
         calls = []
 
         async def command(hass, runtime_arg, command_name, value=None, *, play=None):
@@ -3195,34 +3196,54 @@ class AskDjTest(unittest.TestCase):
                 }
             raise AssertionError(f"unexpected playback mutation: {command_name}")
 
-        original_command = self.ask_dj.run_music_command
-        self.ask_dj.run_music_command = command
-        try:
-            result = asyncio.run(
-                self.ask_operational(
-                    types.SimpleNamespace(services=types.SimpleNamespace(), data={self.const.DOMAIN: {}}),
-                    runtime,
-                    {
-                        "text": "Meer van Kebu",
-                        "device_id": runtime.device_status["device_id"],
-                        "client_type": "ios",
-                    },
-                )
-            )
-        finally:
-            self.ask_dj.run_music_command = original_command
-
-        self.assertEqual([call[0] for call in calls], ["search_albums", "search_playlists", "search_tracks"])
-        self.assertIn("eerst albums, daarna playlists en tracks", result["text"])
-        self.assertEqual(len(result["playback_actions"]), 10)
-        self.assertEqual(
-            [action["kind"] for action in result["playback_actions"]],
-            ["album", "album", "album", "album", "playlist", "playlist", "playlist", "track", "track", "track"],
+        questions = (
+            ("nl", "Meer van Kebu", "Hier is meer van Kebu."),
+            ("nl", "Heb je meer van deze artiest?", "Hier is meer van Kebu."),
+            ("en", "Do you have more by this artist?", "Here’s more from Kebu."),
+            ("de", "Hast du mehr von diesem Künstler?", "Hier ist mehr von Kebu."),
+            ("fr", "As-tu plus de musique de cet artiste ?", "Voici d’autres résultats pour Kebu."),
+            ("es", "¿Tienes más de este artista?", "Aquí tienes más resultados de Kebu."),
         )
-        self.assertTrue(all(action["label"] == "Afspelen" for action in result["playback_actions"]))
-        self.assertTrue(all(action["button_label"] == "Afspelen" for action in result["playback_actions"]))
-        self.assertEqual(result["items"], result["playback_actions"])
-        self.assertEqual(result["images"], [])
+        for language, question, caption in questions:
+            with self.subTest(language=language, question=question):
+                calls.clear()
+                with patch.object(self.ask_dj, "run_music_command", command):
+                    result = asyncio.run(
+                        self.ask_operational(
+                            types.SimpleNamespace(services=types.SimpleNamespace(), data={self.const.DOMAIN: {}}),
+                            runtime,
+                            {
+                                "text": question,
+                                "language": language,
+                                "device_id": runtime.device_status["device_id"],
+                                "client_type": "ios",
+                            },
+                        )
+                    )
+
+                searches = [name for name, _ in calls if name != "status"]
+                self.assertEqual(searches, ["search_albums", "search_playlists", "search_tracks"])
+                self.assertTrue(result["text"].startswith(caption))
+                self.assertEqual(result["action"], "none")
+                actions = result["playback_actions"]
+                self.assertEqual(len(actions), 10)
+                self.assertEqual([action["kind"] for action in actions], ["track", "album", "playlist"] * 3 + ["track"])
+                self.assertNotIn("spotify:track:kebu-1", [action["uri"] for action in actions])
+                self.assertTrue(all(action["button_label"] for action in actions))
+                self.assertEqual(result["items"], actions)
+                self.assertEqual(result["images"], [])
+
+    def test_more_of_current_artist_without_playback_asks_which_artist(self) -> None:
+        runtime = make_runtime()
+        runtime.last_playback = {}
+        command = AsyncMock(return_value={"success": True, "playback": {}})
+        with patch.object(self.ask_dj, "run_music_command", command):
+            result = asyncio.run(self.ask_operational(
+                types.SimpleNamespace(services=types.SimpleNamespace(), data={self.const.DOMAIN: {}}),
+                runtime, {"text": "Heb je meer van deze artiest?", "client_type": "ios"},
+            ))
+        self.assertIn("Van welke artiest wil je meer horen?", result["text"])
+        self.assertFalse(any(call.args[2].startswith("search_") for call in command.await_args_list))
 
     def test_contextual_speel_af_without_artist_asks_for_clarification(self) -> None:
         runtime = make_runtime()

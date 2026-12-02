@@ -70,6 +70,18 @@ class AiCostsTests(unittest.TestCase):
         self.assertEqual(self.costs.text_cost("gpt-6-luna", [(1_000, 1_000)]), 550_105)
         self.assertIsNone(self.costs.text_cost("unknown", [(1_000, 1_000)]))
 
+    def test_conversation_estimate_distinguishes_unreported_tariffs_and_tool_fees(self):
+        statistics = [(1000, 1000)]
+        reference = 550_105
+        self.assertEqual(self.costs.conversation_cost(("gpt-6-luna", "default", False), statistics),
+                         (reference, False))
+        self.assertEqual(self.costs.conversation_cost(("gpt-6-luna", "auto", False), statistics),
+                         (reference, True))
+        self.assertEqual(self.costs.conversation_cost(("gpt-6-luna", "default", True), statistics),
+                         (reference, True))
+        self.assertEqual(self.costs.conversation_cost(("gpt-6-luna", "priority", False), statistics),
+                         (None, False))
+
     def test_wrong_device_or_bearer_never_reads_costs(self):
         identifier = "djconnect-ios-ABCDEF012345"
         entry = SimpleNamespace(entry_id="entry", disabled_by=None, state=SimpleNamespace(value="loaded"),
@@ -89,8 +101,33 @@ class AiCostsTests(unittest.TestCase):
                 self.assertEqual(result.status, 401)
             store.assert_not_called()
 
+    def test_route_refuses_to_read_a_profile_other_than_the_clients_expected_binding(self):
+        actual = (object(), object(), "profile-b")
+        async def summary(profile_id):
+            self.assertEqual(profile_id, "profile-b")
+            return {"currency": "EUR", "window_days": 30, "channels": []}
+
+        test_cases = (
+            ({}, 400, {"error": "invalid_request"}),
+            ({"X-DJConnect-Profile-ID": "profile-a"}, 409, {"error": "profile_binding_changed"}),
+            (SimpleNamespace(getall=lambda name, default: ["profile-b", "profile-a"]),
+             400, {"error": "invalid_request"}),
+            ({"X-DJConnect-Profile-ID": "profile-b"}, 200,
+             {"currency": "EUR", "window_days": 30, "channels": [], "profile_id": "profile-b"}),
+        )
+        with (patch.object(self.costs, "paired_cost_profile", return_value=actual),
+              patch.object(self.costs, "paired_cost_profile_current", return_value=True),
+              patch.object(self.costs, "ledger", return_value=SimpleNamespace(summary=summary)) as store):
+            for headers, status, body in test_cases:
+                request = SimpleNamespace(query_string="", body_exists=False, headers=headers)
+                response = asyncio.run(self.http.AiCostsView(object()).get(request))
+                self.assertEqual(response.status, status)
+                self.assertEqual(json.loads(response.body), body)
+            store.assert_called_once()
+
     def test_route_rechecks_profile_binding_after_read(self):
-        request = SimpleNamespace(query_string="", body_exists=False, headers={})
+        request = SimpleNamespace(query_string="", body_exists=False,
+                                  headers={"X-DJConnect-Profile-ID": "original-profile"})
         original = (object(), "device", "ios")
         profile = SimpleNamespace(state="active")
         device = SimpleNamespace(client_type="ios", pairing_state="paired",

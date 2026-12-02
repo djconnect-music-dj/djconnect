@@ -9,6 +9,20 @@ ROWS = {
         'Wiedergabe auf {name} angefordert.', 'Lecture demandée sur {name}.', 'Reproducción solicitada en {name}.'),
     'album_by': ('Album by {artist}.', 'Album van {artist}.', 'Album von {artist}.',
         'Album de {artist}.', 'Álbum de {artist}.'),
+    'artist_catalogue_clarify': (
+        'Which artist should I look up?', 'Van welke artiest wil je meer horen?',
+        'Von wem möchtest du mehr hören?', 'De quel artiste veux-tu entendre davantage ?',
+        '¿De qué artista quieres escuchar más?'),
+    'artist_catalogue_results': (
+        'Here’s more from {artist}.', 'Hier is meer van {artist}.',
+        'Hier ist mehr von {artist}.', 'Voici d’autres résultats pour {artist}.',
+        'Aquí tienes más resultados de {artist}.'),
+    'artist_catalogue_unavailable': (
+        'I can’t check the catalogue for {artist} right now.',
+        'Ik kan het aanbod voor {artist} op dit moment niet controleren.',
+        'Ich kann das Angebot für {artist} gerade nicht prüfen.',
+        'Je ne peux pas consulter le catalogue pour {artist} pour le moment.',
+        'Ahora no puedo consultar el catálogo de {artist}.'),
     'track_result': ('Found track.', 'Gevonden nummer.', 'Gefundener Titel.',
         'Titre trouvé.', 'Canción encontrada.'),
     'album_for_track': ('Album containing the found track.',
