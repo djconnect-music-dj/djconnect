@@ -8,6 +8,7 @@ from uuid import uuid4
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
+from .const import CONF_LAST_DEVICE_STATUS
 from .music_canvas import CanvasError, IDENTITY, digest, need, validate_request, validate_screen
 from .music_canvas_runtime import KEY
 
@@ -35,7 +36,12 @@ async def admission(hass, data, headers):
     need(original and authorize_runtime_device_request(
         original, headers, data["device_id"], data["client_type"]), "unauthorized", 401)
     entry = original.entry
-    entry_data, entry_options = entry.data, entry.options
+    # Home Assistant replaces entry.data when a client refreshes its status cache.
+    # Preserve the fence against any change outside that cache.
+    def entry_authority_data():
+        return {key: value for key, value in entry.data.items() if key != CONF_LAST_DEVICE_STATUS}
+
+    entry_data, entry_options = entry_authority_data(), entry.options
     runtime, context, failure, status = await _session_profile_context(
         hass, identity, headers=headers, user_id=None, source="music_canvas_v1")
     need(failure is None and original is runtime, "unauthorized", status if failure else 401)
@@ -55,7 +61,7 @@ async def admission(hass, data, headers):
                 and hass.data.get("djconnect", {}).get(entry.entry_id) is runtime
                 and hass.config_entries.async_get_entry(entry.entry_id) is entry
                 and entry.disabled_by is None and entry.state.value == "loaded"
-                and entry.data is entry_data and entry.options is entry_options
+                and entry_authority_data() == entry_data and entry.options is entry_options
                 and authorize_runtime_device_request(runtime, headers, data["device_id"], data["client_type"]))
         except Exception:
             return False

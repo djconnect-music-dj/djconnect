@@ -1,3 +1,7 @@
+## 4.1.4
+
+- Keep paired Music Canvas reads authorized during ordinary device status updates.
+
 ## 4.1.3
 
 - Offer a Samsung Music Canvas preview only after confirming that the current artwork can be read.
