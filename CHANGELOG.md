@@ -1,3 +1,9 @@
+## 4.1.1
+
+- Add an Ask DJ catalogue search for the artist currently playing.
+- Scope the rolling 30-day AI cost summary to the active paired Profile and
+  attribute eligible VibeCast generation costs to that Profile.
+
 ## 4.1.0
 
 - Prepare the Core 4.1.0 source candidate and migrated policy references.
