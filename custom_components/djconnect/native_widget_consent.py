@@ -99,7 +99,7 @@ def _validate_write(tx, pair, *, enabled, operation_id, expected_revision, expec
     return ordinary, managed, epoch, None
 
 
-def validate_widget_consent_operation(enabled, expected_revision, operation_id):
+def validate_native_consent_operation(enabled, expected_revision, operation_id):
     require(type(enabled) is bool and type(expected_revision) is int
             and 0 <= expected_revision < _MAX_REVISION and type(operation_id) is str
             and len(operation_id) == 36, "invalid_request")
@@ -112,7 +112,7 @@ def validate_widget_consent_operation(enabled, expected_revision, operation_id):
 
 async def preflight_widget_consent(pair, *, enabled, operation_id, expected_revision, expected_epoch=None):
     """Reject wrong epochs before disturbing any in-memory delivery authority."""
-    validate_widget_consent_operation(enabled, expected_revision, operation_id)
+    validate_native_consent_operation(enabled, expected_revision, operation_id)
     require(pair.current(), "native_pair_changed", 403)
     intent = dict(enabled=enabled, operation_id=operation_id, expected_revision=expected_revision,
                   expected_epoch=expected_epoch)
@@ -123,7 +123,7 @@ async def preflight_widget_consent(pair, *, enabled, operation_id, expected_revi
 
 async def write_widget_consent(pair, *, enabled, operation_id, expected_revision, expected_epoch=None):
     """Compare the exact epoch/revision, then commit and read back one choice."""
-    validate_widget_consent_operation(enabled, expected_revision, operation_id)
+    validate_native_consent_operation(enabled, expected_revision, operation_id)
     require(pair.current(), "native_pair_changed", 403)
     binding = pair.registration.binding
 

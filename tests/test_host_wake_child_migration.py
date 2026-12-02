@@ -17,7 +17,7 @@ class HostWakeChildMigrationTests(unittest.IsolatedAsyncioTestCase):
         legacy = PersistenceService(path, SQLitePersistenceProvider())
         required = {k: v for k, v in schema.REQUIRED_TABLES.items() if not k.startswith("djconnect_host_wake_")
                     and k not in {"djconnect_native_pair_retirements", "djconnect_native_widget_consent", "djconnect_music_canvas",
-                              "djconnect_native_widget_epochs", "djconnect_native_widget_v2"}}
+                              "djconnect_native_widget_epochs", "djconnect_native_widget_v2", "djconnect_native_live_activity_consent"}}
         try:
             with patch.object(service_module, "CURRENT_SCHEMA_VERSION", 20), \
                     patch.object(service_module, "MIGRATIONS", schema.MIGRATIONS[:20]), \
@@ -45,7 +45,7 @@ class HostWakeChildMigrationTests(unittest.IsolatedAsyncioTestCase):
                         patch.object(service_module, "REQUIRED_TABLES", {
                             k: v for k, v in schema.REQUIRED_TABLES.items()
                             if k not in {"djconnect_native_pair_retirements", "djconnect_native_widget_consent", "djconnect_music_canvas",
-                              "djconnect_native_widget_epochs", "djconnect_native_widget_v2"}
+                              "djconnect_native_widget_epochs", "djconnect_native_widget_v2", "djconnect_native_live_activity_consent"}
                         }):
                     await previous.async_initialize()
                 old_history = await previous.async_in_transaction(lambda tx:
@@ -74,7 +74,7 @@ class HostWakeChildMigrationTests(unittest.IsolatedAsyncioTestCase):
                         patch.object(service_module, "REQUIRED_TABLES", {
                             k: v for k, v in schema.REQUIRED_TABLES.items()
                             if k not in {"djconnect_native_pair_retirements", "djconnect_native_widget_consent", "djconnect_music_canvas",
-                              "djconnect_native_widget_epochs", "djconnect_native_widget_v2"}
+                              "djconnect_native_widget_epochs", "djconnect_native_widget_v2", "djconnect_native_live_activity_consent"}
                         }):
                     readiness = await current.async_initialize()
                 self.assertEqual(readiness.schema_version, 21)

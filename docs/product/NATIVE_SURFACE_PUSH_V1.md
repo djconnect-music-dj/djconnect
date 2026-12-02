@@ -138,6 +138,21 @@ valid APNs token. Exercise revocation of one channel and verify other enabled
 channels still receive events. Record the signed distribution, exact build,
 channel and device model without exporting identifiers, keys or tokens.
 
+## Ordinary Live Activity consent
+
+Live Activity push consent is a separate choice for each original iPhone or
+iPad pairing. Core stores the choice against the authenticated pairing
+generation. A fresh pairing starts disabled. Core requires the current revision
+for each write and only acknowledges a replay while that exact choice is current.
+The consent response records intent. Device and relay readiness have their own
+proof and status.
+
+Production enrollment must verify the Apple signing environment, the durable
+installation identity and the ownership of the current ActivityKit instance.
+The relay must recheck the separate consent and the original Session before it
+may use that ActivityKit token. Republishing a WidgetKit consent, a historical
+Live Activity token or an operator-selected test build grants no authority.
+
 ## Original widget issuer-to-service adoption — 23 October 2026
 
 This source candidate adds the internal WIDGET-ONLY join between the existing issuer lifecycle and the HA surface service. Ordinary startup still supplies no enrolled owner, retains an empty purpose map and advertises no operational push availability. There is no new HTTP/configuration/Store/client credential-import route, operator enrollment, signer factory, public API activation, provider call or Activity/external-content permission.

@@ -85,7 +85,7 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         await self.save_install({**self.service.install_binding(pair), "install_token": "djci_synthetic",
                                  "credential_id": "credential"})
         self.domain[KEY] = self.service
-        self.views = {getattr(view, "operation", "consent"): view
+        self.views = {getattr(view, "operation", view.name.rsplit(":", 1)[-1]): view
                       for view in native_pair_enrollment_views(self.hass)}
         self.assertEqual(await self.widget_consent(),
                          (200, {"contract_version": 1, "enabled": False, "revision": 0}))
@@ -191,7 +191,7 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         return response.status, json.loads(response.body)
 
     async def widget_consent(self, *, enabled=None, expected_revision=None, operation_id=None, headers=None):
-        view = self.views["consent"]
+        view = self.views["widgetkit"]
         headers = self.headers if headers is None else headers
         if enabled is None:
             response = await view.get(SimpleNamespace(raw_path=view.url, headers=headers, can_read_body=False))
@@ -203,9 +203,56 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
                 content=Body(raw), content_length=len(raw)))
         return response.status, json.loads(response.body)
 
+    async def live_activity_consent(self, *, enabled=None, expected_revision=None, operation_id=None, headers=None):
+        view = self.views["live-activity"]
+        headers = self.headers if headers is None else headers
+        if enabled is None:
+            response = await view.get(SimpleNamespace(raw_path=view.url, headers=headers, can_read_body=False))
+        else:
+            raw = json.dumps({"contract_version": 1, "enabled": enabled, "expected_revision": expected_revision,
+                              "operation_id": operation_id or str(uuid.uuid4())}).encode()
+            response = await view.post(SimpleNamespace(raw_path=view.url,
+                headers=fixtures.Headers({**headers, "Content-Type": "application/json"}),
+                content=Body(raw), content_length=len(raw)))
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        return response.status, json.loads(response.body)
+
+    async def test_live_activity_choice_is_independent_and_revocation_blocks_stale_replay(self):
+        self.assertEqual(await self.live_activity_consent(),
+                         (200, {"contract_version": 1, "enabled": False, "revision": 0}))
+        original = str(uuid.uuid4())
+        enabled = (200, {"contract_version": 1, "enabled": True, "revision": 1, "operation_id": original})
+        self.assertEqual(await self.live_activity_consent(enabled=True, expected_revision=0, operation_id=original),
+                         enabled)
+        self.assertEqual(await self.live_activity_consent(enabled=True, expected_revision=0, operation_id=original),
+                         enabled)
+        self.assertEqual((await self.live_activity_consent(enabled=False, expected_revision=1))[0], 200)
+        stale_status, stale = await self.live_activity_consent(enabled=True, expected_revision=0,
+                                                               operation_id=original)
+        self.assertEqual(stale_status, 409)
+        self.assertEqual(stale["error"], "native_live_activity_consent_conflict")
+        self.assertEqual(await self.live_activity_consent(),
+                         (200, {"contract_version": 1, "enabled": False, "revision": 2}))
+        self.assertEqual(await self.widget_consent(),
+                         (200, {"contract_version": 1, "enabled": True, "revision": 1}))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.publications, [])
+
+    async def test_live_activity_choice_needs_the_original_pair_and_serializes_writes(self):
+        headers = fixtures.Headers({**self.headers, "Authorization": "Bearer incorrect"})
+        self.assertIn((await self.live_activity_consent(headers=headers))[0], (401, 403))
+        results = await asyncio.gather(
+            self.live_activity_consent(enabled=True, expected_revision=0),
+            self.live_activity_consent(enabled=False, expected_revision=0),
+        )
+        self.assertEqual(sorted(status for status, _ in results), [200, 409])
+        self.registration.retire()
+        await self.settle()
+        self.assertEqual(await self.live_activity_consent(), (503, {"error": "rich_unavailable"}))
+
     async def widget_consent_v2(self, *, enabled=None, expected_revision=None, expected_epoch=None,
                                 operation_id=None, extra_headers=None):
-        view = self.views["consent"]
+        view = self.views["widgetkit"]
         headers = fixtures.Headers({**self.headers, "X-DJConnect-Widget-Consent-Contract": "2", **(extra_headers or {})})
         if enabled is None:
             response = await view.get(SimpleNamespace(raw_path=view.url, headers=headers, can_read_body=False))
