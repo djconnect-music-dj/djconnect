@@ -123,7 +123,7 @@ def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, req
     need(shown not in device["owned_content"] or shown == owned_preview_id,
          "canvas_preview_unavailable", 404)
     if probe:
-        return {"available": True}
+        return {"matches_owned_preview": shown == owned_preview_id}
     if shown == owned_preview_id and preview_file is not None and preview_file.is_file():
         jpeg = preview_file.read_bytes()
     else:

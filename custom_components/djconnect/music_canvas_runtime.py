@@ -170,8 +170,8 @@ class CanvasRuntime:
         samsung_targets = [key for key, device in state["devices"].items()
                            if key in selected and self.samsung_preview_ready(owner, key, device)]
         preview_checks = await asyncio.gather(
-            *(self.samsung_preview_available(owner, target, authorize) for target in samsung_targets))
-        samsung_availability = dict(zip(samsung_targets, preview_checks, strict=True))
+            *(self.samsung_preview_offer(owner, target, authorize) for target in samsung_targets))
+        samsung_offers = dict(zip(samsung_targets, preview_checks, strict=True))
         need(authorize(), "unauthorized", 401)
         for key, device in state["devices"].items():
             observed = device["state"]
@@ -186,15 +186,20 @@ class CanvasRuntime:
                     observed = self.states.get(key, device["state"])
             preview = (device.get("preview") if key in selected and device.get("preview_owner") == owner
                        and not device.get("forgetting") else None)
+            if device["adapter"] == "samsung":
+                preview_available, artwork_revision = samsung_offers.get(key, (False, None))
+            else:
+                preview_available = bool(preview)
+                artwork_revision = device.get("artwork_preview_revision") if preview else None
             devices.append({
                 "id": key, "name": device["name"], "adapter": device["adapter"],
                 "state": observed,
                 "screen": device["screen"], "remote_cleanup": device["adapter"] == "samsung"
                     and device.get("cleanup_supported") is True,
                 "artwork_request_pending": self.artwork_pending(owner, key),
-                "artwork_preview_revision": device.get("artwork_preview_revision") if preview else None,
+                "artwork_preview_revision": artwork_revision,
                 "can_request_artwork": self.artwork_request_allowed(owner, key, device, result["preferences"], active),
-                "preview_available": samsung_availability.get(key, False) if device["adapter"] == "samsung" else bool(preview),
+                "preview_available": preview_available,
                 "preview_revision": digest([owner, key, preview]) if preview and device["adapter"] != "samsung" else None,
                 "shared_profiles": sum(key in x["preferences"]["selected_targets"] for x in state["profiles"].values()),
                 "forgetting": device.get("forgetting") is True,
@@ -485,12 +490,12 @@ class CanvasRuntime:
                 and bool(device.get("token") or (device.get("art_registry_entry_id") and device.get("art_tls_peer_sha256")))
                 and self.claims.get(target, owner) == owner and self.registry_art_current(device))
 
-    async def samsung_preview_available(self, owner, target, authorize):
+    async def samsung_preview_offer(self, owner, target, authorize):
         """Check Art Mode and the current item's scope, without reading image bytes."""
         try:
             return await self.samsung_preview(owner, target, authorize, probe=True)
         except CanvasError:
-            return False
+            return False, None
 
     async def samsung_preview(self, owner, target, authorize, *, revision=None, probe=False):
         from functools import partial
@@ -530,7 +535,11 @@ class CanvasRuntime:
             need(authorize() and self.samsung_preview_ready(owner, target, device),
                  "canvas_preview_unavailable", 404)
             if probe:
-                return result["available"] is True
+                # Manual art stays available without carrying a revision for an
+                # unrelated cached upload. Use this same locked observation for both fields.
+                revision = (device.get("artwork_preview_revision")
+                            if preview_file is not None and result["matches_owned_preview"] else None)
+                return True, revision
             if waiting and expected_revision:
                 if device.get("last_selected_content") != preview_id:
                     def confirm(state):
