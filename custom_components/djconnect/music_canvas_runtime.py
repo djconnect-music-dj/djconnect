@@ -491,7 +491,7 @@ class CanvasRuntime:
                 and self.claims.get(target, owner) == owner and self.registry_art_current(device))
 
     async def samsung_preview_offer(self, owner, target, authorize):
-        """Check Art Mode and the current item's scope, without reading image bytes."""
+        """Offer only artwork the preview route can read for this owner."""
         try:
             return await self.samsung_preview(owner, target, authorize, probe=True)
         except CanvasError:
@@ -523,7 +523,7 @@ class CanvasRuntime:
                     # Legacy confirmed upload without a local file bound to its ID.
                     preview_id = confirmed
             try:
-                async with asyncio.timeout(5 if probe else 15):
+                async with asyncio.timeout(15):
                     action = "preview_available" if probe else "preview"
                     result = await self.protocol(partial(adapters.samsung_action, device, action,
                                                  content_id=preview_id, preview_file=preview_file,

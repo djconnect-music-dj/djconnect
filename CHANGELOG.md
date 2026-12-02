@@ -1,3 +1,7 @@
+## 4.1.3
+
+- Offer a Samsung Music Canvas preview only after confirming that the current artwork can be read.
+
 ## 4.1.2
 
 - Return genre context for qualified artist credits, including recordings
