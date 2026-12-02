@@ -1926,7 +1926,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/paired-ha-dev-core-411-https-20261202.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/paired-ha-dev-core-411-genre-canvas-20261202.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
@@ -1956,6 +1956,11 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(status, [200, 400, 400, 200, 200, 200, 200, 401, 200]
                                  if client_type == "raspberry_pi" else [200, 200, 200, 200, 200, 401])
                 self.assertEqual({row["scheme"] for row in extension["requests"]}, {"https"})
+        pi_wss = proof["pi_wss"]["receipt"]
+        self.assertEqual((pi_wss["result"], pi_wss["client_type"], pi_wss["transport"]),
+                         ("PASS", "raspberry_pi", "real_local_ha_tls"))
+        self.assertIn("genre_context_qualified_credited_artist_request_and_status", pi_wss["cases"])
+        self.assertEqual(pi_wss["cloudflare_and_physical_pi"], "NOT_RUN")
         self.assertEqual((proof["installed"], proof["live_model"], proof["native"]),
                          ("NOT_RUN", "NOT_RUN", "NOT_RUN"))
 
