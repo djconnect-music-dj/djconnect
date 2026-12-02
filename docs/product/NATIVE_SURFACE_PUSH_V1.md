@@ -108,6 +108,36 @@ evidence. The shipping Core runtime has no operator-mounted service token
 setting. Customer installations use the central API and require no Cloudflare
 configuration or operator action.
 
+## Distribution and upgrade acceptance
+
+The production relay serves currently supported TestFlight and development
+distributions through the same account-independent enrollment routes. A fresh
+Apple app connects to its owner's Home Assistant through ordinary pairing.
+The owner then controls Ask DJ replies, Moments alerts, WidgetKit, Live
+Activities and Watch Smart Stack independently on the devices that provide
+each surface. The five push paths have separate acceptance evidence.
+
+The owning platform selects APNs from each registration's verified app and
+signing environment. TestFlight uses production APNs and Apple development
+signing uses sandbox APNs. Both routes run against production infrastructure.
+Enrollment and renewal use durable installation and pairing identity. An app
+update within the same distribution retains the existing key and consent.
+The signed build may enforce a supported minimum version. Every eligible later
+build uses the same policy and does not require the operator to alter the relay
+or provision a key. Switching distribution environments requires Apple to issue
+the appropriate native credentials and keeps the two environments isolated.
+
+Before marking a release operational, test a new ordinary pairing on a
+separate HA installation and update an already paired installation from a
+previous build. Exercise the supported iPhone, iPad, Mac and Watch surfaces
+on both distributions where supplied. Run an actual DJ event with the app
+backgrounded or the native system surface visible. Record provider acceptance
+and the native result independently. In the upgrade case, verify stable
+pairing, key and consent identity, plus continued delivery with the currently
+valid APNs token. Exercise revocation of one channel and verify other enabled
+channels still receive events. Record the signed distribution, exact build,
+channel and device model without exporting identifiers, keys or tokens.
+
 ## Original widget issuer-to-service adoption — 23 October 2026
 
 This source candidate adds the internal WIDGET-ONLY join between the existing issuer lifecycle and the HA surface service. Ordinary startup still supplies no enrolled owner, retains an empty purpose map and advertises no operational push availability. There is no new HTTP/configuration/Store/client credential-import route, operator enrollment, signer factory, public API activation, provider call or Activity/external-content permission.
