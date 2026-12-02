@@ -9,13 +9,17 @@ activity on this Home Assistant installation, even when another app uses the sam
 
 `GET /api/djconnect/v1/ai/usage/costs` uses the normal paired-device bearer
 and `X-DJConnect-Device-ID` headers. The optional `X-DJConnect-Client-Type`
-must match the pairing. The caller cannot select a Profile or supply a body.
-Core checks the committed device binding and active Profile before reading,
-then rechecks both pairing and binding before returning a private, non-cacheable response.
-Only costs are returned.
+must match the pairing. The required `X-DJConnect-Profile-ID` is the client's
+expected current binding, never an authorization or Profile selector. Missing
+or invalid expectation returns `400`. A stale expectation returns
+`409 profile_binding_changed` before reading the ledger. Core rechecks pairing
+and binding after the read. The private, non-cacheable success response includes
+the exact `profile_id`; clients validate it against their current Profile before
+presenting any amount. The route takes no query or body.
 
 ```json
 {
+  "profile_id": "profile-exact-server-visible",
   "currency": "EUR",
   "window_days": 30,
   "channels": [
@@ -31,14 +35,16 @@ Only costs are returned.
 
 A number is the subtotal of measured costs. A null means there is no measured
 amount in the window. An observed invocation with missing usage or pricing
-sets `partial`. A partial numeric channel has additional unpriced usage.
+sets `partial`. A partial numeric channel can have additional unpriced usage
+or uncertainty about the applied pricing.
 Do not infer a comprehensive account total, show token counts, or substitute
 a zero for a null. Clients format any estimate in EUR according to their locale.
 
 ## Measurement
 
-- Ask DJ, DJ session contributions and Profile-owned Track Insight read the
-  configured OpenAI conversation agent's ephemeral usage trace. The service
+- Ask DJ, DJ session contributions, Profile-owned Track Insight and paired
+  VibeCast generation read the configured OpenAI conversation agent's
+  ephemeral usage trace. Track Insight and VibeCast appear in Other. The service
   request's unique HA context must match the trace. Unpriced models, missing
   provider counts and evicted traces leave the invocation unpriced. Ordinary
   HA conversation, unaffiliated requests and guest contexts are not attributed.
@@ -56,7 +62,10 @@ a zero for a null. Clients format any estimate in EUR according to their locale.
   [GPT-4o Transcribe](https://developers.openai.com/api/docs/models/gpt-4o-transcribe)
   and [GPT-4o Mini Transcribe](https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe).
   Provider cache discounts, optional tool fees, service tier changes and
-  taxes may affect the invoice. USD estimates use the
+  taxes may affect the invoice. The provider trace omits the tier actually
+  applied. Automatic tier uses the standard-list estimate with an uncertainty
+  indicator. Explicit alternate tiers remain unpriced. Enabled web search or
+  code interpreter also makes the estimate partial. USD estimates use the
   [ECB reference rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html)
   of 1.0907 USD/EUR for 1 December 2026.
 - The private ledger holds the Profile hash, timestamp, channel, estimated

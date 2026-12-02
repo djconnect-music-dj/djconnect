@@ -5,6 +5,7 @@ import json
 import logging
 import types
 import unittest
+from unittest.mock import patch
 
 from tests.test_http_voice_helpers import install_http_stubs
 
@@ -402,6 +403,75 @@ class VibeCastTests(unittest.TestCase):
         self.assertEqual(first["revision"], second["revision"])
         self.assertEqual(first["items"], second["items"])
         self.assertTrue(second["cache"]["hit"])
+
+    def test_concurrent_generations_keep_original_profile_and_no_charge_for_cache(self) -> None:
+        from custom_components.djconnect import ai_costs
+
+        self._patch_status()
+        pair = (self.runtime, self.headers["X-DJConnect-Device-ID"], "ios")
+        profile = ["profile-a"]
+        observed = []
+
+        def capture(hass, headers):
+            owner = profile[0]
+            return pair, types.SimpleNamespace(current=lambda: profile[0] == owner), owner
+
+        async def scenario():
+            entered, resume = asyncio.Event(), asyncio.Event()
+
+            async def generate(hass, runtime, context, locale, payload):
+                if not entered.is_set():
+                    entered.set()
+                    await resume.wait()
+                observed.append(ai_costs.current_cost_scope())
+                return vibecast._fallback_items(context, locale, payload)
+
+            def request(render_capabilities):
+                return vibecast.async_handle_vibecast_payload(
+                    self.hass, {"client_type": "ios", "device_id": pair[1],
+                                "render_capabilities": render_capabilities},
+                    headers=self.headers,
+                )
+
+            with (patch.object(ai_costs, "paired_cost_profile", side_effect=capture),
+                  patch.object(ai_costs, "paired_cost_profile_current",
+                               side_effect=lambda hass, headers, pair, snapshot: snapshot.current()),
+                  patch.object(vibecast, "_generate_items", side_effect=generate)):
+                first = asyncio.create_task(request("bold"))
+                try:
+                    await asyncio.wait_for(entered.wait(), 1)
+                    profile[0] = "profile-b"
+                    second, status = await request("bold,emoji_safe")
+                    self.assertEqual(status, 200)
+                    self.assertFalse(second["cache"]["hit"])
+                finally:
+                    resume.set()
+                    await first
+                cached, status = await request("bold,emoji_safe")
+                self.assertEqual(status, 200)
+                self.assertTrue(cached["cache"]["hit"])
+
+        asyncio.run(scenario())
+        self.assertEqual(observed, [("profile-b", "other"), ("profile-a", "other")])
+
+    def test_owner_withdrawn_before_generation_is_not_attributed(self) -> None:
+        from custom_components.djconnect import ai_costs
+
+        self._patch_status()
+        pair = (self.runtime, self.headers["X-DJConnect-Device-ID"], "ios")
+        snapshot = types.SimpleNamespace(current=lambda: False)
+
+        async def generate(hass, runtime, context, locale, payload):
+            self.assertIsNone(ai_costs.current_cost_scope())
+            return vibecast._fallback_items(context, locale, payload)
+
+        with (patch.object(ai_costs, "paired_cost_profile", return_value=(pair, snapshot, "profile-a")),
+              patch.object(vibecast, "_generate_items", side_effect=generate) as called):
+            _, status = asyncio.run(vibecast.async_handle_vibecast_payload(
+                self.hass, {"client_type": "ios", "device_id": pair[1]}, headers=self.headers,
+            ))
+        self.assertEqual(status, 200)
+        called.assert_awaited_once()
 
     def test_structured_text_uses_allowed_segment_types_and_backend_neutral_context(self) -> None:
         self.runtime.config.update(
