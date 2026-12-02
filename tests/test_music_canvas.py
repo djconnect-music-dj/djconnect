@@ -36,7 +36,7 @@ def update(revision=0, **patch):
 class CanvasPairedAdmissionTests(unittest.IsolatedAsyncioTestCase):
     async def test_paired_reads_survive_status_cache_updates_only(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
-        from custom_components.djconnect.music_canvas_http import CanvasView
+        from custom_components.djconnect import music_canvas_http
         from custom_components.djconnect.music_canvas_runtime import KEY
         from custom_components.djconnect.request_auth import request_token
         from custom_components.djconnect.surface_pair_journal import persist_pair_cache
@@ -108,10 +108,15 @@ class CanvasPairedAdmissionTests(unittest.IsolatedAsyncioTestCase):
                 api_handlers = types.SimpleNamespace(
                     _session_profile_context=profile_context, _conversation_profile_fence=Mock()
                 )
-                with patch.dict(sys.modules, {"custom_components.djconnect.api_handlers": api_handlers}), patch(
-                    "custom_components.djconnect.profile_context.profile_storage", return_value=storage,
+                def json_response(_data, *, status=200, **_kwargs):
+                    return types.SimpleNamespace(status=status)
+
+                with (
+                    patch.dict(sys.modules, {"custom_components.djconnect.api_handlers": api_handlers}),
+                    patch("custom_components.djconnect.profile_context.profile_storage", return_value=storage),
+                    patch.object(music_canvas_http, "web", types.SimpleNamespace(json_response=json_response)),
                 ):
-                    view = CanvasView(hass)
+                    view = music_canvas_http.CanvasView(hass)
                     tasks = [asyncio.create_task(view.post(request, "read")) for request in requests]
                     try:
                         self.assertEqual(
