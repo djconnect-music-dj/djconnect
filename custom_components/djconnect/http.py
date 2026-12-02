@@ -128,6 +128,7 @@ from .request_auth import (
     payload_client_type as _payload_client_type,
     resolve_runtime as _runtime,
     runtime_client_type as _runtime_client_type,
+    scoped_device_status,
     validate_required_client_type as _validate_required_client_type,
 )
 from .client_identity import device_id_matches_client_type
@@ -1138,9 +1139,10 @@ def _persist_paired_device(
             or previous.get(CONF_DEVICE_TOKEN) != device_token
             or previous.get(CONF_CLIENT_TYPE) != paired_client_type):
         retire_runtime(runtime)
-    status = _persistable_device_status(
-        getattr(runtime, "device_status", {}) or {}
-    )
+    status = _persistable_device_status(scoped_device_status(
+        {CONF_DEVICE_ID: device_id, CONF_CLIENT_TYPE: paired_client_type},
+        getattr(runtime, "device_status", None),
+    ))
     status_only = {**stored, CONF_LAST_DEVICE_STATUS: status}
     new_data = {
         **status_only,
@@ -1166,9 +1168,12 @@ def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
         return
     from .surface_pair_journal import persist_pair_cache
 
+    config = {**(getattr(entry, "data", {}) or {}), **(getattr(entry, "options", {}) or {})}
     persist_pair_cache(
         runtime, updater, field=CONF_LAST_DEVICE_STATUS,
-        value=_persistable_device_status(getattr(runtime, "device_status", {}) or {}),
+        value=_persistable_device_status(scoped_device_status(
+            config, getattr(runtime, "device_status", None)
+        )),
     )
 
 
@@ -2985,7 +2990,9 @@ class DJConnectStatusView(HomeAssistantView):
         elif _is_voice_only_payload(status_update):
             _LOGGER.debug("Ignoring voice-only payload for device sensor update")
         else:
-            status_changed = _merge_status_update(runtime.device_status, status_update)
+            status_changed = _merge_status_update(
+                runtime.device_status, scoped_device_status(runtime.config, status_update)
+            )
         if not _runtime_versions_compatible(runtime):
             runtime.update(
                 last_error=(
@@ -4733,7 +4740,9 @@ async def _transcribe_voice_request(
     _set_device_state(runtime, "processing")
     runtime.update(last_error=None)
     try:
-        return await transcribe_wav_with_assist(hass, wav, runtime.config), None
+        from .ai_costs import cost_scope
+        with cost_scope(getattr(voice_owner, "profile_id", None), "stt"):
+            return await transcribe_wav_with_assist(hass, wav, runtime.config), None
     except Exception as exc:  # noqa: BLE001
         if voice_owner is not None:
             try:

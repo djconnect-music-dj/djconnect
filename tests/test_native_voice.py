@@ -750,6 +750,39 @@ class NativeVoiceTest(unittest.IsolatedAsyncioTestCase):
             play.assert_awaited_once()
             self.assertEqual(play.await_args.args[2]["uri"], actions[0]["uri"])
 
+    async def test_ambiguous_spoken_play_repeats_choices_and_waits_for_a_number(self):
+        actions = [
+            {"kind": "album", "title": title, "uri": "spotify:album:" + str(index) * 22}
+            for index, title in enumerate(("Ten", "Vs.", "Vitalogy", "Yield"), 1)
+        ]
+        from custom_components.djconnect import http
+
+        with patch.object(self.app.core, "_artist_album_playlist_options_response", AsyncMock(
+            return_value={"success": True, "text": "Choose an album.", "playback_actions": actions}
+        )), patch.object(http, "_handle_ask_dj_play_recommendation", AsyncMock(
+            return_value={"success": True, "text": "Playback requested."}
+        )) as play:
+            offer, conversation, _ = await self.native.exchange(
+                self.hass, self.runtime, self.input(text="Ik wil iets van Pearl Jam horen."))
+            clarification, _, pending = await self.native.exchange(
+                self.hass, self.runtime,
+                self.input(text="Speel af.", request="ambiguous", conversation=conversation))
+            self.assertEqual(clarification["intent"]["intent"], "clarification_needed")
+            self.assertEqual(clarification["result_set"]["result_set_id"], offer["result_set"]["result_set_id"])
+            self.assertTrue(pending)
+            for title in ("Ten", "Vs.", "Vitalogy"):
+                self.assertIn(title, clarification["text"])
+            self.assertNotIn("Yield", clarification["text"])
+            play.assert_not_awaited()
+
+            selected, _, pending = await self.native.exchange(
+                self.hass, self.runtime,
+                self.input(text="Twee.", request="number", conversation=conversation))
+            self.assertTrue(selected["success"])
+            self.assertFalse(pending)
+            play.assert_awaited_once()
+            self.assertEqual(play.await_args.args[2]["uri"], actions[1]["uri"])
+
     async def test_current_track_offers_read_only_followup_for_the_same_recording(self):
         import importlib
 
@@ -975,13 +1008,13 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/'examples/client_contracts/ha_native_voice_v1/ask-dj-text-golden-20261201.json').read_text())
+        proof = json.loads((root/'examples/client_contracts/ha_native_voice_v1/ha-dev-core-complete-20261201.json').read_text())
         self.assertTrue(proof['source_before_after_equal'])
         actual = {str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in (root/'custom_components/djconnect').rglob('*')
                   if path.is_file() and '__pycache__' not in path.parts and path.suffix != '.pyc'}
         self.assertEqual(proof['source_pins'], actual)
-        self.assertEqual(len(actual), 371)
+        self.assertEqual(len(actual), 373)
         for path, digest in proof['harness_pins'].items():
             self.assertEqual(hashlib.sha256((root/path).read_bytes()).hexdigest(), digest)
         self.assertEqual(len(proof['executions']), 2)

@@ -163,6 +163,7 @@ from .assist_stt import detect_stt_support
 from .dj_response import async_send_dj_response, async_send_dj_response_best_effort
 from .ha_urls import async_ha_url_payload
 from .ask_dj_history import AskDJHistoryManager
+from .request_auth import runtime_device_id as _runtime_device_id, scoped_device_status
 from .surface_registration import PairingRetirement, fence_pairing_change, retire_runtime
 from .music_dna import MusicDNAManager
 from .push import (
@@ -475,17 +476,15 @@ class DJConnectRuntime:
         if ip_fallback_url:
             self.device_status["local_url"] = ip_fallback_url
             return ip_fallback_url
-        device_id = self.device_status.get("device_id") or self.pairing_device_id
-        device_id = device_id or self.config.get(CONF_DEVICE_ID)
-        return _device_id_mdns_fallback_url(device_id)
+        return _device_id_mdns_fallback_url(_runtime_device_id(self))
 
     def device_headers(self, *, include_device_id: bool = True) -> dict[str, str]:
         """Build headers for authenticated ESP requests."""
         headers = {"Content-Type": "application/json"}
         if self.device_token:
             headers["Authorization"] = f"Bearer {self.device_token}"
-        if include_device_id and self.device_status.get("device_id"):
-            headers["X-DJConnect-Device-ID"] = self.device_status["device_id"]
+        if include_device_id and (device_id := _runtime_device_id(self)):
+            headers["X-DJConnect-Device-ID"] = device_id
         return headers
 
     def authorize_device_request(
@@ -539,7 +538,7 @@ class DJConnectRuntime:
                 bool(token),
             )
             return False
-        known_device = self.device_status.get("device_id") or self.pairing_device_id
+        known_device = _runtime_device_id(self)
         if known_device and header_device and not _device_id_matches(known_device, header_device):
             self._log_device_auth_failure(
                 "header_device_id_mismatch",
@@ -569,7 +568,7 @@ class DJConnectRuntime:
         client_type: str | None,
         token_present: bool,
     ) -> None:
-        known_device = self.device_status.get("device_id") or self.pairing_device_id
+        known_device = _runtime_device_id(self)
         received_device = header_device_id or body_device_id or ""
         _LOGGER.warning(
             "DJConnect client request rejected: reason=%s received_device_id=%s "
@@ -654,8 +653,8 @@ class DJConnectRuntime:
     def client_type(self) -> str:
         """Return the paired DJConnect client type."""
         client_type = str(
-            self.device_status.get(CONF_CLIENT_TYPE)
-            or self.config.get(CONF_CLIENT_TYPE)
+            self.config.get(CONF_CLIENT_TYPE)
+            or self.device_status.get(CONF_CLIENT_TYPE)
             or DEFAULT_CLIENT_TYPE
         ).strip()
         return client_type or DEFAULT_CLIENT_TYPE
@@ -1045,16 +1044,6 @@ def _mdns_service_name_candidates(runtime: DJConnectRuntime) -> list[str]:
             ]
         )
     return list(dict.fromkeys(names))
-
-
-def _runtime_device_id(runtime: DJConnectRuntime) -> str:
-    """Return the known DJConnect device identifier, when available."""
-    return str(
-        runtime.device_status.get("device_id")
-        or runtime.pairing_device_id
-        or runtime.config.get(CONF_DEVICE_ID)
-        or ""
-    ).strip()
 
 
 def _device_id_mdns_fallback_url(device_id: Any) -> str | None:
@@ -1881,9 +1870,10 @@ def register_http_views(hass: HomeAssistant) -> None:
         from .visual_director_http import VibeScapeContextView, VibeScapeInterpretView, VibeScapeRevokeView
 
         from .music_canvas_http import CanvasView, CanvasAssetView
+        from .ai_costs_http import AiCostsView
         for view in [
             CanvasView(hass), CanvasAssetView(hass),
-            HelpContextView(hass),
+            HelpContextView(hass), AiCostsView(hass),
             InstallationManagementPrepareView(hass),
             *surface_views(hass),
             *registration_views(hass),
@@ -2037,7 +2027,7 @@ def _restore_runtime(hass: HomeAssistant, entry: ConfigEntry) -> DJConnectRuntim
     if isinstance(cached_status, dict):
         _merge_cached_device_status(
             runtime.device_status,
-            cached_status,
+            scoped_device_status(runtime.config, cached_status),
             source="persisted device status",
         )
     cached_push_status = entry.data.get(CONF_LAST_PUSH_STATUS)
@@ -3645,7 +3635,7 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
             if isinstance(cached_status, dict):
                 _merge_cached_device_status(
                     runtime.device_status,
-                    cached_status,
+                    scoped_device_status(runtime.config, cached_status),
                     source="persisted device status update",
                 )
             if entry.data.get(CONF_SPOTIFY_REFRESH_TOKEN):

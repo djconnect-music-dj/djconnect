@@ -2857,6 +2857,13 @@ def _float_or_none(value: Any) -> float | None:
 
 
 def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
+    from .profile_backend import ProfileBackendView
+    from .request_auth import scoped_device_status
+
+    if isinstance(runtime, ProfileBackendView):
+        # Provider credentials live on the provider entry. Device telemetry
+        # belongs to the caller, which also owns ProfileBackendView.device_status.
+        runtime = runtime.caller
     entry = getattr(runtime, "entry", None)
     config_entries = getattr(hass, "config_entries", None)
     updater = getattr(config_entries, "async_update_entry", None)
@@ -2864,10 +2871,13 @@ def _persist_runtime_device_status(hass: Any, runtime: Any) -> None:
         return
     from .surface_pair_journal import persist_pair_cache
 
-    previous = (getattr(entry, "data", {}) or {}).get(CONF_LAST_DEVICE_STATUS)
-    persisted = dict(previous) if isinstance(previous, dict) else {}
+    data = getattr(entry, "data", {}) or {}
+    config = {**data, **(getattr(entry, "options", {}) or {})}
+    persisted = dict(scoped_device_status(config, data.get(CONF_LAST_DEVICE_STATUS)))
     persisted.update(
-        _persistable_spotify_device_status(getattr(runtime, "device_status", {}) or {})
+        _persistable_spotify_device_status(
+            scoped_device_status(config, getattr(runtime, "device_status", None))
+        )
     )
     persist_pair_cache(runtime, updater, field=CONF_LAST_DEVICE_STATUS, value=persisted)
 

@@ -1517,9 +1517,11 @@ def _connect_session_narration(hass, runtime, context, session, identity, header
         from .pipeline import realize_session_narration
         authorize()
         diagnostic={} if not register else None
-        text = await realize_session_narration(
-            hass,  fallback_text=brief.seed, conf=runtime.config,
-            narration=brief, admission=guard,debug=diagnostic)
+        from .ai_costs import cost_scope
+        with cost_scope(context.profile_id, "dj_session"):
+            text = await realize_session_narration(
+                hass, fallback_text=brief.seed, conf=runtime.config,
+                narration=brief, admission=guard, debug=diagnostic)
         authorize()
         reason=(diagnostic or {}).get('block_reason')
         if (text == brief.seed and isinstance(reason,str) and reason.endswith('Error')
@@ -1552,10 +1554,12 @@ def _connect_session_narration(hass, runtime, context, session, identity, header
                 raise PermissionError("bulletin_agent_changed")
         from .ask_dj.dialogue import current_turn
         token = current_turn.set(None)  # Background news is never an Ask DJ turn.
+        from .ai_costs import cost_scope
         try:
-            result = await call_conversation_process_with_agent_retry(hass,
-                {"text": prompt, "language": original_session.locale,
-                    "agent_id": selected["agent_id"]}, model_guard=current)
+            with cost_scope(context.profile_id, "dj_session"):
+                result = await call_conversation_process_with_agent_retry(hass,
+                    {"text": prompt, "language": original_session.locale,
+                        "agent_id": selected["agent_id"]}, model_guard=current)
         finally:
             current_turn.reset(token)
         current()

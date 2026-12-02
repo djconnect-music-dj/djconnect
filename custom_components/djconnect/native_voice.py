@@ -195,18 +195,22 @@ def _speak_numbered_offer(result, shown, language, clock, *, selected_by_voice=F
     intent = (result.get("intent") or {}).get("intent")
     output_choice = (selected_by_voice and result.get("action") == "select_output"
                      and intent == "select_output_for_recommendation")
+    clarification = intent == "clarification_needed"
     if (
         not result.get("success") or not shown or shown["deadline"] <= clock()
-        or (intent != "track_title_choices" and not output_choice)
+        or (intent != "track_title_choices" and not output_choice and not clarification)
         or (result.get("result_set") or {}).get("result_set_id") != shown["result_set_id"]
     ):
         return False
+    kinds = {"output"} if output_choice else {"track"}
+    if clarification:
+        kinds = {"track", "album", "artist", "playlist"}
     options = []
     labels = []
     for action in shown["items"][:3]:
         title = str(action.get("title") or "").strip()
         artist = str(action.get("subtitle") or "").strip() if not output_choice else ""
-        if (action.get("kind") != ("output" if output_choice else "track")
+        if (action.get("kind") not in kinds
                 or not 0 < len(title) <= 120 or len(artist) > 120):
             continue
         if output_choice and action.get("command") != "ask_dj_play_recommendation_on_output":
@@ -217,7 +221,8 @@ def _speak_numbered_offer(result, shown, language, clock, *, selected_by_voice=F
     if not options:
         return False
     shown["native_spoken_numbered_options"] = tuple(options)
-    prompt = "choose_speaker_option" if output_choice else "choose_track_option"
+    prompt = ("choose_result_option" if clarification else
+              "choose_speaker_option" if output_choice else "choose_track_option")
     result["text"] = " ".join(labels + [copy_for(prompt, language)])
     return True
 
@@ -448,6 +453,13 @@ COPY = {
         "Sag die Nummer der Version, die du hören möchtest.",
         "Dis le numéro de la version que tu veux écouter.",
         "Di el número de la versión que quieres escuchar.",
+    ),
+    "choose_result_option": (
+        "Zeg het nummer van de optie die je wilt afspelen.",
+        "Say the number of the option you want to play.",
+        "Sag die Nummer der Option, die du abspielen möchtest.",
+        "Dis le numéro de l’option que tu veux écouter.",
+        "Di el número de la opción que quieres reproducir.",
     ),
     "choose_speaker_option": (
         "Zeg het nummer of de naam van de speaker waarop je wilt afspelen.",

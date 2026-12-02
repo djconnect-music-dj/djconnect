@@ -295,7 +295,10 @@ async def async_create_dj_audio_url(
                     selected_voice=selected.voice_id if selected.kind == 'provider_voice' else None)
                 if current_entity is not entity or current_voice != voice:
                     raise PermissionError('announcement_provider_changed')
-            audio = await synthesize(entity, voice, text)
+            from .ai_costs import cost_scope
+
+            with cost_scope(getattr(admission, "owner_profile_id", None), "tts"):
+                audio = await synthesize(entity, voice, text)
             guard()
         else:
             if not conf.get(CONF_DJ_RESPONSE_ENABLED, DEFAULT_DJ_RESPONSE_ENABLED):

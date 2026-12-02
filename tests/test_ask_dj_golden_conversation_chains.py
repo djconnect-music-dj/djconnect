@@ -102,6 +102,8 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
              ("baslijn", "akkoorden"), 2),
             ("Leg in één zin uit wat een syncope is in muziek, zonder iets af te spelen.",
              ("accent", "zwakke tel"), 1),
+            ("Wat is een syncope? Leg het in één zin uit, zonder iets af te spelen.",
+             ("accent", "zwakke tel"), 1),
             ("Noem in één zin het verschil tussen een backbeat en een offbeat. Speel niets af.",
              ("twee en vier", "tussen"), 1),
         )
@@ -567,6 +569,13 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(yes["success"], yes)
             self.assertEqual(effects, [("play", target)])
             self.assertIsNone(frame.pending)
+            active, status = await f.request("Goedemorgen", identifier="morning-active", language="nl")
+            self.assertEqual(status, 200, active)
+            self.assertEqual(active["intent"]["intent"], "morning_music_suggestion")
+            self.assertEqual(active["intent"]["category"], "informational")
+            self.assertFalse(active.get("confirmation_actions"))
+            self.assertIsNone(frame.pending)
+            self.assertEqual(effects, [("play", target)])
             slept, status = await f.request(
                 "Ik ga slapen", identifier="morning-sleep", language="nl"
             )

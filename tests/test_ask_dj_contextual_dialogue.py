@@ -5527,6 +5527,67 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response["error"], "playback_effect_not_authorized")
         self.assertEqual(self.history._user_state("profile:profile-a").get("dialogue_effect_receipts", {}), {})
 
+    async def test_current_album_bypasses_open_catalogue_choices(self):
+        album = "spotify:album:" + "A" * 22
+        dispatched = []
+
+        async def catalogue(*args, **kwargs):
+            return {"success": True, "text": "Other albums", "playback_actions": [
+                {"kind": "album", "uri": "spotify:album:" + str(index) * 22,
+                 "title": f"Other album {index}"} for index in (1, 2)]}
+
+        async def command(hass, runtime, name, value=None, **kwargs):
+            playback = {"album_uri": album, "album_name": "Current album", "is_playing": True}
+            if name == "status":
+                return {"success": True, "playback": playback}
+            self.assertEqual((name, value), ("play", album))
+
+            async def dispatch():
+                await self.dialogue.guard_effect_dispatch(
+                    method="PUT", path="/me/player/play", body={"context_uri": value})
+                dispatched.append(value)
+
+            result = await self.external_effect_probe(name, value, dispatch)
+            return {**result, "playback": playback}
+
+        with patch.object(self.handlers.http_helpers, "async_handle_ask_dj", catalogue):
+            offered, status = await self.request("Find other albums", identifier="other-albums")
+        self.assertEqual(status, 200, offered)
+        self.assertEqual(len(offered["result_set"]["items"]), 2)
+        with patch.object(self.core, "run_music_command", command):
+            result, status = await self.request("Speel dit album.", identifier="current-album", language="nl")
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["intent"]["intent"], "play_current_album")
+        self.assertEqual(dispatched, [album])
+
+    async def test_explicit_dutch_favorite_removal_reaches_guarded_dispatch(self):
+        path = "/me/tracks?ids=" + "T" * 22
+        effects = []
+
+        async def command(hass, runtime, name, value=None, **kwargs):
+            self.assertEqual(name, "set_current_track_favorite")
+            self.assertIs(value, False)
+
+            async def dispatch():
+                await self.dialogue.guard_effect_dispatch(method="DELETE", path=path)
+                effects.append(path)
+
+            result = await self.external_effect_probe(name, value, dispatch)
+            return {**result, "playback": {"track_name": "Fixture", "is_liked": False}}
+
+        for text in ("Hoe haal ik dit nummer uit mijn favorieten?",
+                     "Haal dit nummer niet uit mijn favorieten.",
+                     "Haal muziek uit mijn favorieten."):
+            intent = self.core.classify_ask_dj(text)
+            self.assertEqual(self.dialogue.request_effect_grants(text, intent), (), text)
+        with patch.object(self.core, "run_music_command", command):
+            result, status = await self.request(
+                "Haal dit nummer uit mijn favorieten.", identifier="favorite-removal", language="nl")
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["action"], "set_current_track_favorite")
+        self.assertIn("uit je favorieten gehaald", result["text"])
+        self.assertEqual(effects, [path])
+
     async def test_typed_previous_next_and_pause_are_not_reparsed_or_cross_granted(self):
         sent = []
         reads = []

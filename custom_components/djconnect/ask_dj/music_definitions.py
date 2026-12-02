@@ -64,7 +64,11 @@ def answer(question, language):
     )
     text = " ".join(re.sub(r"[¿?!.,:;’'\-]", " ", text).split())
     text = re.sub(r"^(?:leg in (?:een zin|twee zinnen) uit|noem in een zin) ", "leg uit ", text)
-    text = re.sub(r" (?:leg het (?:in (?:een zin|twee zinnen) uit|kort uit)|zonder iets af te spelen|speel niets af)$", "", text)
+    text = re.sub(
+        r"(?: (?:leg het (?:in (?:een zin|twee zinnen) uit|kort uit)|zonder iets af te spelen|speel niets af))+$",
+        "",
+        text,
+    )
     if text.startswith("leg uit het verschil "):
         text = text.removeprefix("leg uit ")
     key = next((name for name, terms in _TERMS.items()
