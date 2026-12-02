@@ -8,6 +8,7 @@ import time
 from typing import Any
 
 from .const import (
+    CLIENT_TYPE_RASPBERRY_PI,
     CONF_CLIENT_TYPE,
     CONF_DEVICE_ID,
     DEFAULT_CLIENT_TYPE,
@@ -87,12 +88,7 @@ def runtime_matches_device(runtime: Any, device_id: str) -> bool:
     """Return whether a runtime matches a request device id."""
     if is_retired_runtime(runtime):
         return False
-    known = str(
-        getattr(runtime, "device_status", {}).get("device_id")
-        or getattr(runtime, "pairing_device_id", "")
-        or getattr(runtime, "config", {}).get(CONF_DEVICE_ID, "")
-        or ""
-    ).strip()
+    known = runtime_device_id(runtime)
     if not known or not device_id:
         return False
     if known == device_id:
@@ -101,6 +97,36 @@ def runtime_matches_device(runtime: Any, device_id: str) -> bool:
         re.fullmatch(r"djconnect-\d{6}", known)
         and is_real_device_id(device_id)
     )
+
+
+def runtime_device_id(runtime: Any) -> str:
+    """Resolve paired identity independently of replaceable status telemetry."""
+    config = getattr(runtime, "config", {}) or {}
+    configured = str(config.get(CONF_DEVICE_ID) or "").strip()
+    learned = str(getattr(runtime, "pairing_device_id", "") or "").strip()
+    if re.fullmatch(r"djconnect-\d{6}", configured) and is_real_device_id(learned):
+        return learned  # Preserve the authenticated setup-code to real-ID transition.
+    status = getattr(runtime, "device_status", {}) or {}
+    return configured or learned or str(status.get(CONF_DEVICE_ID) or "").strip()
+
+
+def scoped_device_status(config: dict[str, Any], status: Any) -> dict[str, Any]:
+    """Ignore status from another pairing, including its network coordinates."""
+    if not isinstance(status, dict):
+        return {}
+    paired_id = config.get(CONF_DEVICE_ID)
+    paired_type = config.get(CONF_CLIENT_TYPE)
+    status_id = status.get(CONF_DEVICE_ID)
+    status_type = status.get(CONF_CLIENT_TYPE)
+    if ((is_real_device_id(paired_id) and status_id and status_id != paired_id)
+            or (paired_type and status_type and status_type != paired_type)):
+        return {}
+    if paired_type == CLIENT_TYPE_RASPBERRY_PI and paired_id and not status_id:
+        address_fields = {"local_url", "ota_url", "local_ip", "ip", "ip_address",
+                          "wifi_ip", "port", "api_port", "local_port", "wifi", "network", "api"}
+        return {key: value for key, value in status.items()
+                if key not in address_fields}
+    return status
 
 
 def is_real_device_id(device_id: str) -> bool:
@@ -143,8 +169,8 @@ def runtime_client_type(runtime: Any) -> str:
     status = getattr(runtime, "device_status", {}) or {}
     conf = getattr(runtime, "config", {}) or {}
     return str(
-        status.get(CONF_CLIENT_TYPE)
-        or conf.get(CONF_CLIENT_TYPE)
+        conf.get(CONF_CLIENT_TYPE)
+        or status.get(CONF_CLIENT_TYPE)
         or DEFAULT_CLIENT_TYPE
     )
 
