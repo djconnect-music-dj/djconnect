@@ -130,6 +130,36 @@ class NativeWidgetConsentView(HomeAssistantView):
             return _failed(error)
 
 
+class NativeLiveActivityConsentView(HomeAssistantView):
+    requires_auth = False  # Exact ordinary pairing is authenticated by the service.
+    url = API_BASE + "/push/native/consent/live-activity"
+    name = "api:djconnect:native-consent:live-activity"
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request):
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            require(not request.can_read_body, "invalid_request")
+            return _response(await service.live_activity_consent(request.headers))
+        except Exception as error:
+            return _failed(error)
+
+    async def post(self, request):
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            payload = await _payload(
+                request, limit=1024, fields={"enabled", "operation_id", "expected_revision"},
+            )
+            require(type(payload["operation_id"]) is str, "invalid_request")
+            return _response(await service.live_activity_consent(request.headers, **payload))
+        except Exception as error:
+            return _failed(error)
+
+
 class NativeWidgetReauthorizationView(HomeAssistantView):
     requires_auth = False  # Exact ordinary pair and current SQLite consent.
 
@@ -164,4 +194,5 @@ def native_pair_enrollment_views(hass):
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
         NativeWidgetConsentView(hass),
+        NativeLiveActivityConsentView(hass),
     ]

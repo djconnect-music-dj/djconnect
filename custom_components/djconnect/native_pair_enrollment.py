@@ -18,11 +18,11 @@ from weakref import WeakValueDictionary
 
 from .central_api import async_ensure_install_token
 from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL, VERSION
-from .direct_rich_pair import capture_widget_pair
+from .direct_rich_pair import capture_pair, capture_widget_pair
 from .direct_rich_wire import RichError, one_header
 from .native_pair_retirement import NativePairRetirementJournal
 from .native_widget_consent import (
-    preflight_widget_consent, read_widget_consent, validate_widget_consent_operation, write_widget_consent,
+    preflight_widget_consent, read_widget_consent, validate_native_consent_operation, write_widget_consent,
 )
 from .native_widget_consent_epoch import require_epoch
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceError, PersistenceService
@@ -353,11 +353,23 @@ class NativePairEnrollment:
         finally:
             self.bootstrap_pending.remove(install_id)
 
+    async def live_activity_consent(self, headers, **intent):
+        from .native_live_activity_consent import live_activity_consent
+
+        device_id = one_header(headers, "X-DJConnect-Device-ID")
+        client_type = one_header(headers, "X-DJConnect-Client-Type")
+        require(client_type == "ios", "native_live_activity_platform_unsupported", 403)
+        pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        await _durable_pair(pair)
+        return await live_activity_consent(
+            pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
+        )
+
     async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None,
                       contract_version=1, expected_epoch=None):
         if contract_version == 2 and operation_id is not None:
             require_epoch(expected_epoch)
-            validate_widget_consent_operation(enabled, expected_revision, operation_id)
+            validate_native_consent_operation(enabled, expected_revision, operation_id)
         else:
             require(expected_epoch is None, "invalid_request")
         device_id = one_header(headers, "X-DJConnect-Device-ID")
