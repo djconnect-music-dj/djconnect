@@ -122,8 +122,6 @@ def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, req
     need(not require_current or shown == owned_preview_id, "canvas_preview_unavailable", 404)
     need(shown not in device["owned_content"] or shown == owned_preview_id,
          "canvas_preview_unavailable", 404)
-    if probe:
-        return {"matches_owned_preview": shown == owned_preview_id}
     if shown == owned_preview_id and preview_file is not None and preview_file.is_file():
         jpeg = preview_file.read_bytes()
     else:
@@ -161,6 +159,8 @@ def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, req
     after = art.get_current()
     need(isinstance(after, dict) and after.get("content_id") == shown and art.get_artmode() == "on",
          "canvas_preview_unavailable", 404)
+    if probe:
+        return {"matches_owned_preview": shown == owned_preview_id}
     return {"image": jpeg}
 
 
@@ -169,7 +169,7 @@ def samsung_action(device, action, *, content=None, content_id=None, displayed_c
                    on_upload_start=None):
     """Blocking protocol library is confined to an executor and one connection."""
     from samsungtvws import SamsungTVWS
-    timeout = {"preview_available": 2, "preview": 3}.get(action, 10)
+    timeout = 3 if action in {"preview", "preview_available"} else 10
     remote = SamsungTVWS(device["host"], port=8002, token=device.get("token"),
                          timeout=timeout, name="DJConnect Music Canvas")
     art = remote.art()

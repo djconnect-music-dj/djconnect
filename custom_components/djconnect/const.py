@@ -3,7 +3,7 @@ from __future__ import annotations
 
 DOMAIN = "djconnect"
 NAME = "DJConnect"
-VERSION = "4.1.2"
+VERSION = "4.1.3"
 CONF_LAST_DEVICE_STATUS = "last_device_status"
 CONF_LAST_PUSH_STATUS = "last_push_status"
 
