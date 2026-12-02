@@ -350,7 +350,7 @@ class SummaryTest(unittest.IsolatedAsyncioTestCase):
                       'djconnect_rich_purposes', 'djconnect_host_wake_attempts',
                       'djconnect_host_wake_children', 'djconnect_native_pair_retirements',
                       'djconnect_native_widget_consent', 'djconnect_music_canvas',
-                      'djconnect_native_widget_epochs', 'djconnect_native_widget_v2'):
+                      'djconnect_native_widget_epochs', 'djconnect_native_widget_v2', 'djconnect_native_live_activity_consent'):
             connection.execute(f'DROP TABLE {table}')
         connection.execute("DELETE FROM djconnect_schema_migrations WHERE schema_version>=6")
         connection.execute("UPDATE djconnect_schema_metadata SET schema_version=5")
