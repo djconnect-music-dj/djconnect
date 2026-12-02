@@ -196,10 +196,15 @@ async def qualify(hass, manager, history, request, client):
         Image.new("RGB", (640, 640), (150, 90, len(generations) % 256)).save(image, "PNG")
         return image.getvalue()
     def hardware(device, action, **kwargs):
-        if action == "preview":
+        if action in {"preview", "preview_available"}:
             shown = observed_content.get(device["id"], "manual-art")
-            assert shown not in device["owned_content"] or shown == kwargs["content_id"]
-            if shown == kwargs["content_id"]:
+            matches = shown == kwargs["content_id"]
+            if (device["id"] in failing or not shown or (kwargs.get("require_current") and not matches)
+                    or (shown in device["owned_content"] and not matches)):
+                raise CanvasError("canvas_preview_unavailable", 404)
+            if action == "preview_available":
+                return {"matches_owned_preview": matches}
+            if matches and kwargs["preview_file"] is not None:
                 return {"image": kwargs["preview_file"].read_bytes()}
             return {"image": manual_preview}
         deliveries.append((device["id"], action))
