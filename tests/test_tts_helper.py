@@ -8,6 +8,7 @@ import sys
 import time
 import types
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -950,6 +951,81 @@ class TtsHelperTest(unittest.TestCase):
             runtime.device_status["local_url"],
             "http://djconnect-lilygo-90B70990A994.local",
         )
+
+    def test_two_paired_pi_status_updates_keep_identity_across_reload(self) -> None:
+        from custom_components.djconnect.profile_backend import ProfileBackendView
+        from custom_components.djconnect import request_auth, spotify_backend
+
+        def pi(suffix, address):
+            return types.SimpleNamespace(
+                entry_id=suffix,
+                options={},
+                data={"device_id": "djconnect-raspberry-pi-" + suffix * 12,
+                      "device_token": "paired-" + suffix, "client_type": "raspberry_pi",
+                      "local_url": address, "profile_id": "profile-" + suffix},
+            )
+
+        first = pi("A", "http://192.0.2.4:8000")
+        second = pi("B", "http://192.0.2.10:8000")
+        second.data["profile_backend_entry_id"] = first.entry_id
+        coordinates = ("device_id", "client_type", "local_url")
+        first.data["last_device_status"] = {key: second.data[key] for key in coordinates}
+        first.data["last_device_status"]["local_ip"] = "192.0.2.10"
+        second.data["last_device_status"] = {key: second.data[key] for key in coordinates}
+
+        def update_entry(entry, *, data):
+            entry.data = data
+
+        hass = types.SimpleNamespace(
+            data={self.const.DOMAIN: {}},
+            config_entries=types.SimpleNamespace(async_update_entry=update_entry),
+        )
+        a = self.integration._restore_runtime(hass, first)
+        b = self.integration._restore_runtime(hass, second)
+        self.assertNotIn("local_ip", a.device_status)
+        self.assertEqual(a.device_status["local_url"], first.data["local_url"])
+
+        async def update(runtime, entry, output):
+            await asyncio.sleep(0)
+            runtime.device_status.update({key: entry.data[key] for key in coordinates})
+            runtime.device_status["available_outputs"] = [{"id": output}]
+            spotify_backend._persist_runtime_device_status(
+                hass, ProfileBackendView(hass, runtime, a)
+            )
+            await self.integration._async_update_listener(hass, entry)
+
+        async def exercise():
+            with patch.object(ProfileBackendView, "provider", new=property(lambda view: a)):
+                await asyncio.gather(update(a, first, "first-output"),
+                                     update(b, second, "second-output"))
+            # A stale cache update after setup must not replace the live pairing.
+            wrong_status = {key: second.data[key] for key in coordinates}
+            first.data = {**first.data, "last_device_status": wrong_status}
+            await self.integration._async_update_listener(hass, first)
+            self.assertEqual(a.device_status["local_url"], first.data["local_url"])
+            self.assertEqual(a.device_status["device_id"], first.data["device_id"])
+
+        asyncio.run(exercise())
+        self.assertEqual(second.data["last_device_status"]["available_outputs"][0]["id"],
+                         "second-output")
+        self.assertEqual(second.data["last_device_status"]["device_id"], second.data["device_id"])
+        self.assertEqual(second.data["profile_backend_entry_id"], first.entry_id)
+
+        for entry, other in ((first, second), (second, first)):
+            restored = self.integration._restore_runtime(hass, entry)
+            self.assertEqual(restored.config["profile_id"], entry.data["profile_id"])
+            self.assertEqual(restored.device_status["local_url"], entry.data["local_url"])
+            # Neither runtime selection nor token checks may depend on stale telemetry.
+            restored.device_status.update(device_id=other.data["device_id"], client_type="ios")
+            for source in (entry, other):
+                headers = {"Authorization": "Bearer " + source.data["device_token"]}
+                device_id = entry.data["device_id"]
+                selected = request_auth.resolve_runtime(hass, device_id, headers)
+                self.assertIs(selected, restored)
+                self.assertIs(request_auth.authorize_runtime_device_request(
+                    selected, headers, device_id, "raspberry_pi"
+                ), source is entry)
+            self.assertEqual(restored.client_type(), "raspberry_pi")
 
     def test_update_listener_skips_reload_for_spotify_refresh_token_rotation(self) -> None:
         entry = types.SimpleNamespace(
