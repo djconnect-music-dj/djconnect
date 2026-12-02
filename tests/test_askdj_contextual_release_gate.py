@@ -553,11 +553,13 @@ class ContextualReleaseGateTest(unittest.TestCase):
         ):
             self.assertIn(condition, package['if'])
         steps = {step.get('name'): step for step in package['steps']}
-        scope = steps['Enforce temporary Ask DJ deferral scope']['run']
+        scope = steps['Validate the exact internal Core package version']['run']
         self.assertIn('2026-12-10T00:00:00Z', scope)
         self.assertIn('git rev-parse HEAD', scope)
-        self.assertIn('.version == "4.1.0"', scope)
-        self.assertLess(package['steps'].index(steps['Enforce temporary Ask DJ deferral scope']),
+        self.assertIn('if [[ "$version" = "4.1.0" ]]', scope)
+        self.assertIn('^4[.]1[.](0|[1-9][0-9]*)$', scope)
+        self.assertIn('custom_components/djconnect/const.py', scope)
+        self.assertLess(package['steps'].index(steps['Validate the exact internal Core package version']),
                         package['steps'].index(steps['Package the exact integration artifact']))
         golden = steps['Require audio-free Ask DJ Golden regression']
         self.assertIn('tools/verification/run_golden_en_nl_features.py', golden['run'])
@@ -567,6 +569,8 @@ class ContextualReleaseGateTest(unittest.TestCase):
         evidence = steps['Publish artifact evidence']['run']
         self.assertIn('"ask_dj_qualification": "DEFERRED_CORE_4_1_0"', evidence)
         self.assertIn('"ask_dj_deferred_report_sha256": None', evidence)
+        self.assertIn('if version == "4.1.0" else "AUDIO_FREE_GOLDEN_EN_NL_PASS"', evidence)
+        self.assertIn('"ask_dj_audio_free_report_sha256"', evidence)
         self.assertEqual(jobs['reconcile']['needs'], ['package'])
         independent = (ROOT/'.github/workflows/askdj-contextual-release-gate.yml').read_text()
         self.assertIn('workflow_dispatch:', independent)
@@ -612,7 +616,7 @@ class ContextualReleaseGateTest(unittest.TestCase):
     def test_all_literal_core_routes_and_owner_bindings_are_accounted_for(self):
         inventory=load('djc_release_inventory','tools/verification/askdj_release_inventory.py')
         proof=inventory.validate()
-        self.assertEqual(proof['literal_core_routes'],55)
+        self.assertEqual(proof['literal_core_routes'],56)
         self.assertEqual(proof['executable_help_cases'],60)
         self.assertEqual(proof['conversation_families'],44)
         self.assertEqual(proof['conversation_steps'],385)

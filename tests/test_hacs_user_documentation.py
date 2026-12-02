@@ -19,7 +19,9 @@ class HacsUserDocumentationTest(unittest.TestCase):
         manifest = json.loads((ROOT / "custom_components/djconnect/manifest.json").read_text())
         self.assertEqual(manifest["documentation"], "https://github.com/djconnect-music-dj/djconnect")
         self.assertEqual(manifest["issue_tracker"], "https://github.com/djconnect-music-dj/djconnect/issues")
-        self.assertEqual(manifest["version"], "4.1.0")
+        self.assertRegex(manifest["version"], r"^4\.1\.[0-9]+$")
+        const_source = (ROOT / "custom_components/djconnect/const.py").read_text()
+        self.assertRegex(const_source, rf'(?m)^VERSION = "{re.escape(manifest["version"])}"$')
         for name in ("README.md", "info.md"):
             text = (ROOT / name).read_text()
             self.assertIn(manifest["version"], text)
@@ -108,6 +110,7 @@ class HacsUserDocumentationTest(unittest.TestCase):
             "2.4 GHz",
         ):
             self.assertIn(required, text)
+        version = json.loads((ROOT / "custom_components/djconnect/manifest.json").read_text())["version"]
         for locale, name in (
             ("en", "installation.md"),
             ("nl", "nl.md"),
@@ -119,7 +122,7 @@ class HacsUserDocumentationTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 for term in (
                     "3.3.1",
-                    "4.1.0",
+                    version,
                     "Spotify Direct",
                     "Music Assistant",
                     "Client ID",

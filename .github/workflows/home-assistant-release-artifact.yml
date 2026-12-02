@@ -28,15 +28,20 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 1
-      - name: Enforce temporary Ask DJ deferral scope
+      - id: version
+        name: Validate the exact internal Core package version
         env:
           CANDIDATE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          test "$(date -u +%s)" -lt "$(date -u -d '2026-12-10T00:00:00Z' +%s)"
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
-          jq -e '.version == "4.1.0"' custom_components/djconnect/manifest.json >/dev/null
-          printf '%s\n' 'Ask DJ qualification is deferred during migration; it has not passed for this candidate.' >> "$GITHUB_STEP_SUMMARY"
+          version="$(jq -er '.version | select(type == "string" and test("^4[.]1[.](0|[1-9][0-9]*)$"))' custom_components/djconnect/manifest.json)"
+          grep -Fx "VERSION = \"$version\"" custom_components/djconnect/const.py >/dev/null
+          if [[ "$version" = "4.1.0" ]]; then
+            test "$(date -u +%s)" -lt "$(date -u -d '2026-12-10T00:00:00Z' +%s)"
+            printf '%s\n' 'Ask DJ qualification is deferred during migration for Core 4.1.0.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Require audio-free Ask DJ Golden regression
         run: |
           python3 tools/verification/run_golden_en_nl_features.py \
@@ -58,14 +63,19 @@ jobs:
         env:
           CANDIDATE_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           tag="internal-ha-${CANDIDATE_SHA}"
           asset="djconnect-home-assistant-integration-${CANDIDATE_SHA}.tar.gz"
           mv djconnect-home-assistant-integration.tar.gz "$asset"
           notes='Immutable internal deployment artifact.'
-          notes="$notes Ask DJ qualification deferred during migration; this candidate has not passed the qualification."
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$CANDIDATE_SHA" --title "DJConnect Home Assistant artifact ${CANDIDATE_SHA}" --prerelease --notes "$notes"
+          if [[ "$PACKAGE_VERSION" = "4.1.0" ]]; then
+            notes="$notes Ask DJ qualification deferred during migration for Core 4.1.0."
+          else
+            notes="$notes Audio-free EN/NL Golden passed. External distribution requires its own qualification."
+          fi
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$CANDIDATE_SHA" --title "DJConnect Home Assistant $PACKAGE_VERSION (${CANDIDATE_SHA})" --prerelease --notes "$notes"
           test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$CANDIDATE_SHA"
           mkdir -p immutable-readback
           if gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$asset"; then
@@ -90,10 +100,14 @@ jobs:
           CANDIDATE_SHA: ${{ github.event.workflow_run.head_sha }}
           ARTIFACT_ID: ${{ steps.release.outputs.artifact_id }}
           ARTIFACT_URL: ${{ steps.release.outputs.artifact_url }}
+          PACKAGE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           python - <<'PY'
           from datetime import UTC, datetime
-          import json, os
+          import hashlib, json, os
+          from pathlib import Path
+          version = os.environ["PACKAGE_VERSION"]
+          report = Path(os.environ["RUNNER_TEMP"]) / "core-text-golden" / "report.json"
           with open("home-assistant-release-artifact-evidence.json", "w", encoding="utf-8") as file:
               json.dump({
                   "schema_version": 1,
@@ -103,7 +117,9 @@ jobs:
                   "artifact_id": os.environ["ARTIFACT_ID"],
                   "artifact_url": os.environ["ARTIFACT_URL"],
                   "artifact_sha256": open("djconnect-home-assistant-integration.sha256", encoding="utf-8").read().strip(),
-                  "ask_dj_qualification": "DEFERRED_CORE_4_1_0",
+                  "integration_version": version,
+                  "ask_dj_qualification": "DEFERRED_CORE_4_1_0" if version == "4.1.0" else "AUDIO_FREE_GOLDEN_EN_NL_PASS",
+                  "ask_dj_audio_free_report_sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
                   "ask_dj_deferred_report_sha256": None,
                   "timestamp": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
               }, file, sort_keys=True)

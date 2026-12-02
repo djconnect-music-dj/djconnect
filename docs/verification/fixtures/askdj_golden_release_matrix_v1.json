@@ -7,6 +7,10 @@
   ],
   "existing_single_turn_cases": "examples/ask_dj_e2e_cases.json",
   "additional_route_contracts": {
+    "artist_more_media": {
+      "file": "tests/test_ask_dj.py",
+      "method": "test_more_artist_requests_return_ten_mixed_clickable_results"
+    },
     "artist_fun_queue": {
       "file": "tests/test_ask_dj.py",
       "method": "test_play_something_nice_from_artist_queues_five_tracks_and_returns_rows"

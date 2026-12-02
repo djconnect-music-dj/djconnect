@@ -2022,6 +2022,7 @@ _ASK_DJ_INTENT_RULES = (
     (lambda value, _: _is_mood_mix_request(value), AskDjIntent("informational", "mood_mix", "none")),
     (lambda _, raw: _play_something_from_artist_request(raw), AskDjIntent("hybrid", "play_music", "play_music", play=True)),
     (lambda value, _: _artist_item_list_request(value), AskDjIntent("informational", "artist_item_list", "none")),
+    (lambda _, raw: _artist_more_media_request(raw, {}) is not None, AskDjIntent("informational", "artist_more_media", "none")),
     (lambda value, _: value == "meer muziek van deze artiest" or _is_artist_more_tracks_question(value), AskDjIntent("informational", "artist_more_tracks", "none")),
     (lambda _, raw: _explicit_artist_from_more_tracks_question(raw), AskDjIntent("informational", "artist_more_tracks", "none")),
     (lambda value, _: _is_song_recommendation_request(value), AskDjIntent("informational", "song_recommendations", "none")),
@@ -3002,8 +3003,12 @@ async def _informational_catalog_response(
     if item_list_request:
         return await _artist_item_list_response(hass, runtime, item_list_request)
     more_media_artist = _artist_more_media_request(text, playback_context)
-    if more_media_artist:
-        return await _artist_more_media_response(hass, runtime, more_media_artist)
+    if more_media_artist is not None:
+        if not more_media_artist:
+            return _core_answer(_read_text("artist_catalogue_clarify"), action="none")
+        return await _artist_more_media_response(
+            hass, runtime, more_media_artist, current_track_uri=_playback_text(playback_context, "uri", "current_uri"),
+        )
     vibe_playlist_query = _vibe_playlist_query(text)
     if vibe_playlist_query:
         return await _spotify_playlist_search_response(
@@ -8750,16 +8755,13 @@ async def _artist_album_playlist_options_response(
 
 
 def _interleave_playback_actions(
-    first: list[dict[str, Any]],
-    second: list[dict[str, Any]],
-    *,
+    *groups: list[dict[str, Any]],
     limit: int,
 ) -> list[dict[str, Any]]:
     actions: list[dict[str, Any]] = []
     seen: set[str] = set()
-    max_len = max(len(first), len(second))
-    for index in range(max_len):
-        for source in (first, second):
+    for index in range(max(map(len, groups), default=0)):
+        for source in groups:
             if index >= len(source):
                 continue
             action = source[index]
@@ -8894,31 +8896,27 @@ def _clean_artist_item_name(value: Any) -> str:
     return _normalize_artist_seed_value(artist)
 
 
-def _artist_more_media_request(text: str, playback_context: dict[str, Any]) -> str:
-    patterns = (
-        r"^\s*meer\s+van\s+(.+?)\s*\??\s*$",
-        r"^\s*more\s+(?:by|from)\s+(.+?)\s*\??\s*$",
-    )
-    value = str(text or "").strip()
-    for pattern in patterns:
-        match = re.match(pattern, value, flags=re.IGNORECASE)
-        if not match:
-            continue
-        artist = _clean_artist_name(match.group(1))
-        if _normalize(artist) in {
-            "deze artiest",
-            "die artiest",
-            "huidige artiest",
-            "deze band",
-            "die band",
-            "current artist",
-            "this artist",
-            "that artist",
-            "this band",
-        }:
-            return _artist_from_playback_context(playback_context)
-        return artist
-    return ""
+def _artist_more_media_request(text: str, playback_context: dict[str, Any]) -> str | None:
+    value = str(text or "").strip().strip(" .?!¿¡")
+    current_questions = {
+        "heb je meer van deze artiest", "heb je meer van die artiest",
+        "do you have more by this artist", "do you have more from this artist",
+        "hast du mehr von diesem künstler", "hast du mehr von dieser künstlerin",
+        "as-tu plus de musique de cet artiste", "tu as d’autres titres de cet artiste",
+        "tienes más de este artista", "tienes más de esta artista",
+    }
+    if _normalize(value) in current_questions:
+        return _artist_from_playback_context(playback_context)
+    match = re.fullmatch(r"(?:meer van|more (?:by|from))\s+(.+)", value, re.IGNORECASE)
+    if not match:
+        return None
+    artist = _clean_artist_name(match.group(1))
+    if _normalize(artist) in {
+        "deze artiest", "die artiest", "huidige artiest", "deze band", "die band",
+        "current artist", "this artist", "that artist", "this band",
+    }:
+        return _artist_from_playback_context(playback_context)
+    return artist
 
 
 def _bounded_item_count(value: Any, *, default: int) -> int:
@@ -9071,6 +9069,8 @@ async def _artist_more_media_response(
     hass: HomeAssistant,
     runtime: Any,
     artist: str,
+    *,
+    current_track_uri: str,
 ) -> dict[str, Any]:
     album_result = await _spotify_album_search(hass, runtime, artist, limit=10)
     playlist_result = await _spotify_playlist_search(hass, runtime, artist, limit=10)
@@ -9078,27 +9078,22 @@ async def _artist_more_media_response(
     albums = album_result.get("albums") if isinstance(album_result, dict) else []
     playlists = playlist_result.get("playlists") if isinstance(playlist_result, dict) else []
     tracks = track_result.get("tracks") if isinstance(track_result, dict) else []
-    actions = _ordered_playback_actions(
-        [
-            *_album_search_playback_actions(hass, albums, limit=10),
-            *_playlist_search_playback_actions(hass, playlists, limit=10),
-            *_track_recommendation_actions(hass, tracks, limit=10, runtime=runtime),
-        ],
+    track_actions = _track_recommendation_actions(hass, tracks, limit=10, runtime=runtime)
+    actions = _interleave_playback_actions(
+        [action for action in track_actions if action.get("uri") != current_track_uri],
+        _album_search_playback_actions(hass, albums, limit=10),
+        _playlist_search_playback_actions(hass, playlists, limit=10),
         limit=10,
     )
+    from .dialogue import catalogue_result_text, current_turn
+    turn = current_turn.get()
+    language = turn.style["language"] if turn else _response_language(runtime)
     if actions:
-        lines = [
-            f"{index}. {action.get('title') or 'Spotify resultaat'}"
-            + (f" - {action.get('subtitle')}" if action.get("subtitle") else "")
-            for index, action in enumerate(actions, start=1)
-        ]
-        message = (
-            f"Ik vond meer van {artist}: eerst albums, daarna playlists en tracks.\n"
-            + "\n".join(lines)
-            + "\n\nTik op Play Now om er eentje direct te starten."
+        message = catalogue_result_text(
+            actions, language, caption=_read_text("artist_catalogue_results", artist=artist),
         )
     else:
-        message = f"Ik vond nu geen speelbare albums, playlists of tracks voor {artist}."
+        message = _read_text("artist_catalogue_unavailable", artist=artist)
     return _core_answer(message,
         action="none",
         images=[],
@@ -9110,24 +9105,6 @@ async def _artist_more_media_response(
             {"source": "spotify_track_search", "title": "Spotify track search", "kind": "source"},
         ],
     )
-
-
-def _ordered_playback_actions(
-    candidates: list[dict[str, Any]],
-    *,
-    limit: int,
-) -> list[dict[str, Any]]:
-    actions: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for action in candidates:
-        uri = str(action.get("uri") or action.get("context_uri") or "").strip()
-        if not uri or uri in seen:
-            continue
-        seen.add(uri)
-        actions.append(action)
-        if len(actions) >= limit:
-            break
-    return actions
 
 
 def _empty_artist_item_list_response(artist: str, label: str, source: str) -> dict[str, Any]:
