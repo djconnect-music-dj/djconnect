@@ -1,3 +1,7 @@
+## 4.1.5
+
+- Record bounded relay outcomes for targeted Ask DJ push in Core debug logs.
+
 ## 4.1.4
 
 - Keep paired Music Canvas reads authorized during ordinary device status updates.

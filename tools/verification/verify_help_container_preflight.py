@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/ha-dev-core-414-canvas-status-product-manifest-20261202.json'
+PRODUCT_MANIFEST = 'docs/verification/ha-dev-core-415-ask-dj-push-product-manifest-20261203.json'
 PRODUCT_FILE_COUNT = 374
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
