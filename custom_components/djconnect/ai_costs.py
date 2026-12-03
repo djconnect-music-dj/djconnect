@@ -8,6 +8,8 @@ from contextvars import ContextVar
 from decimal import Decimal
 import hashlib
 import logging
+from math import ceil
+import re
 import time
 
 CHANNELS = ("ask_dj", "tts", "stt", "music_canvas", "dj_session", "other")
@@ -157,6 +159,36 @@ async def record_cost(hass, scope, cost, *, partial=False):
 
 def _eur_nanos(usd):
     return int(round(usd * _NANOS_PER_EUR / _USD_PER_EUR))
+
+
+# OpenAI's image output calculator. Width and height describe the generated
+# image, before Music Canvas crops or resizes it for a screen.
+_IMAGE_QUALITY_GRID = {"low": 16, "medium": 24, "high": 48, "xhigh": 64, "max": 96}
+_IMAGE_26_MULTIPLIER = {"low": Decimal("4.2"), "medium": Decimal("3.3")}
+
+
+def openai_image_output_cost(model, size, quality):
+    """Estimate the output portion from the provider's resolved size and quality."""
+    if model == "gpt-image-2":
+        grid = {"low": 16, "medium": 48, "high": 96}.get(quality)
+    elif model in ("gpt-image-2.5-flare", "gpt-image-2.5-sunburst",
+                   "gpt-image-2.6-flare", "gpt-image-2.6-sunburst"):
+        grid = _IMAGE_QUALITY_GRID.get(quality)
+    else:
+        return None
+    match = re.fullmatch(r"([0-9]{1,4})x([0-9]{1,4})", size or "")
+    if grid is None or match is None:
+        return None
+    small, large = sorted(map(int, match.groups()))
+    pixels = small * large
+    if (small % 16 or large % 16 or large > 3840 or large > 3 * small
+            or not 655_360 <= pixels <= 8_294_400):
+        return None
+    short_grid = round(Decimal(grid * small) / large)
+    tokens = ceil(Decimal(grid * short_grid * (2_000_000 + pixels)) / 4_000_000)
+    if model.startswith("gpt-image-2.6-"):
+        tokens = ceil(tokens * _IMAGE_26_MULTIPLIER.get(quality, 1))
+    return _eur_nanos(Decimal(tokens) * 30 / 1_000_000)
 
 
 def openai_model(entity, component):

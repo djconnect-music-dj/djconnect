@@ -26,7 +26,7 @@ presenting any amount. The route takes no query or body.
     {"id": "ask_dj", "estimated_cost_eur": 2.00, "partial": false},
     {"id": "tts", "estimated_cost_eur": null, "partial": true},
     {"id": "stt", "estimated_cost_eur": 0.003, "partial": false},
-    {"id": "music_canvas", "estimated_cost_eur": null, "partial": true},
+    {"id": "music_canvas", "estimated_cost_eur": 0.18, "partial": true},
     {"id": "dj_session", "estimated_cost_eur": null, "partial": false},
     {"id": "other", "estimated_cost_eur": null, "partial": false}
   ]
@@ -49,11 +49,16 @@ a zero for a null. Clients format any estimate in EUR according to their locale.
   provider counts and evicted traces leave the invocation unpriced. Ordinary
   HA conversation, unaffiliated requests and guest contexts are not attributed.
 - Direct paired Ask DJ transcription reads the duration actually consumed by
-  the qualified OpenAI speech entity. Typed HA AI tasks, speech generation and
-  Music Canvas generation are observed at their existing provider boundaries.
-  Their current HA interfaces return results without billable usage. The
-  configured GPT-Image-2.5 Flare bills by image tokens and has no applicable
-  fixed size/quality price table. A cache hit does not count as a new call.
+  the qualified OpenAI speech entity. Typed HA AI tasks and speech generation
+  are observed at their existing provider boundaries. Their current HA
+  interfaces return results without billable usage.
+- Music Canvas reads the completed image call in the same HA AI Task chat
+  session. The [OpenAI image output calculator](https://developers.openai.com/api/docs/guides/image-generation#calculating-costs)
+  prices supported GPT Image models using the resolved quality and original
+  dimensions. The estimate is partial because Home Assistant does not expose
+  the remaining prompt and Responses model charges. Missing or automatic
+  quality metadata and unpriced models leave the image unpriced. A prepared
+  image is counted when generated. Reuse does not record another call.
 - Current supported text rates are the standard uncached short/long-context
   [GPT-6 Luna list rates](https://developers.openai.com/api/docs/models/gpt-6-luna).
   STT uses the published

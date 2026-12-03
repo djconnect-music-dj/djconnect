@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
+from decimal import Decimal
 import importlib
 import json
 import sys
@@ -81,6 +83,81 @@ class AiCostsTests(unittest.TestCase):
                          (reference, True))
         self.assertEqual(self.costs.conversation_cost(("gpt-6-luna", "priority", False), statistics),
                          (None, False))
+
+    def test_image_output_pricing_uses_provider_dimensions_and_resolved_quality(self):
+        cost = self.costs.openai_image_output_cost
+        nanos = self.costs._eur_nanos
+
+        self.assertEqual(cost("gpt-image-2.5-flare", "1024x1024", "medium"),
+                         nanos(Decimal("0.01317")))
+        self.assertEqual(cost("gpt-image-2.5-flare", "1536x1024", "high"),
+                         cost("gpt-image-2.5-flare", "1024x1536", "high"))
+        self.assertEqual(cost("gpt-image-2.6-flare", "1024x1024", "low"),
+                         nanos(Decimal("0.02472")))
+        for model, size, quality in (
+            ("other", "1024x1024", "medium"),
+            ("gpt-image-2.5-flare", "1024x1024", "auto"),
+            ("gpt-image-2.5-flare", "1280x720", None),
+            ("gpt-image-2.5-flare", "1921x1080", "medium"),
+            ("gpt-image-2.5-flare", "auto", "medium"),
+        ):
+            self.assertIsNone(cost(model, size, quality))
+
+    def test_music_canvas_prices_only_completed_images_from_its_own_profile_task(self):
+        render = importlib.import_module("custom_components.djconnect.music_canvas_render")
+        pipeline = importlib.import_module("custom_components.djconnect.pipeline")
+        ledger = self.costs.AiCostLedger(_MemoryStore())
+
+        class ImageGenerationCall(SimpleNamespace):
+            pass
+
+        @contextmanager
+        def get_session(hass):
+            yield SimpleNamespace(content=[])
+
+        @contextmanager
+        def get_log(hass, session):
+            yield session
+
+        class ImageEntity:
+            async def internal_async_generate_image(self, session, task, context):
+                for call in (
+                    ImageGenerationCall(id="finished", status="completed", size="1024x1024", quality="medium"),
+                    ImageGenerationCall(id="finished", status="completed", size="1024x1024", quality="medium"),
+                    ImageGenerationCall(id="unfinished", status="failed", size="1024x1024", quality="max"),
+                ):
+                    session.content.append(SimpleNamespace(native=call))
+                return SimpleNamespace(model="gpt-image-2.5-flare", mime_type="image/png", image_data=b"image")
+
+        ImageEntity.__module__ = "homeassistant.components.openai_conversation.ai_task"
+        mod = "openai.types.responses.response_output_item"
+        fixtures = {
+            mod: SimpleNamespace(ImageGenerationCall=ImageGenerationCall),
+            "homeassistant.components.ai_task": SimpleNamespace(GenImageTask=SimpleNamespace),
+            "homeassistant.components.conversation": SimpleNamespace(async_get_chat_log=get_log),
+            "homeassistant.helpers.chat_session": SimpleNamespace(async_get_chat_session=get_session),
+        }
+
+        async def scenario():
+            with self.costs.cost_scope("canvas-owner", "music_canvas"):
+                self.assertEqual(await render.generate(object(), "art"), b"image")
+            with self.costs.cost_scope("other-profile", "music_canvas"):
+                self.assertEqual(await render.generate(object(), "art"), b"image")
+            expected = self.costs.openai_image_output_cost("gpt-image-2.5-flare", "1024x1024", "medium")
+            for profile in ("canvas-owner", "other-profile"):
+                row = next(row for row in (await ledger.summary(profile))["channels"] if row["id"] == "music_canvas")
+                self.assertEqual(row["estimated_cost_eur"], expected / 1_000_000_000)
+                self.assertTrue(row["partial"])
+            self.assertTrue(all(row["estimated_cost_eur"] is None
+                                for row in (await ledger.summary("unrelated"))["channels"]))
+
+        with (patch.dict(sys.modules, fixtures),
+              patch.object(render, "generation_available", return_value=True),
+              patch.object(render, "selected_image_provider", return_value=("image", ImageEntity())),
+              patch.object(pipeline, "llm_backend_observation_key"),
+              patch.object(pipeline, "observe_llm_backend"),
+              patch.object(self.costs, "ledger", return_value=ledger)):
+            asyncio.run(scenario())
 
     def test_wrong_device_or_bearer_never_reads_costs(self):
         identifier = "djconnect-ios-ABCDEF012345"
