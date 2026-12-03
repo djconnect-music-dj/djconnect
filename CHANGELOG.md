@@ -1,3 +1,7 @@
+## 4.1.7
+
+- Include automatically sized Music Canvas images in the estimated AI cost overview.
+
 ## 4.1.6
 
 - Estimate Music Canvas image output costs per Profile in the rolling 30-day overview.

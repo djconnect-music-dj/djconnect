@@ -92,13 +92,15 @@ class AiCostsTests(unittest.TestCase):
                          nanos(Decimal("0.01317")))
         self.assertEqual(cost("gpt-image-2.5-flare", "1536x1024", "high"),
                          cost("gpt-image-2.5-flare", "1024x1536", "high"))
+        self.assertEqual(cost("gpt-image-2.5-flare", "1672x941", "high"),
+                         nanos(Decimal("0.03474")))
         self.assertEqual(cost("gpt-image-2.6-flare", "1024x1024", "low"),
                          nanos(Decimal("0.02472")))
         for model, size, quality in (
             ("other", "1024x1024", "medium"),
             ("gpt-image-2.5-flare", "1024x1024", "auto"),
             ("gpt-image-2.5-flare", "1280x720", None),
-            ("gpt-image-2.5-flare", "1921x1080", "medium"),
+            ("gpt-image-2.5-flare", "4096x1024", "medium"),
             ("gpt-image-2.5-flare", "auto", "medium"),
         ):
             self.assertIsNone(cost(model, size, quality))

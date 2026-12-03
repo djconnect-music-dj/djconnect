@@ -181,7 +181,8 @@ def openai_image_output_cost(model, size, quality):
         return None
     small, large = sorted(map(int, match.groups()))
     pixels = small * large
-    if (small % 16 or large % 16 or large > 3840 or large > 3 * small
+    # Auto-sized responses can contain dimensions outside the request grid.
+    if (large > 3840 or large > 3 * small
             or not 655_360 <= pixels <= 8_294_400):
         return None
     short_grid = round(Decimal(grid * small) / large)
