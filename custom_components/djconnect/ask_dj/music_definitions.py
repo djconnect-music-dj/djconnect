@@ -9,6 +9,13 @@ _COMPARISON = r"(?:(?:what is|wat is|was ist|quelle est|cual es) )?(?:(?:the|het
 _SUFFIX = r"(?: (?:is|ist|means?|in music|in muziek|in de muziek|in der musik|en musique|en musica))*"
 _CONJUNCTION = r" (?:and|en|und|et|y) "
 _DEFINITIONS = {
+    "chorus": (
+        "A chorus is the part of a song that usually returns with the same melody and lyrics and carries its main idea.",
+        "Een refrein is het deel van een lied dat meestal met dezelfde melodie en tekst terugkomt en de kern van het lied samenvat.",
+        "Der Refrain ist der Teil eines Liedes, der meist mit derselben Melodie und demselben Text wiederkehrt und die Hauptidee vermittelt.",
+        "Le refrain est la partie d’une chanson qui revient généralement avec la même mélodie et les mêmes paroles et en exprime l’idée centrale.",
+        "El estribillo es la parte de una canción que suele repetirse con la misma melodía y letra y expresa su idea principal.",
+    ),
     "ostinato": (
         "An ostinato is a short musical pattern that repeats, like a bass line or rhythm that keeps coming back while other parts change.",
         "Een ostinato is een kort muzikaal patroon dat steeds terugkomt, zoals een baslijn of ritme dat blijft klinken terwijl andere partijen veranderen.",
@@ -46,6 +53,7 @@ _DEFINITIONS = {
     ),
 }
 _TERMS = {
+    "chorus": r"chorus|refrein|refrain|estribillo",
     "ostinato": r"ostinato",
     "walking bass": r"walking bass|basse marchante|bajo caminante",
     "syncopation": r"syncopation|syncope|synkope|sincopa",
@@ -65,7 +73,8 @@ def answer(question, language):
     text = " ".join(re.sub(r"[¿?!.,:;’'\-]", " ", text).split())
     text = re.sub(r"^(?:leg in (?:een zin|twee zinnen) uit|noem in een zin) ", "leg uit ", text)
     text = re.sub(
-        r"(?: (?:leg het (?:in (?:een zin|twee zinnen) uit|kort uit)|zonder iets af te spelen|speel niets af))+$",
+        r"(?: (?:leg (?:het )?(?:in (?:een zin|twee zinnen) uit|uit in (?:een zin|twee zinnen)|kort uit)"
+        r"|zonder iets af te spelen|speel niets af))+$",
         "",
         text,
     )

@@ -1,3 +1,7 @@
+## 4.1.8
+
+- Answer basic chorus questions directly in Ask DJ, including short text-only requests.
+
 ## 4.1.7
 
 - Include automatically sized Music Canvas images in the estimated AI cost overview.
