@@ -1,3 +1,7 @@
+## 4.1.6
+
+- Estimate Music Canvas image output costs per Profile in the rolling 30-day overview.
+
 ## 4.1.5
 
 - Record bounded relay outcomes for targeted Ask DJ push in Core debug logs.
