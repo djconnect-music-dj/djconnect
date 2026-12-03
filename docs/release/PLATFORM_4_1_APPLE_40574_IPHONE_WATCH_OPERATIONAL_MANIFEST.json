@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.6-40574-iphone-watch",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.6",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation of exact build 40574 on the paired iPhone and Watch.",
+    "authority_record": "Owner approved private installation of package 827682188 on the paired iPhone and Watch on 3 December 2026 in the DJConnect release conversation. Apple PR #575 passed exact-head Owner Authorization run 47132716303. The build and test job for exact Apple main source passed in CI run 47133121827. Dispatch waits for complete main CI, protected device signing and post-install verification."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "53760868aa7a7b99c7648421381950f2a678a23d",
+      "version": "4.1.6",
+      "build_number": "40574"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "artifact_id": "827682188",
+      "artifact_sha256": "696b613da7318136479132d960665e56dc1b8a2b8fe412f5229c335563dee49c",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 827682188,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "iphone"
+    ],
+    "paired_watch_validation": "required_for_iphone_only"
+  }
+}
