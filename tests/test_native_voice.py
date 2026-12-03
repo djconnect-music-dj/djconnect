@@ -1008,7 +1008,7 @@ class NativeVoiceActualHAEvidenceTest(unittest.TestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/'examples/client_contracts/ha_native_voice_v1/ha-dev-core-415-ask-dj-push-20261201.json').read_text())
+        proof = json.loads((root/'examples/client_contracts/ha_native_voice_v1/ha-dev-core-416-music-canvas-cost-20261201.json').read_text())
         self.assertTrue(proof['source_before_after_equal'])
         actual = {str(path.relative_to(root)):hashlib.sha256(path.read_bytes()).hexdigest()
                   for path in (root/'custom_components/djconnect').rglob('*')

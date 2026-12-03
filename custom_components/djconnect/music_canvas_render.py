@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+from contextlib import nullcontext
 from pathlib import Path
 
 from .music_canvas import DEFAULT_MATTE_SIZE, FRAME_MATTE_PREFIX, CanvasError, need
@@ -232,27 +233,61 @@ def image_provider_failure(error):
                        else "canvas_image_provider_failed", 503)
 
 
+def _image_output_cost(chat_log, model):
+    if chat_log is None:
+        return None
+    from openai.types.responses.response_output_item import ImageGenerationCall
+
+    from .ai_costs import openai_image_output_cost
+
+    completed = {
+        call.id: call
+        for content in chat_log.content
+        if isinstance(call := getattr(content, "native", None), ImageGenerationCall)
+        and call.status == "completed"
+    }
+    amounts = [
+        amount for call in completed.values()
+        if (amount := openai_image_output_cost(model, getattr(call, "size", None), getattr(call, "quality", None))) is not None
+    ]
+    return sum(amounts) if amounts else None
+
+
 async def generate(hass, prompt):
     """Use existing explicitly selected HA entity without creating public media."""
     from homeassistant.components.ai_task import GenImageTask
     from homeassistant.helpers.chat_session import async_get_chat_session
+
+    from .ai_costs import current_cost_scope, record_cost
     from .pipeline import llm_backend_observation_key, llm_failure_state, observe_llm_backend
     need(generation_available(hass), "canvas_image_provider_required", 503)
     _, entity = selected_image_provider(hass)
     health_key = llm_backend_observation_key(entity)
+    scope = current_cost_scope()
+    amount = None
     with async_get_chat_session(hass) as session:
+        observation = nullcontext()
+        if scope is not None and type(entity).__module__ == "homeassistant.components.openai_conversation.ai_task":
+            from homeassistant.components.conversation import async_get_chat_log
+
+            # HA reuses this chat log inside the task for the same fresh session.
+            observation = async_get_chat_log(hass, session)
         # Same HA entity boundary as ai_task.async_generate_image, without its
         # shared media-directory persistence or bearer-signed generic media URL.
         try:
-            async with asyncio.timeout(120):
-                result = await entity.internal_async_generate_image(
-                    session, GenImageTask(name="Music Canvas", instructions=prompt, attachments=None), None)
+            with observation as chat_log:
+                async with asyncio.timeout(120):
+                    result = await entity.internal_async_generate_image(
+                        session, GenImageTask(name="Music Canvas", instructions=prompt, attachments=None), None)
+                try:
+                    amount = _image_output_cost(chat_log, getattr(result, "model", None))
+                except Exception:  # noqa: BLE001 - metering must not affect image delivery.
+                    pass
         except Exception as exc:
             observe_llm_backend(hass, "image", entity, health_key, llm_failure_state(exc))
             raise image_provider_failure(exc) from None
         finally:
-            from .ai_costs import current_cost_scope, record_cost
-            await record_cost(hass, current_cost_scope(), None)
+            await record_cost(hass, scope, amount, partial=True)
     valid = (result.mime_type in {"image/png", "image/jpeg", "image/webp"}
              and isinstance(result.image_data, bytes) and len(result.image_data) <= MAX_IMAGE)
     observe_llm_backend(hass, "image", entity, health_key, "active" if valid else "unavailable")

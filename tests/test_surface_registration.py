@@ -30,7 +30,7 @@ class PassiveRegistrationTests(unittest.IsolatedAsyncioTestCase):
     def test_actual_HA_fixture_joins_exact_product_and_closed_acceptance(self):
         root = Path(__file__).resolve().parents[1]
         proof = json.loads((root / 'examples/client_contracts/passive_surface_registration_v1/actual-ha-wire-live-impression-20261119-requested-moments-20261120.json').read_text())
-        current = json.loads((root / 'examples/client_contracts/passive_surface_registration_v1/ha-dev-core-415-ask-dj-push-20261201-9fdac8f1.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/passive_surface_registration_v1/ha-dev-core-416-music-canvas-cost-20261201-9fdac8f1.json').read_text())
         self.assertEqual(current['status'], 'PASS')
         self.assertEqual(len(current['source_hashes']), 374)
         for name, digest in current['source_hashes'].items():
