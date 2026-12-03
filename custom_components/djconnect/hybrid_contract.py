@@ -103,8 +103,8 @@ def _encode_frame(item):
     return json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def _watch_active_session_frames(item):
-    """Keep the live Watch view and original authority for each retained contribution."""
+def _apple_active_session_frames(item, *, watch):
+    """Preserve the live session and original authority for retained contributions."""
     session = (item.get("result") or {}).get("session")
     if not session or not item.get("success"):
         return
@@ -116,24 +116,35 @@ def _watch_active_session_frames(item):
     flow_ids = [
         moment_id for moment_id in dict.fromkeys(delivery.get("active_flow_moment_ids", []))
         if moment_id != current
-    ][:8]
+    ][:8 if watch else 24]
     preferred = ([current] if current else []) + flow_ids
 
     # Drop whole contributions with their admission and speech data as the frame
     # fills up. Preserve the published order and source fields of retained rows.
     for count in range(len(preferred), -1, -1):
         kept = set(preferred[:count])
-        compact = {
-            key: broadcast[key]
-            for key in ("session", "planner", "playback", "broadcast")
-            if key in broadcast
-        }
+        compact = dict(broadcast)
+        if watch:
+            compact = {
+                key: broadcast[key]
+                for key in ("session", "planner", "playback", "broadcast")
+                if key in broadcast
+            }
+        else:
+            compact["presentations"] = [
+                row for row in broadcast.get("presentations", [])
+                if row.get("source_moment_id") in kept
+            ]
         compact["session_flow"] = {
             **flow,
-            "items": [row for row in flow["items"] if row.get("moment_id") in kept],
+            "items": [
+                row for row in flow["items"]
+                if row.get("moment_id") in kept or (not watch and not row.get("moment_id"))
+            ],
         }
         compact["dj_moments"] = [
             {key: value for key, value in row.items() if key not in {"artwork", "actions"}}
+            if watch else row
             for row in broadcast.get("dj_moments", [])
             if row["moment_id"] in kept
         ]
@@ -154,21 +165,25 @@ def _watch_active_session_frames(item):
                     if row["reference"].get("moment_id") in kept
                 ],
             }
-        runtime = {
-            **session,
-            "planner": {"planning_horizon_minutes": session["planner"]["planning_horizon_minutes"]},
-            "broadcast": compact,
+        planner = session["planner"]
+        if watch:
+            planner = {"planning_horizon_minutes": planner["planning_horizon_minutes"]}
+        elif "output" in planner:
+            planner = {**planner, "output": {**planner["output"], "session_flow": compact["session_flow"]}}
+        result = {"success": True} if watch else item["result"]
+        yield {
+            **item,
+            "result": {**result, "session": {**session, "planner": planner, "broadcast": compact}},
         }
-        yield {**item, "result": {"success": True, "session": runtime}}
 
 
-def bounded_frame(item, *, watch_active_session=False):
-    """Bound server frames and use the compact Watch view for an oversized session read."""
+def bounded_frame(item, *, active_session_client=None):
+    """Use a bounded Apple session view when an authorized active read is oversized."""
     encoded = _encode_frame(item)
     if len(encoded.encode()) <= FRAME_LIMIT:
         return encoded
-    if watch_active_session:
-        for compact in _watch_active_session_frames(item):
+    if active_session_client in {"ios", "watchos"}:
+        for compact in _apple_active_session_frames(item, watch=active_session_client == "watchos"):
             encoded = _encode_frame(compact)
             if len(encoded.encode()) <= FRAME_LIMIT:
                 return encoded
