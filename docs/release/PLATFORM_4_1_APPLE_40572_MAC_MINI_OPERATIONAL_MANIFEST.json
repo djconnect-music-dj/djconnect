@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.4-40572-mac-mini",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.4",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Private installation of exact build 40572 on the mac-mini route.",
+    "authority_record": "Owner approved Apple PR #571 at cdd72bdccdab67d22b2fad46801bf9ba6edba89d and the protected private installation of package 826434297 for this device scope in the DJConnect release conversation on 3 December 2026. Apple main source 1ee673c9cbadce268c4a8e0ec52a6681edded764 passed CI run 47070535945. Owner Authorization run 47076050201 passed for the exact Apple relay commit. The deploy and smoke workflows retain their protected device checks."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "1ee673c9cbadce268c4a8e0ec52a6681edded764",
+      "version": "4.1.4",
+      "build_number": "40572"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "artifact_id": "826434297",
+      "artifact_sha256": "be079c9cdf65583e6512e7bb2584ec55befcc748bd1aba9e29ed190467845ee4",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 826434297,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "macmini"
+    ],
+    "mac_installation": "The protected Mac mini relay installs locally on the Mac mini only."
+  }
+}
