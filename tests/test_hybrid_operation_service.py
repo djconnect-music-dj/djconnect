@@ -326,6 +326,67 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(compact["result"]["operation_receipt"]["result_available"])
         self.assertNotIn("text", compact["result"])
 
+    async def test_oversized_watch_session_retains_consistent_live_view(self):
+        from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
+
+        moments = ["now", "recent", "older", "unlisted"]
+        broadcast = {
+            "session": {"session_id": "session", "selected_mood": "energy"},
+            "planner": {"current_direction": "energy"},
+            "playback": {"item_id": "track"},
+            "presentations": [{"payload": "é" * FRAME_LIMIT}],
+            "session_flow": {"items": [{"moment_id": moment} for moment in moments]},
+            "dj_moments": [
+                {"moment_id": moment, "content": "recent contribution", "artwork": "a" * 1000}
+                for moment in moments
+            ],
+            "native_delivery": {
+                "revision": "source-revision",
+                "current_moment_id": "now",
+                "active_flow_moment_ids": ["recent", "older"],
+                "admissions": [{"moment_id": moment, "qualification": "qualified"} for moment in moments],
+            },
+            "session_speech": {
+                "schema_version": 1,
+                "moments": [
+                    {"reference": {"moment_id": moment}, "content": "é" * 14_000}
+                    for moment in moments
+                ],
+            },
+        }
+        session = {
+            "session_id": "session",
+            "owner_profile_id": "profile",
+            "mood_revision": 5,
+            "planner": {"planning_horizon_minutes": 30, "output": {"session_flow": broadcast["session_flow"]}},
+            "broadcast": broadcast,
+        }
+        item = {
+            "id": 2, "connection_id": "own-connection", "type": "result", "status": 200,
+            "success": True, "result": {"success": True, "session": session},
+        }
+        self.assertEqual(json.loads(bounded_frame(item))["status"], 413)
+        encoded = bounded_frame(item, watch_active_session=True)
+        self.assertLessEqual(len(encoded.encode()), FRAME_LIMIT)
+        frame = json.loads(encoded)
+        self.assertEqual(frame["status"], 200)
+        result = frame["result"]["session"]
+        self.assertEqual(result["owner_profile_id"], "profile")
+        self.assertEqual(result["mood_revision"], 5)
+        self.assertEqual(result["planner"], {"planning_horizon_minutes": 30})
+        projected = result["broadcast"]
+        self.assertEqual(projected["session"], broadcast["session"])
+        self.assertEqual(projected["playback"], broadcast["playback"])
+        self.assertEqual([row["moment_id"] for row in projected["dj_moments"]], ["now", "recent"])
+        self.assertEqual(projected["session_flow"]["items"], broadcast["session_flow"]["items"][:2])
+        delivery = projected["native_delivery"]
+        self.assertEqual(delivery["revision"], "source-revision")
+        self.assertEqual(delivery["current_moment_id"], "now")
+        self.assertEqual(delivery["active_flow_moment_ids"], ["recent"])
+        self.assertEqual(delivery["admissions"], broadcast["native_delivery"]["admissions"][:2])
+        self.assertEqual(projected["session_speech"]["moments"], broadcast["session_speech"]["moments"][:2])
+        self.assertEqual(len(broadcast["dj_moments"]), 4)
+
     async def test_identity_and_flattened_compatibility_payload_cannot_override_owner(self):
         authority = self.service.PairedAuthority(
             object(),

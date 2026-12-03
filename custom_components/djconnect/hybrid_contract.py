@@ -99,11 +99,79 @@ def pi_wss_policy():
     }
 
 
-def bounded_frame(item):
-    """Bound server frames without inventing or truncating private projections."""
-    encoded = json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+def _encode_frame(item):
+    return json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def _watch_active_session_frames(item):
+    """Keep the live Watch view and original authority for each retained contribution."""
+    session = (item.get("result") or {}).get("session")
+    if not session or not item.get("success"):
+        return
+    broadcast = session["broadcast"]
+    delivery = broadcast.get("native_delivery") or {}
+    flow = broadcast["session_flow"]
+    speech = broadcast.get("session_speech") or {}
+    current = delivery.get("current_moment_id")
+    flow_ids = [
+        moment_id for moment_id in dict.fromkeys(delivery.get("active_flow_moment_ids", []))
+        if moment_id != current
+    ][:8]
+    preferred = ([current] if current else []) + flow_ids
+
+    # Drop whole contributions with their admission and speech data as the frame
+    # fills up. Preserve the published order and source fields of retained rows.
+    for count in range(len(preferred), -1, -1):
+        kept = set(preferred[:count])
+        compact = {
+            key: broadcast[key]
+            for key in ("session", "planner", "playback", "broadcast")
+            if key in broadcast
+        }
+        compact["session_flow"] = {
+            **flow,
+            "items": [row for row in flow["items"] if row.get("moment_id") in kept],
+        }
+        compact["dj_moments"] = [
+            {key: value for key, value in row.items() if key not in {"artwork", "actions"}}
+            for row in broadcast.get("dj_moments", [])
+            if row["moment_id"] in kept
+        ]
+        if delivery:
+            compact["native_delivery"] = {
+                **delivery,
+                "current_moment_id": current if current in kept else None,
+                "active_flow_moment_ids": [moment_id for moment_id in flow_ids if moment_id in kept],
+                "admissions": [
+                    row for row in delivery["admissions"] if row["moment_id"] in kept
+                ],
+            }
+        if speech:
+            compact["session_speech"] = {
+                **speech,
+                "moments": [
+                    row for row in speech["moments"]
+                    if row["reference"].get("moment_id") in kept
+                ],
+            }
+        runtime = {
+            **session,
+            "planner": {"planning_horizon_minutes": session["planner"]["planning_horizon_minutes"]},
+            "broadcast": compact,
+        }
+        yield {**item, "result": {"success": True, "session": runtime}}
+
+
+def bounded_frame(item, *, watch_active_session=False):
+    """Bound server frames and use the compact Watch view for an oversized session read."""
+    encoded = _encode_frame(item)
     if len(encoded.encode()) <= FRAME_LIMIT:
         return encoded
+    if watch_active_session:
+        for compact in _watch_active_session_frames(item):
+            encoded = _encode_frame(compact)
+            if len(encoded.encode()) <= FRAME_LIMIT:
+                return encoded
     receipt = (item.get("result") or {}).get("operation_receipt")
     minimal = {k: item[k] for k in ("id", "connection_id", "type")}
     if receipt is not None:
