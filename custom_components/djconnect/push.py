@@ -471,10 +471,15 @@ async def async_send_ask_dj_device_event(
     if private_reply_expires_at is not None and correlation is None:
         return
     event = EVENT_ASK_DJ_CONFIRM if needs_confirmation else EVENT_ASK_DJ_RESPONSE
-    if not is_current() or not should_send_push(
+    if not is_current():
+        _LOGGER.debug("DJConnect Ask DJ push skipped: client_type=%s reason=authority_changed", client_type)
+        return
+    decision = should_send_push(
         runtime, user_id=user_id, event_type=event, source_device_id=device_id,
         client_type=client_type, explicit_user_request=True,
-    ).get("send"):
+    )
+    if not decision.get("send"):
+        _LOGGER.debug("DJConnect Ask DJ push skipped: client_type=%s reason=%s", client_type, decision["reason"])
         return
     payload = build_relay_event_payload(runtime, user_id=user_id, event_type=event,
                                        history_revision=history_revision, client_message_id=correlation)
@@ -487,9 +492,19 @@ async def async_send_ask_dj_device_event(
     else:
         payload["event_type"] = "ask_dj_device_confirm" if needs_confirmation else "ask_dj_device_response"
     try:
-        await async_central_post(hass, runtime, "/v1/push/event", payload, retry=False, timeout=5)
+        result = await async_central_post(hass, runtime, "/v1/push/event", payload, retry=False, timeout=5)
     except DJConnectCentralApiError:
+        _LOGGER.debug("DJConnect Ask DJ push relay request failed: client_type=%s", client_type)
         return
+    if result.get("success") is not True or result.get("ok") is not True:
+        _LOGGER.debug("DJConnect Ask DJ push relay did not acknowledge the event: client_type=%s", client_type)
+        return
+    counts = tuple(
+        value if type(value) is int and value in (0, 1) else None
+        for value in (result.get("matched"), result.get("delivered"), result.get("failed"))
+    )
+    _LOGGER.debug("DJConnect Ask DJ push relay result: client_type=%s matched=%s apns_accepted=%s failed=%s",
+                  client_type, *counts)
 
 
 async def async_send_event(

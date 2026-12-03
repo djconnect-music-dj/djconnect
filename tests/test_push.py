@@ -320,6 +320,28 @@ class PushTest(unittest.TestCase):
         self.assertEqual(request["json"]["history_revision"], 12)
         self.assertEqual(request["json"]["client_message_id"], kwargs["client_message_id"].lower())
 
+    def test_ask_dj_push_logs_only_bounded_relay_counts(self) -> None:
+        for response, expected in (
+            ({"matched": 1, "delivered": 1, "failed": 0}, "matched=1 apns_accepted=1 failed=0"),
+            ({"matched": 0, "delivered": 0, "failed": 0}, "matched=0 apns_accepted=0 failed=0"),
+            ({"matched": "unexpected-value", "delivered": True, "failed": 2},
+             "matched=None apns_accepted=None failed=None"),
+        ):
+            with self.subTest(expected=expected):
+                session = FakeSession()
+                session.response = FakeResponse(data={"ok": True, **response})
+                with self.assertLogs("custom_components.djconnect.push", "DEBUG") as logs:
+                    asyncio.run(self.push.async_send_ask_dj_device_event(
+                        types.SimpleNamespace(session=session), self._runtime(),
+                        user_id="test-owner", device_id="djconnect-ios-ABCDEFGHIJKL",
+                        client_type="ios", history_revision=12,
+                        needs_confirmation=False, is_current=lambda: True,
+                    ))
+                self.assertEqual(len(session.calls), 1)
+                self.assertIn(expected, logs.output[-1])
+                for private_value in ("test-owner", "djconnect-ios-ABCDEFGHIJKL", "unexpected-value"):
+                    self.assertNotIn(private_value, "\n".join(logs.output))
+
     def test_private_ask_dj_push_has_original_locator_and_no_history_or_content(self):
         import time
 
