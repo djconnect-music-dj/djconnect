@@ -340,12 +340,11 @@ class HybridActionsView(HomeAssistantView):
                                 item['reaction_observation'] = value
                             else:
                                 item['result'] = {'success': True, 'reaction_observation': value}
-                        watch_active_session = (
-                            read is not None
-                            and read[0] == "session/active"
-                            and identity["client_type"] == "watchos"
+                        active_session_client = (
+                            identity["client_type"]
+                            if read is not None and read[0] == "session/active" else None
                         )
-                        await ws.send_str(bounded_frame(item, watch_active_session=watch_active_session))
+                        await ws.send_str(bounded_frame(item, active_session_client=active_session_client))
 
             writer = asyncio.create_task(send())
             seen = set()

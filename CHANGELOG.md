@@ -1,3 +1,7 @@
+## 4.1.8
+
+- Keep long DJ sessions readable over WebSocket on Apple Watch, iPhone and iPad.
+
 ## 4.1.7
 
 - Include automatically sized Music Canvas images in the estimated AI cost overview.

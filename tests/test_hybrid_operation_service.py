@@ -334,7 +334,9 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
             "session": {"session_id": "session", "selected_mood": "energy"},
             "planner": {"current_direction": "energy"},
             "playback": {"item_id": "track"},
-            "presentations": [{"payload": "é" * FRAME_LIMIT}],
+            "presentations": [
+                {"source_moment_id": moment, "payload": "presentation"} for moment in moments
+            ] + [{"source_moment_id": "unlisted", "payload": "é" * FRAME_LIMIT}],
             "session_flow": {"items": [{"moment_id": moment} for moment in moments]},
             "dj_moments": [
                 {"moment_id": moment, "content": "recent contribution", "artwork": "a" * 1000}
@@ -363,10 +365,10 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         }
         item = {
             "id": 2, "connection_id": "own-connection", "type": "result", "status": 200,
-            "success": True, "result": {"success": True, "session": session},
+            "success": True, "result": {"success": True, "session": session, "for_you": {"state": "available"}},
         }
         self.assertEqual(json.loads(bounded_frame(item))["status"], 413)
-        encoded = bounded_frame(item, watch_active_session=True)
+        encoded = bounded_frame(item, active_session_client="watchos")
         self.assertLessEqual(len(encoded.encode()), FRAME_LIMIT)
         frame = json.loads(encoded)
         self.assertEqual(frame["status"], 200)
@@ -386,6 +388,15 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(delivery["admissions"], broadcast["native_delivery"]["admissions"][:2])
         self.assertEqual(projected["session_speech"]["moments"], broadcast["session_speech"]["moments"][:2])
         self.assertEqual(len(broadcast["dj_moments"]), 4)
+
+        phone_wire = bounded_frame(item, active_session_client="ios")
+        self.assertLessEqual(len(phone_wire.encode()), FRAME_LIMIT)
+        phone = json.loads(phone_wire)["result"]
+        self.assertEqual(phone["for_you"], item["result"]["for_you"])
+        self.assertEqual(phone["session"]["broadcast"]["dj_moments"], broadcast["dj_moments"][:2])
+        self.assertEqual(phone["session"]["broadcast"]["presentations"], broadcast["presentations"][:2])
+        self.assertEqual(phone["session"]["planner"]["output"]["session_flow"], projected["session_flow"])
+        self.assertEqual(json.loads(bounded_frame(item, active_session_client="raspberry_pi"))["status"], 413)
 
     async def test_identity_and_flattened_compatibility_payload_cannot_override_owner(self):
         authority = self.service.PairedAuthority(
