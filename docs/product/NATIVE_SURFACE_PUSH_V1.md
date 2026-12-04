@@ -180,7 +180,14 @@ current. It compares the claimed origin digest with the remote HTTPS origin in
 the owning Home Assistant configuration and signs the closed nonce transcript
 with the existing role key. The relay still needs an authenticated challenge
 issuer that verifies the role signature and the matching Apple assertion and
-consumes the challenge. This helper has no public route.
+consumes the challenge. The paired Core `POST` routes
+`/api/djconnect/v1/push/native/live-activity/host-wake/origin/challenge` and
+`/api/djconnect/v1/push/native/live-activity/host-wake/origin/confirm` use the
+same local operation as the verified Host Wake role. The app supplies that
+operation and its assertion. Core holds the relay credential and chooses the
+configured HTTPS origin. It consumes the local confirmation before calling
+the relay and requires the acknowledgement to match the issued challenge and
+original authority deadline.
 
 The terminal sender captures the confirmed target from the original active
 Session before Core retires the display purpose. Only the same durable
