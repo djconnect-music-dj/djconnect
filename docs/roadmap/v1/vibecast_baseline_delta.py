@@ -119,7 +119,7 @@ def validate(plan, previous_validator):
           and successor_proof["matrix_path"] == str(successor.relative_to(ROOT))
           and successor_proof["matrix_sha256"] == sha(successor)
           and successor_matrix["source_before_after_equal"] is successor_proof["source_before_after_equal"] is True
-          and len(current) == 381 and len(successor_rows) == successor_proof["execution_count"] == 54
+          and len(current) == 384 and len(successor_rows) == successor_proof["execution_count"] == 54
           and all(row["exit_code"] == 0 and sha(historical_verification_source(
               ROOT, row["harness"], row["harness_sha256"])) == row["harness_sha256"]
                   for row in successor_rows), "current Core exact-source HA requalification")
