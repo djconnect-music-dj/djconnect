@@ -9,7 +9,10 @@ import asyncio
 from dataclasses import dataclass
 import hashlib
 import json
+from pathlib import Path
 import re
+
+from homeassistant.helpers.storage import Store
 
 from .direct_rich_wire import original_uuid
 from .native_paired_transport import _ID, _closed, _digest, _sign
@@ -27,6 +30,11 @@ _CHANNELS = frozenset(("ask_dj", "dj_moments_v1"))
 _COMMON_FIELDS = frozenset(("version", "action", "operation_id", "transport_operation_id", "apns_environment"))
 _CHOICE_FIELDS = _COMMON_FIELDS | {"enabled", "channel", "previous"}
 _ROTATION_FIELDS = _COMMON_FIELDS | {"previous_registration_id", "apns_token"}
+_STATUS_FIELDS = {"version", "operation_id", "transport_operation_id", "apns_environment"}
+_SCOPE_FIELDS = ("ha_install_id", "install_credential_id", "device_id", "client_type", "profile_binding",
+                 "transport_operation_id", "pairing_generation", "apns_environment")
+_STORE_KEY = "djconnect_ordinary_alert_consent_attempts"
+_READBACK_SECONDS = 10
 
 
 @dataclass(eq=False, repr=False)
@@ -45,6 +53,7 @@ class _AlertConsentProof:
     _verify: object
     _sign: object
     _installation_token: str
+    _pair_expires_at_ms: int
 
     @property
     def original(self):
@@ -98,6 +107,19 @@ def _wire_choice(input):
             "apns_token_sha256": token_digest, "private_reply_readback": private_reply}
 
 
+def _scope_key(original):
+    return _digest(["DJC-ORDINARY-ALERT-PENDING-READBACK-V1",
+                    *[original[field] for field in _SCOPE_FIELDS], original.get("channel")])
+
+
+def _stored_exactly(store, records):
+    try:
+        contents = json.loads(Path(store.path).read_bytes())
+        return contents["key"] == store.key and contents["version"] == 1 and contents["data"] == records
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 class OrdinaryAlertConsentProofs:
     """Capture a genuine request and sign precisely one relay challenge."""
 
@@ -105,6 +127,7 @@ class OrdinaryAlertConsentProofs:
         self.neutral = neutral
         self._choices = {}
         self._latest = {}
+        self._store_lock = asyncio.Lock()
 
     async def capture(self, headers, input):
         from .native_installation_runtime import _loaded
@@ -120,7 +143,7 @@ class OrdinaryAlertConsentProofs:
         profile = app_moment_recipient_binding(hass, runtime, device, "ios")
         require(profile is not None, _ERROR, 403)
         pair_key = neutral._pair_key(pair)
-        scope = (pair_key, profile, original.get("channel"))
+        scope = (pair_key, profile, original["apns_environment"], original.get("channel"))
         operation = original["operation_id"]
         transport_operation = original["transport_operation_id"]
         now = neutral.service.monotonic
@@ -172,7 +195,102 @@ class OrdinaryAlertConsentProofs:
             return await hass.async_add_executor_job(_sign, evidence.key, transcript)
 
         require_current()
-        return _AlertConsentProof(canonical(original), claim, require_current, verify, sign, original_credential[1])
+        return _AlertConsentProof(canonical(original), claim, require_current, verify, sign,
+                                  original_credential[1], pair_expires_at_ms)
+
+    def _store(self):
+        return Store(self.neutral.service.hass, 1, _STORE_KEY, private=True, atomic_writes=True)
+
+    async def _records(self, store):
+        records = await store.async_load()
+        if records is None:
+            return {}
+        require(type(records) is dict and len(records) <= _MAX_OPERATIONS, _ERROR, 503)
+        for key, record in records.items():
+            require(type(record) is dict and set(record) == {"pair_expires_at_ms", "proof"}
+                    and safe_integer(record["pair_expires_at_ms"], 1), _ERROR, 503)
+            proof = record["proof"]
+            _closed(proof, {"version", "original", "challenge", "core_signature_b64url"}, _ERROR, 503)
+            original = proof["original"]
+            require(type(original) is dict and all(field in original for field in _SCOPE_FIELDS)
+                    and original_uuid(original.get("operation_id")) and _scope_key(original) == key, _ERROR, 503)
+        return records
+
+    async def _remember(self, capture, proof):
+        guard = capture._require_current
+        async with self._store_lock:
+            guard()
+            store = self._store()
+            records = await self._records(store)
+            guard()
+            now = self.neutral._wall_ms()
+            records = {key: value for key, value in records.items() if value["pair_expires_at_ms"] > now}
+            original = capture.original
+            key = _scope_key(original)
+            saved = records.get(key)
+            require(saved is None or saved["proof"]["original"]["operation_id"] != original["operation_id"],
+                    "ordinary_alert_consent_already_captured", 409)
+            records[key] = {"pair_expires_at_ms": capture._pair_expires_at_ms, "proof": proof}
+            require(len(records) <= _MAX_OPERATIONS, _ERROR, 503)
+            await store.async_save(records)
+            guard()
+            require(await self.neutral.service.hass.async_add_executor_job(_stored_exactly, store, records), _ERROR, 503)
+            guard()
+
+    async def status(self, headers, input):
+        """Read the exact pre-send proof using the still-current ordinary pair."""
+        from .native_installation_runtime import _loaded
+        from .push import app_moment_recipient_binding
+
+        _closed(input, _STATUS_FIELDS, "invalid_request", 400)
+        operation = input["operation_id"]
+        transport_operation = input["transport_operation_id"]
+        environment = input["apns_environment"]
+        require(original_uuid(operation) and type(transport_operation) is str and _ID.fullmatch(transport_operation)
+                and environment in ("sandbox", "production"), "invalid_request", 400)
+        neutral = self.neutral
+        epoch = neutral._epoch
+        pair = neutral._pair(headers)
+        require(pair.client_type == "ios" and pair.current(), _ERROR, 403)
+        hass, runtime, device = pair.hass, pair.runtime, pair.device_id
+        profile = app_moment_recipient_binding(hass, runtime, device, "ios")
+        require(profile is not None, _ERROR, 403)
+        pair_key = neutral._pair_key(pair)
+        evidence, pair_expires_at_ms, verify = await neutral.direct_activity_evidence(pair, transport_operation, environment)
+        credential = evidence.credentials.original
+        expected = {"ha_install_id": credential[2], "install_credential_id": evidence.credentials.credential_id,
+                    "device_id": device, "client_type": "ios", "profile_binding": profile,
+                    "transport_operation_id": transport_operation, "pairing_generation": evidence.original["pairing_generation"],
+                    "apns_environment": environment}
+        require(evidence.original["owner_binding"] == _digest(
+                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", credential[2], profile])
+                and evidence.original["device_binding"] == _digest(
+                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", credential[2], "ios", device]), _ERROR, 403)
+        wall_end = min(pair_expires_at_ms, neutral._wall_ms() + _READBACK_SECONDS * 1000)
+        clock = neutral.service.monotonic
+        deadline = clock() + (wall_end - neutral._wall_ms()) / 1000
+
+        def guard():
+            neutral.custody.selected()
+            require(neutral._epoch is epoch and clock() < deadline and neutral._wall_ms() < wall_end
+                    and pair.current() and not neutral._retiring_original(pair_key, transport_operation)
+                    and app_moment_recipient_binding(hass, runtime, device, "ios") == profile
+                    and evidence.owner_current() and _loaded(pair.entry) == credential, _ERROR, 403)
+
+        guard()
+        async with self._store_lock:
+            records = await self._records(self._store())
+            guard()
+            eligible = [row["proof"] for row in records.values() if row["pair_expires_at_ms"] > neutral._wall_ms()
+                        and row["proof"]["original"]["operation_id"] == operation
+                        and all(row["proof"]["original"][field] == value for field, value in expected.items())]
+        require(len(eligible) == 1, _ERROR, 409)
+        proof, = eligible
+        await verify()
+        guard()
+        reply = await neutral.transport.post_alert_consent("status", proof, credential[1], guard=guard, deadline=deadline)
+        guard()
+        return self._receipt(reply, proof["original"])
 
     async def submit(self, headers, input):
         """Forward a genuine paired choice once and read back an uncertain reply."""
@@ -190,6 +308,7 @@ class OrdinaryAlertConsentProofs:
         require(challenge.status == 200, _ERROR, 502)
         proof = await self.sign_challenge(capture, challenge.body)
         guard()
+        await self._remember(capture, proof)
         clock = self.neutral.service.monotonic
         remaining = (proof["challenge"]["deadline_ms"] - self.neutral._wall_ms()) / 1000
         require(remaining > 0, _ERROR, 403)

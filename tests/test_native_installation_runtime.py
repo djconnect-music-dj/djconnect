@@ -375,6 +375,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         await neutral.register(self.headers, operation_id=operation, apple_proof={
             "key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ==",
         })
+        self.alert_proof_store = fixture.PrivateStore(Path(self.temp.name) / "alert-proof", "synthetic-alert-proof")
+        self.service._ordinary_alert_consent._store = lambda: self.alert_proof_store
         return neutral, self.service._ordinary_alert_consent, registered["original"], calls
 
     def alert_intent(self, original, *, action="register", channel="ask_dj", operation=None, previous=None):
@@ -514,7 +516,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
     async def test_ordinary_alert_rotation_recovers_the_exact_reply_without_resending(self):
         from uuid import uuid4
 
-        _, _, pair, _ = await self.alert_consent_fixture()
+        neutral, proofs, pair, _ = await self.alert_consent_fixture()
         request = {"version": 1, "action": "rotate", "operation_id": str(uuid4()),
                    "transport_operation_id": pair["operation_id"], "apns_environment": "production",
                    "previous_registration_id": "opaque-old-recipient", "apns_token": "a1b2c3d4"}
@@ -573,7 +575,34 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(receipt["registration_id"], "opaque-new-recipient")
         self.assertEqual(exchanges, [prefix + "/challenge", prefix, prefix + "/status"])
         self.assertEqual(await submit(self.headers), (409, {"error": "ordinary_alert_consent_already_captured"}))
-        self.assertEqual(exchanges.count(prefix), 1)
+        saved = Path(self.alert_proof_store.path).read_text()
+        self.assertNotIn(TOKEN, saved)
+        self.assertNotIn(request["apns_token"], saved)
+        neutral.invalidate()
+        restarted = type(proofs)(neutral)
+        restarted._store = lambda: self.alert_proof_store
+        self.service._ordinary_alert_consent = restarted
+
+        view = self.views["native-alert-consent-status"]
+        original_status = {"version":1,"operation_id":request["operation_id"],
+                           "transport_operation_id":pair["operation_id"],"apns_environment":"production"}
+
+        async def readback(body):
+            payload = json.dumps(body).encode()
+            response = await view.post(pair_fixture.SimpleNamespace(
+                raw_path=view.url, content=pair_fixture.Body(payload), content_length=len(payload),
+                headers=type(self.headers)({**self.headers, "Content-Type": "application/json"}),
+            ))
+            return response.status, json.loads(response.body)
+
+        self.assertEqual(view.url, "/api/djconnect/v1/push/native/installation/alerts/consent/status")
+        self.assertEqual(await readback(original_status), (200, receipt))
+        self.assertNotEqual((await readback({**original_status,"transport_operation_id":"different-transport"}))[0], 200)
+        self.assertNotEqual((await readback({**original_status,"operation_id":str(uuid4())}))[0], 200)
+        await self.profiles.async_create_profile("Other synthetic profile", profile_id="other-synthetic")
+        await self.profiles.async_upsert_device(self.runtime.pairing_device_id,"ios",linked_profile_id="other-synthetic")
+        self.assertNotEqual((await readback(original_status))[0], 200)
+        self.assertEqual(exchanges, [prefix + "/challenge", prefix, prefix + "/status", prefix + "/status"])
 
     async def test_ordinary_alert_rotation_is_separate_from_channel_state(self):
         from uuid import uuid4

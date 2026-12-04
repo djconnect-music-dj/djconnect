@@ -233,11 +233,10 @@ class NativeLiveActivityTargetView(HomeAssistantView):
 
 class NativeAlertConsentView(HomeAssistantView):
     requires_auth = False  # The controller authenticates the exact paired client.
-    url = API_BASE + "/push/native/installation/alerts/consent"
-    name = "api:djconnect:native-alert-consent"
-
-    def __init__(self, hass):
-        self.hass = hass
+    def __init__(self, hass, readback=False):
+        self.hass, self.readback = hass, readback
+        self.url = API_BASE + "/push/native/installation/alerts/consent" + ("/status" if readback else "")
+        self.name = "api:djconnect:native-alert-consent" + ("-status" if readback else "")
 
     async def post(self, request):
         from .native_alert_consent_proof import OrdinaryAlertConsentProofs
@@ -247,6 +246,10 @@ class NativeAlertConsentView(HomeAssistantView):
             _request_headers(request, self.url)
             controller = getattr(service, "_ordinary_alert_consent", None)
             require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
+            if self.readback:
+                payload = await _payload(request, limit=1024, version_key="version",
+                    fields={"operation_id", "transport_operation_id", "apns_environment"})
+                return _response(await controller.status(request.headers, {"version": 1, **payload}))
             payload = await _payload(
                 request, limit=8192, version_key="version",
                 fields={"action", "operation_id", "transport_operation_id", "apns_environment"},
@@ -351,6 +354,7 @@ def native_pair_enrollment_views(hass):
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
         NativeAlertConsentView(hass),
+        NativeAlertConsentView(hass, readback=True),
         NativeWidgetConsentView(hass),
         NativeLiveActivityConsentView(hass),
         NativeLiveActivityReadinessView(hass),
