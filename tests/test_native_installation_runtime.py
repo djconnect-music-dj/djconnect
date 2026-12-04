@@ -284,6 +284,91 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await producer.send_once(self.runtime, device, publication, current)
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
+    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+        from custom_components.djconnect.native_ask_dj_producer import PREFIX
+
+        neutral, _, operation, _ = await self.portable_moment_fixture()
+        attempt, _, _ = await neutral.registered_ios_evidence(neutral._pair(self.headers), operation, "production")
+        key = attempt.key.public_key()
+        transport = self.service._installation.transport
+        previous = transport._post
+        calls = []
+
+        async def api(origin, path, body, headers, *, guard, deadline):
+            if not path.startswith(PREFIX):
+                return await previous(origin, path, body, headers, guard=guard, deadline=deadline)
+            self.assertEqual(origin, "https://api.djconnect.dev")
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            guard()
+            action = path.removeprefix(PREFIX)
+            calls.append((action, body))
+            if action == "challenge":
+                self.assertEqual(body["transport_operation_id"], operation)
+                self.assertEqual(body["apns_environment"], "production")
+                self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
+                return pair_fixture.SimpleNamespace(status=200, body={
+                    "version": 1, "audience": "djconnect-ordinary-ask-dj-outbound",
+                    "nonce": base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("="),
+                    "deadline_ms": time.time_ns() // 1_000_000 + 4500,
+                    "original_sha256": hashlib.sha256(canonical(body).encode()).hexdigest(),
+                })
+            self.assertEqual(body["original"], calls[0][1])
+            self.assertEqual(set(body), {"version", "original", "challenge", "core_signature_b64url"})
+            raw = base64.urlsafe_b64decode(body["core_signature_b64url"] + "==")
+            signature = encode_dss_signature(int.from_bytes(raw[:32]), int.from_bytes(raw[32:]))
+            transcript = canonical(["DJC-ORDINARY-ASK-DJ-OUTBOUND-V1", "POST", PREFIX + "dispatch",
+                                    body["challenge"], body["original"]]).encode()
+            key.verify(signature, transcript, ec.ECDSA(hashes.SHA256()))
+            if action == "dispatch" and lose_dispatch:
+                raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            return pair_fixture.SimpleNamespace(status=200, body={
+                "version": 1, "state": "provider_accepted", "provider_status": 200,
+            })
+
+        transport._post = api
+        return neutral, calls
+
+    async def send_ordinary_ask_dj(self, **overrides):
+        inputs = {"device_id": self.runtime.pairing_device_id, "owner_profile_id": "synthetic-owner",
+                  "created_at_ms": time.time_ns() // 1_000_000, "history_revision": 5,
+                  "needs_confirmation": True, "client_message_id": "a0b1c2d3-0123-4567-89ab-cdef01234567",
+                  "private_reply_expires_at": None, "is_current": lambda: True}
+        return await self.service._ordinary_ask_dj.send_once(self.headers, self.runtime, **(inputs | overrides))
+
+    async def test_ordinary_ask_dj_recovers_exact_paired_original_and_only_reads_after_lost_reply(self):
+        neutral, calls = await self.ordinary_ask_dj_fixture(lose_dispatch=True)
+        neutral.invalidate()
+        result = await self.send_ordinary_ask_dj()
+        self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "status"])
+        self.assertEqual(calls[0][1]["notification"], {"kind": "history", "history_revision": 5,
+            "needs_confirmation": True, "client_message_id": "a0b1c2d3-0123-4567-89ab-cdef01234567"})
+        self.assertEqual(calls[1][1], calls[2][1])
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_already_attempted"):
+            await self.send_ordinary_ask_dj(needs_confirmation=False)
+        self.assertEqual(len(calls), 3)
+
+    async def test_ordinary_ask_dj_requires_unchanged_response_owner_at_signing(self):
+        _, calls = await self.ordinary_ask_dj_fixture()
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unavailable"):
+            await self.send_ordinary_ask_dj(owner_profile_id="other-profile")
+        self.assertEqual(calls, [])
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unavailable"):
+            await self.send_ordinary_ask_dj(is_current=lambda: not calls)
+        self.assertEqual([action for action, _ in calls], ["challenge"])
+
+    async def test_ordinary_ask_dj_private_reference_preserves_original_expiry_without_history(self):
+        _, calls = await self.ordinary_ask_dj_fixture()
+        expiry = int(time.time()) + 60
+        await self.send_ordinary_ask_dj(history_revision=None, needs_confirmation=False,
+                                       private_reply_expires_at=expiry)
+        self.assertEqual(calls[0][1]["expires_at_ms"], expiry * 1000)
+        self.assertEqual(calls[0][1]["notification"], {
+            "kind": "private_reply", "client_message_id": "a0b1c2d3-0123-4567-89ab-cdef01234567"})
+
     async def test_portable_moment_ambiguous_dispatch_remains_spent_after_pair_status(self):
         neutral, publication, operation, calls = await self.portable_moment_fixture(lose_dispatch=True)
         producer = self.service._portable_moments

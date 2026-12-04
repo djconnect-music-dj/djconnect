@@ -96,6 +96,12 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
+    async def post_ordinary_ask_dj(self, action, body, token, *, guard, deadline):
+        from .native_ask_dj_producer import PREFIX
+        require(action in ("challenge", "dispatch", "status"), _ERROR, 403)
+        return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
     async def post_activity_target(self, action, body, token, *, guard, deadline):
         from .live_activity_target_wire import PREFIX
         require(action in ("challenge", "confirm", "withdraw-first"), _ERROR, 403)
@@ -420,11 +426,13 @@ def create_installation_service(hass):
     service.publisher = custody.publisher = _InstallationPublisher(custody, transport)
     from .native_paired_transport import NativePairedTransport
     from .native_alert_consent_proof import OrdinaryAlertConsentProofs
+    from .native_ask_dj_producer import OrdinaryAskDJProducer
     from .native_live_activity_target import NativeLiveActivityTarget
     from .host_wake_ordinary_role import OrdinaryHostWakeEnrollment
     from .native_moment_producer import PortableAppMomentProducer
     service._paired_transport = NativePairedTransport(custody)
     service._ordinary_alert_consent = OrdinaryAlertConsentProofs(service._paired_transport)
+    service._ordinary_ask_dj = OrdinaryAskDJProducer(service._paired_transport)
     service._live_activity_target = NativeLiveActivityTarget(service._paired_transport)
     service._portable_moments = PortableAppMomentProducer(service._paired_transport)
     service._ordinary_host_wake = OrdinaryHostWakeEnrollment(service._paired_transport)

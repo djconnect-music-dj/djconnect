@@ -518,6 +518,10 @@ class NativePairedTransport:
         """Use the already registered realm and operation for this pair only."""
         return await self._registered_ios(pair, None, None)
 
+    async def registered_ios_event_evidence(self, pair):
+        """Recover the current event recipient from the original authenticated pair."""
+        return await self._registered_ios(pair, None, None)
+
     async def _registered_ios(self, pair, operation_id, environment):
         require(pair.client_type == "ios", ERROR, 403)
         attempt, path, verify = await self._context(pair, self._pair_key(pair), environment,
