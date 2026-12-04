@@ -11,6 +11,7 @@ from .direct_rich_wire import HASH, IDENTIFIER, RichError, canonical, original_u
 PREFIX = "/v1/push/host-app-wake/enrollment/ordinary/"
 OFFER_PATH = PREFIX + "offer"
 ROLE_PATH = PREFIX + "native/"
+TARGET_PATH = PREFIX + "target/"
 AUDIENCE = "djconnect-host-wake-ordinary-consent"
 ORIGIN_AUDIENCE = "djconnect-host-wake-ordinary-paired-origin"
 _ORIGINAL_FIELDS = {"version", "transport_operation_id", "operation_id", "platform", "apns_environment",

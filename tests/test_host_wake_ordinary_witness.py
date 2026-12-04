@@ -8,14 +8,18 @@ from unittest.mock import patch
 import uuid
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from tests import test_native_live_activity_target as fixture
+from custom_components.djconnect.direct_rich_wire import canonical
 from custom_components.djconnect.host_wake_ordinary_role import OrdinaryHostWakeEnrollment
 from custom_components.djconnect.host_wake_ordinary_wire import (
-    AUDIENCE, OFFER_PATH, ORIGIN_AUDIENCE, PREFIX, ROLE_PATH, paired_https_origin_digest,
+    AUDIENCE, OFFER_PATH, ORIGIN_AUDIENCE, PREFIX, ROLE_PATH, TARGET_PATH, paired_https_origin_digest,
     paired_origin_signing_transcript, role_signing_transcript, signing_transcripts,
 )
 from custom_components.djconnect.host_wake_ordinary_witness import OrdinaryHostWakeWitness
+from custom_components.djconnect.host_wake_target_wire import VERSION, request_hash
 from custom_components.djconnect.native_pair_enrollment_http import OrdinaryHostWakeView
 from custom_components.djconnect.surface_push_contract import SurfacePushError
 
@@ -37,6 +41,13 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.origin_confirm_mode = "ok"
         self.initial_role_witness = self.latest_verified_witness = None
         self.force_successor_first_role = False
+        self.verified_origin = self.target_original = self.target_offer = None
+        self.bad_target_policy = False
+        self.target_confirm_mode = "ok"
+        self.target_native_key = ec.generate_private_key(ec.SECP256R1())
+        spki = self.target_native_key.public_key().public_bytes(serialization.Encoding.DER,
+            serialization.PublicFormat.SubjectPublicKeyInfo)
+        self.target_native_key_id = base64.b64encode(hashlib.sha256(spki).digest()).decode()
 
         async def route(origin, path, body, headers, *, guard, deadline):
             if not path.startswith(PREFIX):
@@ -45,6 +56,7 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             self.assertEqual(headers, {"Authorization": "Bearer djci_" + "A" * 43})
             guard()
             wall = self.neutral._wall_ms()
+            correlation = None
             neutral = {**self.transport_original, "install_credential_id": "ordinary-credential",
                 "ha_install_id": "synthetic-ha", "evidence_expires_at_ms": wall + 15_000}
             if path == PREFIX + "withdraw":
@@ -135,6 +147,53 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                     "expires_at_ms": self.origin_original["expires_at_ms"]}
                 if self.origin_confirm_mode == "wrong_deadline":
                     result["expires_at_ms"] = self.origin_offer["expires_at_ms"]
+                self.verified_origin = dict(result)
+            elif path == TARGET_PATH + "policy":
+                origin = self.verified_origin
+                self.assertEqual(body, {"version": 1,
+                    "role_operation_id": self.host_wake_role_challenge["role_operation_id"],
+                    "current_witness": self.latest_verified_witness,
+                    "origin_challenge_id": origin["challenge_id"],
+                    "selected_ha_origin_sha256": origin["selected_ha_origin_sha256"]})
+                result = {key: value for key, value in body.items() if key != "current_witness"} | {
+                    "state": "qualified", "current_witness_sha256": hashlib.sha256(canonical(self.latest_verified_witness)).hexdigest(),
+                    "identity_policy_sha256": "7" * 64, "deployment_policy_sha256": "8" * 64,
+                    "expires_at_ms": origin["expires_at_ms"]}
+                if self.bad_target_policy:
+                    result["current_witness_sha256"] = "0" * 64
+            elif path == TARGET_PATH + "challenge":
+                self.assertEqual(set(body), {"version", "role_operation_id", "native_original", "current_witness"})
+                self.assertEqual(body["current_witness"], self.latest_verified_witness)
+                self.assertEqual(body["role_operation_id"], self.host_wake_role_challenge["role_operation_id"])
+                self.target_original = target = body["native_original"]
+                self.assertEqual(target["native_token_sha256"], hashlib.sha256(self.raw_token).hexdigest())
+                self.assertEqual(target["native_key_id_b64"], self.target_native_key_id)
+                self.assertEqual(target["identity_policy_sha256"], "7" * 64)
+                self.assertEqual(target["deployment_policy_sha256"], "8" * 64)
+                self.assertEqual(target["selected_ha_origin_sha256"], self.verified_origin["selected_ha_origin_sha256"])
+                self.target_offer = result = {"challenge_id": str(uuid.uuid4()), "nonce_b64url": "A" * 43,
+                    "captured_at_ms": wall, "expires_at_ms": min(wall + 3000, self.verified_origin["expires_at_ms"])}
+            elif path == TARGET_PATH + "confirm":
+                self.assertEqual(set(body), {"version", "role_operation_id", "native_original", "current_witness",
+                    "challenge_id", "command", "core_signature_b64url", "native_assertion_b64"})
+                self.assertEqual(body["challenge_id"], self.target_offer["challenge_id"])
+                self.assertEqual(body["native_original"], self.target_original)
+                self.assertEqual(body["current_witness"], self.latest_verified_witness)
+                self.assertEqual(body["command"]["apns_token"], self.raw_token.hex())
+                transcript = self.target_signing_bytes()
+                self.verify_signature(self.host_wake_spki, body["core_signature_b64url"], transcript)
+                self.target_native_key.public_key().verify(base64.b64decode(body["native_assertion_b64"]),
+                    transcript, ec.ECDSA(hashes.SHA256()))
+                if self.target_confirm_mode == "uncertain":
+                    raise TimeoutError
+                command = body["command"]
+                correlation = request_hash("register", command)
+                if self.target_confirm_mode == "wrong_correlation":
+                    correlation = "0" * 64
+                result = {"version": VERSION, "purpose_id": command["purpose_id"], "operation_id": command["operation_id"],
+                    "state": "registered", "generation": command["generation"], "revision": command["revision"],
+                    "expires_at_ms": self.target_original["original_wake_expires_at_ms"], "transport_expires_at_ms": None,
+                    "operation_state": "registered", "provider_status": None}
             else:
                 self.assertEqual(path, PREFIX + "confirm")
                 statement, first = signing_transcripts(self.host_wake_original, self.host_wake_nonce, neutral, now_ms=wall)
@@ -151,7 +210,7 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                 result = {"version": 1, "state": "verified", "operation_id": body["operation_id"],
                     "expires_at_ms": self.host_wake_original["expires_at_ms"]}
                 self.latest_verified_witness = self.host_wake_original
-            return SimpleNamespace(status=200, body=result)
+            return SimpleNamespace(status=200, body=result, target_request_sha256=correlation)
 
         self.transport._post = route
 
@@ -211,7 +270,7 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
 
     def role_request(self, operation):
         return {"contract_version": 1, "operation_id": operation,
-            "native_key_id_b64": base64.b64encode(b"N" * 32).decode(), "host_installation_id": "original-host"}
+            "native_key_id_b64": self.target_native_key_id, "host_installation_id": "original-host"}
 
     def role_proof(self, operation):
         return {"contract_version": 1, "operation_id": operation,
@@ -314,6 +373,96 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             proof = self.role_proof(operation)["neutral_apple_proof"]
         return await self.post_view(OrdinaryHostWakeView(self.hass, "origin/confirm"), {
             "contract_version": 1, "operation_id": operation, "apple_proof": proof})
+
+    def target_signing_bytes(self):
+        return canonical(["DJC-HOST-WAKE-ORDINARY-TARGET-V1", "POST", TARGET_PATH + "confirm",
+            self.target_offer, self.target_original, self.latest_verified_witness])
+
+    async def paired_target_challenge(self, operation):
+        return await self.post_view(OrdinaryHostWakeView(self.hass, "target/challenge"), {
+            "contract_version": 1, "operation_id": operation,
+            "native_token_sha256": hashlib.sha256(self.raw_token).hexdigest()})
+
+    async def paired_target_confirm(self, operation, *, token=None):
+        signature = self.target_native_key.sign(self.target_signing_bytes(), ec.ECDSA(hashes.SHA256()))
+        return await self.post_view(OrdinaryHostWakeView(self.hass, "target/confirm"), {
+            "contract_version": 1, "operation_id": operation,
+            "apns_token_b64": base64.b64encode(self.raw_token if token is None else token).decode(),
+            "native_assertion_b64": base64.b64encode(signature).decode()})
+
+    async def paired_target_inputs(self):
+        owner, operation, _challenge, _original, _now = await self.paired_origin_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 409)
+        self.assertEqual((await self.paired_origin_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_origin_confirm(operation)).status, 200)
+        return owner, operation
+
+    async def test_paired_target_uses_the_retained_origin_policy_and_current_token(self):
+        owner, operation = await self.paired_target_inputs()
+        issued = await self.paired_target_challenge(operation)
+        self.assertEqual(issued.status, 200, issued.body)
+        self.assertEqual(issued.headers["Cache-Control"], "no-store")
+        role = owner.originals[operation]
+        parent = role.successor.purpose
+        original = self.target_original
+        self.assertEqual(json.loads(issued.body), {"version": 1, "role_operation_id": role.receipt["role_operation_id"],
+            "native_original": original, "current_witness": self.latest_verified_witness, "challenge": self.target_offer})
+        self.assertEqual(original["generation"], parent.generation)
+        self.assertEqual(original["owner_binding"], parent.original.owner_hash)
+        self.assertEqual(original["device_binding"], parent.original.device_hash)
+        self.assertEqual(original["original_display_expires_at_ms"], parent.original.expires_ms)
+        self.assertGreater(original["original_wake_expires_at_ms"], self.verified_origin["expires_at_ms"])
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 409)
+        self.assertEqual((await self.paired_target_confirm(operation, token=b"Z" * 32)).status, 400)
+        self.assertNotIn(TARGET_PATH + "confirm", self.host_wake_calls)
+        accepted = await self.paired_target_confirm(operation)
+        self.assertEqual(accepted.status, 200, accepted.body)
+        self.assertEqual(json.loads(accepted.body), role.target.receipt)
+        self.assertEqual(role.target.state, "registered")
+        self.assertNotIn(b"apns_token", accepted.body)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 409)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "confirm"), 1)
+
+    async def test_paired_target_rejects_policy_from_another_current_witness(self):
+        _owner, operation = await self.paired_target_inputs()
+        self.bad_target_policy = True
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 503)
+        self.assertNotIn(TARGET_PATH + "challenge", self.host_wake_calls)
+        self.bad_target_policy = False
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+
+    async def test_paired_target_uncertain_confirm_stays_spent_after_role_retirement(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.target_confirm_mode = "uncertain"
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 503)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 409)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "confirm"), 1)
+        role = owner.originals[operation]
+        purpose_id = role.successor.purpose.original.purpose_id
+        owner._discard(operation)
+        attempt = owner.targets[purpose_id]
+        self.assertEqual(attempt.state, "unknown")
+        self.assertIsNone(attempt.challenge)
+        self.assertIsNone(attempt.receipt)
+
+    async def test_paired_target_requires_exact_correlated_registration_ack(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.target_confirm_mode = "wrong_correlation"
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 400)
+        self.assertEqual(owner.originals[operation].target.state, "unknown")
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 409)
+
+    async def test_paired_target_withdrawal_retires_prepared_attempt_before_relay_confirm(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        parent = owner.originals[operation].successor.purpose.original
+        await self.consent(False, 1)
+        await self.consent(True, 2)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 403)
+        self.assertEqual(owner.targets[parent.purpose_id].state, "retired")
+        self.assertNotIn(TARGET_PATH + "confirm", self.host_wake_calls)
 
     async def test_paired_origin_requires_a_fresh_verified_witness_of_the_same_role(self):
         owner, operation, role = await self.paired_origin_role()

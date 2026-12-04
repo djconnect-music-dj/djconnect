@@ -12,6 +12,8 @@ import json
 import re
 import time
 
+from .host_wake_ordinary_wire import TARGET_PATH as ORDINARY_HOST_WAKE_TARGET_PATH
+from .host_wake_target_wire import CORRELATION_HEADER as HOST_WAKE_CORRELATION_HEADER
 from .surface_issuer_owner import DNS_HOST, IssuerOwnerCapture
 from .surface_issuer_wire import PREFIX, signing_bytes
 from .surface_push_contract import SurfacePushError, require
@@ -22,6 +24,7 @@ from .surface_push_wire import canonical
 class IssuerHTTPReply:
     status: int
     body: dict = field(repr=False)
+    target_request_sha256: str | None = None
 
 
 class IssuerTransport(ABC):
@@ -123,7 +126,13 @@ class IssuerHTTPS(IssuerTransport):
                             require(len(raw) <= 8192, 'surface_issuer_response_invalid', 502)
                         body = strict_body(bytes(raw))
                         guard()
-                        return IssuerHTTPReply(response.status, body)
+                        correlation = None
+                        if path == ORDINARY_HOST_WAKE_TARGET_PATH + "confirm":
+                            values = response.headers.getall(HOST_WAKE_CORRELATION_HEADER, [])
+                            require(len(values) == 1 and re.fullmatch(r"[a-f0-9]{64}", values[0]),
+                                'surface_issuer_response_invalid', 502)
+                            correlation = values[0]
+                        return IssuerHTTPReply(response.status, body, correlation)
         except asyncio.CancelledError:
             raise
         except SurfacePushError:
