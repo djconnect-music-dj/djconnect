@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from hashlib import sha256
 import os
@@ -15,9 +16,10 @@ from homeassistant.components.http import HomeAssistantView
 
 from . import host_wake_api_wire as api
 from . import host_wake_operator_consent_wire as wire
+from . import host_wake_target_wire as target
 from .direct_rich_http import HEADERS
 from .direct_rich_runtime import KEY, DirectRichService
-from .direct_rich_wire import RichError, canonical, one_header, require
+from .direct_rich_wire import RichError, canonical, digest, one_header, require
 from .host_wake_api import HostWakeApiChannel, _loaded
 from .host_wake_proxy_attempt import HostWakeAttempt, _signed_host_binding, capture_handoff
 from .host_wake_proxy_wire import BODY_BYTES, decode_json, request_sha256
@@ -53,6 +55,14 @@ class _Pending:
         self.challenge = None
 
 
+@dataclass(repr=False)
+class _Dispatch:
+    scope: tuple
+    current: Callable
+    deadline: int
+    used: bool = False
+
+
 class OperatorConsentBroker:
     """Pass only verified request data into the parked original paired task."""
 
@@ -60,6 +70,7 @@ class OperatorConsentBroker:
         self.service, self.installation_id, self.api, self.core = service, installation_id, api, core
         self.intake_origin = intake_origin
         self.pending = {}
+        self.dispatches = {}
         self.nonces = {}
         self.originals = WeakSet()
         self.ready = WeakKeyDictionary()
@@ -85,6 +96,7 @@ class OperatorConsentBroker:
         for pending in self.pending.values():
             pending.close()
         self.pending.clear()
+        self.dispatches.clear()
         self.nonces.clear()
         # Marked originals must stay closed to ordinary prepare even if
         # only this broker is retired while their display purposes survive.
@@ -240,17 +252,71 @@ class OperatorConsentBroker:
         pending.authorization_id = authorization_id
         return output
 
+    def _claim_nonce(self, value, now):
+        self.nonces = {nonce: cutoff for nonce, cutoff in self.nonces.items() if cutoff > now}
+        nonce = value["nonce"]
+        require(nonce not in self.nonces and len(self.nonces) < _MAX_NONCES, "rich_not_allowed", 403)
+        self.nonces[nonce] = value["expires_at_ms"]
+
+    @contextmanager
+    def hold_dispatch(self, attempt, child, sent):
+        """Keep the already claimed Broadcast operation available during its API call."""
+        from .host_wake_events import _BroadcastAttempt
+
+        require(type(attempt) is _BroadcastAttempt and child is attempt.watch.child,
+            "rich_not_allowed", 403)
+        self._owned_installation(attempt)
+        operation = sent["operation_id"]
+        require(operation == attempt.event.operation and child.pending is attempt.task
+            and sent["purpose_id"] == child._private_purpose and len(self.dispatches) < _MAX_OPEN
+            and operation not in self.dispatches, "rich_not_allowed", 403)
+        original, role, task = child._original, child._role, attempt.task
+        original_hash, request_hash = digest(original), target.request_hash("wake", sent)
+
+        def current():
+            self._active()
+            require(child.pending is task and child._original is original and child._role is role
+                and attempt.pair is not None and _loaded(attempt.pair.entry)[2] == self.installation_id,
+                "rich_not_allowed", 403)
+            checked_at = self._now()
+            remaining = attempt.storage_current(task)
+            child.storage_current()
+            return checked_at + int(remaining * 1000)
+
+        pending = _Dispatch((role["authorization_id"], original["core_purpose_id"],
+            original_hash, operation, request_hash), current,
+            min(original["original_wake_expires_at_ms"], original["original_display_expires_at_ms"]))
+        current()
+        self.dispatches[operation] = pending
+        try:
+            yield
+        finally:
+            if self.dispatches.get(operation) is pending:
+                del self.dispatches[operation]
+
+    async def dispatch_reply(self, raw, signature):
+        self._active()
+        value, request_digest = wire.authenticate_dispatch(raw, signature, self.installation_id, self.api)
+        now = self._now()
+        wire.dispatch_current(value, now)
+        self._claim_nonce(value, now)
+        pending = self.dispatches.get(value["operation_id"])
+        require(pending is not None and not pending.used and
+            tuple(value[name] for name in wire._DISPATCH_SCOPE) == pending.scope, "rich_not_allowed", 403)
+        pending.used = True
+        cutoff = min(value["expires_at_ms"], pending.deadline, pending.current())
+        signed = wire.dispatch_response(value, request_digest, self._now(), cutoff, self.core)
+        require(self._now() < min(cutoff, pending.current()), "rich_not_allowed", 403)
+        return signed
+
     async def reply(self, raw, signature):
         self._active()
         value, request_digest = wire.authenticate(raw, signature, self.installation_id, self.api)
         now = self._now()
         wire.request_current(value, now)
-        self.nonces = {nonce: cutoff for nonce, cutoff in self.nonces.items() if cutoff > now}
-        nonce = value["nonce"]
-        require(nonce not in self.nonces and len(self.nonces) < _MAX_NONCES, "rich_not_allowed", 403)
         # A signed attempt is consumed before lookup or awaiting the owner,
         # even if the request times out or the original is already gone.
-        self.nonces[nonce] = value["expires_at_ms"]
+        self._claim_nonce(value, now)
         pending = self.pending.get(value["handoff_id"])
         require(pending is not None and not pending.closed and pending.challenge is None,
             "rich_not_allowed", 403)
@@ -303,6 +369,9 @@ class OperatorConsentView(HomeAssistantView):
     def __init__(self, hass):
         self.hass = hass
 
+    async def _reply(self, broker, raw, signature):
+        return await broker.reply(raw, signature)
+
     async def post(self, request):
         service = self.hass.data.get("djconnect", {}).get(KEY)
         try:
@@ -318,9 +387,17 @@ class OperatorConsentView(HomeAssistantView):
                 async for chunk in request.content.iter_chunked(1024):
                     raw.extend(chunk)
                     require(len(raw) <= BODY_BYTES)
-            body, signed = await service.host_wake_operator_consent.reply(bytes(raw), signature)
+            body, signed = await self._reply(service.host_wake_operator_consent, bytes(raw), signature)
             return web.Response(body=body, content_type="application/json",
                 headers={**HEADERS, wire.RESPONSE_SIGNATURE: signed})
         except (RichError, TimeoutError, OSError):
             return web.Response(body=canonical({"success": False, "error": "rich_not_allowed"}),
                 status=403, content_type="application/json", headers=HEADERS)
+
+
+class OperatorDispatchConsentView(OperatorConsentView):
+    name = "api:djconnect:host_wake_operator_dispatch_consent"
+    url = wire.DISPATCH_PATH
+
+    async def _reply(self, broker, raw, signature):
+        return await broker.dispatch_reply(raw, signature)

@@ -16,6 +16,7 @@ from .direct_rich_wire import HASH, IDENTIFIER, RichError, canonical, original_u
 from .host_wake_proxy_wire import decode_json
 
 PATH = "/api/djconnect/v1/host-wake/operator/consent"
+DISPATCH_PATH = "/api/djconnect/v1/host-wake/operator/dispatch-consent"
 PAIRED_PATH = "/api/djconnect/v1/session/rich/push/handoff"
 INTAKE_PATH = "/v1/push/host-app-wake/operator/consent-intents"
 VERSION = "djc-host-wake-operator-consent/1"
@@ -31,6 +32,13 @@ _HASH_FIELDS = ("prepare_request_sha256", "scope_sha256",
 _REQUEST_KEYS = {"version", "audience", "installation_id", "authorization_id", "handoff_id",
     "nonce", "issued_at_ms", "expires_at_ms", *_HASH_FIELDS}
 WINDOW_MS = 30_000
+DISPATCH_WINDOW_MS = 2_500
+_DISPATCH_CLOCK_SKEW_MS = 1_000
+_DISPATCH_VERSION = "djc-host-wake-dispatch-consent/1"
+_DISPATCH_REQUEST_DOMAIN = b"DJC-HOST-WAKE-DISPATCH-CONSENT-REQUEST-V1\n"
+_DISPATCH_RESPONSE_DOMAIN = b"DJC-HOST-WAKE-DISPATCH-CONSENT-RESPONSE-V1\n"
+_DISPATCH_SCOPE = ("authorization_id", "core_purpose_id", "original_sha256", "operation_id", "wake_request_sha256")
+_DISPATCH_KEYS = {"version", "audience", "installation_id", "nonce", "issued_at_ms", "expires_at_ms", *_DISPATCH_SCOPE}
 
 
 def utc_ms():
@@ -88,6 +96,37 @@ def _sign(domain, body, key):
 
 def request_current(value, now):
     require(value["issued_at_ms"] <= now < value["expires_at_ms"], "rich_not_allowed", 403)
+
+
+def dispatch_current(value, now):
+    require(value["issued_at_ms"] <= now + _DISPATCH_CLOCK_SKEW_MS
+        and now < value["expires_at_ms"], "rich_not_allowed", 403)
+
+
+def authenticate_dispatch(raw, signature, installation_id, api):
+    try:
+        value = decode_json(raw)
+        require(type(value) is dict and value.keys() == _DISPATCH_KEYS and raw == canonical(value)
+            and value["version"] == _DISPATCH_VERSION and value["audience"] == AUDIENCE
+            and value["installation_id"] == installation_id
+            and all(_identifier(value[key]) for key in ("authorization_id", "core_purpose_id", "operation_id")))
+        require(all(type(value[key]) is str and HASH.fullmatch(value[key])
+            for key in ("original_sha256", "wake_request_sha256")))
+        _decoded(value["nonce"], 32)
+        require(safe_integer(value["issued_at_ms"], 1) and safe_integer(value["expires_at_ms"], 1)
+            and 0 < value["expires_at_ms"] - value["issued_at_ms"] <= DISPATCH_WINDOW_MS)
+        _verify(signature, _DISPATCH_REQUEST_DOMAIN, raw, api)
+    except (ValueError, InvalidSignature):
+        raise RichError("rich_not_allowed", 403) from None
+    return value, sha256(raw).hexdigest()
+
+
+def dispatch_response(value, request_digest, observed, deadline, core):
+    dispatch_current(value, observed)
+    require(observed < deadline <= value["expires_at_ms"], "rich_not_allowed", 403)
+    body = canonical({**value, "request_sha256": request_digest,
+        "observed_at_ms": observed, "current_until_ms": deadline})
+    return body, _sign(_DISPATCH_RESPONSE_DOMAIN, body, core)
 
 
 def authenticate(raw, signature, installation_id, api):

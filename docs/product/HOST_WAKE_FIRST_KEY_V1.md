@@ -33,6 +33,31 @@ The OS/profile must genuinely support the explicit App Attest environment;
 APNs environment, DEBUG, get-task-allow and local key existence do not establish
 that environment or the eventual attestation certificate's category/AAGUID.
 
+## Ordinary paired production enrollment
+
+The production client also starts first-key acquisition from a committed local
+pair and the same device's confirmed, explicit Live Activity opt-in. The
+shipping owner binds the original app installation, paired device and Profile,
+the actual ActivityKit target and foreground SDK task, and the APNs environment
+produced by the signed distribution. It commits a single SDK-start claim in
+app-installation custody before acquiring a key. Losing the original after
+that claim closes the attempt. A later reconnect, build upgrade or reply does
+not create another first-key attempt for that installation.
+
+This local choice permits key acquisition only. Production role and target
+registration still require independently verified App Attest evidence,
+the exact Core pairing and active Session, and the channel's original consent.
+The protected operator path retains its separate reviewed installation
+selection. Neither path borrows a WidgetKit or Smart Stack credential.
+
+TestFlight and internal builds include the production connection by default.
+The distribution's signed Apple environment selects its APNs lane. Core's
+ordinary installation enrollment and the relay's stable signing policy select
+the owning HA installation and its verifier. A new qualifying build, Apple
+device, or HA installation does not require an individually deployed Core
+package, a relay redeployment, or a build-specific dispatch key. Channel
+consent starts off and withdrawal retires only that device's original purpose.
+
 Signing, profile/capability changes, installation, launch, key creation and proof
 submission are distinct concrete effects. Their actual candidate, profile and
 target must be reviewed under current human effect authority. This source
@@ -331,3 +356,27 @@ ambiguous policies, duplicate submissions, cancellation, original-parent
 withdrawal while approval is pending, unchanged clients with an existing
 grant and real first attestation through physical APNs receipt. This proposal
 does not provision a production target, key, operator channel or clock bound.
+
+## Live Activity dispatch consent
+
+Background wakes use a separate signed Core read at
+`POST /api/djconnect/v1/host-wake/operator/dispatch-consent`. The relay selects
+the owning installation from its protected assignment and signs the exact
+canonical `djc-host-wake-dispatch-consent/1` request. The request names the
+original authorization and purpose, their native original digest, the already
+claimed wake operation and request digest, and a fresh 32-byte nonce. The
+request has an original lifetime of at most 2.5 seconds.
+
+Core matches the request to the actual in-flight Broadcast operation and
+rechecks the original pairing, consent, session, and wake budget. The signed
+response echoes the request, its digest, the observation time, and the earliest
+applicable cutoff. Each original operation can produce one such response.
+Retirement, expiry, an uncertain outcome, or a request for a different operation
+leaves the relay without permission to send. Registration consent still has its
+separate original purpose. The dispatch proof carries only authorization and
+operation metadata.
+
+The production relay must validate both signatures and the nonce and cutoff
+before marking the original delivery attempt started. The signing identities
+belong to the owning HA installation and relay service. A new app build does not
+select different dispatch-signing identities.
