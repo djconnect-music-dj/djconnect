@@ -134,6 +134,16 @@ The candidate paired routes are unmounted pending the protected API
 composition and signed Apple consumer. Terminal renewal under the same real
 pair requires the API to provide authoritative expiry and successor semantics.
 
+The production agreement is release-family based. An Apple client installed
+through its standard signed Development or TestFlight pipeline and paired to
+a fresh Home Assistant installation must be able to reach this transport with
+every other push channel off. Qualify the actual signed app identity and APNs
+environment for each supported family and verify the ordinary installation
+credential exchange on a fresh pair. Administrative review binds the family and
+its security policy. Routine builds and new installations use normal pairing
+and attestation without an individual allowlist, extra secret, or API/Core
+redeploy. Each channel still checks its own consent and target before delivery.
+
 ## WidgetKit consent and automatic credential candidate
 
 After ordinary pairing, Core may obtain and persist its own installation

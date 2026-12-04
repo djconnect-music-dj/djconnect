@@ -230,6 +230,27 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertFalse(Path(self.key_store.path).exists())
         self.assertFalse(calls)
 
+    async def test_neutral_challenge_cannot_confirm_after_original_profile_is_replaced(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+        emitter, calls = await self.paired_transport_fixture()
+        api = self.service.transport._post
+
+        async def change_owner(origin, path, body, headers, *, guard, deadline):
+            reply = await api(origin, path, body, headers, guard=guard, deadline=deadline)
+            if path == PREFIX + "challenge":
+                await self.profiles.async_create_profile("Successor", profile_id="synthetic-successor")
+                await self.profiles.async_upsert_device(self.runtime.pairing_device_id, "ios",
+                    linked_profile_id="synthetic-successor")
+            return reply
+
+        self.service.transport._post = change_owner
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_unavailable"):
+            await emitter.challenge(self.headers, apns_environment="sandbox")
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await emitter.register(self.headers, operation_id=calls[0][1]["operation_id"], apple_proof=proof)
+        self.assertEqual([path for path, _ in calls], [PREFIX + "challenge"])
+
     async def test_widget_only_bootstraps_ordinary_credential_then_reads_it_back(self):
         await self.production()
         self.entry.options.pop("djconnect_install_token")
