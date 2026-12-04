@@ -1,20 +1,22 @@
 """Committed Core pairing and consent with synthetic API transport only."""
 
 import asyncio
+from contextlib import contextmanager
 import json
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from urllib.parse import parse_qsl
+from unittest.mock import MagicMock, patch
 
-from aiohttp.test_utils import make_mocked_request
+from tests import test_direct_rich_context as fixture
+from tests.test_host_wake_api import Reply, Session
+from tests.test_direct_rich_pair import Headers
 
 from custom_components.djconnect import host_wake_readiness as readiness
 from custom_components.djconnect.direct_rich_context import capture_context
 from custom_components.djconnect.native_live_activity_consent import live_activity_consent
 from custom_components.djconnect.native_pair_enrollment import KEY, NativePairEnrollment
 from custom_components.djconnect.native_pair_enrollment_http import NativeLiveActivityReadinessView
-from tests import test_direct_rich_context as fixture
-from tests.test_host_wake_api import Reply, Session
-from tests.test_direct_rich_pair import Headers
 
 
 class ReadinessSession(Session):
@@ -47,8 +49,19 @@ class ReadinessTests(fixture.DirectRichContextTests):
 
     def get(self, *, query=None, headers=None):
         query = query if query is not None else "&".join(f"{key}={value}" for key, value in self.scope.items())
-        return self.view.get(make_mocked_request("GET", self.view.url + "?" + query,
-                                                headers=self.headers if headers is None else headers))
+        return self.view.get(SimpleNamespace(
+            rel_url=SimpleNamespace(raw_path=self.view.url, raw_query_string=query),
+            can_read_body=False, query=SimpleNamespace(items=lambda: parse_qsl(query)),
+            headers=self.headers if headers is None else Headers(headers),
+        ))
+
+    @contextmanager
+    def transport(self, session=None):
+        constructor = MagicMock(return_value=session)
+        module = SimpleNamespace(ClientSession=constructor, DummyCookieJar=object,
+                                 ClientTimeout=SimpleNamespace, ClientError=OSError)
+        with patch.object(readiness, "aiohttp", module):
+            yield constructor
 
     async def consent(self, enabled, revision):
         context = capture_context(self.hass, self.headers, device_id=self.device,
@@ -70,7 +83,7 @@ class ReadinessTests(fixture.DirectRichContextTests):
     async def test_paired_request_uses_exact_fresh_core_authority_without_creating_child(self):
         await self.consent(True, 0)
         session = self.reply_session()
-        with patch.object(readiness.aiohttp, "ClientSession", return_value=session) as constructor:
+        with self.transport(session) as constructor:
             response = await self.get()
         self.assertEqual(response.status, 200)
         self.assertEqual(json.loads(response.body), {"contract_version": 1, "ready": True, **self.scope})
@@ -90,7 +103,7 @@ class ReadinessTests(fixture.DirectRichContextTests):
             self.assertEqual(len(rows), 0)
 
     async def test_bad_pair_wrong_session_uncommitted_consent_and_duplicate_query_do_not_call_api(self):
-        with patch.object(readiness.aiohttp, "ClientSession") as transport:
+        with self.transport() as transport:
             self.assertEqual((await self.get()).status, 403)
             await self.consent(True, 0)
             for query, headers in (
@@ -117,7 +130,7 @@ class ReadinessTests(fixture.DirectRichContextTests):
             )),
         ):
             with self.subTest(reply=session.reply.body):
-                with patch.object(readiness.aiohttp, "ClientSession", return_value=session):
+                with self.transport(session):
                     result = await self.get()
                 self.assertEqual(result.status, 503)
                 self.assertNotIn("ready", json.loads(result.body))
@@ -142,7 +155,7 @@ class ReadinessTests(fixture.DirectRichContextTests):
                 session = ReadinessSession(HeldReply(
                     json.dumps(self.reply).encode(), headers=Headers(self.api_headers),
                 ))
-                with patch.object(readiness.aiohttp, "ClientSession", return_value=session):
+                with self.transport(session):
                     pending = asyncio.create_task(self.get())
                     try:
                         await asyncio.wait_for(entered.wait(), 1)
