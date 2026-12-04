@@ -103,6 +103,37 @@ renewed budget or cached-secret recovery. Preserve global counters for the same
 actual key across re-pair and management epochs. Missing genuine management,
 clock, persistence, native or provider facts leaves positive enrollment closed.
 
+## Ordinary paired transport candidate
+
+Core can prepare the API paired transport original for an ordinary iOS or
+macOS pairing with a current durable PairJournal record and the installation
+credential from that same loaded and persisted entry. The portable Moment
+owner and device commitments derive from the current committed Profile link
+and exact device. A dedicated private P-256 key belongs to that installation
+credential. A transport receipt carries no native target, consent or dispatch
+authority.
+
+The candidate paired prefix is `/api/djconnect/v1/push/native/paired-transport/`.
+Bootstrap accepts `{version:1}` or the same object with the genuine trusted
+`bootstrap_proof`. It returns only `{version:1,state:"ready"}` or
+`{version:1,state:"pending"}` following an own-entry credential save. The
+missing-proof response is HTTP 428 `{"error":"native_transport_bootstrap_proof_required"}`.
+This path needs no visible notification token or WidgetKit choice.
+
+Challenge takes `{version:1,apns_environment}` and returns
+`{version:1,challenge,original}` using the closed API #326 fields. Register
+takes `{version:1,operation_id,apple_proof}`; its `apple_proof` contains only
+`key_id_b64` and `proof_b64`. Core signs the same original transcript and
+returns the verified API-shaped receipt. The original Core operation is
+claimed before the first send. A lost register reply can be recovered with the
+same proof while this original remains live. Retirement closes the exact
+original locally even if the API reply is lost. Restart never reconstructs an
+in-flight clock from the private key or historical claim.
+
+The candidate paired routes are unmounted pending the protected API
+composition and signed Apple consumer. Terminal renewal under the same real
+pair requires the API to provide authoritative expiry and successor semantics.
+
 ## WidgetKit consent and automatic credential candidate
 
 After ordinary pairing, Core may obtain and persist its own installation
