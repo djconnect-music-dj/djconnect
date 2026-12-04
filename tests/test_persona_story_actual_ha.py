@@ -12,11 +12,11 @@ class PersonaStoryActualHATest(unittest.TestCase):
 
     def test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace(self):
         root, receipt = self.fixture()
-        current = json.loads((root / 'examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-418-ordinary-paired-transport-20261204-ef5df2b2.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-418-ordinary-activitykit-target-20261204-ef5df2b2.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(current['harness'], receipt['harness'])
         self.assertEqual(current['harness_sha256'], receipt['harness_sha256'])
-        self.assertEqual(len(current['source_pins']), 376)
+        self.assertEqual(len(current['source_pins']), 378)
         for name, digest in {**current['source_pins'], **current['receipt']['source_files_sha256'],
                              receipt['harness']: receipt['harness_sha256']}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), digest, name)
