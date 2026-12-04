@@ -8,6 +8,7 @@ from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical, safe_integer
 
 PREFIX = "/v1/push/ask-dj/outbound/ios/"
+UNCLAIMED = "ordinary_ask_dj_unclaimed"
 _AUDIENCE = "djconnect-ordinary-ask-dj-outbound"
 _DOMAIN = "DJC-ORDINARY-ASK-DJ-OUTBOUND-V1"
 _ERROR = "ordinary_ask_dj_unavailable"
@@ -111,6 +112,10 @@ class OrdinaryAskDJProducer:
             await verify()
             reply = await post("challenge", original, credential[1], guard=guard, deadline=deadline)
             guard()
+            if reply.status == 404 and reply.body == {"error": UNCLAIMED}:
+                # This relay disposition is possible before a challenge only.
+                # An uncertain dispatch must never reopen the legacy sender.
+                raise SurfacePushError(UNCLAIMED, 404)
             require(reply.status == 200, _ERROR, 502)
             challenge = reply.body
             _closed(challenge, {"version", "audience", "original_sha256", "nonce", "deadline_ms"}, _ERROR, 502)

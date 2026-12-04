@@ -284,7 +284,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await producer.send_once(self.runtime, device, publication, current)
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
-    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False):
+    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -309,6 +309,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 self.assertEqual(body["transport_operation_id"], operation)
                 self.assertEqual(body["apns_environment"], "production")
                 self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
+                if unclaimed:
+                    return pair_fixture.SimpleNamespace(status=404, body={"error": "ordinary_ask_dj_unclaimed"})
                 return pair_fixture.SimpleNamespace(status=200, body={
                     "version": 1, "audience": "djconnect-ordinary-ask-dj-outbound",
                     "nonce": base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("="),
@@ -368,6 +370,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(calls[0][1]["expires_at_ms"], expiry * 1000)
         self.assertEqual(calls[0][1]["notification"], {
             "kind": "private_reply", "client_message_id": "a0b1c2d3-0123-4567-89ab-cdef01234567"})
+
+    async def test_ordinary_ask_dj_reports_definitive_unclaimed_only_before_dispatch(self):
+        _, calls = await self.ordinary_ask_dj_fixture(unclaimed=True)
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unclaimed"):
+            await self.send_ordinary_ask_dj()
+        self.assertEqual([action for action, _ in calls], ["challenge"])
 
     async def test_portable_moment_ambiguous_dispatch_remains_spent_after_pair_status(self):
         neutral, publication, operation, calls = await self.portable_moment_fixture(lose_dispatch=True)
