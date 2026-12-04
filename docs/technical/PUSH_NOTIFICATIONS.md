@@ -39,6 +39,22 @@ Home Assistant also refreshes Music DNA and the Music Discovery cache
 server-side about once per hour when Music DNA is enabled, using compact
 Spotify recently-played/top profile data as recommendation seeds.
 
+### Ordinary iPhone and iPad Moments
+
+The portable Core producer can prove a newly committed Moment for the exact
+Profile, paired device and active session. It uses the installation's existing
+relay credential and ordinary registered Core signing key. An authenticated
+pair status can restore the producer's recipient evidence after a restart. The
+challenge binds the original Moment and pairing generation for at most five
+seconds. The relay checks the device's current Moments preference before sending.
+Core makes one dispatch attempt for the occurrence and keeps it spent if the
+outcome is uncertain.
+
+The existing Moment publisher currently uses its configured authority. Selecting
+the portable producer requires qualification of the production relay, provider
+and recipient enrollment. The source addition leaves publication behavior in
+place until those dependencies are available.
+
 ### Administrator diagnostics
 
 The `APNs registratie` diagnostic sensor and `djconnect.test_apns_push` developer

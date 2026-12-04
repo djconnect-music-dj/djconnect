@@ -6,6 +6,7 @@ import asyncio
 import base64
 import hashlib
 from pathlib import Path
+import time
 from unittest.mock import patch
 
 from tests import test_native_installation_key_custody as fixture
@@ -140,6 +141,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 requested = body["operation_id"]
                 if requested == original["operation_id"]:
                     state, expires = self.paired_status_state, challenge["expires_at_ms"]
+                    if state == "registered":
+                        expires += 60_000
                 elif requested in preceding:
                     binding, expires = preceding[requested]
                     self.assertEqual(body["pair_binding"], binding)
@@ -176,6 +179,193 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
 
         transport._post = api
         return self.service._paired_transport, calls
+
+    async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+        from cryptography.hazmat.primitives.serialization import load_der_public_key
+        from custom_components.djconnect.native_paired_transport import PREFIX
+        from custom_components.djconnect.session_runtime import WatchMomentPublication
+
+        neutral, paired_calls = await self.paired_transport_fixture()
+        transport = self.service.transport
+        paired_api = transport._post
+        prefix = "/v1/push/moments/outbound/ios/"
+        calls = []
+
+        async def api(origin, path, body, headers, *, guard, deadline):
+            if not path.startswith(prefix):
+                return await paired_api(origin, path, body, headers, guard=guard, deadline=deadline)
+            self.assertEqual(origin, "https://api.djconnect.dev")
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            guard()
+            original = next(value for route, value in paired_calls if route == PREFIX + "challenge")
+            event = body["event"]
+            event_hash = hashlib.sha256(canonical(event).encode()).hexdigest()
+            self.assertEqual(body["transport_operation_id"], original["operation_id"])
+            self.assertEqual(event["ha_install_id"], "synthetic-ha")
+            self.assertEqual(event["device_id"], self.runtime.pairing_device_id)
+            self.assertEqual(event["session_id"], "session-original")
+            self.assertEqual(event["moment_id"], "moment-original")
+            self.assertEqual(event["event_id"], "event-original")
+            self.assertEqual(event["version"], "djc-watch-moment/1")
+            self.assertEqual(event["event_type"], "dj_moment_published")
+            self.assertEqual(event["locale"], "nl")
+            self.assertEqual(event["expires_at_ms"] - event["created_at_ms"], 60_000)
+            self.assertEqual(original["owner_binding"], hashlib.sha256(canonical(
+                ["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", "synthetic-ha", event["ha_user_hash"]]
+            ).encode()).hexdigest())
+            calls.append(path)
+            if path == prefix + "challenge":
+                self.assertEqual(set(body), {"version", "event", "transport_operation_id"})
+                nonce = base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("=")
+                statement = {"version": 1, "event_sha256": event_hash, "challenge": nonce,
+                             "audience": "djconnect-moment-outbound-paired-transport",
+                             "deadline_ms": time.time_ns() // 1_000_000 + 4500,
+                             "pairing_generation": original["pairing_generation"],
+                             "transport_operation_id": original["operation_id"]}
+                if change_challenge is not None:
+                    statement.update(change_challenge)
+                self.portable_statement = statement
+                return pair_fixture.SimpleNamespace(status=200, body=statement)
+            self.assertEqual(path, prefix + "dispatch")
+            self.assertEqual(set(body), {"version", "event", "transport_operation_id", "challenge",
+                                        "deadline_ms", "pairing_generation", "signature"})
+            challenge = self.portable_statement
+            self.assertEqual(body["deadline_ms"], challenge["deadline_ms"])
+            self.assertEqual(body["challenge"], challenge["challenge"])
+            self.assertEqual(body["pairing_generation"], original["pairing_generation"])
+            register = next(value for route, value in paired_calls if route == PREFIX + "register")
+            spki = base64.b64decode(register["core_public_key_spki_b64"], validate=True)
+            signature = base64.urlsafe_b64decode(body["signature"] + "==")
+            self.assertEqual(len(signature), 64)
+            transcript = canonical(["DJC-MOMENT-CORE-PUBLICATION-V1", challenge["audience"],
+                event_hash, challenge["challenge"], "send", challenge["deadline_ms"]]).encode()
+            load_der_public_key(spki).verify(encode_dss_signature(int.from_bytes(signature[:32]),
+                int.from_bytes(signature[32:])), transcript, ec.ECDSA(hashes.SHA256()))
+            if lose_dispatch:
+                raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            return pair_fixture.SimpleNamespace(status=200, body={
+                "event_id": event["event_id"], "expires_at_ms": event["expires_at_ms"],
+                "state": "provider_accepted", "provider_status": 200, "retry_at_ms": None,
+            })
+
+        transport._post = api
+        now = time.time_ns() // 1_000_000
+        publication = WatchMomentPublication("synthetic-owner", "session-original", "moment-original",
+                                             "event-original", now, now + 60_000, "nl")
+        prepare = await neutral.challenge(self.headers, apns_environment="production")
+        operation = prepare["original"]["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
+        return neutral, publication, operation, calls
+
+    async def test_portable_moment_committed_occurrence_recovers_through_authenticated_status(self):
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+        neutral, publication, operation, calls = await self.portable_moment_fixture()
+        producer = self.service._portable_moments
+        device = self.runtime.pairing_device_id
+
+        async def current():
+            return True
+
+        AppMomentRelay(self.hass).publish(publication, current)
+        self.assertEqual(calls, [], "Legacy publication must never select the dormant producer")
+        neutral.invalidate()
+        with self.assertRaisesRegex(SurfacePushError, "portable_moment_unavailable"):
+            await producer.send_once(self.runtime, device, publication, current)
+        status = await neutral.status(self.headers, operation_id=operation, apns_environment="production")
+        self.assertEqual(status["state"], "registered")
+        receipt = await producer.send_once(self.runtime, device, publication, current)
+        self.assertEqual(receipt["state"], "provider_accepted")
+        with self.assertRaisesRegex(SurfacePushError, "portable_moment_already_attempted"):
+            await producer.send_once(self.runtime, device, publication, current)
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
+
+    async def test_portable_moment_ambiguous_dispatch_remains_spent_after_pair_status(self):
+        neutral, publication, operation, calls = await self.portable_moment_fixture(lose_dispatch=True)
+        producer = self.service._portable_moments
+        device = self.runtime.pairing_device_id
+
+        async def current():
+            return True
+
+        with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown"):
+            await producer.send_once(self.runtime, device, publication, current)
+        await neutral.status(self.headers, operation_id=operation, apns_environment="production")
+        with self.assertRaisesRegex(SurfacePushError, "portable_moment_already_attempted"):
+            await producer.send_once(self.runtime, device, publication, current)
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
+
+    async def test_portable_moment_requires_original_owner_and_current_session_after_challenge(self):
+        from dataclasses import replace
+
+        neutral, publication, operation, calls = await self.portable_moment_fixture()
+        producer = self.service._portable_moments
+        device = self.runtime.pairing_device_id
+
+        async def current():
+            return not calls
+
+        with self.assertRaisesRegex(SurfacePushError, "portable_moment_unavailable"):
+            await producer.send_once(self.runtime, device, replace(publication, owner_profile_id="other"), current)
+        self.assertEqual(calls, [])
+        with self.assertRaisesRegex(SurfacePushError, "portable_moment_unavailable"):
+            await producer.send_once(self.runtime, device, publication, current)
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge"])
+        await neutral.retire(self.headers, operation_id=operation)
+        self.assertIsNone(neutral.registered_ios_recipient(self.runtime, device))
+
+    async def test_portable_moment_rejects_unrelated_or_noncanonical_challenge(self):
+        changes = {}
+        _, publication, _, calls = await self.portable_moment_fixture(
+            change_challenge=changes,
+        )
+
+        async def current():
+            return True
+
+        for field, value in (("event_sha256", "0" * 64), ("challenge", "A" * 42 + "B"),
+                             ("pairing_generation", "different-original")):
+            with self.subTest(field=field):
+                changes.clear()
+                changes[field] = value
+                with self.assertRaisesRegex(SurfacePushError, "portable_moment_unavailable"):
+                    await self.service._portable_moments.send_once(
+                        self.runtime, self.runtime.pairing_device_id, publication, current,
+                    )
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge"] * 3)
+
+    async def test_portable_moment_late_status_cannot_reopen_locally_retired_pair(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+
+        neutral, _, operation, calls = await self.portable_moment_fixture()
+        transport = self.service.transport
+        original_api = transport._post
+        saved, release = asyncio.Event(), asyncio.Event()
+
+        async def hold_status(origin, path, body, headers, *, guard, deadline):
+            reply = await original_api(origin, path, body, headers, guard=guard, deadline=deadline)
+            if path == PREFIX + "status":
+                saved.set()
+                await release.wait()
+                guard()
+            return reply
+
+        transport._post = hold_status
+        pending = asyncio.create_task(neutral.status(
+            self.headers, operation_id=operation, apns_environment="production",
+        ))
+        try:
+            await asyncio.wait_for(saved.wait(), 2)
+            await neutral.retire(self.headers, operation_id=operation)
+        finally:
+            release.set()
+            result = await pending
+        self.assertEqual(result["state"], "registered")
+        self.assertIsNone(neutral.registered_ios_recipient(self.runtime, self.runtime.pairing_device_id))
+        self.assertEqual(calls, [])
 
     async def test_neutral_pair_uses_own_core_key_without_widget_and_retires_exact_original(self):
         from custom_components.djconnect.native_paired_transport import PREFIX
