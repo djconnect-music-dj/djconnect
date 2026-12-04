@@ -179,12 +179,15 @@ class NativePairedTransport:
         self._preparing.clear()
         self._registered_recipients.clear()
 
-    def _recipient_current(self, key, recipient):
+    def _retiring_original(self, key, operation_id):
         attempt = self._attempts.get(key)
+        return (attempt is not None and attempt.retired
+                and attempt.original["operation_id"] == operation_id)
+
+    def _recipient_current(self, key, recipient):
         return (recipient.pair.current() and self.service.monotonic() < recipient.deadline
                 and self._wall_ms() < recipient.expires_at_ms
-                and not (attempt is not None and attempt.retired
-                         and attempt.original["operation_id"] == recipient.operation_id))
+                and not self._retiring_original(key, recipient.operation_id))
 
     def registered_ios_recipient(self, runtime, device_id):
         self.custody.selected()

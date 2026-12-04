@@ -411,10 +411,12 @@ def create_installation_service(hass):
     service._installation = transport.custody = custody
     service.publisher = custody.publisher = _InstallationPublisher(custody, transport)
     from .native_paired_transport import NativePairedTransport
+    from .native_alert_consent_proof import OrdinaryAlertConsentProofs
     from .native_live_activity_target import NativeLiveActivityTarget
     from .host_wake_ordinary_role import OrdinaryHostWakeEnrollment
     from .native_moment_producer import PortableAppMomentProducer
     service._paired_transport = NativePairedTransport(custody)
+    service._ordinary_alert_consent = OrdinaryAlertConsentProofs(service._paired_transport)
     service._live_activity_target = NativeLiveActivityTarget(service._paired_transport)
     service._portable_moments = PortableAppMomentProducer(service._paired_transport)
     service._ordinary_host_wake = OrdinaryHostWakeEnrollment(service._paired_transport)

@@ -80,6 +80,28 @@ the verified native role. The original also requires independently issued HA
 origin, identity policy and deployment policy hashes. The ordinary role
 receipt itself supplies the signed Apple environment receipt only.
 
+### Paired proof for individual iPhone and iPad alert preferences
+
+Core can capture an explicit Ask DJ or Moments choice from the authenticated
+iOS device. The proof uses the existing registered neutral pairing, its Core
+key and the current committed Profile. It includes the original relay
+registration ID and consent generation when changing or withdrawing an
+existing channel. A registration proof binds a digest of its APNs token. A
+withdrawal carries only the channel and exact preceding receipt.
+
+The proof uses the stable neutral operation and the Core key already in private
+custody. After a Core restart it reads the durable original and confirms that
+the relay still considers it registered. The app supplies the original neutral
+operation ID through the authenticated request. The relay challenge binds the
+complete canonical request for up to five seconds. Core signs one challenge for
+that capture and keeps the attempt spent if its response is lost.
+
+The proof is source-only. Applying or recovering a preference requires the
+relay's transactional per-channel receipt, a matching Core request handler,
+and app retention of that opaque receipt and generation. macOS and watchOS
+require their own verified issuer policy. Existing alert routes continue to
+serve their current callers.
+
 ### Administrator diagnostics
 
 The `APNs registratie` diagnostic sensor and `djconnect.test_apns_push` developer

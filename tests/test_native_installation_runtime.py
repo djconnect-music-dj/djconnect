@@ -367,6 +367,161 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertIsNone(neutral.registered_ios_recipient(self.runtime, self.runtime.pairing_device_id))
         self.assertEqual(calls, [])
 
+    async def alert_consent_fixture(self):
+        neutral, calls = await self.paired_transport_fixture()
+        registered = await neutral.challenge(self.headers, apns_environment="production")
+        operation = registered["original"]["operation_id"]
+        await neutral.register(self.headers, operation_id=operation, apple_proof={
+            "key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ==",
+        })
+        return neutral, self.service._ordinary_alert_consent, registered["original"], calls
+
+    def alert_intent(self, original, *, action="register", channel="ask_dj", operation=None, previous=None):
+        from uuid import uuid4
+
+        payload = {"version": 1, "action": action, "enabled": action == "register",
+                   "operation_id": operation or str(uuid4()), "transport_operation_id": original["operation_id"],
+                   "apns_environment": "production", "channel": channel, "previous": previous}
+        if action == "register":
+            payload.update(apns_token="synthetic-apns-token", private_reply_readback=channel == "ask_dj")
+        return payload
+
+    def alert_challenge(self, original):
+        return {"version": 1, "audience": "djconnect-ordinary-alert-consent",
+                "operation_id": original["operation_id"], "transport_operation_id": original["transport_operation_id"],
+                "pairing_generation": original["pairing_generation"],
+                "request_sha256": hashlib.sha256(canonical(original).encode()).hexdigest(),
+                "nonce": base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("="),
+                "deadline_ms": time.time_ns() // 1_000_000 + 4500}
+
+    async def test_ordinary_alert_proof_uses_real_recovered_paired_key_and_opaque_profile(self):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+        from cryptography.hazmat.primitives.serialization import load_der_public_key
+        from custom_components.djconnect.native_paired_transport import PREFIX
+        from custom_components.djconnect.push import app_moment_recipient_binding
+
+        neutral, proofs, pair, calls = await self.alert_consent_fixture()
+        neutral.invalidate()
+        request = self.alert_intent(pair)
+        device = self.runtime.pairing_device_id
+        self.assertIsNone(neutral.registered_ios_recipient(self.runtime, device))
+        captured = await proofs.capture(self.headers, request)
+        original = captured.original
+        self.assertEqual(original, {
+            "version": 1, "action": "register", "operation_id": request["operation_id"], "channel": "ask_dj",
+            "transport_operation_id": pair["operation_id"], "apns_environment": "production",
+            "previous": None, "apns_token_sha256": hashlib.sha256(request["apns_token"].encode()).hexdigest(),
+            "private_reply_readback": True, "ha_install_id": "synthetic-ha",
+            "install_credential_id": "ordinary-credential", "pairing_generation": pair["pairing_generation"],
+            "device_id": device, "client_type": "ios",
+            "profile_binding": app_moment_recipient_binding(self.hass, self.runtime, device, "ios"),
+        })
+        self.assertNotIn(request["apns_token"], canonical(original))
+        self.assertNotIn("synthetic-owner", canonical(original))
+        challenge = self.alert_challenge(original)
+        sent = await proofs.sign_challenge(captured, challenge)
+        self.assertEqual({key: sent[key] for key in ("version", "original", "challenge")},
+                         {"version": 1, "original": original, "challenge": challenge})
+        signature = base64.urlsafe_b64decode(sent["core_signature_b64url"] + "==")
+        self.assertEqual(len(signature), 64)
+        expected = canonical(["DJC-ORDINARY-ALERT-CONSENT-V1", "POST",
+                              "/v1/push/native/installation/alerts/consent", challenge, original]).encode()
+        register = next(value for path, value in calls if path == PREFIX + "register")
+        key = load_der_public_key(base64.b64decode(register["core_public_key_spki_b64"]))
+        key.verify(encode_dss_signature(int.from_bytes(signature[:32]),
+                                        int.from_bytes(signature[32:])), expected, ec.ECDSA(hashes.SHA256()))
+        self.assertEqual(calls[-1][0], PREFIX + "status")
+        self.assertEqual(len([path for path, _ in calls if path == PREFIX + "register"]), 1)
+
+    async def test_ordinary_alert_proof_keeps_channels_and_predecessors_distinct(self):
+        _, proofs, pair, _ = await self.alert_consent_fixture()
+        receipt = {"registration_id": "ordinary-receipt", "consent_generation": "a" * 32}
+        old = await proofs.capture(self.headers, self.alert_intent(pair, action="withdraw", previous=receipt))
+        moment = await proofs.capture(self.headers, self.alert_intent(
+            pair, action="withdraw", channel="dj_moments_v1", previous=receipt,
+        ))
+        successor = {"registration_id": "ordinary-receipt", "consent_generation": "b" * 32}
+        current = await proofs.capture(self.headers, self.alert_intent(pair, action="withdraw", previous=successor))
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
+            await proofs.sign_challenge(old, self.alert_challenge(old.original))
+        for field, altered in (("previous", receipt), ("channel", "dj_moments_v1"),
+                               ("previous", {**successor, "registration_id": "different-receipt"}),
+                               ("ha_install_id", "different-ha"),
+                               ("device_id", "djconnect-ios-ABCDEF999999"), ("profile_binding", "1" * 64)):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
+                    await proofs.sign_challenge(current, self.alert_challenge({**current.original, field: altered}))
+        moment_signed = await proofs.sign_challenge(moment, self.alert_challenge(moment.original))
+        alert_signed = await proofs.sign_challenge(current, self.alert_challenge(current.original))
+        self.assertEqual(moment_signed["original"]["channel"], "dj_moments_v1")
+        self.assertEqual(alert_signed["original"]["previous"], successor)
+        self.assertIsNone(alert_signed["original"]["apns_token_sha256"])
+        self.assertFalse(alert_signed["original"]["private_reply_readback"])
+        self.assertNotIn("apns_token", alert_signed["original"])
+
+    async def test_ordinary_alert_proof_lost_response_cannot_create_another_signature(self):
+        neutral, proofs, pair, _ = await self.alert_consent_fixture()
+        request = self.alert_intent(pair)
+        captured = await proofs.capture(self.headers, request)
+        challenge = self.alert_challenge(captured.original)
+        await proofs.sign_challenge(captured, challenge)
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_already_signed"):
+            await proofs.sign_challenge(captured, challenge)
+        neutral.invalidate()
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_already_captured"):
+            await proofs.capture(self.headers, request)
+
+    async def test_ordinary_alert_proof_requires_original_device_profile_and_supported_platform(self):
+        _, proofs, pair, calls = await self.alert_consent_fixture()
+        request = self.alert_intent(pair)
+        headers = type(self.headers)
+        for field, value in (
+            ("Authorization", "Bearer SYNTHETIC-WRONG-PAIR"),
+            ("X-DJConnect-Device-ID", "djconnect-ios-ABCDEF999999"),
+            ("X-DJConnect-Client-Type", "watchos"),
+            ("X-DJConnect-Client-Type", "macos"),
+        ):
+            with self.subTest(field=field, value=value):
+                seen = len(calls)
+                with self.assertRaises(SurfacePushError):
+                    await proofs.capture(headers({**self.headers, field: value}), request)
+                self.assertEqual(len(calls), seen)
+        captured = await proofs.capture(self.headers, request)
+        await self.profiles.async_create_profile("Other synthetic profile", profile_id="other-synthetic")
+        await self.profiles.async_upsert_device(self.runtime.pairing_device_id, "ios",
+                                               linked_profile_id="other-synthetic")
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
+            await proofs.sign_challenge(captured, self.alert_challenge(captured.original))
+
+    async def test_ordinary_alert_proof_refuses_implicit_opt_in_and_tokens_on_withdrawal(self):
+        _, proofs, pair, _ = await self.alert_consent_fixture()
+        receipt = {"registration_id": "ordinary-receipt", "consent_generation": "a" * 32}
+        withdrawal = self.alert_intent(pair, action="withdraw", previous=receipt)
+        registering = self.alert_intent(pair)
+        for request in (
+            {**withdrawal, "apns_token": "temporary-raw-provider-token"},
+            {**withdrawal, "previous": None},
+            {**withdrawal, "enabled": True},
+            {**registering, "enabled": 1},
+            {**registering, "channel": "dj_moments_v1", "private_reply_readback": True},
+        ):
+            with self.assertRaisesRegex(SurfacePushError, "invalid_request"):
+                await proofs.capture(self.headers, request)
+
+    async def test_ordinary_alert_proof_rejects_locally_retired_neutral_original(self):
+        neutral, proofs, pair, calls = await self.alert_consent_fixture()
+        request = self.alert_intent(pair)
+        captured = await proofs.capture(self.headers, request)
+        await neutral.retire(self.headers, operation_id=pair["operation_id"])
+        count = len(calls)
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
+            await proofs.sign_challenge(captured, self.alert_challenge(captured.original))
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
+            await proofs.capture(self.headers, self.alert_intent(pair))
+        self.assertEqual(len(calls), count)
+
     async def test_neutral_pair_uses_own_core_key_without_widget_and_retires_exact_original(self):
         from custom_components.djconnect.native_paired_transport import PREFIX
         from custom_components.djconnect.push import app_moment_recipient_binding
