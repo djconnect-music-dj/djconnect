@@ -9,7 +9,12 @@ import re
 import uuid
 
 from .direct_rich_wire import HASH, IDENTIFIER, original_uuid, safe_integer
-from .host_wake_ordinary_wire import role_signing_transcript
+from .ha_urls import async_ha_remote_url
+from .host_wake_ordinary_wire import (
+    paired_https_origin_digest,
+    paired_origin_signing_transcript,
+    role_signing_transcript,
+)
 from .host_wake_ordinary_witness import ERROR, OrdinaryHostWakeWitness
 from .native_live_activity_consent import live_activity_withdrawn_generation, require_live_activity_withdrawal
 from .native_paired_transport import _b64, _sign
@@ -26,8 +31,8 @@ OPERATIONS = {action: (fields, 16_384 if action == "role/complete" else 4096)
               for action, fields in _FIELDS.items()}
 _DISPLAY_FIELDS = ("session_id", "purpose_id", "original_authorize_request_sha256")
 _NATIVE_FIELDS = ("transport_operation_id", "platform", "apns_environment")
-_ROLE_BINDINGS = ("session_binding_sha256", "consent_generation", "original_authorize_request_sha256",
-                  "role_core_key_thumbprint")
+_DISPLAY_DIGEST_FIELDS = ("session_binding_sha256", "consent_generation", "original_authorize_request_sha256")
+_ROLE_BINDINGS = (*_DISPLAY_DIGEST_FIELDS, "role_core_key_thumbprint")
 
 
 def _closed(value, expected, extra=()):
@@ -44,6 +49,7 @@ class _OriginalRole:
     neutral_identity: tuple[str, str] | None = None
     bundle_build: str | None = None
     receipt: dict | None = None
+    origin_signed: bool = False
 
 
 class OrdinaryHostWakeEnrollment:
@@ -167,6 +173,67 @@ class OrdinaryHostWakeEnrollment:
             except BaseException:
                 self._discard(operation)
                 raise
+        finally:
+            pair.retire()
+
+    async def sign_paired_origin(self, operation, challenge, claimed_original, headers):
+        """Private role proof seam for the future authenticated relay challenge owner.
+
+        No public route calls this. The issuer must own and consume the challenge
+        and verify the corresponding Apple assertion before accepting an origin.
+        """
+        self._selected()
+        self._retire_expired()
+        require(original_uuid(operation) and type(challenge) is dict and type(claimed_original) is dict,
+            "invalid_request")
+        challenge, claimed_original = dict(challenge), dict(claimed_original)
+        role = self.originals.get(operation)
+        require(role is not None and role.receipt is not None, ERROR, 403)
+        witness, receipt = role.witness, role.receipt
+        wall = self.neutral._wall_ms()
+        transcript = paired_origin_signing_transcript(challenge, claimed_original, now_ms=wall,
+            original_deadline_ms=witness.wall_end)
+        deadline = self.service.monotonic() + (challenge["expires_at_ms"] - wall) / 1000
+        pair = self.neutral._pair(headers)
+        try:
+            def guard():
+                self._selected()
+                retained = witness.pair
+                require(self.originals.get(operation) is role and witness.state == "role_verified"
+                    and role.receipt is receipt and retained is not None and retained.current() and pair.current()
+                    and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
+                    and role.scope == self.neutral._pair_key(pair)
+                    and self.service.monotonic() < deadline
+                    and self.neutral._wall_ms() < challenge["expires_at_ms"], ERROR, 403)
+                require(not role.origin_signed, ERROR, 409)
+
+            guard()
+            _attempt, neutral, verify, purpose_current, key, spki = await witness._authority(existing_only=True)
+            guard()
+            config = {**pair.data, **pair.options}
+            origin = paired_https_origin_digest(await async_ha_remote_url(pair.hass, config))
+            guard()
+            _closed(claimed_original, {
+                "version": 1,
+                "ha_install_id": neutral["ha_install_id"],
+                "transport_operation_id": neutral["operation_id"],
+                "pairing_generation": neutral["pairing_generation"],
+                "role_operation_id": receipt["role_operation_id"],
+                "selected_ha_origin_sha256": origin,
+                **{name: witness.original[name] for name in _DISPLAY_DIGEST_FIELDS},
+            }, ("issued_at_ms", "expires_at_ms"))
+            require(claimed_original["expires_at_ms"] <= min(witness.wall_end,
+                neutral["evidence_expires_at_ms"], witness.purpose.original.expires_ms, receipt["expires_at_ms"])
+                and sha256(spki).hexdigest() == receipt["role_core_key_thumbprint"], ERROR, 403)
+            await verify()
+            guard()
+            require(paired_https_origin_digest(await async_ha_remote_url(pair.hass, config)) == origin, ERROR, 403)
+            guard()
+            purpose_current()
+            signature = _sign(key, transcript)
+            guard()
+            role.origin_signed = True
+            return signature
         finally:
             pair.retire()
 

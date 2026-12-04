@@ -174,6 +174,14 @@ deadline. APNs delivery needs a separate live dispatch and provider receipt.
 Rich update payloads additionally require the original permitted field-level
 relay rights and their qualified codec.
 
+The paired Host Wake owner can prepare a Core signature for the bilateral HTTPS
+origin proof while the original native role, pairing, consent and Session are
+current. It compares the claimed origin digest with the remote HTTPS origin in
+the owning Home Assistant configuration and signs the closed nonce transcript
+with the existing role key. The relay still needs an authenticated challenge
+issuer that verifies the role signature and the matching Apple assertion and
+consumes the challenge. This helper has no public route.
+
 The terminal sender captures the confirmed target from the original active
 Session before Core retires the display purpose. Only the same durable
 Session's transition to `ENDED` releases that attempt. It rechecks the

@@ -11,7 +11,9 @@ install_http_stubs()
 from custom_components.djconnect.direct_rich_wire import RichError  # noqa: E402
 from custom_components.djconnect.host_wake_api_wire import NATIVE  # noqa: E402
 from custom_components.djconnect.host_wake_ordinary_target_wire import OrdinaryHostWakeTarget, TARGET_PATH  # noqa: E402
-from custom_components.djconnect.host_wake_ordinary_wire import signing_transcripts  # noqa: E402
+from custom_components.djconnect.host_wake_ordinary_wire import (  # noqa: E402
+    ORIGIN_AUDIENCE, paired_https_origin_digest, paired_origin_signing_transcript, signing_transcripts,
+)
 from custom_components.djconnect.host_wake_target_wire import VERSION, request_hash  # noqa: E402
 
 
@@ -39,6 +41,38 @@ class OrdinaryHostWakeWireTests(unittest.TestCase):
         self.assertEqual(json.loads(first), ["DJC-HOST-WAKE-ORDINARY-FIRST-ROLE-POSSESSION-V1", *suffix])
         _, later = signing_transcripts(self.original, self.challenge | {"first_role": False}, self.neutral, now_ms=2000)
         self.assertIsNone(later)
+
+    def test_paired_origin_matches_apple_wire_and_deadlines(self):
+        now = 1_800_000_000_000
+        origin = paired_https_origin_digest("https://HA.Example.Test:443/")
+        self.assertEqual(origin, "da2c907150f7fe0cd4dd12d7570e92131ef7cf0fe0c54d0f9f9dd75bb9a8f1e1")
+        self.assertEqual(paired_https_origin_digest("https://HA.Example.Test:8123/"),
+            hashlib.sha256(b"https://ha.example.test:8123").hexdigest())
+        original = {"version": 1, "ha_install_id": "install", "transport_operation_id": "paired-transport",
+            "pairing_generation": "generation", "role_operation_id": "11111111-2222-4333-8444-999999999999",
+            "selected_ha_origin_sha256": origin,
+            "session_binding_sha256": "9b8e66e741200b33a7714f85434938b6269bcf44a9c1768f9f37b3e9cf0fe606",
+            "consent_generation": "11111111-2222-4333-8444-666666666666",
+            "original_authorize_request_sha256": "a" * 64, "issued_at_ms": now, "expires_at_ms": now + 12_000}
+        challenge = {"version": 1, "audience": ORIGIN_AUDIENCE,
+            "challenge_id": "11111111-2222-4333-8444-777777777777", "nonce_b64url": "A" * 43,
+            "expires_at_ms": now + 4000}
+        transcript = paired_origin_signing_transcript(challenge, original, now_ms=now,
+            original_deadline_ms=now + 14_000)
+        self.assertEqual(hashlib.sha256(transcript).hexdigest(),
+            "2d903a1689ecc3291a9d2d5a27bf9256a586f0b67941c0528d2922499dcb44fd")
+        for invalid in (challenge | {"expires_at_ms": now + 5001}, challenge | {"expires_at_ms": now},
+                        challenge | {"nonce_b64url": "A" * 42 + "B"}, challenge | {"provider": "extra"}):
+            with self.assertRaises(RichError):
+                paired_origin_signing_transcript(invalid, original, now_ms=now,
+                    original_deadline_ms=now + 14_000)
+
+    def test_paired_origin_never_admits_credentials_paths_or_non_https(self):
+        for url in ("http://ha.example.test", "https://ha.example.test/api", "https://ha.example.test?",
+                    "https://user@ha.example.test", "https://ha.example.test/#title", "https://ha.example.test:99999",
+                    "https://ha.example.test\\other", "https://ha.example.test\n"):
+            with self.subTest(url=url), self.assertRaises(RichError):
+                paired_https_origin_digest(url)
 
     def test_cross_pair_role_and_challenge_substitutions_fail(self):
         for field in ("install_credential_id", "ha_install_id", "pairing_generation", "transport_operation_id",
