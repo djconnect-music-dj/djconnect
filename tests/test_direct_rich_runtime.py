@@ -10,6 +10,7 @@ import uuid
 from tests import test_direct_rich_context as context_fixture
 from tests.test_direct_rich_pair import Headers
 from custom_components.djconnect import direct_rich_runtime as rich
+from custom_components.djconnect.direct_rich_pair import capture_pair
 from custom_components.djconnect.direct_rich_wire import (
     ACTIVITY_PROFILE, ACTIVITY_VERSION, RichError, canonical, digest, parse,
 )
@@ -225,6 +226,31 @@ class DirectRichRuntimeTests(context_fixture.DirectRichContextTests):
         for field in ('purpose_id', 'purpose_issued_at_ms', 'purpose_expires_at_ms'):
             self.assertEqual(first[field], second[field])
         self.assertEqual(second['frame']['now_playing']['track'], 'Synthetic track')
+
+    async def test_direct_activity_target_selects_only_the_original_locked_activity_grant(self):
+        display_request = {**self.request, "contract_version": ACTIVITY_VERSION,
+            "profile_id": ACTIVITY_PROFILE, "surface": "live_activity", "locked_display": True}
+        issued = await self.authorize(parse("authorize", canonical(display_request)))
+        pair = capture_pair(self.hass, self.headers, device_id=self.device, client_type="ios")
+        try:
+            scope = {"purpose_id": issued["purpose_id"], "session_id": self.active.session_id,
+                "operation_id": str(uuid.uuid4()), "original_authorize_request_sha256": issued["request_sha256"]}
+            selected = self.rich.direct_activity_target_purpose(pair, **scope)
+            self.assertIs(selected, self.rich.purposes[issued["purpose_id"]])
+            self.assertEqual(selected.original.expires_ms, issued["purpose_expires_at_ms"])
+            for changed in (
+                {"purpose_id": str(uuid.uuid4())},
+                {"session_id": "replacement"},
+                {"operation_id": display_request["operation_id"]},
+                {"original_authorize_request_sha256": "0" * 64},
+            ):
+                with self.subTest(changed=changed), self.assertRaises(RichError):
+                    self.rich.direct_activity_target_purpose(pair, **(scope | changed))
+            selected.retire()
+            with self.assertRaises(RichError):
+                self.rich.direct_activity_target_purpose(pair, **scope)
+        finally:
+            pair.retire()
 
     async def test_activity_profile_keeps_original_anchor_through_exact_paired_reads_and_withdraw(self):
         playback = dict(owner_profile_id='synthetic-owner', session_id=self.active.session_id,
