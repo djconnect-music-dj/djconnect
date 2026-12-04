@@ -6,11 +6,8 @@ from dataclasses import dataclass, field
 import hashlib
 import uuid
 
-from .live_activity_target_wire import end_request, end_signing_transcript
-from .native_live_activity_consent import live_activity_consent_generation
-from .native_paired_transport import _sign
+from .direct_rich_wire import require
 from .persistence.sessions import ENDED, PersistentSession
-from .surface_push_contract import require
 
 _UNAVAILABLE = "native_live_activity_terminal_unavailable"
 
@@ -97,6 +94,10 @@ class OriginalActivityEnd:
             target.close()
 
     async def _send(self):
+        from .live_activity_target_wire import end_request, end_signing_transcript
+        from .native_live_activity_consent import live_activity_consent_generation
+        from .native_paired_transport import _sign
+
         target = self.target
         controller, pair, original = target.controller, target.pair, target.original
         neutral = controller.neutral
@@ -151,8 +152,9 @@ def capture_activity_end(manager, owner, session_id):
     hass = getattr(manager, "_hass", None)
     if hass is None:
         return ()
-    from .native_pair_enrollment import KEY
-    service = hass.data.get("djconnect", {}).get(KEY)
+    # Standalone sessions can end without loading the native installation and
+    # transport dependencies. Only an already selected controller can send.
+    service = hass.data.get("djconnect", {}).get("native_pair_enrollment")
     controller = getattr(service, "_live_activity_target", None)
     active = manager.current_active(owner)
     if controller is None or active is None or (session_id and active.session_id != session_id):
