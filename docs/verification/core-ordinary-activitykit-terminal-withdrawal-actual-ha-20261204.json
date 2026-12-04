@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "status": "PASS",
+  "product_commit": "f2adaf06b176af74ac9733c84d5b23ed681730a4",
+  "product_file_count": 380,
+  "product_manifest": "docs/verification/core-ordinary-activitykit-terminal-withdrawal-product-manifest-20261204.json",
+  "product_manifest_sha256": "727e473befb2aa32fb4497a8c44422c6e2d47452e581b35df6d2111807353594",
+  "actual_ha_image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
+  "harness": "scripts/verification/verify_ordinary_activitykit_terminal_withdrawal_actual_ha.py",
+  "harness_sha256": "92cf676c80df4666af7c499c779cdd94d34e45547872c14a11e3644a97278bf3",
+  "helper_sha256": {
+    "scripts/verification/narrative_album_runtime_acceptance.py": "7424a6b278c89505458d26aa79009ca570949213e7ea464764ebecb483591ac9",
+    "scripts/verification/session_forecast_runtime_acceptance.py": "0ed846c8a654ecf66280ce684fb61fd19e309ebdf3d044c05bce7de1fea86dc2",
+    "scripts/verification/verify_direct_rich_http.py": "bfc1f0c7c5f59bede63a00be1dcadd5472f2ab78e07c65bd79f80f9d9d8c5815",
+    "scripts/verification/verify_session_conversation_history_http.py": "92644d0dcfb74f08c7c5f4405666c13e20f7d6d86062b4a676ae43f445640db2",
+    "scripts/verification/verify_source_origin_http.py": "d9d07e7b7a191daa6737ed7f7dde519e2bda2cf82d86a431292b08796523acfb"
+  },
+  "source_files_match_actual_receipts": true,
+  "network": "none",
+  "actual_ha_scenarios": {
+    "terminal": {
+      "harness_mode": "terminal",
+      "cases": [
+        "actual_paired_HA_HTTP_neutral_bootstrap_challenge_register",
+        "actual_locked_Activity_original_and_durable_consent",
+        "actual_distinct_Core_P256_proofs_original_token_rejection_and_once_confirm",
+        "actual_durable_session_end_releases_once_signed_content_free_terminal_dispatch"
+      ],
+      "ordinary_pairing": true,
+      "ha_credentials_issued": 0,
+      "raw_receipt_sha256": "e779ac8425f2264b802e0fe7078f04cf9336642d944c3a5426f95a8f8f20ca75",
+      "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+      "external_boundary": "modeled isolated API, APNs response and Apple SDK; no real provider or native device"
+    },
+    "withdraw": {
+      "harness_mode": "withdraw",
+      "cases": [
+        "actual_paired_HA_fresh_ordinary_transport_and_distinct_role_key",
+        "actual_durable_OFF_during_first_confirm_repeated_OFF_and_reenable",
+        "actual_two_distinct_negative_signatures_tombstone_only_old_ActivityKit_consent",
+        "actual_late_positive_API_reply_does_not_restore_retired_local_generation"
+      ],
+      "ordinary_pairing": true,
+      "ha_credentials_issued": 0,
+      "raw_receipt_sha256": "3a31367e6fcd9d1ab7a2e324ac8b033b690ed88c881becec437e0c38f1fc8f1a",
+      "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+      "external_boundary": "modeled isolated API and Apple SDK; no real provider or native device"
+    }
+  },
+  "native_apns_delivery": "NOT_RUN",
+  "independent_api_wire_check": {
+    "status": "PASS",
+    "core_commit": "f2adaf06b176af74ac9733c84d5b23ed681730a4",
+    "api_product_commit": "0e896be7c64a564e4e4b3d0e026a7f73c5ea62be",
+    "api_canonical_commit": "a53191ab237fe38081f25df307d9f9638f15a477",
+    "fixture_sha256": "fadacb267971436829a107e7841ea7782525c6d664355d8b6451f4b42efeda45",
+    "harness_sha256": "9a8acc75dc95df167d37f8ea7a1f92a344dcfdda4fc8cc05204355e6b2147db0",
+    "result": "Both negative-only canonical byte transcripts match, and API refuses a non-first challenge."
+  }
+}

@@ -13,6 +13,12 @@ class LiveActivityConsentGeneration:
     pair_scope: tuple = field(repr=False)
 
 
+def _pair_scope(pair):
+    acknowledgement = pair.acknowledgement
+    return (pair.registration.binding, pair.entry.entry_id,
+        acknowledgement.auth_generation, acknowledgement.instance_id)
+
+
 def _current_choice(tx, pair):
     acknowledgement = pair.acknowledgement
     binding = pair.registration.binding
@@ -50,16 +56,28 @@ async def live_activity_consent_generation(pair, *, service_current, expected=No
         enabled, revision, generation = _current_choice(tx, pair)
         require(enabled == 1 and generation is not None,
                 "native_live_activity_consent_required", 403)
-        acknowledgement = pair.acknowledgement
-        current = LiveActivityConsentGeneration(generation, revision, (
-            pair.registration.binding, pair.entry.entry_id,
-            acknowledgement.auth_generation, acknowledgement.instance_id,
-        ))
+        current = LiveActivityConsentGeneration(generation, revision, _pair_scope(pair))
         require(expected is None or expected == current,
                 "native_live_activity_consent_required", 403)
         return current
 
     return await _transaction(pair, read, service_current=service_current)
+
+
+async def require_live_activity_withdrawal(pair, enabled, operation_id, *, service_current):
+    """Only the durable next OFF can withdraw this precise earlier ON."""
+    def read(tx):
+        _current_choice(tx, pair)  # Authenticated durable original PairJournal scope.
+        require(enabled.pair_scope == _pair_scope(pair), "native_live_activity_consent_required", 403)
+        rows = tx.fetchall(
+            """SELECT revision, enabled, operation_id FROM djconnect_native_live_activity_consent
+               WHERE local_binding=? AND revision IN (?,?) ORDER BY revision""",
+            (pair.registration.binding, enabled.revision, enabled.revision + 1),
+        )
+        require(tuple(map(tuple, rows)) == ((enabled.revision, 1, enabled.operation_id),
+            (enabled.revision + 1, 0, operation_id)), "native_live_activity_consent_required", 403)
+
+    await _transaction(pair, read, service_current=service_current)
 
 
 async def live_activity_consent(pair, *, service_current, enabled=None, operation_id=None, expected_revision=None):

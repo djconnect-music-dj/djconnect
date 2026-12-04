@@ -1,6 +1,7 @@
 """Ordinary paired enrollment of the update token for one existing Activity."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from dataclasses import dataclass
 import hashlib
@@ -55,6 +56,68 @@ class NativeLiveActivityTarget:
         self.service = neutral.service
         self.pending = {}
         self.preparing = set()
+        self.confirming = {}
+        self.confirmed = {}
+        self.ending = set()
+        self.withdrawals = set()
+
+    def close(self):
+        self.pending.clear()
+        self.confirming.clear()
+        for target in (*self.confirmed.values(), *self.ending):
+            target.close()
+        self.confirmed.clear()
+        self.ending.clear()
+        for task in self.withdrawals:
+            task.cancel()
+
+    def withdraw_pair_consent(self, pair, off_receipt):
+        """Close older local effects and forward only this committed OFF."""
+        from .native_live_activity_withdrawal import ActivityWithdrawal, WithdrawalTarget
+
+        scope = self.neutral._pair_key(pair)
+        prior_revision = off_receipt["revision"] - 1
+        candidates = {}
+
+        def remember(original, consent, first_challenge=None, deadline=None):
+            if consent.revision == prior_revision:
+                identity = (original["transport_operation_id"], consent.operation_id)
+                previous = candidates.get(identity)
+                if (previous is None or first_challenge is None
+                        or (previous.first_challenge is not None and deadline > previous.mono_deadline)):
+                    candidates[identity] = WithdrawalTarget(original, consent, first_challenge, deadline)
+
+        for target in (*self.confirmed.values(), *self.ending):
+            if not target.retired and target.pair_scope == scope and target.consent.revision <= prior_revision:
+                remember(target.original, target.consent)
+                target.close()
+        for holds in (self.pending, self.confirming):
+            for key, pending in tuple(holds.items()):
+                if pending.scope != scope or pending.consent.revision > prior_revision:
+                    continue
+                del holds[key]  # A repeated OFF cannot recreate a withdrawn original.
+                if (self.service.monotonic() < pending.deadline
+                        and self.neutral._wall_ms() < pending.challenge["deadline_ms"]):
+                    remember(pending.original, pending.consent,
+                        pending.challenge if pending.challenge["first_role"] else None, pending.deadline)
+        if not candidates:
+            return False
+
+        negative = ActivityWithdrawal(self, pair, off_receipt["operation_id"], tuple(candidates.values()))
+        work = negative.run()
+        try:
+            task = pair.hass.async_create_task(work)
+        except Exception:
+            work.close()
+            return False
+        self.withdrawals.add(task)
+
+        def finished(owned):
+            self.withdrawals.discard(owned)
+            pair.retire()
+
+        task.add_done_callback(finished)
+        return True
 
     def _selected(self):
         self.neutral.custody.selected()
@@ -110,7 +173,10 @@ class NativeLiveActivityTarget:
         try:
             scope = self.neutral._pair_key(pair)
             activity = (scope, payload["activity_id"])
-            require(len(self.pending) + len(self.preparing) < _MAX_PENDING and activity not in self.preparing
+            self.confirmed = {key: value for key, value in self.confirmed.items() if not value.retired}
+            existing = int(activity in self.confirmed)
+            require(len(self.confirmed) + len(self.pending) + len(self.preparing) - existing < _MAX_PENDING
+                and activity not in self.preparing
                 and not any(value.scope == scope and value.original["activity_id"] == payload["activity_id"]
                     for value in self.pending.values()), ERROR, 409)
             self.preparing.add(activity)
@@ -165,6 +231,7 @@ class NativeLiveActivityTarget:
         _b64(proof["assertion_b64"], 1, 2048)
         pair = self.neutral._pair(headers)
         marker = None
+        retained = False
         try:
             pending = self.pending.get(challenge_id)
             require(pending is not None and pending.scope == self.neutral._pair_key(pair)
@@ -176,6 +243,7 @@ class NativeLiveActivityTarget:
             self.preparing.add(activity)
             marker = activity
             del self.pending[challenge_id]  # No replay after unknown upstream result.
+            self.confirming[activity] = pending  # Immutable negative witness; no token or Apple proof.
             operation = original["operation_id"]
             purpose = self._purpose(pair, pending.display, operation)
             attempt, evidence_expires, verify, guard, key, spki = await self._authorities(
@@ -199,7 +267,21 @@ class NativeLiveActivityTarget:
                 registration_operation_id=operation, expires_at_ms=original["original_activity_expires_at_ms"])
             require(reply.status == 200 and type(reply.body) is dict and type(reply.body.get("version")) is int
                 and reply.body == expected, ERROR, 503)
+            from .native_live_activity_terminal import ConfirmedActivityTarget
+            context = purpose.context
+            target = ConfirmedActivityTarget(self, pair, pending.scope, pending.display, original, pending.consent,
+                context.manager, context.broadcast, context.owner, purpose.mono_end)
+            previous = self.confirmed.get(activity)
+            if previous is not None:
+                previous.close()
+            pair.on_retire = target.close
+            target.expiration = asyncio.get_running_loop().call_later(
+                float(purpose.mono_end - self.service.monotonic()), target.close)
+            self.confirmed[activity] = target
+            retained = True
             return expected
         finally:
+            self.confirming.pop(marker, None)
             self.preparing.discard(marker)
-            pair.retire()
+            if not retained:
+                pair.retire()
