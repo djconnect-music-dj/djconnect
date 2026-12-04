@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-3ef8422",
-  "generated_at": "2026-12-02",
+  "manifest_id": "release-4.1.0-api-worker-05bd9c4",
+  "generated_at": "2026-12-04",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner requested production deployment of the new API on 2 December 2026 after the exact merged API #323 and package 15629836579 were identified in the release conversation.",
-    "approved_statement": "Deploy this exact qualified public API 4.1.0 artifact through the protected production workflow, preserving the existing migration and consent boundaries."
+    "authority_record": "The owner approved API #324 and authorized deployment to API production on 4 December 2026 in the push production release conversation.",
+    "approved_statement": "Deploy the exact qualified public API artifact for merged API #324 through the protected production workflow, preserving the existing migration and consent boundaries."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "3ef84225736e5eac9d60e4e001733ec1128b3c6f",
-      "tree": "04c6c7999f40b6d1d85838355c5e7c5ea5117dd0",
+      "source_sha": "05bd9c4bd88e113271cf8f44951326f5f949a038",
+      "tree": "268e3244f3eb2f434478458fdcca2e0650d4973a",
       "version": "4.1.0",
-      "validate_run": "46922919761",
-      "artifact_run": "46924090482",
-      "release_evidence_run": "46924091237"
+      "validate_run": "47286894006",
+      "artifact_run": "47287230097",
+      "release_evidence_run": "47287230926"
     }
   ],
   "required_targets": [
@@ -33,17 +33,17 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15629836579",
-      "artifact_sha256": "2ea858fbbbf0d40549bbe074a8482feb19e6485513e023771167ff454014fdf4"
+      "artifact_id": "15817938496",
+      "artifact_sha256": "569e19a763449375b63af77680a1771f92af5061fd43e18409194f5f6de09863"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "e1572d3d822db10bf84ca5dc730cf2fc1f595bfd",
-    "cloudflare_deployment_version_id": "d1a597d1-ac32-421a-9a9b-325b175badc0",
+    "source_sha": "3ef84225736e5eac9d60e4e001733ec1128b3c6f",
+    "cloudflare_deployment_version_id": "0dc7b3e1-d8fe-491d-9f43-68d6b8c20e50",
     "health_check": "PASS",
-    "deployment_identity_source": "Production readiness verified exact public health, one Cloudflare version at 100 percent and the 25 applied D1 migrations.",
-    "read_only_preflight_run": "46944290832",
+    "deployment_identity_source": "Production readiness verified exact public health, one Cloudflare version at 100 percent and 25 already applied D1 migrations.",
+    "read_only_preflight_run": "47287913691",
     "read_only_preflight_result": "PASS"
   },
   "next_authorized_action": "Dispatch the exact API artifact through the production workflow, then verify the exact live identity with the independent smoke.",
