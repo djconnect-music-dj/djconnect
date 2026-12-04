@@ -408,7 +408,7 @@ class NativePairedTransport:
             "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"]})
         _closed(result, {"version", "state", "expires_at_ms"}, ERROR, 502)
         state = result["state"]
-        require(state in ("absent", "pending", "registered", "expired", "retired")
+        require(state in ("absent", "pending", "registered", "stale", "expired", "retired")
                 and (result["expires_at_ms"] is None if state == "absent" else safe_integer(result["expires_at_ms"], 1)),
                 ERROR, 502)
         return result
@@ -421,10 +421,15 @@ class NativePairedTransport:
                                                     self._epoch, existing_only=True)
         original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original)
         await verify()
-        require(original is not None and original["operation_id"] == operation_id,
+        require(original is not None, "native_transport_original_conflict", 409)
+        historical = original["operation_id"] != operation_id
+        attempt.original = {**original, "operation_id": operation_id}
+        result = await self._status(attempt)
+        # API authenticates both the current installation and the exact pair
+        # binding. Older operations only disclose an authoritative terminal.
+        require(not historical or result["state"] in ("expired", "retired"),
                 "native_transport_original_conflict", 409)
-        attempt.original = original
-        return await self._status(attempt)
+        return result
 
     async def register(self, headers, *, operation_id, apple_proof):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")

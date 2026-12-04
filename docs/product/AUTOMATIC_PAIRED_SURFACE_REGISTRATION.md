@@ -132,12 +132,16 @@ in-flight clock from the private key or historical claim.
 
 The candidate status operation takes
 `{version:1,operation_id,apns_environment}` and reads the exact current
-original with the same own installation credential. Only authenticated API
-`expired` permits replacing the local operation while retaining the same pair,
-Profile, signed environment and Core key. The successor requires a fresh Apple
-key. Authenticated `absent` allows retry of the same original from a fresh
-challenge. Pending, registered, retired or unknown status does not authorize
-renewal. Retirement stays terminal for that ordinary pairing generation.
+original with the same own installation credential. For an older operation
+under the same verified binding, Core returns only API-confirmed `expired` or
+`retired`. Only authenticated `expired` for a never-confirmed attempt permits
+replacing the local operation while retaining the same pair, Profile, signed
+environment and Core key. The successor requires a fresh Apple key.
+Authenticated `absent` for the current original allows retry of that exact
+original from a fresh challenge. An established key with elapsed evidence
+returns `stale` and remains the only key for that real pair. Pending, registered,
+stale, retired or unknown status does not authorize replacement. Retirement
+stays terminal for that ordinary pairing generation.
 
 The candidate paired routes are unmounted pending the protected API
 composition and signed Apple consumer. The API issuer must verify the genuine
