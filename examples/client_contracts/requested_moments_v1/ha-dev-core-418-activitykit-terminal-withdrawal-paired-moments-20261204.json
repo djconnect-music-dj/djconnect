@@ -4,7 +4,7 @@
     "sha256": "043ff432c56535b934971de42e7aa297de8c57c3054d4589c7382317136e9d9c"
   },
   "scope": "Actual isolated Home Assistant verified paired HTTPS and Pi WSS with SQLite and declared offline model and source fixtures",
-  "qualified_product_sha": "debeeda697a18483eda332c54e6a5b1277546703",
+  "qualified_product_sha": "f2adaf06b176af74ac9733c84d5b23ed681730a4",
   "installed": "NOT_RUN",
   "live_model": "NOT_RUN",
   "native": "NOT_RUN",
@@ -379,7 +379,7 @@
   },
   "clients": {
     "ios": {
-      "raw_receipt_sha256": "267dc040fc753b0c7fb856b76317d3a4f2a4fc2f1e84db391fb838a93f4396bc",
+      "raw_receipt_sha256": "f11e095c480d746330be997af77998d0517e06d80b13346301cdf97ca6a168ae",
       "receipt": {
         "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
         "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -587,7 +587,7 @@
           "custom_components/djconnect/native_installation_runtime.py": "341ce644ba0dd5b79bc2b6291df10a5c063fceaca0cc2b7081b89012da3d9c6b",
           "custom_components/djconnect/native_live_activity_consent.py": "e6c617a885fd5fa76e89393c28ba0169feabb45c1673705d0fdcacb6484fa25a",
           "custom_components/djconnect/native_live_activity_target.py": "da165b6a080f6ca03d35ab8e9225cee79acde583a393e1ae4fa157b01bf9d0a8",
-          "custom_components/djconnect/native_live_activity_terminal.py": "51af5d648d9ce5429487cb520b78d661d502cef038b9c082dfbc9f5611cc704c",
+          "custom_components/djconnect/native_live_activity_terminal.py": "14bf2ab8d85a66ec8f1f6176aea7170319ed2db293d67a6b8f3bb22b47e3219b",
           "custom_components/djconnect/native_live_activity_withdrawal.py": "6b4ec910b1b06a6d66de8e601a17ae8eca9a1f64440fc6a1493696877114d467",
           "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
           "custom_components/djconnect/native_pair_enrollment.py": "579e6a33f409c78a40155b95318d16646f4f0069c3a6c8fb89391628538eb4cc",
@@ -783,9 +783,9 @@
           "fixture_public_reads": 3,
           "live_provider_calls": 0,
           "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
-          "operation_id": "01a2407d-4e1f-70cb-993b-3df6b3055d79",
-          "moment_id": "moment-6dc6b284da20520590414b62ca41488c",
-          "entry_id": "entry-0fcbd5dfacb258a28ea4d369d6db316c",
+          "operation_id": "01a24092-b95c-7039-81fe-965c4478155f",
+          "moment_id": "moment-00b928a11b0e579b807218ddbe66071a",
+          "entry_id": "entry-311c7d4ffb655065ba0da3aaf994a3a8",
           "inventory_count": 11,
           "proactive_ledger_unchanged": true,
           "installed_or_physical_acceptance": "NOT_CLAIMED"
@@ -795,7 +795,7 @@
       "run_log_sha256": "aa87a9d00e9dfdadbace0cf075ccd697d4b306f733ef98ca88ff846621ef077d"
     },
     "raspberry_pi": {
-      "raw_receipt_sha256": "6ae450f6d51154da7bee42d676b283d5eff707f67761b105606f5c33764ff96d",
+      "raw_receipt_sha256": "3e983307088d2bc85d8ec448d0e11dd98763f576f8f2bda8fcfa779d921f1d83",
       "receipt": {
         "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
         "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -1003,7 +1003,7 @@
           "custom_components/djconnect/native_installation_runtime.py": "341ce644ba0dd5b79bc2b6291df10a5c063fceaca0cc2b7081b89012da3d9c6b",
           "custom_components/djconnect/native_live_activity_consent.py": "e6c617a885fd5fa76e89393c28ba0169feabb45c1673705d0fdcacb6484fa25a",
           "custom_components/djconnect/native_live_activity_target.py": "da165b6a080f6ca03d35ab8e9225cee79acde583a393e1ae4fa157b01bf9d0a8",
-          "custom_components/djconnect/native_live_activity_terminal.py": "51af5d648d9ce5429487cb520b78d661d502cef038b9c082dfbc9f5611cc704c",
+          "custom_components/djconnect/native_live_activity_terminal.py": "14bf2ab8d85a66ec8f1f6176aea7170319ed2db293d67a6b8f3bb22b47e3219b",
           "custom_components/djconnect/native_live_activity_withdrawal.py": "6b4ec910b1b06a6d66de8e601a17ae8eca9a1f64440fc6a1493696877114d467",
           "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
           "custom_components/djconnect/native_pair_enrollment.py": "579e6a33f409c78a40155b95318d16646f4f0069c3a6c8fb89391628538eb4cc",
@@ -1214,9 +1214,9 @@
           "fixture_public_reads": 3,
           "live_provider_calls": 0,
           "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
-          "operation_id": "01a2407e-78df-730d-82c9-63578b3209df",
-          "moment_id": "moment-904b4a0a6ea852a9a0350bff648e0df9",
-          "entry_id": "entry-64a90930d5795e8a97a6097a89fdc9ea",
+          "operation_id": "01a24093-ac21-70ac-b259-18271a3b5974",
+          "moment_id": "moment-c00a726bc2995c87a8998112f549e8d8",
+          "entry_id": "entry-5f2dee08f43951ff865a7288264590a5",
           "inventory_count": 11,
           "proactive_ledger_unchanged": true,
           "installed_or_physical_acceptance": "NOT_CLAIMED"

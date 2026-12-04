@@ -246,7 +246,7 @@
     "custom_components/djconnect/native_installation_runtime.py": "341ce644ba0dd5b79bc2b6291df10a5c063fceaca0cc2b7081b89012da3d9c6b",
     "custom_components/djconnect/native_live_activity_consent.py": "e6c617a885fd5fa76e89393c28ba0169feabb45c1673705d0fdcacb6484fa25a",
     "custom_components/djconnect/native_live_activity_target.py": "da165b6a080f6ca03d35ab8e9225cee79acde583a393e1ae4fa157b01bf9d0a8",
-    "custom_components/djconnect/native_live_activity_terminal.py": "51af5d648d9ce5429487cb520b78d661d502cef038b9c082dfbc9f5611cc704c",
+    "custom_components/djconnect/native_live_activity_terminal.py": "14bf2ab8d85a66ec8f1f6176aea7170319ed2db293d67a6b8f3bb22b47e3219b",
     "custom_components/djconnect/native_live_activity_withdrawal.py": "6b4ec910b1b06a6d66de8e601a17ae8eca9a1f64440fc6a1493696877114d467",
     "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
     "custom_components/djconnect/native_pair_enrollment.py": "579e6a33f409c78a40155b95318d16646f4f0069c3a6c8fb89391628538eb4cc",
@@ -416,7 +416,7 @@
     "harness": "scripts/verification/verify_current_track_insight_http.py",
     "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "75a033e8f826532948de520363c40a693e3876c55a5d75af3e8fbda155273c61",
+    "raw_receipt_sha256": "edfffe891ed1bf6886d6de4fc73a212877502908f545dd67e3d70db6b3498ae1",
     "raw_receipt": {
       "schema_version": 1,
       "qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_SYNTHETIC_ONLY",
@@ -640,7 +640,7 @@
         "custom_components/djconnect/native_installation_runtime.py": "341ce644ba0dd5b79bc2b6291df10a5c063fceaca0cc2b7081b89012da3d9c6b",
         "custom_components/djconnect/native_live_activity_consent.py": "e6c617a885fd5fa76e89393c28ba0169feabb45c1673705d0fdcacb6484fa25a",
         "custom_components/djconnect/native_live_activity_target.py": "da165b6a080f6ca03d35ab8e9225cee79acde583a393e1ae4fa157b01bf9d0a8",
-        "custom_components/djconnect/native_live_activity_terminal.py": "51af5d648d9ce5429487cb520b78d661d502cef038b9c082dfbc9f5611cc704c",
+        "custom_components/djconnect/native_live_activity_terminal.py": "14bf2ab8d85a66ec8f1f6176aea7170319ed2db293d67a6b8f3bb22b47e3219b",
         "custom_components/djconnect/native_live_activity_withdrawal.py": "6b4ec910b1b06a6d66de8e601a17ae8eca9a1f64440fc6a1493696877114d467",
         "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
         "custom_components/djconnect/native_pair_enrollment.py": "579e6a33f409c78a40155b95318d16646f4f0069c3a6c8fb89391628538eb4cc",
@@ -830,7 +830,7 @@
       "responses": {
         "current": {
           "id": "track_insight_46f2f86799b7612de36684bd",
-          "created_at": "2026-12-04T09:52:48.816816+00:00",
+          "created_at": "2026-12-04T10:17:04.828150+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -897,13 +897,13 @@
             "schema_version": 1,
             "media_identity": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1796377998.8146226,
+            "expires_at": 1796379454.8224306,
             "expires_in": 29
           }
         },
         "on_demand_credit": {
-          "id": "track_insight_d80c934c2523afb52c6469c6",
-          "created_at": "2026-12-04T09:52:48.887555+00:00",
+          "id": "track_insight_e7586ea9a14440464708f8ce",
+          "created_at": "2026-12-04T10:17:04.944201+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -967,14 +967,14 @@
           },
           "cache": {
             "hit": false,
-            "key": "d80c934c2523afb52c6469c6"
+            "key": "e7586ea9a14440464708f8ce"
           },
           "subject": {
             "mode": "current",
             "schema_version": 1,
             "media_identity": "spotify:track:BBBBBBBBBBBBBBBBBBBBBB",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1796377998.8843737,
+            "expires_at": 1796379454.9420793,
             "expires_in": 29
           }
         },

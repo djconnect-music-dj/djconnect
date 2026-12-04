@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "status": "PASS",
-  "product_commit": "debeeda697a18483eda332c54e6a5b1277546703",
+  "product_commit": "f2adaf06b176af74ac9733c84d5b23ed681730a4",
   "product_file_count": 380,
   "product_manifest": "docs/verification/core-ordinary-activitykit-terminal-withdrawal-product-manifest-20261204.json",
-  "product_manifest_sha256": "2423f4b60f5a79404766a65f95f0edd96bc384aea49d8977710370ebf567cbc1",
+  "product_manifest_sha256": "727e473befb2aa32fb4497a8c44422c6e2d47452e581b35df6d2111807353594",
   "actual_ha_image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
   "harness": "scripts/verification/verify_ordinary_activitykit_terminal_withdrawal_actual_ha.py",
   "harness_sha256": "92cf676c80df4666af7c499c779cdd94d34e45547872c14a11e3644a97278bf3",
@@ -28,7 +28,7 @@
       ],
       "ordinary_pairing": true,
       "ha_credentials_issued": 0,
-      "raw_receipt_sha256": "07fd9f10187ec3612948e36cf80cb00919d6f3ac0cc3ac819d6f8186987209f1",
+      "raw_receipt_sha256": "e779ac8425f2264b802e0fe7078f04cf9336642d944c3a5426f95a8f8f20ca75",
       "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
       "external_boundary": "modeled isolated API, APNs response and Apple SDK; no real provider or native device"
     },
@@ -42,7 +42,7 @@
       ],
       "ordinary_pairing": true,
       "ha_credentials_issued": 0,
-      "raw_receipt_sha256": "c5667195a455d75a968f385f89753f6b0c593c8401b81032fd7727d662c60950",
+      "raw_receipt_sha256": "3a31367e6fcd9d1ab7a2e324ac8b033b690ed88c881becec437e0c38f1fc8f1a",
       "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
       "external_boundary": "modeled isolated API and Apple SDK; no real provider or native device"
     }
@@ -50,7 +50,7 @@
   "native_apns_delivery": "NOT_RUN",
   "independent_api_wire_check": {
     "status": "PASS",
-    "core_commit": "debeeda697a18483eda332c54e6a5b1277546703",
+    "core_commit": "f2adaf06b176af74ac9733c84d5b23ed681730a4",
     "api_product_commit": "0e896be7c64a564e4e4b3d0e026a7f73c5ea62be",
     "api_canonical_commit": "a53191ab237fe38081f25df307d9f9638f15a477",
     "fixture_sha256": "fadacb267971436829a107e7841ea7782525c6d664355d8b6451f4b42efeda45",

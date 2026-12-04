@@ -221,7 +221,7 @@
       "custom_components/djconnect/native_installation_runtime.py": "341ce644ba0dd5b79bc2b6291df10a5c063fceaca0cc2b7081b89012da3d9c6b",
       "custom_components/djconnect/native_live_activity_consent.py": "e6c617a885fd5fa76e89393c28ba0169feabb45c1673705d0fdcacb6484fa25a",
       "custom_components/djconnect/native_live_activity_target.py": "da165b6a080f6ca03d35ab8e9225cee79acde583a393e1ae4fa157b01bf9d0a8",
-      "custom_components/djconnect/native_live_activity_terminal.py": "51af5d648d9ce5429487cb520b78d661d502cef038b9c082dfbc9f5611cc704c",
+      "custom_components/djconnect/native_live_activity_terminal.py": "14bf2ab8d85a66ec8f1f6176aea7170319ed2db293d67a6b8f3bb22b47e3219b",
       "custom_components/djconnect/native_live_activity_withdrawal.py": "6b4ec910b1b06a6d66de8e601a17ae8eca9a1f64440fc6a1493696877114d467",
       "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
       "custom_components/djconnect/native_pair_enrollment.py": "579e6a33f409c78a40155b95318d16646f4f0069c3a6c8fb89391628538eb4cc",
@@ -425,7 +425,7 @@
               "user-read-recently-played",
               "user-top-read"
             ],
-            "observed_at": "2026-12-04T09:56:39.667618+00:00",
+            "observed_at": "2026-12-04T10:19:56.120434+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -459,7 +459,7 @@
             "granted_scopes": [
               "user-read-playback-state"
             ],
-            "observed_at": "2026-12-04T09:56:39.670643+00:00",
+            "observed_at": "2026-12-04T10:19:56.123847+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -500,7 +500,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-12-04T09:56:39.672882+00:00",
+            "observed_at": "2026-12-04T10:19:56.127412+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -530,7 +530,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-12-04T09:56:39.675588+00:00",
+            "observed_at": "2026-12-04T10:19:56.129903+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -560,7 +560,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [],
-            "observed_at": "2026-12-04T09:56:39.678066+00:00",
+            "observed_at": "2026-12-04T10:19:56.134566+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -602,7 +602,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-12-04T09:56:39.682234+00:00",
+            "observed_at": "2026-12-04T10:19:56.139899+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -645,7 +645,7 @@
             "version": 1,
             "status": "known",
             "source": "authorization_code",
-            "observed_at": "2026-12-04T09:56:39.711144+00:00",
+            "observed_at": "2026-12-04T10:19:56.167335+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state",
@@ -687,7 +687,7 @@
             "version": 1,
             "status": "unknown",
             "source": "authorization_code",
-            "observed_at": "2026-12-04T09:56:39.711983+00:00",
+            "observed_at": "2026-12-04T10:19:56.168227+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null
           },
@@ -719,7 +719,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-12-04T09:56:39.712618+00:00",
+            "observed_at": "2026-12-04T10:19:56.168895+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state"
@@ -764,7 +764,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-12-04T09:56:39.712618+00:00",
+            "observed_at": "2026-12-04T10:19:56.168895+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state"
@@ -819,7 +819,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-12-04T09:56:39.715250+00:00",
+            "observed_at": "2026-12-04T10:19:56.173046+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state",
@@ -1066,7 +1066,7 @@
     "custom_components/djconnect/native_installation_runtime.py": "341ce644ba0dd5b79bc2b6291df10a5c063fceaca0cc2b7081b89012da3d9c6b",
     "custom_components/djconnect/native_live_activity_consent.py": "e6c617a885fd5fa76e89393c28ba0169feabb45c1673705d0fdcacb6484fa25a",
     "custom_components/djconnect/native_live_activity_target.py": "da165b6a080f6ca03d35ab8e9225cee79acde583a393e1ae4fa157b01bf9d0a8",
-    "custom_components/djconnect/native_live_activity_terminal.py": "51af5d648d9ce5429487cb520b78d661d502cef038b9c082dfbc9f5611cc704c",
+    "custom_components/djconnect/native_live_activity_terminal.py": "14bf2ab8d85a66ec8f1f6176aea7170319ed2db293d67a6b8f3bb22b47e3219b",
     "custom_components/djconnect/native_live_activity_withdrawal.py": "6b4ec910b1b06a6d66de8e601a17ae8eca9a1f64440fc6a1493696877114d467",
     "custom_components/djconnect/native_moment_delivery.py": "87c19fc02f946fc482cc125920886fed1da0ee3e18157d81d154a5e6f89910b5",
     "custom_components/djconnect/native_pair_enrollment.py": "579e6a33f409c78a40155b95318d16646f4f0069c3a6c8fb89391628538eb4cc",
@@ -1235,7 +1235,7 @@
     "harness": "scripts/verification/verify_spotify_scope_evidence_http.py",
     "harness_sha256": "f596843683cfc17f3efadd6fa3067fc91cd5e05bf79d89a9ccfc3bf4bab19c95",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "198a10b1f9b99523481da6b246b1a41cd1dffad29cf5a6da5fd186c36a663dd7",
+    "raw_receipt_sha256": "1ebcd8248aefe14af0bf2f7571f8d57c9b25354148bace0c5c9da03657e1e320",
     "run_log_sha256": "c66562b8082862a8791829a46b0858824473282346bbcb70f9f18fd88faff0e8",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"
