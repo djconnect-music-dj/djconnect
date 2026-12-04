@@ -76,12 +76,16 @@ def _read_signing_key(document, store, claim):
     return key
 
 
-def _sign(key, transcript):
+def _sign_raw(key, transcript):
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
     from cryptography.hazmat.primitives.hashes import SHA256
     r, s = decode_dss_signature(key.sign(transcript, ec.ECDSA(SHA256())))
-    return base64.urlsafe_b64encode(r.to_bytes(32, "big") + s.to_bytes(32, "big")).decode("ascii").rstrip("=")
+    return r.to_bytes(32, "big") + s.to_bytes(32, "big")
+
+
+def _sign(key, transcript):
+    return base64.urlsafe_b64encode(_sign_raw(key, transcript)).decode("ascii").rstrip("=")
 
 
 def _read_original(path, base):
@@ -143,6 +147,15 @@ class _Attempt:
     retired: bool = False
 
 
+@dataclass(frozen=True, repr=False)
+class _RegisteredRecipient:
+    pair: object
+    operation_id: str
+    apns_environment: str
+    expires_at_ms: int
+    deadline: float
+
+
 class NativePairedTransport:
     """Only the current ordinary pairing can submit an original or replay it."""
 
@@ -152,6 +165,7 @@ class NativePairedTransport:
         self.transport = custody.transport
         self._attempts = {}
         self._preparing = {}
+        self._registered_recipients = {}
         self._key_lock = asyncio.Lock()
         self._epoch = object()
 
@@ -159,6 +173,51 @@ class NativePairedTransport:
         self._epoch = object()
         self._attempts.clear()
         self._preparing.clear()
+        self._registered_recipients.clear()
+
+    def _recipient_current(self, key, recipient):
+        attempt = self._attempts.get(key)
+        return (recipient.pair.current() and self.service.monotonic() < recipient.deadline
+                and self._wall_ms() < recipient.expires_at_ms
+                and not (attempt is not None and attempt.retired
+                         and attempt.original["operation_id"] == recipient.operation_id))
+
+    def registered_ios_recipient(self, runtime, device_id):
+        self.custody.selected()
+        recipients = self._registered_recipients
+        for key, recipient in tuple(recipients.items()):
+            if not self._recipient_current(key, recipient):
+                del recipients[key]
+        matching = [recipient for recipient in recipients.values()
+                    if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id]
+        return matching[0] if len(matching) == 1 else None
+
+    def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms):
+        if pair.client_type != "ios" or not pair.current():
+            return
+        key = self._pair_key(pair)
+        recipients = self._registered_recipients
+        existing = recipients.get(key)
+        operation = attempt.original["operation_id"]
+        if state != "registered" or not self._wall_ms() < expires_at_ms:
+            if existing is not None and existing.operation_id == operation:
+                del recipients[key]
+            return
+        if existing is not None and existing.operation_id == operation:
+            # A repeated observation must neither extend the receipt nor rearm
+            # an expired or locally retired original.
+            if expires_at_ms >= existing.expires_at_ms:
+                return
+        remaining = (expires_at_ms - self._wall_ms()) / 1000
+        candidate = _RegisteredRecipient(pair, operation, attempt.original["apns_environment"],
+                                         expires_at_ms, self.service.monotonic() + remaining)
+        if not self._recipient_current(key, candidate):
+            return
+        for other_key, recipient in tuple(recipients.items()):
+            if not self._recipient_current(other_key, recipient):
+                del recipients[other_key]
+        if key in recipients or len(recipients) < _MAX_ATTEMPTS:
+            recipients[key] = candidate
 
     def _pair(self, headers):
         from .direct_rich_pair import capture_pair
@@ -431,6 +490,8 @@ class NativePairedTransport:
         # binding. Older operations only disclose an authoritative terminal.
         require(not historical or result["state"] in ("expired", "retired"),
                 "native_transport_original_conflict", 409)
+        if not historical:
+            self._observe_ios_receipt(pair, attempt, result["state"], result["expires_at_ms"])
         return result
 
     async def direct_activity_evidence(self, pair, operation_id, environment):
@@ -474,12 +535,15 @@ class NativePairedTransport:
         require(all(body[key] == value for key, value in expected.items())
                 and safe_integer(body["evidence_expires_at_ms"], 1)
                 and self._wall_ms() < body["evidence_expires_at_ms"], ERROR, 502)
+        self._observe_ios_receipt(attempt.credentials.pair, attempt, "registered", body["evidence_expires_at_ms"])
         return dict(body)
 
     async def retire(self, headers, *, operation_id):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
         attempt = self._owned(self._pair(headers), operation_id, allow_retired=True)
         attempt.retired = True  # Never re-open locally on an ambiguous API result.
+        pair = attempt.credentials.pair
+        self._observe_ios_receipt(pair, attempt, "retired", None)
         result = await self._post(attempt, "retire", {"version": 1, "operation_id": operation_id,
                                                    "pair_binding": attempt.original["pair_binding"]})
         _closed(result, {"version", "state"}, ERROR, 502)
