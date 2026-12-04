@@ -1,3 +1,12 @@
+## 2026-12-04 — Ordinary Live Activity readiness
+
+Apple checks paired Core readiness per current Session, platform and signed APNs
+environment before creating the first-key claim. Core checks the committed pair,
+active Session and unchanged explicit consent around the production API read.
+API owns the actual ordinary enrollment availability decision for the
+authenticated installation. The existing operator composition remains separate.
+See the [ordinary paired enrollment contract](docs/product/HOST_WAKE_FIRST_KEY_V1.md#ordinary-paired-production-enrollment).
+
 ## 2026-11-29 — Private Ask DJ reply notifications
 
 Apple clients that can open the original private playback reply advertise

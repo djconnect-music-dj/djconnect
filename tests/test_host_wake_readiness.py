@@ -1,0 +1,177 @@
+"""Committed Core pairing and consent with synthetic API transport only."""
+
+import asyncio
+from contextlib import contextmanager
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import parse_qsl
+from unittest.mock import MagicMock, patch
+
+from tests import test_direct_rich_context as fixture
+from tests.test_host_wake_api import Reply, Session
+from tests.test_direct_rich_pair import Headers
+
+from custom_components.djconnect import host_wake_readiness as readiness
+from custom_components.djconnect.direct_rich_context import capture_context
+from custom_components.djconnect.native_live_activity_consent import live_activity_consent
+from custom_components.djconnect.native_pair_enrollment import KEY, NativePairEnrollment
+from custom_components.djconnect.native_pair_enrollment_http import NativeLiveActivityReadinessView
+
+
+class ReadinessSession(Session):
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        return self.reply
+
+
+class ReadinessTests(fixture.DirectRichContextTests):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.entry.options["djconnect_install_token"] = "djci_" + "A" * 43
+        directory = Path(self.temp.name)
+        store = directory / "core.config_entries"
+        store.write_text(json.dumps({"data": {"entries": [{
+            "entry_id": self.entry.entry_id, "domain": "djconnect", "data": self.entry.data,
+            "options": self.entry.options,
+        }]}}))
+        self.hass.config = type("Config", (), {"path": lambda *_: store})()
+        self.hass.async_add_executor_job = asyncio.to_thread
+        self.service_owner = NativePairEnrollment(self.hass, None, selection=object())
+        self.domain[KEY] = self.service_owner
+        self.view = NativeLiveActivityReadinessView(self.hass)
+        self.scope = {
+            "session_id": self.active.session_id, "platform": "ipados", "apns_environment": "production",
+        }
+        self.reply = {"contract_version": 1, "ready": True, "installation_id": "synthetic-ha",
+                      "platform": "ipados", "apns_environment": "production"}
+        self.api_headers = {"Content-Type": "application/json", "Cache-Control": "no-store"}
+
+    def get(self, *, query=None, headers=None):
+        query = query if query is not None else "&".join(f"{key}={value}" for key, value in self.scope.items())
+        return self.view.get(SimpleNamespace(
+            rel_url=SimpleNamespace(raw_path=self.view.url, raw_query_string=query),
+            can_read_body=False, query=SimpleNamespace(items=lambda: parse_qsl(query)),
+            headers=self.headers if headers is None else Headers(headers),
+        ))
+
+    @contextmanager
+    def transport(self, session=None):
+        constructor = MagicMock(return_value=session)
+        module = SimpleNamespace(ClientSession=constructor, DummyCookieJar=object,
+                                 ClientTimeout=SimpleNamespace, ClientError=OSError)
+        with patch.object(readiness, "aiohttp", module):
+            yield constructor
+
+    async def consent(self, enabled, revision):
+        context = capture_context(self.hass, self.headers, device_id=self.device,
+                                  client_type="ios", session_id=self.active.session_id)
+        try:
+            return await live_activity_consent(
+                context.pair, service_current=lambda: True, enabled=enabled,
+                operation_id=f"00000000-0000-4000-8000-{revision + 1:012d}", expected_revision=revision,
+            )
+        finally:
+            context.retire()
+
+    def reply_session(self, *, value=None, headers=None, status=200, raw=None, before=None):
+        value = value if value is not None else self.reply
+        body = raw if raw is not None else json.dumps(value).encode()
+        response = Reply(body, status, Headers(self.api_headers if headers is None else headers), before)
+        return ReadinessSession(response)
+
+    async def test_paired_request_uses_exact_fresh_core_authority_without_creating_child(self):
+        await self.consent(True, 0)
+        session = self.reply_session()
+        with self.transport(session) as constructor:
+            response = await self.get()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(json.loads(response.body), {"contract_version": 1, "ready": True, **self.scope})
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(len(session.calls), 1)
+        route, arguments = session.calls[0]
+        self.assertEqual(route, "https://api.djconnect.dev/v1/push/host-app-wake/enrollment/readiness")
+        self.assertEqual(arguments["params"], {"platform": "ipados", "apns_environment": "production"})
+        self.assertFalse(arguments["allow_redirects"])
+        self.assertFalse(constructor.call_args.kwargs["trust_env"])
+        self.assertEqual(arguments["headers"], {"Authorization": "Bearer djci_" + "A" * 43, "Cache-Control": "no-store"})
+        rows = await self.service.async_in_transaction(lambda tx: tx.fetchall(
+            "SELECT enabled, revision FROM djconnect_native_live_activity_consent"))
+        self.assertEqual([tuple(row) for row in rows], [(1, 1)])
+        for table in ("djconnect_host_wake_children", "djconnect_host_wake_attempts"):
+            rows = await self.service.async_in_transaction(lambda tx: tx.fetchall(f"SELECT 1 FROM {table}"))
+            self.assertEqual(len(rows), 0)
+
+    async def test_bad_pair_wrong_session_uncommitted_consent_and_duplicate_query_do_not_call_api(self):
+        with self.transport() as transport:
+            self.assertEqual((await self.get()).status, 403)
+            await self.consent(True, 0)
+            for query, headers in (
+                ("session_id=other&platform=ios&apns_environment=production", None),
+                ("session_id=one&session_id=two&platform=ios&apns_environment=production", None),
+                (None, {**self.headers, "Authorization": "Bearer NOT-THE-PAIR"}),
+                (None, {**self.headers, "X-DJConnect-Client-Type": "watchos"}),
+            ):
+                with self.subTest(query=query, headers=headers):
+                    self.assertIn((await self.get(query=query, headers=headers)).status, {400, 401, 403})
+            transport.assert_not_called()
+
+    async def test_authority_must_be_semantically_ready_and_bound_to_install_platform_and_environment(self):
+        await self.consent(True, 0)
+        for session in (
+            self.reply_session(status=404),
+            self.reply_session(status=503),
+            self.reply_session(headers={"Content-Type": "application/json"}),
+            self.reply_session(raw=b'{"ready":true}'),
+            self.reply_session(raw=b'{"ready":false,"ready":true}'),
+            *(self.reply_session(value={**self.reply, key: value}) for key, value in (
+                ("ready", 1), ("installation_id", "other"), ("platform", "ios"),
+                ("apns_environment", "sandbox"), ("contract_version", True), ("key", "invalid"),
+            )),
+        ):
+            with self.subTest(reply=session.reply.body):
+                with self.transport(session):
+                    result = await self.get()
+                self.assertEqual(result.status, 503)
+                self.assertNotIn("ready", json.loads(result.body))
+                self.assertEqual(len(session.calls), 1)
+
+    async def test_local_changes_while_api_is_in_flight_close_positive_reply(self):
+        for changed, expected_status in (("consent", 403), ("installation_credential", 503), ("session", 503)):
+            with self.subTest(changed=changed):
+                if changed == "consent":
+                    await self.consent(True, 0)
+                else:
+                    await self.consent(True, 2 if changed == "installation_credential" else 4)
+                entered, release = asyncio.Event(), asyncio.Event()
+
+                class HeldReply(Reply):
+                    async def iter_chunked(self, size):
+                        entered.set()
+                        await release.wait()
+                        async for chunk in super().iter_chunked(size):
+                            yield chunk
+
+                session = ReadinessSession(HeldReply(
+                    json.dumps(self.reply).encode(), headers=Headers(self.api_headers),
+                ))
+                with self.transport(session):
+                    pending = asyncio.create_task(self.get())
+                    try:
+                        await asyncio.wait_for(entered.wait(), 1)
+                        if changed == "consent":
+                            await self.consent(False, 1)
+                        elif changed == "installation_credential":
+                            self.entry.options["djconnect_install_token"] = "djci_" + "B" * 43
+                        else:
+                            await self.manager.async_end(
+                                owner_profile_id="synthetic-owner", session_id=self.active.session_id,
+                            )
+                    finally:
+                        release.set()
+                    result = await asyncio.wait_for(pending, 1)
+                self.assertEqual(result.status, expected_status)
+                self.assertNotIn("ready", json.loads(result.body))
+                if changed == "installation_credential":
+                    self.entry.options["djconnect_install_token"] = "djci_" + "A" * 43
+                    await self.consent(False, 3)
