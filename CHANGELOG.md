@@ -1,3 +1,7 @@
+## 4.1.9
+
+- Keep Live Activity registration and consent tied to the paired Apple device and its DJ session.
+
 ## 4.1.8
 
 - Keep long DJ sessions readable over WebSocket on Apple Watch, iPhone and iPad.

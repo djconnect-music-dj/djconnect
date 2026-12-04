@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/core-ordinary-activitykit-terminal-withdrawal-product-manifest-20261204.json'
+PRODUCT_MANIFEST = 'docs/verification/core-419-activitykit-terminal-withdrawal-product-manifest-20261204.json'
 PRODUCT_FILE_COUNT = 380
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
