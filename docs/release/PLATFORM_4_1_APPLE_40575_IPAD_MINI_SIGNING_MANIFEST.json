@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.7-40575-ipad-mini",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.7",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Generate the signed host and WidgetKit receipts for exact Apple build 40575 on the iPad mini signing route.",
+    "authority_record": "The release owner approved protected Apple release preparation in the DJConnect release conversation on 4 December 2026. This approval covers the exact signing receipt operation and private asset named in this manifest. Owner Authorization run 47326710935 passed for Apple PR #593 at 0e8bd7d591e511b0482c2e06f2e69f375489afcf. Apple source qualification run 47320917008 and private packaging run 47324446004 passed. Private prerelease 469079499 holds the checksum-bound unsigned archive. The Core manifest and Apple workflow each require protected merge before use."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "0d04744865dff56221ce5ee250e072238f99e261",
+      "version": "4.1.7",
+      "build_number": "40575"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "artifact_id": "831900733",
+      "artifact_sha256": "42bc3e252a9c7eacda23c00bd5afff086bcc96caaf64fff898b2a45d7fa89b52",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 831900733,
+      "signing": "local_developer_provisioning_required"
+    }
+  ],
+  "deployment_constraints": {
+    "signing_receipt_only": [
+      "ipad-mini"
+    ]
+  }
+}
