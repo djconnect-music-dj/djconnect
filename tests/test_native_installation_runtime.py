@@ -100,6 +100,247 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             self.assertEqual(service.api_audience, "djc-native-push/1")
             self.assertEqual(list(service._installation.tasks), [])
 
+    async def paired_transport_fixture(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        await self.production()
+        directory = Path(self.temp.name)
+        override = patch.object(paired, "_key_store", side_effect=lambda pair, identity:
+            fixture.PrivateStore(directory / ("paired-key." + identity), "paired-key." + identity))
+        override.start()
+        self.addCleanup(override.stop)
+        calls = []
+        transport = self.service.transport
+        normal_api = transport._post
+        original = challenge = None
+        preceding = {}
+        self.paired_status_state = "pending"
+
+        async def api(origin, path, body, headers, *, guard, deadline):
+            nonlocal original, challenge
+            if not path.startswith(paired.PREFIX):
+                return await normal_api(origin, path, body, headers, guard=guard, deadline=deadline)
+            self.assertEqual(origin, "https://api.djconnect.dev")
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            guard()
+            calls.append((path, body))
+            if path == paired.PREFIX + "challenge":
+                if original is None or self.paired_status_state == "expired":
+                    if original is not None:
+                        preceding[original["operation_id"]] = (original["pair_binding"], challenge["expires_at_ms"])
+                    original = body
+                    self.paired_status_state = "pending"
+                    challenge = {"version": 1, "audience": paired.AUDIENCE, "operation_id": body["operation_id"],
+                        "ha_install_id": "synthetic-ha", "install_credential_id": "ordinary-credential",
+                        "challenge_id": "synthetic-challenge", "challenge_nonce": "A" * 43,
+                        "expires_at_ms": int(self.service.wall() * 1000) + 60_000}
+                self.assertEqual(body, original)
+                return pair_fixture.SimpleNamespace(status=200, body=challenge)
+            if path == paired.PREFIX + "status":
+                self.assertEqual(body["pair_binding"], original["pair_binding"])
+                requested = body["operation_id"]
+                if requested == original["operation_id"]:
+                    state, expires = self.paired_status_state, challenge["expires_at_ms"]
+                elif requested in preceding:
+                    binding, expires = preceding[requested]
+                    self.assertEqual(body["pair_binding"], binding)
+                    state = "expired"
+                else:
+                    state, expires = "absent", None
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
+                    "state": state, "expires_at_ms": expires})
+            if path == paired.PREFIX + "retire":
+                self.assertEqual(body, {"version": 1, "operation_id": original["operation_id"],
+                                        "pair_binding": original["pair_binding"]})
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1, "state": "retired"})
+            self.assertEqual(path, paired.PREFIX + "register")
+            from cryptography.hazmat.primitives import hashes
+            from cryptography.hazmat.primitives.asymmetric import ec
+            from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+            from cryptography.hazmat.primitives.serialization import load_der_public_key
+
+            transcript = canonical([paired.DOMAIN, "POST", path, challenge, original]).encode()
+            spki = base64.b64decode(body["core_public_key_spki_b64"], validate=True)
+            self.assertEqual(len(spki), 91)
+            self.assertEqual(hashlib.sha256(spki).hexdigest(), original["core_key_thumbprint"])
+            signature = base64.urlsafe_b64decode(body["core_signature_b64url"] + "==")
+            load_der_public_key(spki).verify(encode_dss_signature(int.from_bytes(signature[:32]),
+                int.from_bytes(signature[32:])), transcript, ec.ECDSA(hashes.SHA256()))
+            result = {key: original[key] for key in ("version", "operation_id", "pairing_generation",
+                "core_key_thumbprint", "client_type", "apns_environment")}
+            result.update(state="registered", audience=paired.AUDIENCE, ha_install_id="synthetic-ha",
+                install_credential_id="ordinary-credential", transcript_sha256=hashlib.sha256(transcript).hexdigest(),
+                evidence_expires_at_ms=challenge["expires_at_ms"] + 60_000)
+            self.paired_status_state = "registered"
+            guard()
+            return pair_fixture.SimpleNamespace(status=200, body=result)
+
+        transport._post = api
+        return self.service._paired_transport, calls
+
+    async def test_neutral_pair_uses_own_core_key_without_widget_and_retires_exact_original(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+        from custom_components.djconnect.push import app_moment_recipient_binding
+        emitter, calls = await self.paired_transport_fixture()
+        self.assertEqual((await self.widget_consent(enabled=False, expected_revision=1))[0], 200)
+        first = await emitter.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual(first, await emitter.challenge(self.headers, apns_environment="sandbox"))
+        original = first["original"]
+        operation = original["operation_id"]
+        device = self.runtime.pairing_device_id
+        recipient = app_moment_recipient_binding(self.hass, self.runtime, device, "ios")
+        self.assertEqual(original["owner_binding"], hashlib.sha256(canonical(
+            ["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", "synthetic-ha", recipient]).encode()).hexdigest())
+        self.assertEqual(original["device_binding"], hashlib.sha256(canonical(
+            ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", "synthetic-ha", "ios", device]).encode()).hexdigest())
+        self.assertFalse(Path(self.key_store.path).exists())
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        receipt = await emitter.register(self.headers, operation_id=operation, apple_proof=proof)
+        self.assertEqual(receipt["state"], "registered")
+        self.assertEqual(receipt, await emitter.register(self.headers, operation_id=operation, apple_proof=proof))
+        self.assertEqual(calls[-1], calls[-2])
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await emitter.register(self.headers, operation_id=operation, apple_proof={**proof, "proof_b64": "Qg=="})
+        self.assertEqual(await emitter.retire(self.headers, operation_id=operation), {"version": 1, "state": "retired"})
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await emitter.register(self.headers, operation_id=operation, apple_proof=proof)
+        self.assertEqual([path for path, _ in calls], [PREFIX + action for action in
+            ("challenge", "challenge", "register", "register", "retire")])
+
+    async def test_neutral_pair_restart_reuses_private_key_but_cannot_reopen_original_clock(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        emitter, calls = await self.paired_transport_fixture()
+        await emitter.challenge(self.headers, apns_environment="sandbox")
+        path, = list(Path(self.temp.name).glob("paired-key." + "?" * 64))
+        original = path.read_bytes()
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        restarted = paired.NativePairedTransport(self.service._installation)
+        with patch.object(paired, "_new_signing_key", side_effect=AssertionError("Never replace existing custody")):
+            with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+                await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual([path for path, _ in calls], [paired.PREFIX + "challenge", paired.PREFIX + "status"])
+
+    async def test_neutral_renewal_uses_only_api_terminal_expiry_and_stable_pair_and_core_key(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        emitter, calls = await self.paired_transport_fixture()
+        first = (await emitter.challenge(self.headers, apns_environment="sandbox"))["original"]
+        operation = first["operation_id"]
+        restarted = paired.NativePairedTransport(self.service._installation)
+        pending = await restarted.status(self.headers, operation_id=operation, apns_environment="sandbox")
+        self.assertEqual(pending["state"], "pending")
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.paired_status_state = "unknown"
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_unavailable"):
+            await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.paired_status_state = "expired"
+        successor = (await restarted.challenge(self.headers, apns_environment="sandbox"))["original"]
+        self.assertEqual({**successor, "operation_id": operation}, first)
+        self.assertNotEqual(successor["operation_id"], operation)
+        self.assertEqual((await restarted.status(self.headers, operation_id=operation,
+                                                apns_environment="sandbox"))["state"], "expired")
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await restarted.status(self.headers, operation_id="not-an-original", apns_environment="sandbox")
+        self.paired_status_state = "retired"
+        terminal = paired.NativePairedTransport(self.service._installation)
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await terminal.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual([path for path, _ in calls], [paired.PREFIX + action for action in
+            ("challenge", "status", "status", "status", "status", "challenge", "status", "status", "status")])
+
+    async def test_neutral_stale_registered_key_cannot_authorize_replacement(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        emitter, calls = await self.paired_transport_fixture()
+        original = (await emitter.challenge(self.headers, apns_environment="sandbox"))["original"]
+        operation = original["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        receipt = await emitter.register(self.headers, operation_id=operation, apple_proof=proof)
+        self.assertEqual(receipt["state"], "registered")
+        self.paired_status_state = "stale"
+        restarted = paired.NativePairedTransport(self.service._installation)
+        self.assertEqual((await restarted.status(self.headers, operation_id=operation,
+                                                apns_environment="sandbox"))["state"], "stale")
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual([path for path, _ in calls], [paired.PREFIX + action for action in
+            ("challenge", "register", "status", "status")])
+
+    async def test_neutral_absent_status_recovers_same_durable_original_after_lost_before_send(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        emitter, calls = await self.paired_transport_fixture()
+        api = self.service.transport._post
+        original = None
+
+        async def lost_before_send(origin, path, body, headers, *, guard, deadline):
+            nonlocal original
+            if path == paired.PREFIX + "challenge" and original is None:
+                original = body
+                raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            if path == paired.PREFIX + "status":
+                guard()
+                self.assertEqual(body["operation_id"], original["operation_id"])
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
+                    "state": "absent", "expires_at_ms": None})
+            return await api(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        self.service.transport._post = lost_before_send
+        with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown"):
+            await emitter.challenge(self.headers, apns_environment="sandbox")
+        restarted = paired.NativePairedTransport(self.service._installation)
+        recovered = await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual(recovered["original"], original)
+        self.assertEqual([path for path, _ in calls], [paired.PREFIX + "challenge"])
+
+    async def test_neutral_bootstrap_with_visible_alerts_and_widget_off_uses_own_pairing_proof(self):
+        emitter, calls = await self.paired_transport_fixture()
+        self.assertEqual((await self.widget_consent(enabled=False, expected_revision=1))[0], 200)
+        self.entry.options.pop("djconnect_install_token")
+        self.save_credential()
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_bootstrap_proof_required") as stopped:
+            await emitter.bootstrap(self.headers)
+        self.assertEqual(stopped.exception.status, 428)
+
+        async def issue(hass, runtime, path, body, *, token, retry):
+            self.assertIs(runtime.entry, self.entry)
+            self.assertEqual(path, "/v1/install/token")
+            self.assertEqual(body["bootstrap_proof"], PROOF)
+            self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
+            self.assertIsNone(token)
+            self.assertFalse(retry)
+            return {"success": True, "install_token": TOKEN}
+
+        with patch("custom_components.djconnect.central_api._post_json", side_effect=issue) as exchange:
+            self.assertEqual(await emitter.bootstrap(self.headers, bootstrap_proof=PROOF),
+                             {"version": 1, "state": "pending"})
+            self.save_credential()
+            self.runtime.surface_pair_registration = None
+            await async_restore_pair_registration(self.hass, self.runtime)
+            self.assertEqual(await emitter.bootstrap(self.headers), {"version": 1, "state": "ready"})
+            self.assertEqual(exchange.await_count, 1)
+        self.assertFalse(Path(self.key_store.path).exists())
+        self.assertFalse(calls)
+
+    async def test_neutral_challenge_cannot_confirm_after_original_profile_is_replaced(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+        emitter, calls = await self.paired_transport_fixture()
+        api = self.service.transport._post
+
+        async def change_owner(origin, path, body, headers, *, guard, deadline):
+            reply = await api(origin, path, body, headers, guard=guard, deadline=deadline)
+            if path == PREFIX + "challenge":
+                await self.profiles.async_create_profile("Successor", profile_id="synthetic-successor")
+                await self.profiles.async_upsert_device(self.runtime.pairing_device_id, "ios",
+                    linked_profile_id="synthetic-successor")
+            return reply
+
+        self.service.transport._post = change_owner
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_unavailable"):
+            await emitter.challenge(self.headers, apns_environment="sandbox")
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await emitter.register(self.headers, operation_id=calls[0][1]["operation_id"], apple_proof=proof)
+        self.assertEqual([path for path, _ in calls], [PREFIX + "challenge"])
+
     async def test_widget_only_bootstraps_ordinary_credential_then_reads_it_back(self):
         await self.production()
         self.entry.options.pop("djconnect_install_token")

@@ -76,6 +76,12 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, "/v1/push/native/key/retire", body,
             {"Authorization": "Bearer " + token}, guard=guard, deadline=deadline)
 
+    async def post_paired_transport(self, action, body, token, *, guard, deadline):
+        require(action in ("challenge", "register", "retire", "status"), _ERROR, 403)
+        path = _PREFIX + "transport/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
 
 class _InstallationPublisher:
     origin = DEFAULT_API_BASE_URL
@@ -369,4 +375,6 @@ def create_installation_service(hass):
     custody = InstallationCredentialCustody(service)
     service._installation = transport.custody = custody
     service.publisher = custody.publisher = _InstallationPublisher(custody, transport)
+    from .native_paired_transport import NativePairedTransport
+    service._paired_transport = NativePairedTransport(custody)
     return service

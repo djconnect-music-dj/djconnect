@@ -1,3 +1,13 @@
+## 2026-12-04 — Ordinary paired transport candidate
+
+Core owns the paired installation credential and the dedicated transport-only
+signer. Apple supplies real first-key attestation from the current signed host.
+API owns transport verification and the durable original. The agreed release
+family enrolls fresh ordinary pairings without enabling any other push channel
+or assigning a secret to each build or installation. See the [ordinary paired
+transport contract](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#ordinary-paired-transport-candidate)
+for the candidate wire and unmounted status.
+
 ## 2026-12-04 — Ordinary Live Activity readiness
 
 Apple checks paired Core readiness per current Session, platform and signed APNs

@@ -191,6 +191,9 @@ class NativePairEnrollment:
 
     def stop_retirement_delivery(self):
         self._registered_handoffs.invalidate()
+        paired_transport = getattr(self, "_paired_transport", None)
+        if paired_transport is not None:
+            paired_transport.invalidate()
         unsubscribe, self._retirement_unsubscribe = self._retirement_unsubscribe, None
         if unsubscribe is not None:
             unsubscribe()
