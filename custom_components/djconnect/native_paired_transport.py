@@ -88,13 +88,17 @@ def _sign(key, transcript):
     return base64.urlsafe_b64encode(_sign_raw(key, transcript)).decode("ascii").rstrip("=")
 
 
-def _read_original(path, base):
+def _read_original(path, base, withdrawal=False):
     document = _private_read(path)
     if document is None:
         return None
     _closed(document, {"binding", "claim_id"}, ERROR, 503)
     original = document["binding"]
     _closed(original, set(base), ERROR, 503)
+    if withdrawal:
+        require(base["apns_environment"] is None and original["apns_environment"] in ("sandbox", "production"),
+            ERROR, 503)
+        base = {**base, "apns_environment": original["apns_environment"]}
     require(type(document["claim_id"]) is str and str(uuid.UUID(document["claim_id"])) == document["claim_id"]
             and uuid.UUID(document["claim_id"]).version == 4 and type(original["operation_id"]) is str
             and _ID.fullmatch(original["operation_id"])
@@ -503,13 +507,21 @@ class NativePairedTransport:
 
     async def registered_ios_evidence(self, pair, operation_id, environment):
         """Check already recorded neutral evidence without enrolling or rotating a key."""
-        require(pair.client_type == "ios" and type(operation_id) is str and _ID.fullmatch(operation_id)
+        require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and environment in ("sandbox", "production"), ERROR, 403)
+        return await self._registered_ios(pair, operation_id, environment)
+
+    async def registered_ios_withdrawal_evidence(self, pair):
+        """Use the already registered realm and operation for this pair only."""
+        return await self._registered_ios(pair, None, None)
+
+    async def _registered_ios(self, pair, operation_id, environment):
+        require(pair.client_type == "ios", ERROR, 403)
         attempt, path, verify = await self._context(pair, self._pair_key(pair), environment,
                                                     self._epoch, existing_only=True)
-        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original)
+        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original, operation_id is None)
         await verify()
-        require(original is not None and original["operation_id"] == operation_id, ERROR, 403)
+        require(original is not None and (operation_id is None or original["operation_id"] == operation_id), ERROR, 403)
         attempt.original = original
         receipt = await self._status(attempt)
         await verify()

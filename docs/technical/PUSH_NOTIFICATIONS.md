@@ -69,7 +69,16 @@ assertion and separate App Attest role key.
 The verified role is proof of host enrollment only. Push delivery still
 requires a current app wake target and the relay's separate send authorization.
 Core retires the locally retained attempt when Live Activity consent is turned
-off. A new attempt requires current consent and active session evidence.
+off. It forwards the exact prior ON generation through the ordinary relay
+withdrawal route when the existing pairing is still registered. Core reads the
+committed ON and OFF decisions and the existing paired transport from storage,
+so this does not depend on retaining the role attempt across a restart.
+
+When an ordinary target original is available, registration must use the
+retained UIKit token hash, a fresh witness for the same consent and session, and
+the verified native role. The original also requires independently issued HA
+origin, identity policy and deployment policy hashes. The ordinary role
+receipt itself supplies the signed Apple environment receipt only.
 
 ### Administrator diagnostics
 

@@ -1,6 +1,7 @@
 """Ordinary paired app-key enrollment. A verified role carries no target or send authority."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from dataclasses import dataclass
 from hashlib import sha256
@@ -10,6 +11,7 @@ import uuid
 from .direct_rich_wire import HASH, IDENTIFIER, original_uuid, safe_integer
 from .host_wake_ordinary_wire import role_signing_transcript
 from .host_wake_ordinary_witness import ERROR, OrdinaryHostWakeWitness
+from .native_live_activity_consent import live_activity_withdrawn_generation, require_live_activity_withdrawal
 from .native_paired_transport import _b64, _sign
 from .surface_push_contract import require
 
@@ -51,6 +53,7 @@ class OrdinaryHostWakeEnrollment:
         self.neutral = neutral
         self.service = neutral.service
         self.originals = {}
+        self.withdrawals = {}
 
     def _selected(self):
         self.neutral.custody.selected()
@@ -64,13 +67,74 @@ class OrdinaryHostWakeEnrollment:
     def close(self):
         for operation in tuple(self.originals):
             self._discard(operation)
+        for task in self.withdrawals.values():
+            task.cancel()
 
-    def withdraw_pair_consent(self, pair, off_receipt):
+    def withdraw_pair_consent(self, pair, off_receipt, headers):
         scope = self.neutral._pair_key(pair)
+        revision = off_receipt["revision"]
         for operation, original in tuple(self.originals.items()):
             consent = original.witness.consent
-            if original.scope == scope and (consent is None or consent.revision < off_receipt["revision"]):
+            if original.scope == scope and (consent is None or consent.revision < revision):
                 self._discard(operation)
+        off_operation = off_receipt.get("operation_id")
+        identity = (scope, off_operation)
+        if revision <= 1 or not original_uuid(off_operation) or identity in self.withdrawals:
+            return
+        # ActivityKit may retain the request pair for its own negative route.
+        # This independent task owns only its authenticated capture.
+        negative = None
+        try:
+            negative = self.neutral._pair(headers)
+            require(negative.registration is pair.registration and negative.acknowledgement is pair.acknowledgement,
+                ERROR, 403)
+            work = self._publish_withdrawal(negative, off_operation, revision)
+            try:
+                task = negative.hass.async_create_task(work)
+            except Exception:
+                work.close()
+                raise
+        except Exception:
+            if negative is not None:
+                negative.retire()
+            return
+        self.withdrawals[identity] = task
+
+        def finish(_task):
+            self.withdrawals.pop(identity, None)
+            negative.retire()
+
+        task.add_done_callback(finish)
+
+    async def _publish_withdrawal(self, pair, operation_id, revision):
+        neutral = self.neutral
+        epoch = neutral._epoch
+        deadline = self.service.monotonic() + 15
+
+        def guard():
+            self._selected()
+            require(neutral._epoch is epoch and pair.current() and self.service.monotonic() < deadline,
+                ERROR, 403)
+            return True
+
+        try:
+            async with asyncio.timeout(15):
+                consent = await live_activity_withdrawn_generation(pair, operation_id=operation_id,
+                    revision=revision, service_current=guard)
+                attempt, expires_at_ms, pair_current = await neutral.registered_ios_withdrawal_evidence(pair)
+                await pair_current()
+                await require_live_activity_withdrawal(pair, consent, operation_id, service_current=guard)
+                require(neutral._wall_ms() < expires_at_ms, ERROR, 403)
+                reply = await neutral.transport.post_host_wake_witness("withdraw", {
+                    "version": 1, "transport_operation_id": attempt.original["operation_id"],
+                    "consent_generation": consent.operation_id,
+                }, attempt.credentials.original[1], guard=guard, deadline=deadline)
+                guard()
+                require(reply.status == 200, ERROR, 503)
+                _closed(reply.body, {"version": 1, "state": "withdrawn"})
+        except Exception:
+            # Local OFF remains committed even if the relay does not acknowledge it.
+            return
 
     def _retire_expired(self):
         now, wall = self.service.monotonic(), self.neutral._wall_ms()

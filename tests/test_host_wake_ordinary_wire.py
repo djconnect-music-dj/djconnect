@@ -1,4 +1,6 @@
 """Ordinary UIKit consent, closed challenge and first possession boundaries."""
+import base64
+import hashlib
 import json
 import unittest
 
@@ -7,7 +9,10 @@ from tests.test_http_voice_helpers import install_http_stubs
 install_http_stubs()
 
 from custom_components.djconnect.direct_rich_wire import RichError  # noqa: E402
+from custom_components.djconnect.host_wake_api_wire import NATIVE  # noqa: E402
+from custom_components.djconnect.host_wake_ordinary_target_wire import OrdinaryHostWakeTarget, TARGET_PATH  # noqa: E402
 from custom_components.djconnect.host_wake_ordinary_wire import signing_transcripts  # noqa: E402
+from custom_components.djconnect.host_wake_target_wire import VERSION, request_hash  # noqa: E402
 
 
 class OrdinaryHostWakeWireTests(unittest.TestCase):
@@ -47,3 +52,75 @@ class OrdinaryHostWakeWireTests(unittest.TestCase):
             signing_transcripts(self.original, self.challenge, self.neutral | {"evidence_expires_at_ms": 5999}, now_ms=2000)
         with self.assertRaises(RichError):
             signing_transcripts(self.original, self.challenge, self.neutral, now_ms=6000)
+
+
+class OrdinaryHostWakeTargetWireTests(unittest.TestCase):
+    def setUp(self):
+        self.token = bytes(range(32))
+        self.native_key = base64.b64encode(b"N" * 32).decode()
+        self.original = {"version": NATIVE, "core_purpose_id": "display-purpose",
+            "operation_id": "11111111-1111-4111-8111-111111111111", "generation": "display-gen", "revision": 1,
+            "token_role": "host_app_wake", "target": {"host_bundle_id": "dev.djconnect.ios", "installation_id": "host"},
+            "platform": "ipados", "apns_environment": "production", "native_key_id_b64": self.native_key,
+            "native_token_sha256": hashlib.sha256(self.token).hexdigest(), "paired_subject_binding_sha256": "1" * 64,
+            "owner_binding": "2" * 64, "device_binding": "3" * 64, "source_binding": "4" * 64,
+            "selected_ha_origin_sha256": "5" * 64, "identity_policy_sha256": "6" * 64,
+            "deployment_policy_sha256": "7" * 64, "original_wake_issued_at_ms": 1000,
+            "original_wake_expires_at_ms": 8000, "original_display_expires_at_ms": 9000}
+        scope = {"platform": "ipados", "apns_environment": "production",
+            "consent_generation": "22222222-2222-4222-8222-222222222222", "session_binding_sha256": "8" * 64,
+            "original_authorize_request_sha256": "9" * 64, "role_core_key_thumbprint": "a" * 64}
+        self.role_witness = {**scope, "version": 1, "transport_operation_id": "ordinary-pair",
+            "operation_id": "33333333-3333-4333-8333-333333333333", "issued_at_ms": 1000, "expires_at_ms": 7000}
+        self.witness = {**self.role_witness, "operation_id": "44444444-4444-4444-8444-444444444444",
+            "issued_at_ms": 1700, "expires_at_ms": 6500}
+        self.role = {**scope, "version": 1, "state": "verified", "host_installation_id": "host",
+            "role_operation_id": "55555555-5555-4555-8555-555555555555",
+            "offer_id": "66666666-6666-4666-8666-666666666666", "native_key_id_b64": self.native_key,
+            "signed_environment_receipt_sha256": "b" * 64, "expires_at_ms": 6900}
+        self.challenge = {"challenge_id": "77777777-7777-4777-8777-777777777777", "nonce_b64url": "A" * 43,
+            "captured_at_ms": 2000, "expires_at_ms": 6000}
+
+    def bind(self, original=None, witness=None):
+        return OrdinaryHostWakeTarget.bind(self.original if original is None else original, role=self.role,
+            role_witness=self.role_witness, current_witness=self.witness if witness is None else witness,
+            purpose_id="display-purpose", display_expires_at_ms=9000, now_ms=2000)
+
+    def test_exact_fresh_witness_and_token_bind_to_correlated_registered_ack(self):
+        binding = self.bind()
+        self.assertEqual(binding.challenge_request(), {"version": 1, "role_operation_id": self.role["role_operation_id"],
+            "native_original": self.original, "current_witness": self.witness})
+        transcript = binding.signing_transcript(self.challenge, now_ms=2100)
+        self.assertEqual(json.loads(transcript), ["DJC-HOST-WAKE-ORDINARY-TARGET-V1", "POST", TARGET_PATH + "confirm",
+            self.challenge, self.original, self.witness])
+        sent = binding.register_command(self.token)
+        self.assertEqual(sent["apns_token"], self.token.hex())
+        reply = {"version": VERSION, "purpose_id": sent["purpose_id"], "operation_id": sent["operation_id"],
+            "state": "registered", "generation": sent["generation"], "revision": sent["revision"], "expires_at_ms": 8000,
+            "transport_expires_at_ms": None, "operation_state": "registered", "provider_status": None}
+        correlation = request_hash("register", sent)
+        self.assertEqual(binding.registered_receipt(200, reply, correlation, sent), reply)
+        with self.assertRaises(RichError):
+            binding.registered_receipt(200, reply, "0" * 64, sent)
+        with self.assertRaises(RichError):
+            binding.registered_receipt(202, reply, correlation, sent)
+        with self.assertRaises(RichError):
+            binding.registered_receipt(200, reply | {"operation_state": "unknown"}, correlation, sent)
+
+    def test_rejects_missing_authority_substituted_witness_and_other_native_token(self):
+        for field in ("identity_policy_sha256", "deployment_policy_sha256", "selected_ha_origin_sha256"):
+            with self.subTest(field=field), self.assertRaises(RichError):
+                self.bind({key: value for key, value in self.original.items() if key != field})
+        with self.assertRaises(RichError):
+            self.bind(witness=self.role_witness)
+        with self.assertRaises(RichError):
+            self.bind(witness=self.witness | {"session_binding_sha256": "0" * 64})
+        with self.assertRaises(RichError):
+            self.bind(witness=self.witness | {"consent_generation": "88888888-8888-4888-8888-888888888888"})
+        binding = self.bind()
+        with self.assertRaises(RichError):
+            binding.register_command(b"not-the-uikit-token-captured-by-the-owner")
+        with self.assertRaises(RichError):
+            binding.signing_transcript(self.challenge | {"expires_at_ms": 6600}, now_ms=2100)
+        with self.assertRaises(RichError):
+            binding.signing_transcript(self.challenge, now_ms=6000)

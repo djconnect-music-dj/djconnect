@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import uuid
 
 from tests import test_native_live_activity_target as fixture
+from custom_components.djconnect.host_wake_ordinary_role import OrdinaryHostWakeEnrollment
 from custom_components.djconnect.host_wake_ordinary_wire import (
     AUDIENCE, OFFER_PATH, PREFIX, ROLE_PATH, role_signing_transcript, signing_transcripts,
 )
@@ -26,6 +27,8 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.host_wake_offer_id = str(uuid.uuid4())
         self.bad_role_receipt = False
         self.role_post_inflight = None
+        self.host_wake_withdrawn = []
+        self.withdrawal_inflight = None
 
         async def route(origin, path, body, headers, *, guard, deadline):
             if not path.startswith(PREFIX):
@@ -36,7 +39,15 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             wall = self.neutral._wall_ms()
             neutral = {**self.transport_original, "install_credential_id": "ordinary-credential",
                 "ha_install_id": "synthetic-ha", "evidence_expires_at_ms": wall + 15_000}
-            if path == PREFIX + "challenge":
+            if path == PREFIX + "withdraw":
+                self.host_wake_withdrawn.append(dict(body))
+                if self.withdrawal_inflight is not None:
+                    entered, release = self.withdrawal_inflight
+                    entered.set()
+                    await release.wait()
+                    guard()
+                result = {"version": 1, "state": "withdrawn"}
+            elif path == PREFIX + "challenge":
                 self.host_wake_original = body
                 self.host_wake_nonce = result = {"version": 1, "audience": AUDIENCE,
                     "first_role": not self.host_wake_confirmed, "transport_operation_id": body["transport_operation_id"],
@@ -202,3 +213,36 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertEqual(rejected.status, 403)
         self.assertNotIn(operation, self.neutral.service._ordinary_host_wake.originals)
         self.assertNotIn(ROLE_PATH+"complete", self.host_wake_calls)
+
+    async def test_real_consent_off_with_empty_role_cache_withdraws_only_the_prior_generation(self):
+        await self.set_up_host_wake()
+        service = self.neutral.service
+        service._ordinary_host_wake.close()
+        service._ordinary_host_wake = controller = OrdinaryHostWakeEnrollment(self.neutral)
+        self.addCleanup(controller.close)
+        self.assertFalse(controller.originals)
+        entered, release = self.withdrawal_inflight = (asyncio.Event(), asyncio.Event())
+        off_id = str(uuid.uuid4())
+        off = await service.live_activity_consent(self.headers, enabled=False, operation_id=off_id, expected_revision=1)
+        self.assertEqual((off["enabled"], off["revision"]), (False, 2))
+        await asyncio.wait_for(entered.wait(), 2)
+        repeated = await service.live_activity_consent(self.headers, enabled=False, operation_id=off_id, expected_revision=1)
+        self.assertEqual(repeated, off)
+        later = await self.consent(True, 2)
+        release.set()
+        await asyncio.wait_for(asyncio.gather(*controller.withdrawals.values()), 2)
+        self.assertEqual(self.host_wake_withdrawn, [{"version": 1,
+            "transport_operation_id": self.transport_original["operation_id"],
+            "consent_generation": "00000000-0000-4000-8000-000000000001"}])
+        self.assertTrue(later["enabled"])
+        self.assertNotEqual(later["operation_id"], self.host_wake_withdrawn[0]["consent_generation"])
+        self.assertEqual(self.host_wake_calls, [PREFIX + "withdraw"])
+
+    async def test_repeated_off_does_not_invent_a_missing_consent_generation(self):
+        await self.set_up_host_wake()
+        service = self.neutral.service
+        await self.consent(False, 1)
+        await service.live_activity_consent(self.headers, enabled=False,
+            operation_id=str(uuid.uuid4()), expected_revision=2)
+        await asyncio.wait_for(asyncio.gather(*service._ordinary_host_wake.withdrawals.values()), 2)
+        self.assertEqual(self.host_wake_withdrawn, [])

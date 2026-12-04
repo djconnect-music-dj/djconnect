@@ -378,7 +378,7 @@ class NativePairEnrollment:
             if intent.get("enabled") is False:
                 ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
                 if ordinary_host_wake is not None:
-                    ordinary_host_wake.withdraw_pair_consent(pair, result)
+                    ordinary_host_wake.withdraw_pair_consent(pair, result, headers)
                 target = getattr(self, "_live_activity_target", None)
                 if target is not None:
                     retained = target.withdraw_pair_consent(pair, result)
