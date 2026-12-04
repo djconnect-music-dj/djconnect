@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class AnnouncementContractTests(unittest.TestCase):
     def test_current_producer_and_manual_replay_match_original_actual_ha(self):
-        record = json.loads((ROOT/'examples/client_contracts/music_announcement_v1/ha-dev-core-418-ordinary-paired-transport-20261204-cccb64fe.json').read_text())
+        record = json.loads((ROOT/'examples/client_contracts/music_announcement_v1/ha-dev-core-418-ordinary-activitykit-target-20261204-cccb64fe.json').read_text())
         self.assertTrue(record['source_before_after_equal'])
-        self.assertEqual(len(record['source_pins']), 376)
+        self.assertEqual(len(record['source_pins']), 378)
         for name, digest in record['source_pins'].items():
             self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(), digest, name)
         self.assertEqual(hashlib.sha256((ROOT/record['harness']).read_bytes()).hexdigest(), record['harness_sha256'])

@@ -167,6 +167,33 @@ class DirectRichService:
             return False
         return True
 
+    def paired_display_purpose(self, pair, *, purpose_id, session_id, surface, operation_id):
+        """Select only the still-current, already issued purpose of this pair."""
+        self._current()
+        require(pair.current(), "rich_not_allowed", 403)
+        purpose = self.purposes.get(purpose_id)
+        require(purpose is not None and purpose.context is not None and purpose.issued
+            and self._purpose_current(purpose), "rich_not_allowed", 403)
+        context = purpose.context
+        context._inspect()
+        scope, ownership = _binding(pair, context.owner, session_id, surface)
+        original = purpose.original
+        require(self.scopes.get(scope) is purpose
+            and (original.owner_hash, original.device_hash, original.entry_hash,
+                original.pair_hash, original.session_hash, original.surface) == ownership
+            and original.operation_id != operation_id, "rich_not_allowed", 403)
+        return purpose
+
+    def direct_activity_target_purpose(self, pair, *, purpose_id, session_id, operation_id,
+            original_authorize_request_sha256):
+        """Reuse only an admitted original Activity display and its expiry."""
+        purpose = self.paired_display_purpose(pair, purpose_id=purpose_id, session_id=session_id,
+            surface="live_activity", operation_id=operation_id)
+        require(purpose.profile == ACTIVITY_PROFILE
+            and purpose.original.request_hash == original_authorize_request_sha256,
+            "rich_not_allowed", 403)
+        return purpose
+
     @staticmethod
     def _response(purpose, request, frame):
         original = purpose.original

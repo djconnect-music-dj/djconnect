@@ -1,0 +1,55 @@
+"""Ordinary direct ActivityKit target wire vectors and scope substitutions."""
+import json
+import unittest
+
+from tests.test_http_voice_helpers import install_http_stubs
+
+install_http_stubs()
+
+from custom_components.djconnect.direct_rich_wire import RichError, digest  # noqa: E402
+from custom_components.djconnect.live_activity_target_wire import signing_transcripts  # noqa: E402
+
+
+class LiveActivityTargetWireTests(unittest.TestCase):
+    def setUp(self):
+        self.original = {
+            "version": 1, "token_role": "live_activity_update", "transport_operation_id": "paired",
+            "operation_id": "11111111-1111-4111-8111-111111111111",
+            "role_core_key_thumbprint": "1" * 64, "platform": "ipados", "apns_environment": "production",
+            "owner_binding_sha256": "2" * 64, "device_binding_sha256": "3" * 64, "source_binding_sha256": "4" * 64,
+            "session_binding_sha256": "5" * 64, "consent_generation": "22222222-2222-4222-8222-222222222222",
+            "original_authorize_request_sha256": "6" * 64, "activity_id": "Opaque:Activity.ꜵ",
+            "presentation_id": "Original-Presentation", "presentation_generation": "Original-Generation",
+            "attributes_utf8_sha256": "7" * 64, "native_token_sha256": "8" * 64,
+            "expected_registration_operation_id": None, "issued_at_ms": 1000, "expires_at_ms": 9000,
+            "original_activity_expires_at_ms": 25_000,
+        }
+        self.challenge = {"version": 1, "challenge_id": "33333333-3333-4333-8333-333333333333",
+            "nonce_b64url": "A" * 43, "first_role": True, "original_sha256": digest(self.original),
+            "deadline_ms": 6500}
+
+    def transcripts(self, *, original=None, challenge=None, paired_evidence_expires_ms=7000):
+        return signing_transcripts(original or self.original, challenge or self.challenge,
+            now_ms=2000, paired_evidence_expires_ms=paired_evidence_expires_ms)
+
+    def test_exact_first_role_domain_and_current_regular_role(self):
+        role, first = self.transcripts()
+        suffix = ["POST", "/v1/push/live-activity/ordinary/target/confirm", self.challenge, self.original]
+        self.assertEqual(json.loads(role), ["DJC-ORDINARY-ACTIVITY-TARGET-V1", *suffix])
+        self.assertEqual(json.loads(first), ["DJC-ORDINARY-ACTIVITY-FIRST-ROLE-POSSESSION-V1", *suffix])
+        _, later = self.transcripts(challenge=self.challenge | {"first_role": False})
+        self.assertIsNone(later)
+
+    def test_closed_challenge_and_original_do_not_accept_rebound_values(self):
+        for field, value in (("role_core_key_thumbprint", "a" * 64), ("activity_id", "another"),
+            ("expected_registration_operation_id", "44444444-4444-4444-8444-444444444444"),
+            ("native_token_sha256", "9" * 64), ("consent_generation", "55555555-5555-4555-8555-555555555555"),
+            ("apns_environment", "sandbox"), ("version", True)):
+            with self.subTest(field=field), self.assertRaises(RichError):
+                self.transcripts(original=self.original | {field: value})
+        for field, value in (("nonce_b64url", "A" * 42 + "B"), ("deadline_ms", 7001), ("first_role", 1),
+            ("unexpected", True), ("original_sha256", "0" * 64)):
+            with self.subTest(field=field), self.assertRaises(RichError):
+                self.transcripts(challenge=self.challenge | {field: value})
+        with self.assertRaises(RichError):
+            self.transcripts(paired_evidence_expires_ms=6499)

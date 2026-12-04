@@ -15,8 +15,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/core-ordinary-paired-transport-product-manifest-20261204.json'
-PRODUCT_FILE_COUNT = 376
+PRODUCT_MANIFEST = 'docs/verification/core-ordinary-live-activity-target-product-manifest-20261204.json'
+PRODUCT_FILE_COUNT = 378
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
     IMAGE, container_absent, product_hashes, profile_source_hashes as historical_profile_source_hashes, write_json,

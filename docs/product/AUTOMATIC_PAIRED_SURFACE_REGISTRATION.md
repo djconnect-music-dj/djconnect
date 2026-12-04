@@ -143,10 +143,11 @@ returns `stale` and remains the only key for that real pair. Pending, registered
 stale, retired or unknown status does not authorize replacement. Retirement
 stays terminal for that ordinary pairing generation.
 
-The candidate paired routes are unmounted pending the protected API
-composition and signed Apple consumer. The API issuer must verify the genuine
-bootstrap authority for fresh installations. A legacy bootstrap proof alone
-cannot attest the underlying pairing or signed app.
+Core routes these operations to the owning installation service. Positive
+enrollment requires the protected API composition and signed Apple consumer.
+The API issuer verifies the genuine bootstrap authority for fresh
+installations. A legacy bootstrap proof alone cannot attest the underlying
+pairing or signed app.
 
 The production agreement is release-family based. An Apple client installed
 through its standard signed Development or TestFlight pipeline and paired to

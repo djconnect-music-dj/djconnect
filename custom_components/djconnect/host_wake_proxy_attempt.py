@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal
 import weakref
 
 from .direct_rich_pair import capture_pair
-from .direct_rich_runtime import KEY, DirectRichService, _binding
+from .direct_rich_runtime import KEY, DirectRichService
 from . import host_wake_api_wire as api
 from .direct_rich_wire import HASH, RichError, canonical, digest, one_header, original_uuid, require
 from .host_wake_proxy_wire import decode_json, decoded_base64, request_sha256, validate
@@ -133,18 +133,9 @@ class HostWakeAttempt:
         require(self.request is None, "rich_not_allowed", 403)
         require(payload["device_id"] == self.pair.device_id
             and payload["client_type"] == self.pair.client_type, "unauthorized", 401)
-        parent = self.service.purposes.get(payload["purpose_id"])
-        require(parent is not None and parent.context is not None and parent.issued
-            and self.service._purpose_current(parent), "rich_not_allowed", 403)
-        context = parent.context
-        context._inspect()
-        scope, ownership = _binding(self.pair, context.owner, payload["session_id"], payload["surface"])
-        original = parent.original
-        require(self.service.scopes.get(scope) is parent
-            and (original.owner_hash, original.device_hash, original.entry_hash,
-                original.pair_hash, original.session_hash, original.surface) == ownership
-            and original.operation_id != payload["operation_id"], "rich_not_allowed", 403)
-        self.parent, self.context = parent, context
+        parent = self.service.paired_display_purpose(self.pair, purpose_id=payload["purpose_id"],
+            session_id=payload["session_id"], surface=payload["surface"], operation_id=payload["operation_id"])
+        self.parent, self.context = parent, parent.context
         # Only immutable nonsecret public request coordinates are retained here.
         self.request = tuple(payload[k] for k in ("device_id", "client_type", "session_id",
             "surface", "purpose_id", "operation_id"))

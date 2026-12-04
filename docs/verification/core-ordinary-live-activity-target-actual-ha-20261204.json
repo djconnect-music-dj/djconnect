@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "status": "PASS",
+  "product_commit": "37d2a6fb4432fe52619bc296e509c92dce3e341e",
+  "product_file_count": 378,
+  "product_manifest": "docs/verification/core-ordinary-live-activity-target-product-manifest-20261204.json",
+  "product_manifest_sha256": "ccaa57e127eff34a049b18a538e66221c94c229fa08bd1abd4f91cbafd4d8294",
+  "actual_ha_image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
+  "harness": "scripts/verification/verify_ordinary_live_activity_target_actual_ha.py",
+  "harness_sha256": "61fca4690a6903ac9f9f8c531b3fd70cae600068290e2ab5fd3e55f3c3efad59",
+  "helper_sha256": {
+    "scripts/verification/narrative_album_runtime_acceptance.py": "7424a6b278c89505458d26aa79009ca570949213e7ea464764ebecb483591ac9",
+    "scripts/verification/session_forecast_runtime_acceptance.py": "0ed846c8a654ecf66280ce684fb61fd19e309ebdf3d044c05bce7de1fea86dc2",
+    "scripts/verification/verify_direct_rich_http.py": "bfc1f0c7c5f59bede63a00be1dcadd5472f2ab78e07c65bd79f80f9d9d8c5815",
+    "scripts/verification/verify_session_conversation_history_http.py": "92644d0dcfb74f08c7c5f4405666c13e20f7d6d86062b4a676ae43f445640db2",
+    "scripts/verification/verify_source_origin_http.py": "d9d07e7b7a191daa6737ed7f7dde519e2bda2cf82d86a431292b08796523acfb"
+  },
+  "raw_receipt_sha256": "06f780c786ffbcd58a04e30ceda94a158132debdd38d8572c27d8d652834b711",
+  "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+  "source_files_match_actual_receipt": true,
+  "network": "none",
+  "ordinary_pairing": true,
+  "ha_credentials_issued": 0,
+  "cases": [
+    "actual_paired_HA_HTTP_neutral_bootstrap_challenge_register",
+    "actual_locked_Activity_original_and_durable_consent",
+    "actual_distinct_Core_P256_proofs_original_token_rejection_and_once_confirm"
+  ],
+  "external_boundary": "modeled isolated API/Apple SDK; no provider dispatch or native device",
+  "native_apns_delivery": "NOT_RUN"
+}

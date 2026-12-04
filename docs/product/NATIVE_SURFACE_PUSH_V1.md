@@ -153,6 +153,27 @@ The relay must recheck the separate consent and the original Session before it
 may use that ActivityKit token. Republishing a WidgetKit consent, a historical
 Live Activity token or an operator-selected test build grants no authority.
 
+Ordinary direct ActivityKit enrollment uses the paired
+`/api/djconnect/v1/push/native/live-activity/target` routes. The separate
+`GET /readiness` verifies the current consent revision, active Session, and
+the app's registered neutral transport before returning the API's
+terminal-end-only readiness. It grants no token or send authority.
+
+`POST /challenge` binds the actual ActivityKit ID, original presentation
+identity and attributes, and update token digest to the current iPhone or
+iPad pairing, locked display grant and exact durable Live Activity consent
+generation. The challenge returns the unchanged API proof transcript inputs.
+`POST /confirm` accepts only the captured update token and app proof while
+the original is current. Core proves a separate private per-pair role key.
+Only a first-role challenge permits proof of the neutral key in the separate
+first-role possession domain. Each confirmation is once-only, and a token
+replacement must name its exact previously confirmed registration.
+
+The registered receipt establishes one ActivityKit target and its original
+deadline. APNs delivery needs a separate live dispatch and provider receipt.
+Rich update payloads additionally require the original permitted field-level
+relay rights and their qualified codec.
+
 ## Original widget issuer-to-service adoption — 23 October 2026
 
 This source candidate adds the internal WIDGET-ONLY join between the existing issuer lifecycle and the HA surface service. Ordinary startup still supplies no enrolled owner, retains an empty purpose map and advertises no operational push availability. There is no new HTTP/configuration/Store/client credential-import route, operator enrollment, signer factory, public API activation, provider call or Activity/external-content permission.
