@@ -200,9 +200,11 @@ class NativePairedTransport:
             require(saved and current(), ERROR, 403)
         return recipient, current, committed
 
-    async def _key(self, pair, credential, verify, *, existing_only=False):
+    async def _key(self, pair, credential, verify, *, existing_only=False, activity_pair_binding=None):
         binding = {"origin": DEFAULT_API_BASE_URL, "ha_install_id": credential.original[2],
                    "install_credential_id": credential.credential_id, "purpose": DOMAIN}
+        if activity_pair_binding is not None:
+            binding.update(purpose="DJC-ORDINARY-ACTIVITY-TARGET-V1", pair_binding=activity_pair_binding)
         store = _key_store(pair, _digest(binding))
         async with self._key_lock:
             await verify()
@@ -430,6 +432,21 @@ class NativePairedTransport:
         require(not historical or result["state"] in ("expired", "retired"),
                 "native_transport_original_conflict", 409)
         return result
+
+    async def direct_activity_evidence(self, pair, operation_id, environment):
+        """Check already recorded neutral evidence without enrolling or rotating a key."""
+        require(pair.client_type == "ios" and type(operation_id) is str and _ID.fullmatch(operation_id)
+                and environment in ("sandbox", "production"), ERROR, 403)
+        attempt, path, verify = await self._context(pair, self._pair_key(pair), environment,
+                                                    self._epoch, existing_only=True)
+        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original)
+        await verify()
+        require(original is not None and original["operation_id"] == operation_id, ERROR, 403)
+        attempt.original = original
+        receipt = await self._status(attempt)
+        await verify()
+        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
+        return attempt, receipt["expires_at_ms"], verify
 
     async def register(self, headers, *, operation_id, apple_proof):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")

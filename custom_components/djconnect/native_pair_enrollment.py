@@ -194,6 +194,9 @@ class NativePairEnrollment:
         paired_transport = getattr(self, "_paired_transport", None)
         if paired_transport is not None:
             paired_transport.invalidate()
+        live_activity_target = getattr(self, "_live_activity_target", None)
+        if live_activity_target is not None:
+            live_activity_target.pending.clear()
         unsubscribe, self._retirement_unsubscribe = self._retirement_unsubscribe, None
         if unsubscribe is not None:
             unsubscribe()

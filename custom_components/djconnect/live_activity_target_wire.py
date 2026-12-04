@@ -23,20 +23,24 @@ _CHALLENGE_FIELDS = {"version", "challenge_id", "nonce_b64url", "first_role",
     "original_sha256", "deadline_ms"}
 
 
+def validate_target(target):
+    require(target["platform"] in ("ios", "ipados") and target["apns_environment"] in ("sandbox", "production"))
+    require(all(type(target[key]) is str and IDENTIFIER.fullmatch(target[key]) for key in _IDENTIFIERS))
+    activity_id = target["activity_id"]
+    require(type(activity_id) is str and re.fullmatch(r"[^\x00-\x20\x7f]{1,200}", activity_id))
+    require(type(target["native_token_sha256"]) is str and HASH.fullmatch(target["native_token_sha256"]))
+    previous = target["expected_registration_operation_id"]
+    require(previous is None or original_uuid(previous))
+
+
 def validate_original(original, now_ms):
     require(type(original) is dict and original.keys() == _ORIGINAL_FIELDS)
     domain(original)
-    require(type(original["version"]) is int and original["version"] == 1
-        and original["token_role"] == ROLE and original["platform"] in ("ios", "ipados")
-        and original["apns_environment"] in ("sandbox", "production"))
-    require(all(type(original[key]) is str and IDENTIFIER.fullmatch(original[key])
-        for key in _IDENTIFIERS))
+    validate_target(original)
+    require(type(original["version"]) is int and original["version"] == 1 and original["token_role"] == ROLE)
     require(all(type(original[key]) is str and HASH.fullmatch(original[key]) for key in _HASHES))
-    activity_id = original["activity_id"]
-    require(type(activity_id) is str and re.fullmatch(r"[^\x00-\x20\x7f]{1,200}", activity_id))
-    previous = original["expected_registration_operation_id"]
     require(original_uuid(original["operation_id"]) and original_uuid(original["consent_generation"])
-        and (previous is None or original_uuid(previous)) and previous != original["operation_id"])
+        and original["expected_registration_operation_id"] != original["operation_id"])
     issued, expires, display_end = (original[key] for key in (
         "issued_at_ms", "expires_at_ms", "original_activity_expires_at_ms"))
     require(all(safe_integer(value) for value in (now_ms, issued, expires, display_end))

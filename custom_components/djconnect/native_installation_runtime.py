@@ -82,6 +82,12 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
+    async def post_activity_target(self, action, body, token, *, guard, deadline):
+        from .live_activity_target_wire import PREFIX
+        require(action in ("challenge", "confirm"), _ERROR, 403)
+        return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
 
 class _InstallationPublisher:
     origin = DEFAULT_API_BASE_URL
@@ -376,5 +382,7 @@ def create_installation_service(hass):
     service._installation = transport.custody = custody
     service.publisher = custody.publisher = _InstallationPublisher(custody, transport)
     from .native_paired_transport import NativePairedTransport
+    from .native_live_activity_target import NativeLiveActivityTarget
     service._paired_transport = NativePairedTransport(custody)
+    service._live_activity_target = NativeLiveActivityTarget(service._paired_transport)
     return service
