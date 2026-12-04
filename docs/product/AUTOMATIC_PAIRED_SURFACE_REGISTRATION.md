@@ -163,6 +163,12 @@ the ordinary command and only accepts a different centrally acknowledged
 receipt. Pending provisioning or a missing credential or receipt resets
 stale registration status and leaves functional consent unchanged.
 
+An explicit Watch category list controls Ask DJ only. A Watch with only
+Moments selected may register a token with an empty ordinary category list.
+Moments delivery still requires the separate signed Watch preference for that
+recipient. Delayed registration or withdrawal responses cannot replace a
+receipt after its owning pair or recorded receipt changes.
+
 ## Qualification and ownership
 
 Core owns committed pairing/epoch, actual scope and automatic server trigger;
