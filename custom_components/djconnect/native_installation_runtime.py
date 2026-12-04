@@ -101,6 +101,14 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
+    async def post_host_wake_witness(self, action, body, token, *, guard, deadline):
+        from .host_wake_ordinary_wire import OFFER_PATH, PREFIX, ROLE_PATH
+        paths = {"challenge": PREFIX + "challenge", "confirm": PREFIX + "confirm", "offer": OFFER_PATH,
+                 "role/challenge": ROLE_PATH + "challenge", "role/complete": ROLE_PATH + "complete"}
+        require(action in paths, _ERROR, 403)
+        return await self._post(self.origin, paths[action], body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
 
 class _InstallationPublisher:
     origin = DEFAULT_API_BASE_URL
@@ -396,8 +404,10 @@ def create_installation_service(hass):
     service.publisher = custody.publisher = _InstallationPublisher(custody, transport)
     from .native_paired_transport import NativePairedTransport
     from .native_live_activity_target import NativeLiveActivityTarget
+    from .host_wake_ordinary_role import OrdinaryHostWakeEnrollment
     from .native_moment_producer import PortableAppMomentProducer
     service._paired_transport = NativePairedTransport(custody)
     service._live_activity_target = NativeLiveActivityTarget(service._paired_transport)
     service._portable_moments = PortableAppMomentProducer(service._paired_transport)
+    service._ordinary_host_wake = OrdinaryHostWakeEnrollment(service._paired_transport)
     return service

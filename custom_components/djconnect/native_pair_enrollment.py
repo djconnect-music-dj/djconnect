@@ -197,6 +197,9 @@ class NativePairEnrollment:
         live_activity_target = getattr(self, "_live_activity_target", None)
         if live_activity_target is not None:
             live_activity_target.close()
+        ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
+        if ordinary_host_wake is not None:
+            ordinary_host_wake.close()
         unsubscribe, self._retirement_unsubscribe = self._retirement_unsubscribe, None
         if unsubscribe is not None:
             unsubscribe()
@@ -372,9 +375,13 @@ class NativePairEnrollment:
             result = await live_activity_consent(
                 pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
             )
-            target = getattr(self, "_live_activity_target", None)
-            if target is not None and intent.get("enabled") is False:
-                retained = target.withdraw_pair_consent(pair, result)
+            if intent.get("enabled") is False:
+                ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
+                if ordinary_host_wake is not None:
+                    ordinary_host_wake.withdraw_pair_consent(pair, result)
+                target = getattr(self, "_live_activity_target", None)
+                if target is not None:
+                    retained = target.withdraw_pair_consent(pair, result)
             return result
         finally:
             if not retained:

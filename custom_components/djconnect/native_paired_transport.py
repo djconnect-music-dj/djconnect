@@ -259,11 +259,15 @@ class NativePairedTransport:
             require(saved and current(), ERROR, 403)
         return recipient, current, committed
 
-    async def _key(self, pair, credential, verify, *, existing_only=False, activity_pair_binding=None):
+    async def _key(self, pair, credential, verify, *, existing_only=False,
+            activity_pair_binding=None, host_wake_pair_binding=None):
         binding = {"origin": DEFAULT_API_BASE_URL, "ha_install_id": credential.original[2],
                    "install_credential_id": credential.credential_id, "purpose": DOMAIN}
+        require(activity_pair_binding is None or host_wake_pair_binding is None, ERROR, 403)
         if activity_pair_binding is not None:
             binding.update(purpose="DJC-ORDINARY-ACTIVITY-TARGET-V1", pair_binding=activity_pair_binding)
+        if host_wake_pair_binding is not None:
+            binding.update(purpose="DJC-HOST-WAKE-ORDINARY-CONSENT-V1", pair_binding=host_wake_pair_binding)
         store = _key_store(pair, _digest(binding))
         async with self._key_lock:
             await verify()
@@ -495,6 +499,9 @@ class NativePairedTransport:
         return result
 
     async def direct_activity_evidence(self, pair, operation_id, environment):
+        return await self.registered_ios_evidence(pair, operation_id, environment)
+
+    async def registered_ios_evidence(self, pair, operation_id, environment):
         """Check already recorded neutral evidence without enrolling or rotating a key."""
         require(pair.client_type == "ios" and type(operation_id) is str and _ID.fullmatch(operation_id)
                 and environment in ("sandbox", "production"), ERROR, 403)

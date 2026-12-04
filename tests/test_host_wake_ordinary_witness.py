@@ -1,0 +1,204 @@
+"""Actual paired/Core-key Core custody with a deliberately modeled upstream."""
+import asyncio
+import base64
+import hashlib
+import json
+from types import SimpleNamespace
+import uuid
+
+from tests import test_native_live_activity_target as fixture
+from custom_components.djconnect.host_wake_ordinary_wire import (
+    AUDIENCE, OFFER_PATH, PREFIX, ROLE_PATH, role_signing_transcript, signing_transcripts,
+)
+from custom_components.djconnect.host_wake_ordinary_witness import OrdinaryHostWakeWitness
+from custom_components.djconnect.native_pair_enrollment_http import OrdinaryHostWakeView
+from custom_components.djconnect.surface_push_contract import SurfacePushError
+
+
+class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
+    async def set_up_host_wake(self):
+        await self.direct_fixture()
+        upstream = self.transport._post
+        self.host_wake_original = self.host_wake_nonce = self.host_wake_spki = None
+        self.host_wake_confirmed = False
+        self.host_wake_calls = []
+        self.host_wake_role_challenge = None
+        self.host_wake_offer_id = str(uuid.uuid4())
+        self.bad_role_receipt = False
+        self.role_post_inflight = None
+
+        async def route(origin, path, body, headers, *, guard, deadline):
+            if not path.startswith(PREFIX):
+                return await upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+            self.host_wake_calls.append(path)
+            self.assertEqual(headers, {"Authorization": "Bearer djci_" + "A" * 43})
+            guard()
+            wall = self.neutral._wall_ms()
+            neutral = {**self.transport_original, "install_credential_id": "ordinary-credential",
+                "ha_install_id": "synthetic-ha", "evidence_expires_at_ms": wall + 15_000}
+            if path == PREFIX + "challenge":
+                self.host_wake_original = body
+                self.host_wake_nonce = result = {"version": 1, "audience": AUDIENCE,
+                    "first_role": not self.host_wake_confirmed, "transport_operation_id": body["transport_operation_id"],
+                    "operation_id": body["operation_id"], "install_credential_id": neutral["install_credential_id"],
+                    "ha_install_id": neutral["ha_install_id"], "pairing_generation": neutral["pairing_generation"],
+                    "paired_transport_sha256": "1" * 64, "challenge_id": str(uuid.uuid4()),
+                    "challenge_nonce": "A" * 43, "expires_at_ms": min(wall + 4800, body["expires_at_ms"])}
+            elif path == OFFER_PATH:
+                self.assertTrue(self.host_wake_confirmed)
+                self.assertEqual(body, self.host_wake_original)
+                result = {"version": 1, "state": "offered", "offer_id": self.host_wake_offer_id,
+                    "expires_at_ms": self.host_wake_original["expires_at_ms"]}
+            elif path == ROLE_PATH + "challenge":
+                self.assertEqual(body["current_witness"], self.host_wake_original)
+                self.assertEqual(body["offer_id"], self.host_wake_offer_id)
+                self.assertNotEqual(body["native_key_id_b64"], self.proof()["key_id_b64"])
+                if self.role_post_inflight is not None:
+                    entered, release = self.role_post_inflight
+                    entered.set()
+                    await release.wait()
+                values = {key: value for key, value in body.items() if key != "current_witness"}
+                result = self.host_wake_role_challenge = {**values, "platform": self.request["platform"],
+                    "apns_environment": self.request["apns_environment"], "host_bundle_id": "dev.djconnect.ios",
+                    "signed_bundle_build": self.proof()["bundle_version"],
+                    "signed_environment_receipt_sha256": "a" * 64, "nonce": "A" * 43,
+                    "expires_at_ms": self.host_wake_original["expires_at_ms"]}
+            elif path == ROLE_PATH + "complete":
+                claim = self.host_wake_role_challenge
+                self.assertEqual(body["current_witness"], self.host_wake_original)
+                self.assertNotIn("apns_token", body)
+                self.verify_signature(self.host_wake_spki, body["core_signature_b64url"],
+                    role_signing_transcript(claim, self.host_wake_original))
+                result = {key: claim[key] for key in ("offer_id", "role_operation_id", "platform", "apns_environment",
+                    "host_installation_id", "native_key_id_b64", "signed_environment_receipt_sha256", "expires_at_ms")}
+                result.update(version=1, state="verified", **{key: self.host_wake_original[key] for key in (
+                    "session_binding_sha256", "consent_generation", "original_authorize_request_sha256",
+                    "role_core_key_thumbprint")})
+                if self.bad_role_receipt:
+                    result["session_binding_sha256"] = "0" * 64
+            else:
+                self.assertEqual(path, PREFIX + "confirm")
+                statement, first = signing_transcripts(self.host_wake_original, self.host_wake_nonce, neutral, now_ms=wall)
+                spki = base64.b64decode(body["role_core_public_key_spki_b64"])
+                self.assertNotEqual(spki, self.neutral_spki)
+                self.assertEqual(hashlib.sha256(spki).hexdigest(), self.host_wake_original["role_core_key_thumbprint"])
+                self.verify_signature(spki, body["core_signature_b64url"], statement)
+                if self.host_wake_confirmed:
+                    self.assertEqual(spki, self.host_wake_spki)
+                    self.assertNotIn("neutral_core_signature_b64url", body)
+                else:
+                    self.verify_signature(self.neutral_spki, body["neutral_core_signature_b64url"], first)
+                    self.host_wake_spki, self.host_wake_confirmed = spki, True
+                result = {"version": 1, "state": "verified", "operation_id": body["operation_id"],
+                    "expires_at_ms": self.host_wake_original["expires_at_ms"]}
+            return SimpleNamespace(status=200, body=result)
+
+        self.transport._post = route
+
+    def witness(self):
+        pair = self.neutral._pair(self.headers)
+        actor = OrdinaryHostWakeWitness(self.neutral, pair, display={
+            key: self.request[key] for key in ("purpose_id", "session_id", "original_authorize_request_sha256")},
+            transport_operation_id=self.request["transport_operation_id"],
+            platform=self.request["platform"], apns_environment=self.request["apns_environment"])
+        self.addCleanup(actor.close)
+        return actor
+
+    def proof(self):
+        return {"key_id_b64": base64.b64encode(b"A" * 32).decode(),
+            "public_key_spki_b64": base64.b64encode(b"S" * 91).decode(),
+            "assertion_b64": "QQ==", "bundle_version": "40564"}
+
+    async def test_host_wake_witness_uses_independent_stable_key_and_neutral_only_first(self):
+        await self.set_up_host_wake()
+        direct = await self.request_target("challenge", self.request)
+        self.assertEqual(direct.status, 200, direct.body)
+        first = self.witness()
+        value = await first.offer(consent_revision=1)
+        self.assertTrue(value["challenge"]["first_role"])
+        self.assertEqual((await first.confirm(self.proof()))["state"], "verified")
+        with self.assertRaises(SurfacePushError):
+            await first.confirm(self.proof())
+        later = self.witness()
+        self.assertFalse((await later.offer(consent_revision=1))["challenge"]["first_role"])
+        self.assertEqual((await later.confirm(self.proof()))["state"], "verified")
+        self.assertEqual(len(set(self.key_paths)), 3)
+        self.assertEqual(self.host_wake_calls, [PREFIX + action for action in ("challenge", "confirm") * 2])
+
+    async def test_host_wake_witness_off_then_on_cannot_reuse_old_challenge(self):
+        await self.set_up_host_wake()
+        actor = self.witness()
+        await actor.offer(consent_revision=1)
+        await self.consent(False, 1)
+        await self.consent(True, 2)
+        with self.assertRaises(SurfacePushError):
+            await actor.confirm(self.proof())
+        self.assertEqual(self.host_wake_calls, [PREFIX + "challenge"])
+
+
+    async def paired_witness(self):
+        payload = {field: self.request[field] for field in ("contract_version", "session_id", "purpose_id",
+            "original_authorize_request_sha256", "consent_revision", "transport_operation_id", "platform",
+            "apns_environment")}
+        reply = await self.post_view(OrdinaryHostWakeView(self.hass, "witness/challenge"), payload)
+        self.assertEqual(reply.status, 200, reply.body)
+        operation = json.loads(reply.body)["original"]["operation_id"]
+        offered = await self.post_view(OrdinaryHostWakeView(self.hass, "witness/confirm"), {
+            "contract_version": 1, "operation_id": operation, "apple_proof": self.proof()})
+        self.assertEqual(offered.status, 200, offered.body)
+        self.assertEqual(json.loads(offered.body)["offer"]["offer_id"], self.host_wake_offer_id)
+        return operation
+
+    def role_request(self, operation):
+        return {"contract_version": 1, "operation_id": operation,
+            "native_key_id_b64": base64.b64encode(b"N" * 32).decode(), "host_installation_id": "original-host"}
+
+    def role_proof(self, operation):
+        return {"contract_version": 1, "operation_id": operation,
+            "neutral_apple_proof": {key: value for key, value in self.proof().items() if key != "bundle_version"},
+            "native_attestation_b64": "QQ=="}
+
+    async def test_paired_ordinary_role_is_verified_and_never_acts_as_target_or_dispatch(self):
+        await self.set_up_host_wake()
+        operation = await self.paired_witness()
+        requested = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), self.role_request(operation))
+        self.assertEqual(requested.status, 200, requested.body)
+        completed = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.role_proof(operation))
+        self.assertEqual(completed.status, 200, completed.body)
+        result = json.loads(completed.body)
+        self.assertEqual(result["state"], "verified")
+        self.assertNotIn("registration_operation_id", result)
+        self.assertNotIn("apns_token", result)
+        self.assertEqual(self.neutral.service._ordinary_host_wake.originals[operation].receipt, result)
+        repeated = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.role_proof(operation))
+        self.assertEqual(repeated.status, 409)
+        self.assertEqual(self.host_wake_calls,
+            [PREFIX+"challenge", PREFIX+"confirm", OFFER_PATH, ROLE_PATH+"challenge", ROLE_PATH+"complete"])
+
+    async def test_role_for_other_session_does_not_bind_and_cannot_repeat(self):
+        await self.set_up_host_wake()
+        self.bad_role_receipt = True
+        operation = await self.paired_witness()
+        requested = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), self.role_request(operation))
+        self.assertEqual(requested.status, 200, requested.body)
+        completed = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.role_proof(operation))
+        self.assertEqual(completed.status, 503)
+        self.assertNotIn(operation, self.neutral.service._ordinary_host_wake.originals)
+        repeated = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.role_proof(operation))
+        self.assertEqual(repeated.status, 403)
+        self.assertEqual(self.host_wake_calls.count(ROLE_PATH+"complete"), 1)
+
+    async def test_pending_role_challenge_cannot_outlive_committed_opt_out(self):
+        await self.set_up_host_wake()
+        operation = await self.paired_witness()
+        entered, release = self.role_post_inflight = (asyncio.Event(), asyncio.Event())
+        pending = asyncio.create_task(self.post_view(
+            OrdinaryHostWakeView(self.hass, "role/challenge"), self.role_request(operation)))
+        await asyncio.wait_for(entered.wait(), 2)
+        await self.consent(False, 1)
+        await self.consent(True, 2)
+        release.set()
+        rejected = await asyncio.wait_for(pending, 2)
+        self.assertEqual(rejected.status, 403)
+        self.assertNotIn(operation, self.neutral.service._ordinary_host_wake.originals)
+        self.assertNotIn(ROLE_PATH+"complete", self.host_wake_calls)

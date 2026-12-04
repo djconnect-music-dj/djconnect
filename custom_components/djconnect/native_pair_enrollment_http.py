@@ -231,6 +231,29 @@ class NativeLiveActivityTargetView(HomeAssistantView):
             return _failed(error)
 
 
+class OrdinaryHostWakeView(HomeAssistantView):
+    requires_auth = False  # The controller authenticates the exact paired client.
+
+    def __init__(self, hass, action):
+        self.hass, self.action = hass, action
+        self.url = API_BASE + "/push/native/live-activity/host-wake/" + action
+        self.name = "api:djconnect:ordinary-host-wake:" + action.replace("/", ":")
+
+    async def post(self, request):
+        from .host_wake_ordinary_role import OPERATIONS, OrdinaryHostWakeEnrollment
+
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            controller = getattr(service, "_ordinary_host_wake", None)
+            require(type(controller) is OrdinaryHostWakeEnrollment, "host_wake_ordinary_witness_unavailable", 503)
+            fields, limit = OPERATIONS[self.action]
+            payload = await _payload(request, limit=limit, fields=fields)
+            return _response(await controller.perform(self.action, payload, request.headers))
+        except Exception as error:
+            return _failed(error)
+
+
 class NativePairedTransportView(HomeAssistantView):
     requires_auth = False  # The selected service authenticates the exact paired client.
 
@@ -293,6 +316,8 @@ def native_pair_enrollment_views(hass):
     return [
         *(NativePairedTransportView(hass, action) for action in ("bootstrap", "challenge", "register", "status", "retire")),
         *(NativeLiveActivityTargetView(hass, action) for action in ("challenge", "confirm")),
+        *(OrdinaryHostWakeView(hass, action) for action in ("witness/challenge", "witness/confirm",
+                                                          "role/challenge", "role/complete")),
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
         NativeWidgetConsentView(hass),

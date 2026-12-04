@@ -55,6 +55,22 @@ the portable producer requires qualification of the production relay, provider
 and recipient enrollment. The source addition leaves publication behavior in
 place until those dependencies are available.
 
+### Live Activity host enrollment
+
+An ordinarily paired iPhone or iPad can prepare the host's App Attest role
+through the Core prefix `/api/djconnect/v1/push/native/live-activity/host-wake/`.
+It submits the four `POST` operations `witness/challenge`, `witness/confirm`,
+`role/challenge` and `role/complete` after normal Live Activity consent. Core
+binds each operation to the existing device, Profile, session, and consent
+generation. The existing installation key proves the pairing and a dedicated
+role key proves Core's request to the relay. The app supplies its own neutral
+assertion and separate App Attest role key.
+
+The verified role is proof of host enrollment only. Push delivery still
+requires a current app wake target and the relay's separate send authorization.
+Core retires the locally retained attempt when Live Activity consent is turned
+off. A new attempt requires current consent and active session evidence.
+
 ### Administrator diagnostics
 
 The `APNs registratie` diagnostic sensor and `djconnect.test_apns_push` developer
