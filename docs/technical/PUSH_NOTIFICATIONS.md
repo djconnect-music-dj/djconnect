@@ -96,11 +96,15 @@ operation ID through the authenticated request. The relay challenge binds the
 complete canonical request for up to five seconds. Core signs one challenge for
 that capture and keeps the attempt spent if its response is lost.
 
-The proof is source-only. Applying or recovering a preference requires the
-relay's transactional per-channel receipt, a matching Core request handler,
-and app retention of that opaque receipt and generation. macOS and watchOS
-require their own verified issuer policy. Existing alert routes continue to
-serve their current callers.
+A transport rotation proves the prior registration and the digest of the new
+token as a separate action. It carries no channel choice. Core applies a signed
+request once. If its result is uncertain, Core asks the relay to read back the
+same proof while the original pairing and Profile are still current.
+
+The paired route is `POST /api/djconnect/v1/push/native/installation/alerts/consent`.
+The app must retain the opaque receipt and generation for each channel before it
+uses this route. macOS and watchOS require their own verified issuer policy.
+Existing alert routes continue to serve their current callers.
 
 ### Administrator diagnostics
 

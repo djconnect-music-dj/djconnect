@@ -1,7 +1,7 @@
 """Proof of one explicit alert choice from a currently paired mobile device.
 
-The ordinary register and unregister routes do not select this proof. A relay
-caller needs a separate operation that owns the durable per-channel receipt.
+The ordinary register and unregister routes do not select this proof.
+The per-channel relay receipt does not depend on transport token rotation.
 """
 from __future__ import annotations
 
@@ -24,8 +24,9 @@ _LIFE_SECONDS = 30
 _MAX_CHALLENGE_MS = 5_000
 _MAX_OPERATIONS = 128
 _CHANNELS = frozenset(("ask_dj", "dj_moments_v1"))
-_FIELDS = frozenset(("version", "action", "enabled", "operation_id", "transport_operation_id",
-                     "apns_environment", "channel", "previous"))
+_COMMON_FIELDS = frozenset(("version", "action", "operation_id", "transport_operation_id", "apns_environment"))
+_CHOICE_FIELDS = _COMMON_FIELDS | {"enabled", "channel", "previous"}
+_ROTATION_FIELDS = _COMMON_FIELDS | {"previous_registration_id", "apns_token"}
 
 
 @dataclass(eq=False, repr=False)
@@ -43,27 +44,45 @@ class _AlertConsentProof:
     _require_current: object
     _verify: object
     _sign: object
+    _installation_token: str
 
     @property
     def original(self):
         return json.loads(self._original_json)
 
 
+def _apns_token_digest(token):
+    require(type(token) is str and 0 < len(token) <= 4096 and token.isascii() and token.isprintable()
+            and not any(character.isspace() or character in "<>" for character in token), "invalid_request", 400)
+    return hashlib.sha256(token.encode("ascii")).hexdigest()
+
+
 def _wire_choice(input):
     require(type(input) is dict, "invalid_request", 400)
     action = input.get("action")
-    require(action in ("register", "withdraw"), "invalid_request", 400)
+    require(action in ("register", "withdraw", "rotate"), "invalid_request", 400)
     registering = action == "register"
-    fields = _FIELDS | {"apns_token", "private_reply_readback"} if registering else _FIELDS
+    if action == "rotate":
+        fields = _ROTATION_FIELDS
+    elif registering:
+        fields = _CHOICE_FIELDS | {"apns_token", "private_reply_readback"}
+    else:
+        fields = _CHOICE_FIELDS
     _closed(input, fields, "invalid_request", 400)
-    operation = input["operation_id"]
-    transport_operation = input["transport_operation_id"]
+    original = {key: input[key] for key in _COMMON_FIELDS}
+    transport_operation = original["transport_operation_id"]
+    require(original_uuid(original["operation_id"])
+            and type(transport_operation) is str and _ID.fullmatch(transport_operation)
+            and original["apns_environment"] in ("sandbox", "production"), "invalid_request", 400)
+    if action == "rotate":
+        registration_id = input["previous_registration_id"]
+        require(type(registration_id) is str and _ID.fullmatch(registration_id), "invalid_request", 400)
+        return {**original, "previous_registration_id": registration_id,
+                "apns_token_sha256": _apns_token_digest(input["apns_token"])}
+
     channel = input["channel"]
     previous = input["previous"]
-    require(input["enabled"] is registering and original_uuid(operation)
-            and type(transport_operation) is str and _ID.fullmatch(transport_operation)
-            and type(channel) is str and channel in _CHANNELS
-            and input["apns_environment"] in ("sandbox", "production"), "invalid_request", 400)
+    require(input["enabled"] is registering and type(channel) is str and channel in _CHANNELS, "invalid_request", 400)
     if previous is not None or not registering:
         _closed(previous, {"registration_id", "consent_generation"}, "invalid_request", 400)
         require(type(previous["registration_id"]) is str and _ID.fullmatch(previous["registration_id"])
@@ -72,17 +91,11 @@ def _wire_choice(input):
     token_digest = None
     private_reply = False
     if registering:
-        token = input["apns_token"]
         private_reply = input["private_reply_readback"]
-        require(type(token) is str and 0 < len(token) <= 4096 and token.isascii() and token.isprintable()
-                and not any(character.isspace() or character in "<>" for character in token)
-                and type(private_reply) is bool and (channel == "ask_dj" or not private_reply),
-                "invalid_request", 400)
-        token_digest = hashlib.sha256(token.encode("ascii")).hexdigest()
-    return {"version": 1, "action": action, "operation_id": operation, "channel": channel,
-            "transport_operation_id": transport_operation, "apns_environment": input["apns_environment"],
-            "previous": dict(previous) if previous is not None else None, "apns_token_sha256": token_digest,
-            "private_reply_readback": private_reply}
+        require(type(private_reply) is bool and (channel == "ask_dj" or not private_reply), "invalid_request", 400)
+        token_digest = _apns_token_digest(input["apns_token"])
+    return {**original, "channel": channel, "previous": dict(previous) if previous is not None else None,
+            "apns_token_sha256": token_digest, "private_reply_readback": private_reply}
 
 
 class OrdinaryAlertConsentProofs:
@@ -107,7 +120,7 @@ class OrdinaryAlertConsentProofs:
         profile = app_moment_recipient_binding(hass, runtime, device, "ios")
         require(profile is not None, _ERROR, 403)
         pair_key = neutral._pair_key(pair)
-        scope = (pair_key, profile, original["channel"])
+        scope = (pair_key, profile, original.get("channel"))
         operation = original["operation_id"]
         transport_operation = original["transport_operation_id"]
         now = neutral.service.monotonic
@@ -159,7 +172,67 @@ class OrdinaryAlertConsentProofs:
             return await hass.async_add_executor_job(_sign, evidence.key, transcript)
 
         require_current()
-        return _AlertConsentProof(canonical(original), claim, require_current, verify, sign)
+        return _AlertConsentProof(canonical(original), claim, require_current, verify, sign, original_credential[1])
+
+    async def submit(self, headers, input):
+        """Forward a genuine paired choice once and read back an uncertain reply."""
+        capture = await self.capture(headers, input)
+        original = capture.original
+        body = {"apns_token": input["apns_token"]} if original["action"] != "withdraw" else {}
+        token = capture._installation_token
+        claim = capture._revision
+        guard = capture._require_current
+        post = self.neutral.transport.post_alert_consent
+
+        await capture._verify()
+        challenge = await post("challenge", original, token, guard=guard, deadline=claim.deadline)
+        guard()
+        require(challenge.status == 200, _ERROR, 502)
+        proof = await self.sign_challenge(capture, challenge.body)
+        guard()
+        clock = self.neutral.service.monotonic
+        remaining = (proof["challenge"]["deadline_ms"] - self.neutral._wall_ms()) / 1000
+        require(remaining > 0, _ERROR, 403)
+        deadline = min(claim.deadline, clock() + remaining)
+        try:
+            reply = await post("apply", {"proof": proof, **body}, token, guard=guard, deadline=deadline)
+            guard()
+            if reply.status < 500:
+                return self._receipt(reply, original)
+        except SurfacePushError as error:
+            if error.code != "surface_issuer_outcome_unknown":
+                raise
+        # The relay can have committed before the response failed. Read its
+        # exact proof on the same pair; never open a new mutation attempt.
+        await capture._verify()
+        reply = await post("status", proof, token, guard=guard, deadline=claim.deadline)
+        guard()
+        return self._receipt(reply, original)
+
+    @staticmethod
+    def _receipt(reply, original):
+        require(reply.status == 200, _ERROR, 502)
+        receipt = reply.body
+        fields = {"version", "state", "operation_id", "pairing_generation", "registration_id"}
+        rotating = original["action"] == "rotate"
+        fields |= {"recipient_generation"} if rotating else {"channel", "consent_generation"}
+        _closed(receipt, fields, _ERROR, 502)
+        require(receipt["operation_id"] == original["operation_id"]
+                and receipt["pairing_generation"] == original["pairing_generation"]
+                and type(receipt["registration_id"]) is str and _ID.fullmatch(receipt["registration_id"]), _ERROR, 502)
+        if rotating:
+            require(receipt["state"] == "rotated" and safe_integer(receipt["recipient_generation"], 2)
+                    and receipt["registration_id"] != original["previous_registration_id"], _ERROR, 502)
+        else:
+            registering = original["action"] == "register"
+            require(receipt["state"] == ("registered" if registering else "withdrawn")
+                    and receipt["channel"] == original["channel"] and type(receipt["consent_generation"]) is str
+                    and re.fullmatch(r"[a-f0-9]{32}", receipt["consent_generation"]), _ERROR, 502)
+            if not registering:
+                previous = original["previous"]
+                require(receipt["registration_id"] == previous["registration_id"]
+                        and receipt["consent_generation"] == previous["consent_generation"], _ERROR, 502)
+        return dict(receipt)
 
     async def sign_challenge(self, capture, challenge):
         require(type(capture) is _AlertConsentProof and self._latest.get(capture._revision.scope) is capture._revision,

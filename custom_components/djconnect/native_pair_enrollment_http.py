@@ -231,6 +231,33 @@ class NativeLiveActivityTargetView(HomeAssistantView):
             return _failed(error)
 
 
+class NativeAlertConsentView(HomeAssistantView):
+    requires_auth = False  # The controller authenticates the exact paired client.
+    url = API_BASE + "/push/native/installation/alerts/consent"
+    name = "api:djconnect:native-alert-consent"
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def post(self, request):
+        from .native_alert_consent_proof import OrdinaryAlertConsentProofs
+
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            controller = getattr(service, "_ordinary_alert_consent", None)
+            require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
+            payload = await _payload(
+                request, limit=8192, version_key="version",
+                fields={"action", "operation_id", "transport_operation_id", "apns_environment"},
+                optional_fields={"enabled", "channel", "previous", "apns_token", "private_reply_readback",
+                                 "previous_registration_id"},
+            )
+            return _response(await controller.submit(request.headers, {"version": 1, **payload}))
+        except Exception as error:
+            return _failed(error)
+
+
 class OrdinaryHostWakeView(HomeAssistantView):
     requires_auth = False  # The controller authenticates the exact paired client.
 
@@ -323,6 +350,7 @@ def native_pair_enrollment_views(hass):
                                                           "target/challenge", "target/confirm")),
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
+        NativeAlertConsentView(hass),
         NativeWidgetConsentView(hass),
         NativeLiveActivityConsentView(hass),
         NativeLiveActivityReadinessView(hass),

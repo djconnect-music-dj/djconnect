@@ -5,6 +5,7 @@ API replies here are fixtures, never native/provider admission evidence.
 import asyncio
 import base64
 import hashlib
+import json
 from pathlib import Path
 import time
 from unittest.mock import patch
@@ -509,6 +510,94 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         ):
             with self.assertRaisesRegex(SurfacePushError, "invalid_request"):
                 await proofs.capture(self.headers, request)
+
+    async def test_ordinary_alert_rotation_recovers_the_exact_reply_without_resending(self):
+        from uuid import uuid4
+
+        _, _, pair, _ = await self.alert_consent_fixture()
+        request = {"version": 1, "action": "rotate", "operation_id": str(uuid4()),
+                   "transport_operation_id": pair["operation_id"], "apns_environment": "production",
+                   "previous_registration_id": "opaque-old-recipient", "apns_token": "a1b2c3d4"}
+        transport = self.service.transport
+        existing = transport._post
+        exchanges = []
+        sent_proof = None
+        prefix = "/v1/push/native/installation/alerts/consent"
+
+        async def relay(origin, path, body, headers, *, guard, deadline):
+            nonlocal sent_proof
+            if not path.startswith(prefix):
+                return await existing(origin, path, body, headers, guard=guard, deadline=deadline)
+            guard()
+            self.assertEqual(origin, "https://api.djconnect.dev")
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            exchanges.append(path)
+            if path == prefix + "/challenge":
+                self.assertEqual(body["action"], "rotate")
+                self.assertEqual(body["previous_registration_id"], request["previous_registration_id"])
+                self.assertEqual(body["apns_token_sha256"], hashlib.sha256(request["apns_token"].encode()).hexdigest())
+                self.assertNotIn("channel", body)
+                self.assertNotIn(request["apns_token"], canonical(body))
+                return pair_fixture.SimpleNamespace(status=200, body=self.alert_challenge(body))
+            if path == prefix:
+                self.assertEqual(set(body), {"proof", "apns_token"})
+                self.assertEqual(body["apns_token"], request["apns_token"])
+                sent_proof = body["proof"]
+                raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            self.assertEqual(path, prefix + "/status")
+            self.assertEqual(body, sent_proof)
+            return pair_fixture.SimpleNamespace(status=200, body={
+                "version": 1, "state": "rotated", "operation_id": request["operation_id"],
+                "pairing_generation": pair["pairing_generation"], "registration_id": "opaque-new-recipient",
+                "recipient_generation": 2,
+            })
+
+        transport._post = relay
+        view = self.views["native-alert-consent"]
+        raw = json.dumps(request).encode()
+
+        async def submit(headers):
+            response = await view.post(pair_fixture.SimpleNamespace(
+                raw_path=view.url, content=pair_fixture.Body(raw), content_length=len(raw),
+                headers=type(self.headers)({**headers, "Content-Type": "application/json"}),
+            ))
+            return response.status, json.loads(response.body)
+
+        self.assertEqual(view.url, "/api/djconnect/v1/push/native/installation/alerts/consent")
+        denied, _ = await submit({**self.headers, "X-DJConnect-Device-ID": "djconnect-ios-ABCDEF999999"})
+        self.assertIn(denied, (401, 403))
+        self.assertEqual(exchanges, [])
+        status, receipt = await submit(self.headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(receipt["state"], "rotated")
+        self.assertEqual(receipt["registration_id"], "opaque-new-recipient")
+        self.assertEqual(exchanges, [prefix + "/challenge", prefix, prefix + "/status"])
+        self.assertEqual(await submit(self.headers), (409, {"error": "ordinary_alert_consent_already_captured"}))
+        self.assertEqual(exchanges.count(prefix), 1)
+
+    async def test_ordinary_alert_rotation_is_separate_from_channel_state(self):
+        from uuid import uuid4
+
+        _, proofs, pair, _ = await self.alert_consent_fixture()
+        rotation = {"version": 1, "action": "rotate", "operation_id": str(uuid4()),
+                    "transport_operation_id": pair["operation_id"], "apns_environment": "production",
+                    "previous_registration_id": "opaque-old-recipient", "apns_token": "a1b2c3d4"}
+        for request in (
+            {**rotation, "enabled": True},
+            {**rotation, "channel": "ask_dj"},
+            {**rotation, "previous_registration_id": None},
+        ):
+            with self.assertRaisesRegex(SurfacePushError, "invalid_request"):
+                await proofs.capture(self.headers, request)
+        captured_rotation = await proofs.capture(self.headers, rotation)
+        previous = {"registration_id": "opaque-old-recipient", "consent_generation": "a" * 32}
+        captured_off = await proofs.capture(self.headers, self.alert_intent(pair, action="withdraw", previous=previous))
+        signed_off = await proofs.sign_challenge(captured_off, self.alert_challenge(captured_off.original))
+        signed_rotation = await proofs.sign_challenge(captured_rotation, self.alert_challenge(captured_rotation.original))
+        self.assertEqual(signed_off["original"]["previous"], previous)
+        self.assertIsNone(signed_off["original"]["apns_token_sha256"])
+        self.assertNotIn("previous", signed_rotation["original"])
+        self.assertNotIn("channel", signed_rotation["original"])
 
     async def test_ordinary_alert_proof_rejects_locally_retired_neutral_original(self):
         neutral, proofs, pair, calls = await self.alert_consent_fixture()

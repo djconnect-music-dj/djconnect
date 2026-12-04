@@ -82,6 +82,14 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
+    async def post_alert_consent(self, action, body, token, *, guard, deadline):
+        require(action in ("challenge", "apply", "status"), _ERROR, 403)
+        path = "/v1/push/native/installation/alerts/consent"
+        if action != "apply":
+            path += "/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
     async def post_portable_moment(self, action, body, token, *, guard, deadline):
         require(action in ("challenge", "dispatch"), _ERROR, 403)
         path = "/v1/push/moments/outbound/ios/" + action
