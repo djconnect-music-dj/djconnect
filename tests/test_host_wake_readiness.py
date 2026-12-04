@@ -102,6 +102,34 @@ class ReadinessTests(fixture.DirectRichContextTests):
             rows = await self.service.async_in_transaction(lambda tx: tx.fetchall(f"SELECT 1 FROM {table}"))
             self.assertEqual(len(rows), 0)
 
+    async def test_old_positive_readback_cannot_survive_live_activity_off_then_on(self):
+        first = await self.consent(True, 0)
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        class HeldReply(Reply):
+            async def iter_chunked(self, size):
+                entered.set()
+                await release.wait()
+                async for chunk in super().iter_chunked(size):
+                    yield chunk
+
+        with self.transport(ReadinessSession(HeldReply(
+            json.dumps(self.reply).encode(), headers=Headers(self.api_headers),
+        ))):
+            pending = asyncio.create_task(self.get())
+            try:
+                await asyncio.wait_for(entered.wait(), 1)
+                await self.consent(False, 1)
+                latest = await self.consent(True, 2)
+            finally:
+                release.set()
+            stale = await asyncio.wait_for(pending, 1)
+        self.assertNotEqual(first["operation_id"], latest["operation_id"])
+        self.assertEqual(stale.status, 403)
+        self.assertEqual(json.loads(stale.body), {"error": "native_live_activity_consent_required"})
+        with self.transport(self.reply_session()):
+            self.assertEqual((await self.get()).status, 200)
+
     async def test_bad_pair_wrong_session_uncommitted_consent_and_duplicate_query_do_not_call_api(self):
         with self.transport() as transport:
             self.assertEqual((await self.get()).status, 403)

@@ -9,7 +9,7 @@ from .direct_rich_context import capture_context
 from .direct_rich_wire import IDENTIFIER, RichError, one_header
 from .host_wake_api import _loaded
 from .host_wake_proxy_wire import decode_json
-from .native_live_activity_consent import live_activity_consent
+from .native_live_activity_consent import live_activity_consent_generation
 from .native_pair_enrollment import _durable_pair
 from .surface_push_contract import require
 
@@ -93,15 +93,13 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
 
         require(current(), _UNAVAILABLE, 503)
         await _durable_pair(pair)
-        original = await live_activity_consent(pair, service_current=current)
-        require(current() and original["enabled"] is True, "native_live_activity_consent_required", 403)
+        original = await live_activity_consent_generation(pair, service_current=current)
         selected = await _authority_readiness(
             pair.entry, platform=platform, apns_environment=apns_environment, current=current,
         )
         await _durable_pair(pair)
-        latest = await live_activity_consent(pair, service_current=current)
+        await live_activity_consent_generation(pair, service_current=current, expected=original)
         require(current() and _loaded(pair.entry) == selected, _UNAVAILABLE, 503)
-        require(latest == original, "native_live_activity_consent_required", 403)
         return {
             "contract_version": 1, "ready": True, "session_id": session_id,
             "platform": platform, "apns_environment": apns_environment,
