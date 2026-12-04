@@ -103,7 +103,7 @@ def _encode_frame(item):
     return json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def _apple_active_session_frames(item, *, watch):
+def _active_session_frames(item, *, watch):
     """Preserve the live session and original authority for retained contributions."""
     session = (item.get("result") or {}).get("session")
     if not session or not item.get("success"):
@@ -178,12 +178,12 @@ def _apple_active_session_frames(item, *, watch):
 
 
 def bounded_frame(item, *, active_session_client=None):
-    """Use a bounded Apple session view when an authorized active read is oversized."""
+    """Use a bounded session view when an authorized active read is oversized."""
     encoded = _encode_frame(item)
     if len(encoded.encode()) <= FRAME_LIMIT:
         return encoded
-    if active_session_client in {"ios", "watchos"}:
-        for compact in _apple_active_session_frames(item, watch=active_session_client == "watchos"):
+    if active_session_client in {"ios", "watchos", "raspberry_pi"}:
+        for compact in _active_session_frames(item, watch=active_session_client == "watchos"):
             encoded = _encode_frame(compact)
             if len(encoded.encode()) <= FRAME_LIMIT:
                 return encoded

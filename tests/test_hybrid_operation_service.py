@@ -396,7 +396,11 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(phone["session"]["broadcast"]["dj_moments"], broadcast["dj_moments"][:2])
         self.assertEqual(phone["session"]["broadcast"]["presentations"], broadcast["presentations"][:2])
         self.assertEqual(phone["session"]["planner"]["output"]["session_flow"], projected["session_flow"])
-        self.assertEqual(json.loads(bounded_frame(item, active_session_client="raspberry_pi"))["status"], 413)
+        pi_wire = bounded_frame(item, active_session_client="raspberry_pi")
+        self.assertLessEqual(len(pi_wire.encode()), FRAME_LIMIT)
+        pi_frame = json.loads(pi_wire)
+        self.assertEqual(pi_frame["status"], 200)
+        self.assertEqual(pi_frame["result"], phone)
 
     async def test_identity_and_flattened_compatibility_payload_cannot_override_owner(self):
         authority = self.service.PairedAuthority(
