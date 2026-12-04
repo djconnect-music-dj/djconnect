@@ -4,12 +4,16 @@ import base64
 import hashlib
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
 import uuid
+
+from cryptography.exceptions import InvalidSignature
 
 from tests import test_native_live_activity_target as fixture
 from custom_components.djconnect.host_wake_ordinary_role import OrdinaryHostWakeEnrollment
 from custom_components.djconnect.host_wake_ordinary_wire import (
-    AUDIENCE, OFFER_PATH, PREFIX, ROLE_PATH, role_signing_transcript, signing_transcripts,
+    AUDIENCE, OFFER_PATH, ORIGIN_AUDIENCE, PREFIX, ROLE_PATH, paired_https_origin_digest,
+    paired_origin_signing_transcript, role_signing_transcript, signing_transcripts,
 )
 from custom_components.djconnect.host_wake_ordinary_witness import OrdinaryHostWakeWitness
 from custom_components.djconnect.native_pair_enrollment_http import OrdinaryHostWakeView
@@ -168,6 +172,71 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         return {"contract_version": 1, "operation_id": operation,
             "neutral_apple_proof": {key: value for key, value in self.proof().items() if key != "bundle_version"},
             "native_attestation_b64": "QQ=="}
+
+    async def paired_origin_inputs(self):
+        await self.set_up_host_wake()
+        operation = await self.paired_witness()
+        requested = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), self.role_request(operation))
+        self.assertEqual(requested.status, 200, requested.body)
+        completed = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.role_proof(operation))
+        self.assertEqual(completed.status, 200, completed.body)
+        role = json.loads(completed.body)
+        now = self.neutral._wall_ms()
+        self.hass.config.external_url = "https://HA.Example.Test:443/"
+        original = {"version": 1, "ha_install_id": "synthetic-ha",
+            "transport_operation_id": self.transport_original["operation_id"],
+            "pairing_generation": self.transport_original["pairing_generation"],
+            "role_operation_id": role["role_operation_id"],
+            "selected_ha_origin_sha256": paired_https_origin_digest(self.hass.config.external_url),
+            **{name: role[name] for name in ("session_binding_sha256", "consent_generation",
+                "original_authorize_request_sha256")}, "issued_at_ms": now, "expires_at_ms": role["expires_at_ms"]}
+        challenge = {"version": 1, "audience": ORIGIN_AUDIENCE, "challenge_id": str(uuid.uuid4()),
+            "nonce_b64url": "A" * 43, "expires_at_ms": min(role["expires_at_ms"], now + 4000)}
+        return self.neutral.service._ordinary_host_wake, operation, challenge, original, now
+
+    async def test_paired_origin_only_signs_the_exact_current_pair_with_the_role_key(self):
+        owner, operation, challenge, original, now = await self.paired_origin_inputs()
+        for field in ("selected_ha_origin_sha256", "role_operation_id", "session_binding_sha256",
+                      "consent_generation", "pairing_generation", "ha_install_id"):
+            with self.subTest(field=field), self.assertRaises(SurfacePushError):
+                await owner.sign_paired_origin(operation, challenge, original | {field: "foreign"}, self.headers)
+        signature = await owner.sign_paired_origin(operation, challenge, original, self.headers)
+        transcript = paired_origin_signing_transcript(challenge, original,
+            now_ms=now, original_deadline_ms=original["expires_at_ms"])
+        self.verify_signature(self.host_wake_spki, signature, transcript)
+        with self.assertRaises(InvalidSignature):
+            self.verify_signature(self.neutral_spki, signature, transcript)
+        with self.assertRaises(SurfacePushError) as repeated:
+            await owner.sign_paired_origin(operation, challenge, original, self.headers)
+        self.assertEqual(repeated.exception.status, 409)
+        self.assertEqual(self.host_wake_calls,
+            [PREFIX+"challenge", PREFIX+"confirm", OFFER_PATH, ROLE_PATH+"challenge", ROLE_PATH+"complete"])
+
+    async def test_changed_origin_or_revoked_consent_cannot_complete_origin_signature(self):
+        owner, operation, challenge, original, _now = await self.paired_origin_inputs()
+        with patch("custom_components.djconnect.host_wake_ordinary_role.async_ha_remote_url",
+                   side_effect=[self.hass.config.external_url, "https://changed.example.test"]):
+            with self.assertRaises(SurfacePushError):
+                await owner.sign_paired_origin(operation, challenge, original, self.headers)
+        self.assertFalse(owner.originals[operation].origin_signed)
+
+        resolving, release = asyncio.Event(), asyncio.Event()
+
+        async def delayed_origin(_hass, _config):
+            resolving.set()
+            await release.wait()
+            return self.hass.config.external_url
+
+        with patch("custom_components.djconnect.host_wake_ordinary_role.async_ha_remote_url", delayed_origin):
+            pending = asyncio.create_task(owner.sign_paired_origin(operation, challenge, original, self.headers))
+            try:
+                await asyncio.wait_for(resolving.wait(), 2)
+                await self.consent(False, 1)
+                await self.consent(True, 2)
+            finally:
+                release.set()
+            with self.assertRaises(SurfacePushError):
+                await asyncio.wait_for(pending, 2)
 
     async def test_paired_ordinary_role_is_verified_and_never_acts_as_target_or_dispatch(self):
         await self.set_up_host_wake()
