@@ -381,6 +381,11 @@ class DisplayServiceTests(unittest.IsolatedAsyncioTestCase):
         from custom_components.djconnect.surface_status_samples import OriginalSample
         from custom_components.djconnect import image_proxy
 
+        hass = self.fixture.hass
+        registry = image_proxy.ManagedSessionImages()
+        hass.data["djconnect"]["session_images"] = registry
+        self.addCleanup(registry.close)
+
         async def display_credentials(share=None):
             payload = (await self.admitted(share)).payload
             binding = {key: payload[key] for key in ("issuer_epoch", "display_id")}
@@ -422,10 +427,9 @@ class DisplayServiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(allow_redirects)
                 return Response()
 
-            hass = self.fixture.hass
             decoder = AsyncMock(side_effect=lambda callback, data: callback(data))
             with (patch.object(aiohttp_client, "async_get_clientsession", return_value=SimpleNamespace(get=get)),
-                  patch.object(image_proxy, "session_images", return_value=SimpleNamespace(decode=decoder))):
+                  patch.object(registry, "decode", decoder)):
                 await _prepare_artwork(hass, state, self.fixture.active.broadcast, playback.item_id,
                                playback.source_url, cdn,
                                lambda: broadcast.state.playback.item_id == playback.item_id, source_current,
