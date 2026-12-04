@@ -105,6 +105,7 @@ class InstallationHTTPS(IssuerHTTPS):
         from .host_wake_ordinary_wire import OFFER_PATH, PREFIX, ROLE_PATH
         paths = {"challenge": PREFIX + "challenge", "confirm": PREFIX + "confirm", "offer": OFFER_PATH,
                  "role/challenge": ROLE_PATH + "challenge", "role/complete": ROLE_PATH + "complete",
+                 "origin/challenge": PREFIX + "origin/challenge", "origin/confirm": PREFIX + "origin/confirm",
                  "withdraw": PREFIX + "withdraw"}
         require(action in paths, _ERROR, 403)
         return await self._post(self.origin, paths[action], body, {"Authorization": "Bearer " + token},
