@@ -318,6 +318,7 @@ def native_pair_enrollment_views(hass):
         *(NativeLiveActivityTargetView(hass, action) for action in ("challenge", "confirm")),
         *(OrdinaryHostWakeView(hass, action) for action in ("witness/challenge", "witness/confirm",
                                                           "role/challenge", "role/complete",
+                                                          "witness/renew/challenge", "witness/renew/confirm",
                                                           "origin/challenge", "origin/confirm")),
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),

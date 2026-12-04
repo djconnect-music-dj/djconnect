@@ -189,6 +189,16 @@ configured HTTPS origin. It consumes the local confirmation before calling
 the relay and requires the acknowledgement to match the issued challenge and
 original authority deadline.
 
+Role completion consumes its own neutral-key assertion. Before requesting the
+origin challenge, a paired app asks Core for a successor witness using
+`POST /api/djconnect/v1/push/native/live-activity/host-wake/witness/renew/challenge`
+and confirms it on the corresponding `/confirm` route. Core retains the first
+witness and role as the original authority and checks the successor against the
+same pairing, native role key, live display purpose, consent and original
+deadline. Once verified, the successor is the current witness for the origin
+exchange. The app keeps using the original local operation to address these
+routes.
+
 The terminal sender captures the confirmed target from the original active
 Session before Core retires the display purpose. Only the same durable
 Session's transition to `ENDED` releases that attempt. It rechecks the
