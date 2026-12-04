@@ -331,3 +331,27 @@ ambiguous policies, duplicate submissions, cancellation, original-parent
 withdrawal while approval is pending, unchanged clients with an existing
 grant and real first attestation through physical APNs receipt. This proposal
 does not provision a production target, key, operator channel or clock bound.
+
+## Live Activity dispatch consent
+
+Background wakes use a separate signed Core read at
+`POST /api/djconnect/v1/host-wake/operator/dispatch-consent`. The relay selects
+the owning installation from its protected assignment and signs the exact
+canonical `djc-host-wake-dispatch-consent/1` request. The request names the
+original authorization and purpose, their native original digest, the already
+claimed wake operation and request digest, and a fresh 32-byte nonce. The
+request has an original lifetime of at most 2.5 seconds.
+
+Core matches the request to the actual in-flight Broadcast operation and
+rechecks the original pairing, consent, session, and wake budget. The signed
+response echoes the request, its digest, the observation time, and the earliest
+applicable cutoff. Each original operation can produce one such response.
+Retirement, expiry, an uncertain outcome, or a request for a different operation
+leaves the relay without permission to send. Registration consent still has its
+separate original purpose. The dispatch proof carries only authorization and
+operation metadata.
+
+The production relay must validate both signatures and the nonce and cutoff
+before marking the original delivery attempt started. The signing identities
+belong to the owning HA installation and relay service. A new app build does not
+select different dispatch-signing identities.
