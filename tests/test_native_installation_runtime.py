@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import time
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from tests import test_native_installation_key_custody as fixture
 from tests import test_native_pair_enrollment as pair_fixture
@@ -376,6 +376,42 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unclaimed"):
             await self.send_ordinary_ask_dj()
         self.assertEqual([action for action, _ in calls], ["challenge"])
+
+    async def test_committed_ask_dj_uses_only_the_claimed_channel_after_core_restart(self):
+        from custom_components.djconnect.push import async_send_ask_dj_device_event
+
+        neutral, calls = await self.ordinary_ask_dj_fixture(lose_dispatch=True)
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "alert-proof", "synthetic-alert-proof")
+        proofs._store = lambda: store
+        attempt, _, _ = await neutral.registered_ios_event_evidence(neutral._pair(self.headers))
+        device = self.runtime.pairing_device_id
+
+        async def record(channel):
+            capture = await proofs.capture(self.headers, self.alert_intent(attempt.original, channel=channel))
+            await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+
+        async def publish():
+            await async_send_ask_dj_device_event(
+                self.hass, self.runtime, user_id="synthetic-user", device_id=device, client_type="ios",
+                owner_profile_id="synthetic-owner", history_revision=5, needs_confirmation=False,
+                client_message_id="a0b1c2d3-0123-4567-89ab-cdef01234567", is_current=lambda: True,
+                paired_headers=self.headers, committed_at_ms=time.time_ns() // 1_000_000,
+            )
+
+        with (patch("custom_components.djconnect.push.should_send_push", return_value={"send": True}),
+              patch("custom_components.djconnect.push.async_central_post", new_callable=AsyncMock) as legacy,
+              patch("custom_components.djconnect.push.build_relay_event_payload", return_value={})):
+            legacy.return_value = {"success": True, "ok": True}
+            await record("dj_moments_v1")
+            await publish()
+            legacy.assert_awaited_once()
+            self.assertEqual(calls, [])
+            await record("ask_dj")
+            neutral.invalidate()
+            await publish()
+            legacy.assert_awaited_once()
+            self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "status"])
 
     async def test_portable_moment_ambiguous_dispatch_remains_spent_after_pair_status(self):
         neutral, publication, operation, calls = await self.portable_moment_fixture(lose_dispatch=True)
