@@ -101,6 +101,12 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
+    async def post_host_wake_witness(self, action, body, token, *, guard, deadline):
+        from .host_wake_ordinary_wire import PREFIX
+        require(action in ("challenge", "confirm"), _ERROR, 403)
+        return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
 
 class _InstallationPublisher:
     origin = DEFAULT_API_BASE_URL
