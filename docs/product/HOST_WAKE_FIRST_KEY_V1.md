@@ -44,6 +44,17 @@ app-installation custody before acquiring a key. Losing the original after
 that claim closes the attempt. A later reconnect, build upgrade or reply does
 not create another first-key attempt for that installation.
 
+Before the first-key claim, the app performs a paired GET to
+`/api/djconnect/v1/push/native/readiness/live-activity-host` with the exact
+`session_id`, signed-host `platform` and `apns_environment`. Core verifies the
+durable pair, committed Profile and active Session, and the same enabled Live
+Activity consent before and after a fresh authority read. Only an authenticated,
+exact readiness result from the production API can return a positive response.
+Core uses the installation's already loaded credential and the canonical
+`/v1/push/host-app-wake/enrollment/readiness` route. An unavailable or unqualified
+API returns unavailable to the app before the SDK claim. Readiness does not mint
+an operation, permission, APNs target, signing key or credential.
+
 This local choice permits key acquisition only. Production role and target
 registration still require independently verified App Attest evidence,
 the exact Core pairing and active Session, and the channel's original consent.

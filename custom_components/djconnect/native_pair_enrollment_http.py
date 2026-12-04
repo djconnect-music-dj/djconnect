@@ -160,6 +160,39 @@ class NativeLiveActivityConsentView(HomeAssistantView):
             return _failed(error)
 
 
+class NativeLiveActivityReadinessView(HomeAssistantView):
+    requires_auth = False  # The exact paired request is authenticated below.
+    url = API_BASE + "/push/native/readiness/live-activity-host"
+    name = "api:djconnect:native-readiness:live-activity-host"
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request):
+        from .host_wake_readiness import read_live_activity_readiness
+
+        try:
+            require(
+                request.rel_url.raw_path == self.url and not request.can_read_body
+                and len(request.rel_url.raw_query_string) <= 256
+                and not any(name in request.headers for name in ("Origin", "Cookie", "Content-Encoding")),
+                "invalid_request",
+            )
+            fields = {"session_id", "platform", "apns_environment"}
+            query = tuple(request.query.items())
+            require(len(query) == len(fields) and {key for key, _ in query} == fields, "invalid_request")
+            service = _selected_service(self.hass)
+
+            def service_current():
+                return self.hass.data.get(DOMAIN, {}).get(KEY) is service
+
+            return _response(await read_live_activity_readiness(
+                self.hass, request.headers, **dict(query), service_current=service_current,
+            ))
+        except Exception as error:
+            return _failed(error)
+
+
 class NativeWidgetReauthorizationView(HomeAssistantView):
     requires_auth = False  # Exact ordinary pair and current SQLite consent.
 
@@ -195,4 +228,5 @@ def native_pair_enrollment_views(hass):
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
         NativeWidgetConsentView(hass),
         NativeLiveActivityConsentView(hass),
+        NativeLiveActivityReadinessView(hass),
     ]
