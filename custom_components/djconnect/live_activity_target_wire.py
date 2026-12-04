@@ -11,6 +11,8 @@ END_PATH = "/v1/push/live-activity/ordinary/dispatch"
 ROLE = "live_activity_update"
 _ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-TARGET-V1"
 _FIRST_ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-FIRST-ROLE-POSSESSION-V1"
+_FIRST_WITHDRAW_ROLE = "DJC-ORDINARY-ACTIVITY-FIRST-TARGET-WITHDRAW-ROLE-V1"
+_FIRST_WITHDRAW_PAIR = "DJC-ORDINARY-ACTIVITY-FIRST-TARGET-WITHDRAW-PAIR-V1"
 _IDENTIFIERS = {"transport_operation_id", "presentation_id", "presentation_generation"}
 _HASHES = {"role_core_key_thumbprint", "owner_binding_sha256", "device_binding_sha256",
     "source_binding_sha256", "session_binding_sha256", "original_authorize_request_sha256",
@@ -97,3 +99,18 @@ def end_signing_transcript(original, operation_id, challenge, *, captured_ms, de
     _validate_challenge(challenge, _END_CHALLENGE_FIELDS, now_ms, deadline_ms)
     require(challenge["request_sha256"] == digest(request))
     return canonical(["DJC-ORDINARY-ACTIVITY-DISPATCH-V1", "POST", END_PATH, challenge, request])
+
+
+def first_target_withdrawal_transcripts(original, challenge, *, now_ms, paired_evidence_expires_ms):
+    """Negative proof may cover only the retained first-role target challenge."""
+    validate_original(original, now_ms)
+    require(safe_integer(paired_evidence_expires_ms))
+    _validate_challenge(challenge, _CHALLENGE_FIELDS, now_ms,
+        min(original["expires_at_ms"], paired_evidence_expires_ms))
+    require(challenge["first_role"] is True and challenge["original_sha256"] == digest(original))
+    fields = ["POST", PREFIX + "withdraw-first", challenge, original]
+    return canonical([_FIRST_WITHDRAW_ROLE, *fields]), canonical([_FIRST_WITHDRAW_PAIR, *fields])
+
+
+def withdrawal_signing_transcript(request):
+    return canonical(["DJC-ORDINARY-ACTIVITY-WITHDRAW-V1", "POST", END_PATH + "/withdraw", request])

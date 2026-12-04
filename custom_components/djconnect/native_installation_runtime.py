@@ -84,14 +84,14 @@ class InstallationHTTPS(IssuerHTTPS):
 
     async def post_activity_target(self, action, body, token, *, guard, deadline):
         from .live_activity_target_wire import PREFIX
-        require(action in ("challenge", "confirm"), _ERROR, 403)
+        require(action in ("challenge", "confirm", "withdraw-first"), _ERROR, 403)
         return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
     async def post_activity_end(self, action, body, token, *, guard, deadline):
         from .live_activity_target_wire import END_PATH
-        require(action in ("challenge", "end"), _ERROR, 403)
-        path = END_PATH + "/challenge" if action == "challenge" else END_PATH
+        require(action in ("challenge", "end", "withdraw"), _ERROR, 403)
+        path = END_PATH if action == "end" else END_PATH + "/" + action
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 

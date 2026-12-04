@@ -366,6 +366,7 @@ class NativePairEnrollment:
         client_type = one_header(headers, "X-DJConnect-Client-Type")
         require(client_type == "ios", "native_live_activity_platform_unsupported", 403)
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        retained = False
         try:
             await _durable_pair(pair)
             result = await live_activity_consent(
@@ -373,10 +374,11 @@ class NativePairEnrollment:
             )
             target = getattr(self, "_live_activity_target", None)
             if target is not None and intent.get("enabled") is False:
-                target.fence_pair_consent(pair)
+                retained = target.withdraw_pair_consent(pair, result)
             return result
         finally:
-            pair.retire()
+            if not retained:
+                pair.retire()
 
     async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None,
                       contract_version=1, expected_epoch=None):

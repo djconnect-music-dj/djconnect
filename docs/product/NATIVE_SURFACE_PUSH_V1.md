@@ -182,6 +182,16 @@ signing a fresh bounded API challenge. A failed transition, changed consent,
 expired target or uncertain send cannot replay the terminal effect. The
 terminal request carries only the original target and correlation fields.
 
+An accepted OFF closes local terminal work for the previous consent
+generation immediately. Core validates the exact adjacent durable ON and
+OFF records before forwarding a negative proof. A confirmed role signs the
+ordinary withdrawal with its dedicated role key. An in-flight first role
+keeps only its exact original and short-lived challenge, without the APNs
+token or Apple proof. For that original, the dedicated role candidate and
+the recorded neutral transport key sign separate negative-only transcripts.
+The relay tombstones the previous consent generation. A fresh ON has its
+own generation and receives no authority from the withdrawal.
+
 ## Original widget issuer-to-service adoption — 23 October 2026
 
 This source candidate adds the internal WIDGET-ONLY join between the existing issuer lifecycle and the HA surface service. Ordinary startup still supplies no enrolled owner, retains an empty purpose map and advertises no operational push availability. There is no new HTTP/configuration/Store/client credential-import route, operator enrollment, signer factory, public API activation, provider call or Activity/external-content permission.

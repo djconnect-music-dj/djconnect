@@ -15,7 +15,10 @@ from tests.test_native_installation_key_custody import PrivateStore
 from custom_components.djconnect import direct_rich_runtime as rich, native_paired_transport as neutral
 from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, canonical, digest
 from custom_components.djconnect.domain.storage import STORE_KEY, STORE_VERSION, household_to_storage
-from custom_components.djconnect.live_activity_target_wire import END_PATH, PREFIX, end_signing_transcript, signing_transcripts
+from custom_components.djconnect.live_activity_target_wire import (
+    END_PATH, PREFIX, end_signing_transcript, first_target_withdrawal_transcripts,
+    signing_transcripts, withdrawal_signing_transcript,
+)
 from custom_components.djconnect.native_installation_runtime import create_installation_service
 from custom_components.djconnect.native_pair_enrollment import KEY
 from custom_components.djconnect.native_pair_enrollment_http import (
@@ -53,6 +56,11 @@ class TargetTests(fixture.ReadinessTests):
         self.end_consent_during_challenge = False
         self.terminal_signal = asyncio.Event()
         self.revoke_before_terminal_dispatch = False
+        self.held_confirmation = None
+        self.first_confirm_entered = asyncio.Event()
+        self.first_confirm_release = asyncio.Event()
+        self.withdrawal_signal = asyncio.Event()
+        self.withdrawn_generation = None
         await self.consent(True, 0)
         prepare = {"contract_version": 2, "profile_id": ACTIVITY_PROFILE, "operation_id": str(uuid.uuid4()),
             "device_id": self.device, "client_type": "ios", "session_id": self.active.session_id,
@@ -127,10 +135,37 @@ class TargetTests(fixture.ReadinessTests):
             self.verify_signature(spki, body["role_core_signature_b64url"], role)
             self.verify_signature(self.neutral_spki, body["neutral_core_signature_b64url"], first)
             self.assertEqual(bytes.fromhex(body["apns_token"]), self.raw_token)
+            if self.held_confirmation is not None:
+                # Model D1 confirm either just before or just after OFF's transaction.
+                self.first_confirm_entered.set()
+                await self.first_confirm_release.wait()
+                if self.held_confirmation == "before_commit" and self.withdrawn_generation is not None:
+                    return SimpleNamespace(status=503, body={})
             result = {key: source[key] for key in ("activity_id", "presentation_id", "presentation_generation",
                 "consent_generation", "apns_environment")}
             result.update(version=1, state="registered", token_role="live_activity_update",
                 registration_operation_id=source["operation_id"], expires_at_ms=source["original_activity_expires_at_ms"])
+        elif path == PREFIX + "withdraw-first":
+            self.assertEqual(set(body), {"version", "original", "challenge_id", "role_core_public_key_spki_b64",
+                "role_core_signature_b64url", "neutral_core_signature_b64url"})
+            source = body["original"]
+            self.assertEqual(self.target_challenge["challenge_id"], body["challenge_id"])
+            role_bytes, pair_bytes = first_target_withdrawal_transcripts(source, self.target_challenge,
+                now_ms=now, paired_evidence_expires_ms=now + 60_000)
+            candidate = base64.b64decode(body["role_core_public_key_spki_b64"])
+            self.assertNotEqual(candidate, self.neutral_spki)
+            self.verify_signature(candidate, body["role_core_signature_b64url"], role_bytes)
+            self.verify_signature(self.neutral_spki, body["neutral_core_signature_b64url"], pair_bytes)
+            self.withdrawn_generation = source["consent_generation"]
+            result = {"version": 1, "state": "withdrawn", "consent_generation": self.withdrawn_generation}
+            self.withdrawal_signal.set()
+        elif path == END_PATH + "/withdraw":
+            request = body["request"]
+            self.assertEqual(request["consent_generation"], self.registered_original["consent_generation"])
+            self.verify_signature(self.role_spki, body["role_core_signature_b64url"], withdrawal_signing_transcript(request))
+            self.withdrawn_generation = request["consent_generation"]
+            result = {"version": 1, "state": "withdrawn", "consent_generation": self.withdrawn_generation}
+            self.withdrawal_signal.set()
         elif path == END_PATH + "/challenge":
             self.assertEqual(body["event"], "end")
             self.terminal_request = dict(body)
@@ -208,14 +243,17 @@ class TargetTests(fixture.ReadinessTests):
         self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
 
     async def accept_terminal_target(self):
+        payload = await self.direct_confirmation_payload()
+        result = await self.request_target("confirm", payload)
+        self.assertEqual(result.status, 200, result.body)
+
+    async def direct_confirmation_payload(self):
         challenge = await self.request_target("challenge", self.request)
         self.assertEqual(challenge.status, 200, challenge.body)
-        payload = {"contract_version": 1, "challenge_id": json.loads(challenge.body)["challenge"]["challenge_id"],
+        return {"contract_version": 1, "challenge_id": json.loads(challenge.body)["challenge"]["challenge_id"],
             "apns_token": self.raw_token.hex(), "apple_proof": {"key_id_b64": base64.b64encode(b"A" * 32).decode(),
                 "public_key_spki_b64": base64.b64encode(b"S" * 91).decode(), "assertion_b64": "QQ==",
                 "bundle_version": "40564"}}
-        result = await self.request_target("confirm", payload)
-        self.assertEqual(result.status, 200, result.body)
 
     async def test_actual_committed_session_end_dispatches_only_the_original_activity(self):
         await self.direct_fixture()
@@ -236,8 +274,43 @@ class TargetTests(fixture.ReadinessTests):
         self.revoke_before_terminal_dispatch = True
         await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
         await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
         self.assertEqual(self.api_calls.count(END_PATH + "/challenge"), 1)
         self.assertNotIn(END_PATH, self.api_calls)
+        self.assertEqual(self.api_calls.count(END_PATH + "/withdraw"), 1)
+
+    async def check_inflight_first_role_off(self, ordering):
+        await self.direct_fixture()
+        self.held_confirmation = ordering
+        payload = await self.direct_confirmation_payload()
+        in_flight = asyncio.create_task(self.request_target("confirm", payload))
+        try:
+            await asyncio.wait_for(self.first_confirm_entered.wait(), 2)
+            retained, = self.neutral.service._live_activity_target.confirming.values()
+            self.assertEqual(retained.challenge["challenge_id"], payload["challenge_id"])
+            off_id = str(uuid.uuid4())
+            off = await self.neutral.service.live_activity_consent(self.headers,
+                enabled=False, expected_revision=1, operation_id=off_id)
+            self.assertEqual(off["revision"], 2)
+            self.assertEqual(off, await self.neutral.service.live_activity_consent(self.headers,
+                enabled=False, expected_revision=1, operation_id=off_id))
+            later = await self.neutral.service.live_activity_consent(self.headers,
+                enabled=True, expected_revision=2, operation_id=str(uuid.uuid4()))
+            await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+            self.assertEqual(self.withdrawn_generation, self.registered_original["consent_generation"])
+            self.assertNotEqual(self.withdrawn_generation, later["operation_id"])
+        finally:
+            self.first_confirm_release.set()
+        result = await asyncio.wait_for(in_flight, 2)
+        self.assertIn(result.status, (403, 503))
+        self.assertEqual(self.api_calls.count(PREFIX + "withdraw-first"), 1)
+        self.assertNotIn(END_PATH, self.api_calls)
+
+    async def test_off_during_first_confirm_uses_exact_negative_challenge_before_api_commit(self):
+        await self.check_inflight_first_role_off("before_commit")
+
+    async def test_off_during_first_confirm_purges_exact_old_consent_after_api_commit(self):
+        await self.check_inflight_first_role_off("after_commit")
 
     async def test_failed_original_session_transition_produces_no_terminal_attempt(self):
         await self.direct_fixture()

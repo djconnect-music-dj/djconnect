@@ -56,22 +56,68 @@ class NativeLiveActivityTarget:
         self.service = neutral.service
         self.pending = {}
         self.preparing = set()
+        self.confirming = {}
         self.confirmed = {}
         self.ending = set()
+        self.withdrawals = set()
 
     def close(self):
         self.pending.clear()
+        self.confirming.clear()
         for target in (*self.confirmed.values(), *self.ending):
             target.close()
         self.confirmed.clear()
         self.ending.clear()
+        for task in self.withdrawals:
+            task.cancel()
 
-    def fence_pair_consent(self, pair):
+    def withdraw_pair_consent(self, pair, off_receipt):
+        """Close older local effects and forward only this committed OFF."""
+        from .native_live_activity_withdrawal import ActivityWithdrawal, WithdrawalTarget
+
         scope = self.neutral._pair_key(pair)
-        self.pending = {key: value for key, value in self.pending.items() if value.scope != scope}
+        prior_revision = off_receipt["revision"] - 1
+        candidates = {}
+
+        def remember(original, consent, first_challenge=None, deadline=None):
+            if consent.revision == prior_revision:
+                identity = (original["transport_operation_id"], consent.operation_id)
+                previous = candidates.get(identity)
+                if (previous is None or first_challenge is None
+                        or (previous.first_challenge is not None and deadline > previous.mono_deadline)):
+                    candidates[identity] = WithdrawalTarget(original, consent, first_challenge, deadline)
+
         for target in (*self.confirmed.values(), *self.ending):
-            if target.pair_scope == scope:
+            if not target.retired and target.pair_scope == scope and target.consent.revision <= prior_revision:
+                remember(target.original, target.consent)
                 target.close()
+        for holds in (self.pending, self.confirming):
+            for key, pending in tuple(holds.items()):
+                if pending.scope != scope or pending.consent.revision > prior_revision:
+                    continue
+                del holds[key]  # A repeated OFF cannot recreate a withdrawn original.
+                if (self.service.monotonic() < pending.deadline
+                        and self.neutral._wall_ms() < pending.challenge["deadline_ms"]):
+                    remember(pending.original, pending.consent,
+                        pending.challenge if pending.challenge["first_role"] else None, pending.deadline)
+        if not candidates:
+            return False
+
+        negative = ActivityWithdrawal(self, pair, off_receipt["operation_id"], tuple(candidates.values()))
+        work = negative.run()
+        try:
+            task = pair.hass.async_create_task(work)
+        except Exception:
+            work.close()
+            return False
+        self.withdrawals.add(task)
+
+        def finished(owned):
+            self.withdrawals.discard(owned)
+            pair.retire()
+
+        task.add_done_callback(finished)
+        return True
 
     def _selected(self):
         self.neutral.custody.selected()
@@ -197,6 +243,7 @@ class NativeLiveActivityTarget:
             self.preparing.add(activity)
             marker = activity
             del self.pending[challenge_id]  # No replay after unknown upstream result.
+            self.confirming[activity] = pending  # Immutable negative witness; no token or Apple proof.
             operation = original["operation_id"]
             purpose = self._purpose(pair, pending.display, operation)
             attempt, evidence_expires, verify, guard, key, spki = await self._authorities(
@@ -234,6 +281,7 @@ class NativeLiveActivityTarget:
             retained = True
             return expected
         finally:
+            self.confirming.pop(marker, None)
             self.preparing.discard(marker)
             if not retained:
                 pair.retire()
