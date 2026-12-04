@@ -196,7 +196,7 @@ class NativePairEnrollment:
             paired_transport.invalidate()
         live_activity_target = getattr(self, "_live_activity_target", None)
         if live_activity_target is not None:
-            live_activity_target.pending.clear()
+            live_activity_target.close()
         unsubscribe, self._retirement_unsubscribe = self._retirement_unsubscribe, None
         if unsubscribe is not None:
             unsubscribe()
@@ -366,10 +366,17 @@ class NativePairEnrollment:
         client_type = one_header(headers, "X-DJConnect-Client-Type")
         require(client_type == "ios", "native_live_activity_platform_unsupported", 403)
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
-        await _durable_pair(pair)
-        return await live_activity_consent(
-            pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
-        )
+        try:
+            await _durable_pair(pair)
+            result = await live_activity_consent(
+                pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
+            )
+            target = getattr(self, "_live_activity_target", None)
+            if target is not None and intent.get("enabled") is False:
+                target.fence_pair_consent(pair)
+            return result
+        finally:
+            pair.retire()
 
     async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None,
                       contract_version=1, expected_epoch=None):

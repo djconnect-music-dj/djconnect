@@ -88,6 +88,13 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
+    async def post_activity_end(self, action, body, token, *, guard, deadline):
+        from .live_activity_target_wire import END_PATH
+        require(action in ("challenge", "end"), _ERROR, 403)
+        path = END_PATH + "/challenge" if action == "challenge" else END_PATH
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
 
 class _InstallationPublisher:
     origin = DEFAULT_API_BASE_URL

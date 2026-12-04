@@ -7,7 +7,9 @@ from tests.test_http_voice_helpers import install_http_stubs
 install_http_stubs()
 
 from custom_components.djconnect.direct_rich_wire import RichError, digest  # noqa: E402
-from custom_components.djconnect.live_activity_target_wire import signing_transcripts  # noqa: E402
+from custom_components.djconnect.live_activity_target_wire import (  # noqa: E402
+    end_request, end_signing_transcript, signing_transcripts,
+)
 
 
 class LiveActivityTargetWireTests(unittest.TestCase):
@@ -53,3 +55,29 @@ class LiveActivityTargetWireTests(unittest.TestCase):
                 self.transcripts(challenge=self.challenge | {field: value})
         with self.assertRaises(RichError):
             self.transcripts(paired_evidence_expires_ms=6499)
+
+    def test_terminal_request_has_no_content_and_pins_exact_original(self):
+        operation = "44444444-4444-4444-8444-444444444444"
+        request = end_request(self.original, operation, captured_ms=20_000, deadline_ms=24_000)
+        self.assertEqual(request, {"version": 1, "event": "end",
+            "transport_operation_id": "paired", "activity_id": self.original["activity_id"],
+            "registration_operation_id": self.original["operation_id"], "operation_id": operation,
+            "session_binding_sha256": self.original["session_binding_sha256"],
+            "consent_generation": self.original["consent_generation"],
+            "original_authorize_request_sha256": self.original["original_authorize_request_sha256"],
+            "issued_at_ms": 20_000, "expires_at_ms": 24_000})
+        challenge = {key: self.challenge[key] for key in ("version", "challenge_id", "nonce_b64url")}
+        challenge.update(request_sha256=digest(request), deadline_ms=23_000)
+        transcript = end_signing_transcript(self.original, operation, challenge,
+            captured_ms=20_000, deadline_ms=24_000, now_ms=21_000)
+        self.assertEqual(json.loads(transcript), ["DJC-ORDINARY-ACTIVITY-DISPATCH-V1", "POST",
+            "/v1/push/live-activity/ordinary/dispatch", challenge, request])
+        for field in ("activity_id", "session_binding_sha256", "consent_generation"):
+            with self.subTest(field=field), self.assertRaises(RichError):
+                end_signing_transcript(self.original | {field: "different"}, operation, challenge,
+                    captured_ms=20_000, deadline_ms=24_000, now_ms=21_000)
+        with self.assertRaises(RichError):
+            end_request(self.original, operation, captured_ms=20_000, deadline_ms=25_001)
+        with self.assertRaises(RichError):
+            end_signing_transcript(self.original, operation, challenge,
+                captured_ms=20_000, deadline_ms=24_000, now_ms=23_000)

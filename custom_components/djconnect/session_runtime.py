@@ -10735,6 +10735,8 @@ class SessionRuntimeManager:
     ) -> DJSessionRuntime | None:
         """End and dispose of the active Runtime for a Profile."""
         from .direct_rich_context import retire_session as retire_direct_rich_session
+        from .native_live_activity_terminal import abandon_activity_ends, capture_activity_end, release_activity_ends
+        activity_ends = capture_activity_end(self, owner_profile_id, session_id)
         retire_direct_rich_session(self, owner_profile_id, session_id)
         from .surface_source_origin import retire_sources
         retire_sources(self, owner_profile_id, session_id)
@@ -10743,8 +10745,10 @@ class SessionRuntimeManager:
         async with self._lock:
             active = self._active_by_profile.get(owner_profile_id)
             if active is None:
+                abandon_activity_ends(activity_ends)
                 return None
             if session_id and active.session_id != session_id:
+                abandon_activity_ends(activity_ends)
                 return None
             original_end = retire_for_end(active, original_end)
             surface_service = getattr(self,"_surface_push_service",None)
@@ -10762,13 +10766,17 @@ class SessionRuntimeManager:
                     pass  # No body/exception logging or baseline-end failure.
             if self._persistent_sessions is not None:
                 try:
-                    await self._persistent_sessions.async_transition(
+                    terminal = await self._persistent_sessions.async_transition(
                         owner_profile_id,active.session_id,PERSISTENT_SESSION_ENDED,
                         historical_projections=self._historical_projections,
                     )
                 except (Exception, asyncio.CancelledError):
+                    abandon_activity_ends(activity_ends)
                     release_end(active, original_end)
                     raise
+                release_activity_ends(self, active, terminal, activity_ends)
+            else:
+                abandon_activity_ends(activity_ends)
             self._display_admission.revoke_session(active.session_id)
             await publish(self, active, original_end)
             self._opening_tasks.pop(active.session_id, None)
