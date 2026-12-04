@@ -8,10 +8,15 @@ from __future__ import annotations
 import asyncio
 import base64
 from dataclasses import dataclass
+import fcntl
 import hashlib
 import os
+from pathlib import Path
 import re
+import stat
+import tempfile
 from types import SimpleNamespace
+import uuid
 
 from .const import DEFAULT_API_BASE_URL
 from .native_installation_key_custody import _claim, _private_read
@@ -77,6 +82,48 @@ def _sign(key, transcript):
     from cryptography.hazmat.primitives.hashes import SHA256
     r, s = decode_dss_signature(key.sign(transcript, ec.ECDSA(SHA256())))
     return base64.urlsafe_b64encode(r.to_bytes(32, "big") + s.to_bytes(32, "big")).decode("ascii").rstrip("=")
+
+
+def _read_original(path, base):
+    document = _private_read(path)
+    if document is None:
+        return None
+    _closed(document, {"binding", "claim_id"}, ERROR, 503)
+    original = document["binding"]
+    _closed(original, set(base), ERROR, 503)
+    require(type(document["claim_id"]) is str and str(uuid.UUID(document["claim_id"])) == document["claim_id"]
+            and uuid.UUID(document["claim_id"]).version == 4 and type(original["operation_id"]) is str
+            and _ID.fullmatch(original["operation_id"])
+            and all(original[field] == value for field, value in base.items() if field != "operation_id"), ERROR, 503)
+    return original
+
+
+def _replace_original(path, previous, successor):
+    """Local CAS only. Never hold the file lock across a proof or network call."""
+    fd = os.open(path + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "rb+") as lock:
+        info = os.fstat(lock.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and stat.S_IMODE(info.st_mode) == 0o600, ERROR, 503)
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(_read_original(path, previous) == previous, "native_transport_original_conflict", 409)
+        parent = Path(path).parent
+        with tempfile.NamedTemporaryFile(dir=parent, delete=False) as staged:
+            name = staged.name
+            try:
+                body = {"binding": successor, "claim_id": str(uuid.uuid4())}
+                staged.write(canonical(body).encode("utf-8"))
+                staged.flush()
+                os.fsync(staged.fileno())
+                os.replace(name, path)
+                directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
+            finally:
+                if os.path.exists(name):
+                    os.unlink(name)
 
 
 @dataclass(repr=False)
@@ -153,7 +200,7 @@ class NativePairedTransport:
             require(saved and current(), ERROR, 403)
         return recipient, current, committed
 
-    async def _key(self, pair, credential, verify):
+    async def _key(self, pair, credential, verify, *, existing_only=False):
         binding = {"origin": DEFAULT_API_BASE_URL, "ha_install_id": credential.original[2],
                    "install_credential_id": credential.credential_id, "purpose": DOMAIN}
         store = _key_store(pair, _digest(binding))
@@ -161,6 +208,7 @@ class NativePairedTransport:
             await verify()
             doc = await pair.hass.async_add_executor_job(_private_read, store.path)
             await verify()
+            require(not existing_only or doc is not None, "native_transport_original_conflict", 409)
             claim, fresh = await pair.hass.async_add_executor_job(_claim, os.fspath(store.path) + ".claim",
                 binding, doc is None)
             await verify()
@@ -220,7 +268,7 @@ class NativePairedTransport:
         await authorize()
         return {"version": 1, "state": "ready"}
 
-    async def _prepare(self, pair, pair_key, environment, epoch):
+    async def _context(self, pair, pair_key, environment, epoch, *, existing_only=False):
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
         deadline = self.service.monotonic() + 120
         wall_end = self._wall_ms() + 120_000
@@ -237,7 +285,7 @@ class NativePairedTransport:
             require(epoch is self._epoch and owner_current() and self.service.monotonic() < deadline
                     and self._wall_ms() < wall_end, ERROR, 403)
 
-        key, store = await self._key(pair, credential, verify)
+        key, store = await self._key(pair, credential, verify, existing_only=existing_only)
         spki = key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
         install = credential.original[2]
         pair_binding = _digest([DOMAIN, "pair", install, *pair_key])
@@ -248,13 +296,31 @@ class NativePairedTransport:
                                                 pair.client_type, pair.device_id]),
                     "core_key_thumbprint": hashlib.sha256(spki).hexdigest(),
                     "client_type": pair.client_type, "apns_environment": environment}
+        path = os.fspath(store.path) + "." + pair_binding + ".original"
+        return _Attempt(epoch, original, credential, owner_current, key, spki, deadline, wall_end), path, verify
+
+    async def _prepare(self, pair, pair_key, environment, epoch):
+        attempt, path, verify = await self._context(pair, pair_key, environment, epoch)
+        executor = pair.hass.async_add_executor_job
+        previous = await executor(_read_original, path, attempt.original)
         await verify()
-        _, fresh = await pair.hass.async_add_executor_job(_claim,
-            os.fspath(store.path) + "." + pair_binding + ".original", original)
+        if previous is None:
+            _, fresh = await executor(_claim, path, attempt.original)
+            require(fresh, "native_transport_original_conflict", 409)
+        else:
+            attempt.original = previous
+            status = await self._status(attempt)
+            await verify()
+            # Only API-owned terminal expiry permits a successor. Explicit
+            # absence permits the same original, without restoring an old C0.
+            if status["state"] == "expired":
+                successor = {**previous, "operation_id": str(uuid.uuid4())}
+                await executor(_replace_original, path, previous, successor)
+                attempt.original = successor
+            else:
+                require(status["state"] == "absent", "native_transport_original_conflict", 409)
         await verify()
-        # A persisted original without this process's monotonic clock is history.
-        require(fresh, "native_transport_original_conflict", 409)
-        return _Attempt(epoch, original, credential, owner_current, key, spki, deadline, wall_end)
+        return attempt
 
     def _owned(self, pair, operation_id, *, allow_retired=False):
         attempt = self._attempts.get(self._pair_key(pair))
@@ -268,13 +334,14 @@ class NativePairedTransport:
         record = attempt.credentials
         original = record.original
         retiring = action == "retire"
-        deadline = self.service.monotonic() + 10 if retiring else attempt.deadline
+        status_only = action == "status"
+        deadline = self.service.monotonic() + 10 if retiring or status_only else attempt.deadline
 
         def guard():
             self.custody.selected()
             require(attempt.epoch is self._epoch and record.pair.current() and _loaded(record.pair.entry) == original
-                    and self.service.monotonic() < deadline and (retiring or (
-                        not attempt.retired and attempt.owner_current() and self._wall_ms() < attempt.wall_end
+                    and self.service.monotonic() < deadline and (retiring or attempt.owner_current())
+                    and (retiring or status_only or (not attempt.retired and self._wall_ms() < attempt.wall_end
                         and (attempt.challenge is None or self._wall_ms() < attempt.challenge["expires_at_ms"]))),
                     ERROR, 403)
         require(not attempt.busy, "native_transport_original_conflict", 409)
@@ -297,7 +364,16 @@ class NativePairedTransport:
         pair = self._pair(headers)
         pair_key = self._pair_key(pair)
         attempt = self._attempts.get(pair_key)
-        if attempt is None:
+        if attempt is not None and attempt.credentials.pair.registration is not pair.registration:
+            require(not attempt.credentials.pair.current(), "native_transport_original_conflict", 409)
+            self._attempts.pop(pair_key)
+            attempt = None
+        if attempt is not None:
+            require(attempt.original["apns_environment"] == apns_environment and not attempt.retired
+                    and not attempt.busy, "native_transport_original_conflict", 409)
+        if (attempt is None or attempt.register_digest is not None or self.service.monotonic() >= attempt.deadline
+                or self._wall_ms() >= attempt.wall_end
+                or (attempt.challenge is not None and self._wall_ms() >= attempt.challenge["expires_at_ms"])):
             require(pair_key not in self._preparing
                     and len(self._attempts) + len(self._preparing) < _MAX_ATTEMPTS, ERROR, 503)
             marker, epoch = object(), self._epoch
@@ -313,9 +389,6 @@ class NativePairedTransport:
             finally:
                 if self._preparing.get(pair_key) is marker:
                     self._preparing.pop(pair_key)
-        require(attempt.credentials.pair.registration is pair.registration
-                and attempt.original["apns_environment"] == apns_environment
-                and attempt.register_digest is None and not attempt.retired, "native_transport_original_conflict", 409)
         body = await self._post(attempt, "challenge", dict(attempt.original))
         _closed(body, {"version", "audience", "operation_id", "ha_install_id", "install_credential_id",
                        "challenge_id", "challenge_nonce", "expires_at_ms"}, ERROR, 502)
@@ -329,6 +402,29 @@ class NativePairedTransport:
                 and (attempt.challenge is None or attempt.challenge == body), ERROR, 502)
         attempt.challenge = dict(body)
         return {"version": 1, "challenge": dict(body), "original": dict(attempt.original)}
+
+    async def _status(self, attempt):
+        result = await self._post(attempt, "status", {"version": 1,
+            "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"]})
+        _closed(result, {"version", "state", "expires_at_ms"}, ERROR, 502)
+        state = result["state"]
+        require(state in ("absent", "pending", "registered", "expired", "retired")
+                and (result["expires_at_ms"] is None if state == "absent" else safe_integer(result["expires_at_ms"], 1)),
+                ERROR, 502)
+        return result
+
+    async def status(self, headers, *, operation_id, apns_environment):
+        require(type(operation_id) is str and _ID.fullmatch(operation_id)
+                and apns_environment in ("sandbox", "production"), "invalid_request")
+        pair = self._pair(headers)
+        attempt, path, verify = await self._context(pair, self._pair_key(pair), apns_environment,
+                                                    self._epoch, existing_only=True)
+        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original)
+        await verify()
+        require(original is not None and original["operation_id"] == operation_id,
+                "native_transport_original_conflict", 409)
+        attempt.original = original
+        return await self._status(attempt)
 
     async def register(self, headers, *, operation_id, apple_proof):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")

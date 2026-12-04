@@ -77,7 +77,7 @@ class InstallationHTTPS(IssuerHTTPS):
             {"Authorization": "Bearer " + token}, guard=guard, deadline=deadline)
 
     async def post_paired_transport(self, action, body, token, *, guard, deadline):
-        require(action in ("challenge", "register", "retire"), _ERROR, 403)
+        require(action in ("challenge", "register", "retire", "status"), _ERROR, 403)
         path = _PREFIX + "transport/" + action
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)

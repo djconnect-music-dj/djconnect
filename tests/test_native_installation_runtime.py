@@ -112,6 +112,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         transport = self.service.transport
         normal_api = transport._post
         original = challenge = None
+        self.paired_status_state = "pending"
 
         async def api(origin, path, body, headers, *, guard, deadline):
             nonlocal original, challenge
@@ -122,14 +123,20 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             guard()
             calls.append((path, body))
             if path == paired.PREFIX + "challenge":
-                if original is None:
+                if original is None or self.paired_status_state == "expired":
                     original = body
+                    self.paired_status_state = "pending"
                     challenge = {"version": 1, "audience": paired.AUDIENCE, "operation_id": body["operation_id"],
                         "ha_install_id": "synthetic-ha", "install_credential_id": "ordinary-credential",
                         "challenge_id": "synthetic-challenge", "challenge_nonce": "A" * 43,
                         "expires_at_ms": int(self.service.wall() * 1000) + 60_000}
                 self.assertEqual(body, original)
                 return pair_fixture.SimpleNamespace(status=200, body=challenge)
+            if path == paired.PREFIX + "status":
+                self.assertEqual(body, {"version": 1, "operation_id": original["operation_id"],
+                                        "pair_binding": original["pair_binding"]})
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
+                    "state": self.paired_status_state, "expires_at_ms": challenge["expires_at_ms"]})
             if path == paired.PREFIX + "retire":
                 self.assertEqual(body, {"version": 1, "operation_id": original["operation_id"],
                                         "pair_binding": original["pair_binding"]})
@@ -152,6 +159,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             result.update(state="registered", audience=paired.AUDIENCE, ha_install_id="synthetic-ha",
                 install_credential_id="ordinary-credential", transcript_sha256=hashlib.sha256(transcript).hexdigest(),
                 evidence_expires_at_ms=challenge["expires_at_ms"] + 60_000)
+            self.paired_status_state = "registered"
             guard()
             return pair_fixture.SimpleNamespace(status=200, body=result)
 
@@ -199,6 +207,58 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
                 await restarted.challenge(self.headers, apns_environment="sandbox")
         self.assertEqual(path.read_bytes(), original)
+        self.assertEqual([path for path, _ in calls], [paired.PREFIX + "challenge", paired.PREFIX + "status"])
+
+    async def test_neutral_renewal_uses_only_api_terminal_expiry_and_stable_pair_and_core_key(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        emitter, calls = await self.paired_transport_fixture()
+        first = (await emitter.challenge(self.headers, apns_environment="sandbox"))["original"]
+        operation = first["operation_id"]
+        restarted = paired.NativePairedTransport(self.service._installation)
+        pending = await restarted.status(self.headers, operation_id=operation, apns_environment="sandbox")
+        self.assertEqual(pending["state"], "pending")
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.paired_status_state = "unknown"
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_unavailable"):
+            await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.paired_status_state = "expired"
+        successor = (await restarted.challenge(self.headers, apns_environment="sandbox"))["original"]
+        self.assertEqual({**successor, "operation_id": operation}, first)
+        self.assertNotEqual(successor["operation_id"], operation)
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await restarted.status(self.headers, operation_id=operation, apns_environment="sandbox")
+        self.paired_status_state = "retired"
+        terminal = paired.NativePairedTransport(self.service._installation)
+        with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+            await terminal.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual([path for path, _ in calls], [paired.PREFIX + action for action in
+            ("challenge", "status", "status", "status", "status", "challenge", "status")])
+
+    async def test_neutral_absent_status_recovers_same_durable_original_after_lost_before_send(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        emitter, calls = await self.paired_transport_fixture()
+        api = self.service.transport._post
+        original = None
+
+        async def lost_before_send(origin, path, body, headers, *, guard, deadline):
+            nonlocal original
+            if path == paired.PREFIX + "challenge" and original is None:
+                original = body
+                raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            if path == paired.PREFIX + "status":
+                guard()
+                self.assertEqual(body["operation_id"], original["operation_id"])
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
+                    "state": "absent", "expires_at_ms": None})
+            return await api(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        self.service.transport._post = lost_before_send
+        with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown"):
+            await emitter.challenge(self.headers, apns_environment="sandbox")
+        restarted = paired.NativePairedTransport(self.service._installation)
+        recovered = await restarted.challenge(self.headers, apns_environment="sandbox")
+        self.assertEqual(recovered["original"], original)
         self.assertEqual([path for path, _ in calls], [paired.PREFIX + "challenge"])
 
     async def test_neutral_bootstrap_with_visible_alerts_and_widget_off_uses_own_pairing_proof(self):

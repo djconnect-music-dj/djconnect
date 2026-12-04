@@ -130,9 +130,19 @@ same proof while this original remains live. Retirement closes the exact
 original locally even if the API reply is lost. Restart never reconstructs an
 in-flight clock from the private key or historical claim.
 
+The candidate status operation takes
+`{version:1,operation_id,apns_environment}` and reads the exact current
+original with the same own installation credential. Only authenticated API
+`expired` permits replacing the local operation while retaining the same pair,
+Profile, signed environment and Core key. The successor requires a fresh Apple
+key. Authenticated `absent` allows retry of the same original from a fresh
+challenge. Pending, registered, retired or unknown status does not authorize
+renewal. Retirement stays terminal for that ordinary pairing generation.
+
 The candidate paired routes are unmounted pending the protected API
-composition and signed Apple consumer. Terminal renewal under the same real
-pair requires the API to provide authoritative expiry and successor semantics.
+composition and signed Apple consumer. The API issuer must verify the genuine
+bootstrap authority for fresh installations. A legacy bootstrap proof alone
+cannot attest the underlying pairing or signed app.
 
 The production agreement is release-family based. An Apple client installed
 through its standard signed Development or TestFlight pipeline and paired to
