@@ -33,6 +33,31 @@ The OS/profile must genuinely support the explicit App Attest environment;
 APNs environment, DEBUG, get-task-allow and local key existence do not establish
 that environment or the eventual attestation certificate's category/AAGUID.
 
+## Ordinary paired production enrollment
+
+The production client also starts first-key acquisition from a committed local
+pair and the same device's confirmed, explicit Live Activity opt-in. The
+shipping owner binds the original app installation, paired device and Profile,
+the actual ActivityKit target and foreground SDK task, and the APNs environment
+produced by the signed distribution. It commits a single SDK-start claim in
+app-installation custody before acquiring a key. Losing the original after
+that claim closes the attempt. A later reconnect, build upgrade or reply does
+not create another first-key attempt for that installation.
+
+This local choice permits key acquisition only. Production role and target
+registration still require independently verified App Attest evidence,
+the exact Core pairing and active Session, and the channel's original consent.
+The protected operator path retains its separate reviewed installation
+selection. Neither path borrows a WidgetKit or Smart Stack credential.
+
+TestFlight and internal builds include the production connection by default.
+The distribution's signed Apple environment selects its APNs lane. Core's
+ordinary installation enrollment and the relay's stable signing policy select
+the owning HA installation and its verifier. A new qualifying build, Apple
+device, or HA installation does not require an individually deployed Core
+package, a relay redeployment, or a build-specific dispatch key. Channel
+consent starts off and withdrawal retires only that device's original purpose.
+
 Signing, profile/capability changes, installation, launch, key creation and proof
 submission are distinct concrete effects. Their actual candidate, profile and
 target must be reviewed under current human effect authority. This source
