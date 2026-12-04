@@ -99,7 +99,7 @@ class OrdinaryHostWakeWitness:
             self.close()
             raise
 
-    async def confirm(self, proof):
+    async def confirm(self, proof, *, retain_for_role=False):
         require(self.state == "challenged", ERROR, 409)
         self.state = "consumed"
         try:
@@ -127,6 +127,18 @@ class OrdinaryHostWakeWitness:
                 and result["state"] == "verified" and result["operation_id"] == self.operation
                 and safe_integer(result["expires_at_ms"])
                 and self.neutral._wall_ms() < result["expires_at_ms"] <= self.original["expires_at_ms"], ERROR, 503)
+            if retain_for_role:
+                self._continue_until(result["expires_at_ms"])
+                self.challenge = None
+                self.state = "verified"
             return dict(result)
         finally:
-            self.close()
+            if self.state != "verified":
+                self.close()
+
+    def _continue_until(self, verified_until):
+        """An exact later server stage replaces the challenge window only."""
+        now = self.neutral._wall_ms()
+        require(now < verified_until <= self.original["expires_at_ms"], ERROR, 503)
+        self.wall_end = verified_until
+        self.deadline = min(self.mono + 15, self.service.monotonic() + (verified_until - now) / 1000)

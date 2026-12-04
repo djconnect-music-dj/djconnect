@@ -7,6 +7,8 @@ import re
 from .direct_rich_wire import HASH, IDENTIFIER, canonical, original_uuid, require, safe_integer
 
 PREFIX = "/v1/push/host-app-wake/enrollment/ordinary/"
+OFFER_PATH = PREFIX + "offer"
+ROLE_PATH = PREFIX + "native/"
 AUDIENCE = "djconnect-host-wake-ordinary-consent"
 _ORIGINAL_FIELDS = {"version", "transport_operation_id", "operation_id", "platform", "apns_environment",
     "consent_generation", "session_binding_sha256", "original_authorize_request_sha256",
@@ -53,3 +55,9 @@ def signing_transcripts(original, challenge, neutral, *, now_ms):
     return canonical(["DJC-HOST-WAKE-ORDINARY-CONSENT-V1", *suffix]), (
         canonical(["DJC-HOST-WAKE-ORDINARY-FIRST-ROLE-POSSESSION-V1", *suffix])
         if challenge["first_role"] else None)
+
+
+
+def role_signing_transcript(challenge, original):
+    return canonical(["DJC-HOST-WAKE-ORDINARY-NATIVE-ROLE-V1", "POST", ROLE_PATH + "complete",
+        challenge, original])
