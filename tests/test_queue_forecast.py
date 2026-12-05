@@ -164,7 +164,7 @@ class QueueProjectionTests(unittest.TestCase):
 
     def test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open(self):
         root = Path(__file__).resolve().parents[1]
-        fixture = json.loads((root/'examples/client_contracts/session_forecast_v1/ha-dev-core-4110-ordinary-push-senders-20261205-9c140be1.json').read_text())
+        fixture = json.loads((root/'examples/client_contracts/session_forecast_v1/ha-dev-core-4111-ordinary-alert-lifecycle-20261205-9c140be1.json').read_text())
         import hashlib
         self.assertEqual(fixture['state'], 'PASS')
         self.assertEqual(len(fixture['cases']), 20)

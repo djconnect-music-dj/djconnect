@@ -1,3 +1,7 @@
+## 4.1.11
+
+- Report when a paired Ask DJ or Moments notification choice was rejected before dispatch, so the app can retry that exact kind of failure safely.
+
 ## 4.1.10
 
 - Bind ordinary iPhone and iPad Ask DJ and Moments delivery to each paired device and Profile.

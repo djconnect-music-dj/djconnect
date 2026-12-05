@@ -676,6 +676,59 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             with self.assertRaisesRegex(SurfacePushError, "invalid_request"):
                 await proofs.capture(self.headers, request)
 
+    async def test_ordinary_alert_retry_only_when_exact_request_was_not_dispatched(self):
+        neutral, proofs, pair, _ = await self.alert_consent_fixture()
+        request = self.alert_intent(pair)
+        transport = self.service.transport
+        existing = transport._post
+        switches = []
+        prefix = "/v1/push/native/installation/alerts/consent"
+
+        async def unavailable(origin, path, body, headers, *, guard, deadline):
+            if not path.startswith(prefix):
+                return await existing(origin, path, body, headers, guard=guard, deadline=deadline)
+            guard()
+            switches.append(path)
+            self.assertEqual(path, prefix + "/challenge")
+            return pair_fixture.SimpleNamespace(status=503, body={"error": "ordinary_alert_consent_unavailable"})
+
+        transport._post = unavailable
+        view = self.views["native-alert-consent"]
+        raw = json.dumps(request).encode()
+
+        def incoming(data=raw, **headers):
+            return pair_fixture.SimpleNamespace(raw_path=view.url, content=pair_fixture.Body(data),
+                content_length=len(data), headers=type(self.headers)({**self.headers,
+                    "Content-Type": "application/json", **headers}))
+
+        async def submit(data=raw):
+            response = await view.post(incoming(data))
+            return response.status, json.loads(response.body)
+
+        support = await view.get(incoming())
+        self.assertEqual((support.status, json.loads(support.body)),
+                         (200, {"version": 1, "not_dispatched_readback": True}))
+        denied = await view.get(incoming(**{"X-DJConnect-Device-ID": "djconnect-ios-ABCDEF999999"}))
+        self.assertIn(denied.status, (401, 403))
+        self.assertEqual(await submit(), (409, {
+            "error": "ordinary_alert_not_dispatched", "operation_id": request["operation_id"],
+        }))
+        self.assertEqual(switches, [prefix + "/challenge"])
+        self.assertFalse(Path(self.alert_proof_store.path).exists())
+        self.assertEqual(await submit(), (409, {"error": "ordinary_alert_consent_already_captured"}))
+        self.assertEqual(switches, [prefix + "/challenge"])
+        next_request = self.alert_intent(pair)
+        captured = await proofs.capture(self.headers, next_request)
+        proof = await proofs.sign_challenge(captured, self.alert_challenge(captured.original))
+        await proofs._remember(captured, proof)
+        restarted = type(proofs)(neutral)
+        restarted._store = lambda: self.alert_proof_store
+        self.service._ordinary_alert_consent = restarted
+        self.assertEqual(await submit(json.dumps(next_request).encode()), (502, {
+            "error": "ordinary_alert_consent_unavailable",
+        }))
+        self.assertEqual(switches, [prefix + "/challenge"] * 2)
+
     async def test_ordinary_alert_rotation_recovers_the_exact_reply_without_resending(self):
         from uuid import uuid4
 
