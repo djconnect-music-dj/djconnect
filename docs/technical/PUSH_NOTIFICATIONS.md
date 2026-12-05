@@ -80,6 +80,40 @@ the verified native role. The original also requires independently issued HA
 origin, identity policy and deployment policy hashes. The ordinary role
 receipt itself supplies the signed Apple environment receipt only.
 
+### Paired proof for individual iPhone and iPad alert preferences
+
+Core can capture an explicit Ask DJ or Moments choice from the authenticated
+iOS device. The proof uses the existing registered neutral pairing, its Core
+key and the current committed Profile. It includes the original relay
+registration ID and consent generation when changing or withdrawing an
+existing channel. A registration proof binds a digest of its APNs token. A
+withdrawal carries only the channel and exact preceding receipt.
+
+The proof uses the stable neutral operation and the Core key already in private
+custody. After a Core restart it reads the durable original and confirms that
+the relay still considers it registered. The app supplies the original neutral
+operation ID through the authenticated request. The relay challenge binds the
+complete canonical request for up to five seconds. Core signs one challenge for
+that capture and keeps the attempt spent if its response is lost.
+
+A transport rotation proves the prior registration and the digest of the new
+token as a separate action. It carries no channel choice. Core applies a signed
+request once. If its result is uncertain, Core asks the relay to read back the
+same proof while the original pairing and Profile are still current.
+
+The paired route is `POST /api/djconnect/v1/push/native/installation/alerts/consent`.
+Core stores the exact signed proof before sending the change. The store holds
+the digest of the APNs token and excludes the token and relay credential.
+After a restart the app can use `POST /api/djconnect/v1/push/native/installation/alerts/consent/status`
+to recover the receipt with the same current paired transport, Profile and
+Apple realm. Readback is a query against the original proof and performs no
+new mutation. A successor paired transport needs its own authorized readback
+before it can recover the older proof.
+
+The app must retain the opaque receipt and generation for each channel before
+it uses these routes. macOS and watchOS require their own verified issuer policy.
+Existing alert routes continue to serve their current callers.
+
 ### Administrator diagnostics
 
 The `APNs registratie` diagnostic sensor and `djconnect.test_apns_push` developer

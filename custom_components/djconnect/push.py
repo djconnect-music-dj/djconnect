@@ -459,6 +459,9 @@ async def async_send_ask_dj_device_event(
     is_current: Callable[[], bool],
     client_message_id: Any = None,
     private_reply_expires_at: int | None = None,
+    paired_headers=None,
+    owner_profile_id: str | None = None,
+    committed_at_ms: int | None = None,
 ) -> None:
     """Notify only the paired device that requested this committed reply."""
     if not _device_id_matches_client_type(device_id, client_type):
@@ -481,6 +484,27 @@ async def async_send_ask_dj_device_event(
     if not is_current():
         _LOGGER.debug("DJConnect Ask DJ push skipped: client_type=%s reason=authority_changed", client_type)
         return
+    if client_type == CLIENT_TYPE_IOS and paired_headers is not None and owner_profile_id is not None:
+        from .native_pair_enrollment import KEY, NativePairEnrollment
+        from .surface_push_contract import SurfacePushError
+
+        service = getattr(hass, "data", {}).get(DOMAIN, {}).get(KEY)
+        if type(service) is NativePairEnrollment:
+            try:
+                claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device_id, "ask_dj")
+                if claimed:
+                    await service._ordinary_ask_dj.send_once(
+                        paired_headers, runtime, device_id=device_id, owner_profile_id=owner_profile_id,
+                        created_at_ms=committed_at_ms, history_revision=history_revision,
+                        needs_confirmation=needs_confirmation, client_message_id=correlation,
+                        private_reply_expires_at=private_reply_expires_at, is_current=is_current,
+                    )
+                    return
+            except (OSError, SurfacePushError):
+                _LOGGER.debug("DJConnect Ask DJ paired push did not finish")
+                return
+            if not is_current():
+                return
     decision = should_send_push(
         runtime, user_id=user_id, event_type=event, source_device_id=device_id,
         client_type=client_type, explicit_user_request=True,

@@ -9,14 +9,19 @@ from hashlib import sha256
 import re
 import uuid
 
-from .direct_rich_wire import HASH, IDENTIFIER, original_uuid, safe_integer
+from .direct_rich_wire import HASH, IDENTIFIER, PURPOSE_MS, canonical, original_uuid, safe_integer
 from .ha_urls import async_ha_remote_url
+from .host_wake_api_wire import NATIVE
+from .host_wake_child_store import MAX_CHILDREN
+from .host_wake_ordinary_target_wire import OrdinaryHostWakeTarget
 from .host_wake_ordinary_wire import (
     paired_https_origin_digest,
     paired_origin_signing_transcript,
     role_signing_transcript,
 )
 from .host_wake_ordinary_witness import ERROR, OrdinaryHostWakeWitness
+from .host_wake_proxy_attempt import role_owner_bindings
+from .host_wake_proxy_wire import decoded_base64
 from .native_live_activity_consent import live_activity_withdrawn_generation, require_live_activity_withdrawal
 from .native_paired_transport import _b64, _sign
 from .surface_push_contract import require
@@ -31,8 +36,10 @@ _FIELDS = {
     "witness/renew/confirm": {"operation_id", "apple_proof"},
     "origin/challenge": {"operation_id"},
     "origin/confirm": {"operation_id", "apple_proof"},
+    "target/challenge": {"operation_id", "native_token_sha256"},
+    "target/confirm": {"operation_id", "apns_token_b64", "native_assertion_b64"},
 }
-OPERATIONS = {action: (fields, 16_384 if action == "role/complete" else 4096)
+OPERATIONS = {action: (fields, 16_384 if action in {"role/complete", "target/confirm"} else 4096)
               for action, fields in _FIELDS.items()}
 _DISPLAY_FIELDS = ("session_id", "purpose_id", "original_authorize_request_sha256")
 _NATIVE_FIELDS = ("transport_operation_id", "platform", "apns_environment")
@@ -40,6 +47,8 @@ _DISPLAY_DIGEST_FIELDS = ("session_binding_sha256", "consent_generation", "origi
 _ROLE_BINDINGS = (*_DISPLAY_DIGEST_FIELDS, "role_core_key_thumbprint")
 _RENEW_PHASES = {"witness/renew/challenge", "witness/renew/confirm"}
 _ORIGIN_PHASES = {"origin/challenge", "origin/confirm"}
+_TARGET_PHASES = {"target/challenge", "target/confirm"}
+_TARGET_POLICIES = ("identity_policy_sha256", "deployment_policy_sha256")
 
 
 def _closed(value, expected, extra=()):
@@ -59,6 +68,8 @@ class _OriginalRole:
     successor: OrdinaryHostWakeWitness | None = None
     origin_started: bool = False
     origin_challenge: _OriginChallenge | None = None
+    origin_receipt: dict | None = None
+    target: _TargetAttempt | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -78,6 +89,17 @@ class _OriginAuthority:
     guard: Callable[[], bool]
 
 
+@dataclass(repr=False)
+class _TargetAttempt:
+    operation_id: str
+    purpose_expires_at_ms: int
+    binding: OrdinaryHostWakeTarget | None = None
+    challenge: dict | None = None
+    deadline: float | None = None
+    state: str = "preparing"
+    receipt: dict | None = None
+
+
 class OrdinaryHostWakeEnrollment:
     """Keep the authenticated original separate from the SDK and upstream replies."""
 
@@ -86,6 +108,7 @@ class OrdinaryHostWakeEnrollment:
         self.service = neutral.service
         self.originals = {}
         self.withdrawals = {}
+        self.targets = {}
 
     def _selected(self):
         self.neutral.custody.selected()
@@ -95,6 +118,11 @@ class OrdinaryHostWakeEnrollment:
         original = self.originals.pop(operation, None)
         if original is not None:
             original.origin_challenge = original.neutral_identity = None
+            original.origin_receipt = None
+            if original.target is not None:
+                original.target.challenge = None
+                if original.target.state in ("preparing", "prepared", "confirming"):
+                    original.target.state = "retired"
             if original.successor is not None:
                 original.successor.close()
             original.witness.close()
@@ -104,6 +132,7 @@ class OrdinaryHostWakeEnrollment:
             self._discard(operation)
         for task in self.withdrawals.values():
             task.cancel()
+        self.targets.clear()
 
     def withdraw_pair_consent(self, pair, off_receipt, headers):
         scope = self.neutral._pair_key(pair)
@@ -178,6 +207,9 @@ class OrdinaryHostWakeEnrollment:
             if (witness.state == "closed" or now >= witness.deadline or wall >= witness.wall_end
                     or witness.pair is None or not witness.pair.current()):
                 self._discard(operation)
+        for purpose_id, target in tuple(self.targets.items()):
+            if wall >= target.purpose_expires_at_ms:
+                del self.targets[purpose_id]
 
     async def perform(self, action, payload, headers):
         self._selected()
@@ -205,6 +237,12 @@ class OrdinaryHostWakeEnrollment:
                 if action == "origin/challenge":
                     return await self._origin_challenge(original, pair)
                 return await self._origin_confirm(original, pair, payload["apple_proof"])
+            if action in _TARGET_PHASES:
+                require(original.witness.state == "role_verified" and original.successor is not None
+                    and original.successor.state == "verified" and original.origin_receipt is not None, ERROR, 409)
+                if action == "target/challenge":
+                    return await self._target_challenge(original, pair, payload["native_token_sha256"])
+                return await self._target_confirm(original, pair, payload)
             require(original.witness.state == phases[action], ERROR, 409)
             try:
                 callback = {"witness/confirm": self._confirm, "role/challenge": self._role_challenge,
@@ -340,7 +378,114 @@ class OrdinaryHostWakeEnrollment:
         _closed(reply.body, {"version": 1, "state": "verified", "challenge_id": captured.challenge["challenge_id"],
             "selected_ha_origin_sha256": captured.original["selected_ha_origin_sha256"],
             "expires_at_ms": captured.original["expires_at_ms"]})
+        role.origin_receipt = dict(reply.body)
         return dict(reply.body)
+
+    async def _target_policy(self, role, pair, authority):
+        witness, origin = role.successor, role.origin_receipt
+        require(witness is not None and origin is not None
+            and authority.claims["selected_ha_origin_sha256"] == origin["selected_ha_origin_sha256"], ERROR, 403)
+        retained = {"version": 1, "role_operation_id": role.receipt["role_operation_id"],
+            "origin_challenge_id": origin["challenge_id"], "selected_ha_origin_sha256": origin["selected_ha_origin_sha256"]}
+        current_witness = dict(witness.original)
+        await self._recheck_origin(pair, authority)
+        reply = await self.neutral.transport.post_host_wake_target("policy", {**retained, "current_witness": current_witness},
+            authority.token, guard=authority.guard, deadline=witness.deadline)
+        await self._recheck_origin(pair, authority)
+        require(reply.status == 200, ERROR, 503)
+        _closed(reply.body, {**retained, "state": "qualified",
+            "current_witness_sha256": sha256(canonical(current_witness)).hexdigest()}, (*_TARGET_POLICIES, "expires_at_ms"))
+        require(all(type(reply.body[name]) is str and HASH.fullmatch(reply.body[name]) for name in _TARGET_POLICIES)
+            and safe_integer(reply.body["expires_at_ms"]) and self.neutral._wall_ms() < reply.body["expires_at_ms"]
+            <= min(authority.expires_at_ms, origin["expires_at_ms"]), ERROR, 503)
+        return reply.body
+
+    async def _target_challenge(self, role, pair, token_hash):
+        require(type(token_hash) is str and HASH.fullmatch(token_hash), "invalid_request")
+        witness, origin = role.successor, role.origin_receipt
+        require(witness is not None and origin is not None, ERROR, 409)
+        purpose = witness._display_current()
+        parent = purpose.original
+        wall = self.neutral._wall_ms()
+        require(purpose is witness.purpose and parent.issued_ms <= wall < min(parent.expires_ms,
+            origin["expires_at_ms"]), ERROR, 403)
+        require(parent.purpose_id not in self.targets and len(self.targets) < MAX_CHILDREN, ERROR, 409)
+        attempt = _TargetAttempt(str(uuid.uuid4()), parent.expires_ms)
+        self.targets[parent.purpose_id] = role.target = attempt
+        try:
+            authority = await self._origin_authority(role, pair, deadline=witness.deadline,
+                wall_end=min(witness.wall_end, origin["expires_at_ms"]))
+            policy = await self._target_policy(role, pair, authority)
+            receipt = role.receipt
+            original = {**role_owner_bindings(pair, parent, purpose.context),
+                **{name: policy[name] for name in _TARGET_POLICIES},
+                "version": NATIVE, "core_purpose_id": parent.purpose_id, "operation_id": attempt.operation_id,
+                "generation": purpose.generation, "revision": 1, "token_role": "host_app_wake",
+                "target": {"host_bundle_id": "dev.djconnect.ios", "installation_id": receipt["host_installation_id"]},
+                "selected_ha_origin_sha256": origin["selected_ha_origin_sha256"], "native_token_sha256": token_hash,
+                **{name: receipt[name] for name in ("platform", "apns_environment", "native_key_id_b64")},
+                "original_wake_issued_at_ms": wall, "original_wake_expires_at_ms": min(parent.expires_ms, wall + PURPOSE_MS),
+                "original_display_expires_at_ms": parent.expires_ms}
+            binding = OrdinaryHostWakeTarget.bind(original, role=receipt, role_witness=role.witness.original,
+                current_witness=witness.original, purpose_id=parent.purpose_id, display_expires_at_ms=parent.expires_ms,
+                now_ms=self.neutral._wall_ms())
+        except BaseException:
+            # Policy is read-only. Retain the latch only once the relay may have issued a target challenge.
+            if self.targets.get(parent.purpose_id) is attempt:
+                del self.targets[parent.purpose_id]
+            if role.target is attempt:
+                role.target = None
+            raise
+
+        def guard():
+            authority.guard()
+            require(self.neutral._wall_ms() < policy["expires_at_ms"], ERROR, 403)
+            return True
+
+        request = binding.challenge_request()
+        reply = await self.neutral.transport.post_host_wake_target("challenge", request, authority.token,
+            guard=guard, deadline=witness.deadline)
+        await self._recheck_origin(pair, authority)
+        guard()
+        require(reply.status == 200 and type(reply.body) is dict, ERROR, 503)
+        now = self.neutral._wall_ms()
+        binding.signing_transcript(reply.body, now_ms=now)
+        require(reply.body["expires_at_ms"] <= min(policy["expires_at_ms"], origin["expires_at_ms"]), ERROR, 503)
+        attempt.binding, attempt.challenge = binding, dict(reply.body)
+        attempt.deadline = min(witness.deadline, self.service.monotonic() + (reply.body["expires_at_ms"] - now) / 1000)
+        attempt.state = "prepared"
+        return {**request, "challenge": dict(attempt.challenge)}
+
+    async def _target_confirm(self, role, pair, payload):
+        attempt = role.target
+        require(attempt is not None and attempt.state == "prepared" and attempt.binding is not None
+            and attempt.challenge is not None and attempt.deadline is not None, ERROR, 409)
+        command = attempt.binding.register_command(decoded_base64(payload["apns_token_b64"], 16, 2048))
+        _b64(payload["native_assertion_b64"], 1, 2048)
+        challenge = attempt.challenge
+        attempt.state, attempt.challenge = "confirming", None
+        try:
+            authority = await self._origin_authority(role, pair, deadline=attempt.deadline,
+                wall_end=challenge["expires_at_ms"])
+            require(role.origin_receipt is not None and authority.claims["selected_ha_origin_sha256"]
+                == role.origin_receipt["selected_ha_origin_sha256"], ERROR, 403)
+            await self._recheck_origin(pair, authority)
+            transcript = attempt.binding.signing_transcript(challenge, now_ms=self.neutral._wall_ms())
+            request = {**attempt.binding.challenge_request(), "challenge_id": challenge["challenge_id"],
+                "command": command, "core_signature_b64url": _sign(authority.role_key, transcript),
+                "native_assertion_b64": payload["native_assertion_b64"]}
+            authority.guard()
+        except BaseException:
+            attempt.state = "retired"
+            raise
+
+        attempt.state = "unknown"
+        reply = await self.neutral.transport.post_host_wake_target("confirm", request, authority.token,
+            guard=authority.guard, deadline=attempt.deadline)
+        await self._recheck_origin(pair, authority)
+        receipt = attempt.binding.registered_receipt(reply.status, reply.body, reply.target_request_sha256, command)
+        attempt.state, attempt.receipt = "registered", receipt
+        return dict(receipt)
 
     async def _begin(self, pair, payload):
         witness = None

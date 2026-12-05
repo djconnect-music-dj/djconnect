@@ -7,9 +7,8 @@ import json
 
 from . import host_wake_api_wire as receiving, host_wake_target_wire as command
 from .direct_rich_wire import canonical, original_uuid, require, safe_integer
-from .host_wake_ordinary_wire import PREFIX, validate_original
+from .host_wake_ordinary_wire import TARGET_PATH, validate_original
 
-TARGET_PATH = PREFIX + "target/"
 _SCOPE = ("transport_operation_id", "platform", "apns_environment", "consent_generation",
     "session_binding_sha256", "original_authorize_request_sha256", "role_core_key_thumbprint")
 _ROLE_SCOPE = _SCOPE[1:]

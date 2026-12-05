@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Awaitable, Callable
 
 from .discovery_artwork import capture_refresh_guard, project_music_dna_images
@@ -2030,6 +2031,8 @@ class _AskDjMessageRequest:
             client_message_id=self.payload.get("client_message_id"),
             private_reply_expires_at=private_reply_expires_at,
             needs_confirmation=bool(result.get("confirmation_actions")), is_current=is_current,
+            paired_headers=self.headers, owner_profile_id=self.context.profile_id,
+            committed_at_ms=time.time_ns() // 1_000_000,
         )
         try:
             create_task(task, "djconnect-ask-dj-device-push")

@@ -8,6 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from tests.test_surface_issuer_owner import capture
+from custom_components.djconnect.host_wake_target_wire import CORRELATION_HEADER
+from custom_components.djconnect.native_installation_runtime import InstallationHTTPS
 from custom_components.djconnect.surface_issuer_transport import FirstKeyHTTPS, IssuerHTTPS
 from custom_components.djconnect.surface_issuer_wire import PREFIX
 from custom_components.djconnect.surface_push_contract import SurfacePushError
@@ -92,6 +94,22 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.timeout, [{'total': 10.0}])
         self.assertEqual(self.closed, 2)
         self.assertGreaterEqual(self.guard_count, 6)
+
+    async def test_ordinary_target_confirm_requires_one_exact_correlation_header(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        for invalid in (None, "A" * 64, ["a" * 64, "a" * 64]):
+            with self.subTest(invalid=invalid):
+                self.headers[CORRELATION_HEADER] = invalid
+                with self.assertRaisesRegex(SurfacePushError, "surface_issuer_response_invalid"):
+                    await transport.post_host_wake_target("confirm", {}, "djci_example",
+                        guard=self.guard, deadline=110.0)
+        self.headers[CORRELATION_HEADER] = "a" * 64
+        reply = await transport.post_host_wake_target("confirm", {}, "djci_example", guard=self.guard, deadline=110.0)
+        self.assertEqual(reply.target_request_sha256, "a" * 64)
+        self.assertEqual(self.calls[-1][0],
+            "https://api.djconnect.dev/v1/push/host-app-wake/enrollment/ordinary/target/confirm")
+        self.assertIsNone((await transport.post_host_wake_target("challenge", {}, "djci_example",
+            guard=self.guard, deadline=110.0)).target_request_sha256)
 
     async def test_first_key_register_can_send_maximum_attestation(self):
         proof = base64.b64encode(bytes(16_384)).decode("ascii")

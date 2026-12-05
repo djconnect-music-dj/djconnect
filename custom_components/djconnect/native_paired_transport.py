@@ -179,12 +179,15 @@ class NativePairedTransport:
         self._preparing.clear()
         self._registered_recipients.clear()
 
-    def _recipient_current(self, key, recipient):
+    def _retiring_original(self, key, operation_id):
         attempt = self._attempts.get(key)
+        return (attempt is not None and attempt.retired
+                and attempt.original["operation_id"] == operation_id)
+
+    def _recipient_current(self, key, recipient):
         return (recipient.pair.current() and self.service.monotonic() < recipient.deadline
                 and self._wall_ms() < recipient.expires_at_ms
-                and not (attempt is not None and attempt.retired
-                         and attempt.original["operation_id"] == recipient.operation_id))
+                and not self._retiring_original(key, recipient.operation_id))
 
     def registered_ios_recipient(self, runtime, device_id):
         self.custody.selected()
@@ -195,6 +198,22 @@ class NativePairedTransport:
         matching = [recipient for recipient in recipients.values()
                     if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id]
         return matching[0] if len(matching) == 1 else None
+
+    async def restore_committed_ios_recipient(self, runtime, device_id):
+        """Recover an existing event recipient without opening enrollment."""
+        from .direct_rich_pair import capture_committed_ios_pair
+        from .direct_rich_wire import RichError
+        recipient = self.registered_ios_recipient(runtime, device_id)
+        if recipient is not None:
+            return recipient
+        try:
+            pair = capture_committed_ios_pair(self.service.hass, runtime, device_id)
+        except RichError as error:
+            raise SurfacePushError(error.code, error.status) from None
+        attempt, expires, verify = await self.registered_ios_event_evidence(pair)
+        await verify()
+        self._observe_ios_receipt(pair, attempt, "registered", expires)
+        return self.registered_ios_recipient(runtime, device_id)
 
     def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms):
         if pair.client_type != "ios" or not pair.current():
@@ -513,6 +532,10 @@ class NativePairedTransport:
 
     async def registered_ios_withdrawal_evidence(self, pair):
         """Use the already registered realm and operation for this pair only."""
+        return await self._registered_ios(pair, None, None)
+
+    async def registered_ios_event_evidence(self, pair):
+        """Recover the current event recipient from the original authenticated pair."""
         return await self._registered_ios(pair, None, None)
 
     async def _registered_ios(self, pair, operation_id, environment):

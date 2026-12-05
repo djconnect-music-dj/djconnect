@@ -199,6 +199,16 @@ deadline. Once verified, the successor is the current witness for the origin
 exchange. The app keeps using the original local operation to address these
 routes.
 
+After the origin is verified, the paired app requests an ordinary target
+challenge using the original local role operation and the hash of its current
+UIKit token. Core obtains the current relay policy for the exact origin receipt
+and successor witness. It binds that policy to the original display purpose,
+Profile and role, then returns the target challenge. Confirmation carries the
+original UIKit token and the native role assertion. Core confirms only that
+retained challenge and checks the relay's exact registration receipt and request
+hash. An uncertain confirmation remains reserved for its original display
+purpose in the running process. Repeating it cannot trigger a second request.
+
 The terminal sender captures the confirmed target from the original active
 Session before Core retires the display purpose. Only the same durable
 Session's transition to `ENDED` releases that attempt. It rechecks the
