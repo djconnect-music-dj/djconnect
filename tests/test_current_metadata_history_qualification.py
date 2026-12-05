@@ -11,7 +11,7 @@ class CurrentMetadataHistoryQualificationTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
             (
-                root / 'examples/client_contracts/current_metadata_history_v1/ha-dev-core-4110-ordinary-push-senders-20261205-98b259cd.json'
+                root / 'examples/client_contracts/current_metadata_history_v1/ha-dev-core-4111-ordinary-alert-lifecycle-20261205-98b259cd.json'
             ).read_text()
         )
         self.assertTrue(proof["source_before_after_equal"])
