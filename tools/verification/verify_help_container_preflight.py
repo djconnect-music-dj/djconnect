@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/core-419-pi-wss-projection-product-manifest-20261204.json'
+PRODUCT_MANIFEST = 'docs/verification/core-419-ordinary-host-wake-successor-product-manifest-20261204.json'
 PRODUCT_FILE_COUNT = 385
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402

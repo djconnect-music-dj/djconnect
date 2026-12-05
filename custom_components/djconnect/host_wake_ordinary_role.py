@@ -27,6 +27,8 @@ _FIELDS = {
     "witness/confirm": {"operation_id", "apple_proof"},
     "role/challenge": {"operation_id", "native_key_id_b64", "host_installation_id"},
     "role/complete": {"operation_id", "neutral_apple_proof", "native_attestation_b64"},
+    "witness/renew/challenge": {"operation_id"},
+    "witness/renew/confirm": {"operation_id", "apple_proof"},
     "origin/challenge": {"operation_id"},
     "origin/confirm": {"operation_id", "apple_proof"},
 }
@@ -36,6 +38,7 @@ _DISPLAY_FIELDS = ("session_id", "purpose_id", "original_authorize_request_sha25
 _NATIVE_FIELDS = ("transport_operation_id", "platform", "apns_environment")
 _DISPLAY_DIGEST_FIELDS = ("session_binding_sha256", "consent_generation", "original_authorize_request_sha256")
 _ROLE_BINDINGS = (*_DISPLAY_DIGEST_FIELDS, "role_core_key_thumbprint")
+_RENEW_PHASES = {"witness/renew/challenge", "witness/renew/confirm"}
 _ORIGIN_PHASES = {"origin/challenge", "origin/confirm"}
 
 
@@ -53,6 +56,7 @@ class _OriginalRole:
     neutral_identity: tuple[str, str] | None = None
     bundle_build: str | None = None
     receipt: dict | None = None
+    successor: OrdinaryHostWakeWitness | None = None
     origin_started: bool = False
     origin_challenge: _OriginChallenge | None = None
 
@@ -91,6 +95,8 @@ class OrdinaryHostWakeEnrollment:
         original = self.originals.pop(operation, None)
         if original is not None:
             original.origin_challenge = original.neutral_identity = None
+            if original.successor is not None:
+                original.successor.close()
             original.witness.close()
 
     def close(self):
@@ -188,8 +194,14 @@ class OrdinaryHostWakeEnrollment:
             require(retained is not None and pair.current() and retained.current()
                 and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
                 and original.scope == self.neutral._pair_key(pair), ERROR, 403)
-            if action in _ORIGIN_PHASES:
+            if action in _RENEW_PHASES:
                 require(original.witness.state == "role_verified", ERROR, 409)
+                if action == "witness/renew/challenge":
+                    return await self._successor_challenge(original, headers)
+                return await self._successor_confirm(original, payload["apple_proof"])
+            if action in _ORIGIN_PHASES:
+                require(original.witness.state == "role_verified" and original.successor is not None
+                    and original.successor.state == "verified", ERROR, 409)
                 if action == "origin/challenge":
                     return await self._origin_challenge(original, pair)
                 return await self._origin_confirm(original, pair, payload["apple_proof"])
@@ -204,18 +216,46 @@ class OrdinaryHostWakeEnrollment:
         finally:
             pair.retire()
 
+    async def _successor_challenge(self, role, headers):
+        first = role.witness
+        require(role.successor is None and not role.origin_started and role.receipt is not None
+            and role.neutral_identity is not None and first.consent is not None, ERROR, 409)
+        pair = self.neutral._pair(headers)
+        try:
+            successor = OrdinaryHostWakeWitness(self.neutral, pair, display=first.display, **first.native)
+            role.successor = successor
+            pair.on_retire = lambda: self._discard(first.operation)
+            return await successor.offer(consent_revision=first.consent.revision, predecessor=first)
+        except BaseException:
+            pair.retire()
+            raise
+
+    async def _successor_confirm(self, role, proof):
+        successor = role.successor
+        require(successor is not None and successor.state == "challenged", ERROR, 409)
+        require(type(proof) is dict and proof.keys() == {
+                "key_id_b64", "public_key_spki_b64", "assertion_b64", "bundle_version"}
+            and (proof["key_id_b64"], proof["public_key_spki_b64"]) == role.neutral_identity
+            and proof["bundle_version"] == role.bundle_build, "invalid_request")
+        result = await successor.confirm(proof, retain_for_role=True)
+        require(self.originals.get(role.witness.operation) is role
+            and role.successor is successor and successor.state == "verified", ERROR, 403)
+        return result
+
     @staticmethod
     async def _origin_digest(pair):
         return paired_https_origin_digest(await async_ha_remote_url(pair.hass, {**pair.data, **pair.options}))
 
     async def _origin_authority(self, role, pair, *, deadline, wall_end):
-        witness, receipt = role.witness, role.receipt
+        first, witness, receipt = role.witness, role.successor, role.receipt
+        require(witness is not None and receipt is not None, ERROR, 403)
 
         def guard():
             self._selected()
             retained = witness.pair
-            require(self.originals.get(witness.operation) is role and witness.state == "role_verified"
-                and role.receipt is receipt and retained is not None and retained.current() and pair.current()
+            require(self.originals.get(first.operation) is role and first.state == "role_verified"
+                and role.successor is witness and witness.state == "verified" and role.receipt is receipt
+                and retained is not None and retained.current() and pair.current()
                 and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
                 and role.scope == self.neutral._pair_key(pair) and self.service.monotonic() < deadline
                 and self.neutral._wall_ms() < wall_end and witness._display_current() is witness.purpose, ERROR, 403)
@@ -235,9 +275,11 @@ class OrdinaryHostWakeEnrollment:
                 receipt["expires_at_ms"]), token=attempt.credentials.original[1], role_key=key, verify=verify, guard=guard)
 
     def _capture_origin_challenge(self, role, original, challenge):
+        witness = role.successor
+        require(witness is not None, ERROR, 403)
         wall = self.neutral._wall_ms()
-        paired_origin_signing_transcript(challenge, original, now_ms=wall, original_deadline_ms=role.witness.wall_end)
-        return _OriginChallenge(dict(original), dict(challenge), min(role.witness.deadline,
+        paired_origin_signing_transcript(challenge, original, now_ms=wall, original_deadline_ms=witness.wall_end)
+        return _OriginChallenge(dict(original), dict(challenge), min(witness.deadline,
             self.service.monotonic() + (challenge["expires_at_ms"] - wall) / 1000))
 
     async def _recheck_origin(self, pair, authority):
@@ -258,7 +300,8 @@ class OrdinaryHostWakeEnrollment:
         return signature, authority
 
     async def _origin_challenge(self, role, pair):
-        witness = role.witness
+        witness = role.successor
+        require(witness is not None, ERROR, 403)
         require(not role.origin_started, ERROR, 409)
         role.origin_started = True
         authority = await self._origin_authority(role, pair, deadline=witness.deadline, wall_end=witness.wall_end)
@@ -280,7 +323,8 @@ class OrdinaryHostWakeEnrollment:
 
     async def _origin_confirm(self, role, pair, proof):
         captured = role.origin_challenge
-        require(captured is not None, ERROR, 409)
+        witness = role.successor
+        require(captured is not None and witness is not None, ERROR, 409)
         require(type(proof) is dict and proof.keys() == {"key_id_b64", "public_key_spki_b64", "assertion_b64"}
             and (proof["key_id_b64"], proof["public_key_spki_b64"]) == role.neutral_identity, "invalid_request")
         _b64(proof["assertion_b64"], 1, 2048)
@@ -288,7 +332,7 @@ class OrdinaryHostWakeEnrollment:
         role.neutral_identity = None
         signature, authority = await self._sign_origin(role, pair, captured)
         reply = await self.neutral.transport.post_host_wake_witness("origin/confirm", {
-            "version": 1, "original": captured.original, "current_witness": dict(role.witness.original),
+            "version": 1, "original": captured.original, "current_witness": dict(witness.original),
             "challenge": captured.challenge, "core_signature_b64url": signature, "apple_proof": proof,
         }, authority.token, guard=authority.guard, deadline=captured.deadline)
         await self._recheck_origin(pair, authority)

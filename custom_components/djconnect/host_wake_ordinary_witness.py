@@ -26,6 +26,7 @@ class OrdinaryHostWakeWitness:
             "platform": platform, "apns_environment": apns_environment}
         self.wall, self.mono = neutral._wall_ms(), self.service.monotonic()
         self.deadline, self.wall_end = self.mono + 15, self.wall + 15_000
+        self._deadline_limit = self.deadline
         self.operation = str(uuid.uuid4())
         self.original = self.challenge = self.consent = self.purpose = None
         self.state = "open"
@@ -69,20 +70,36 @@ class OrdinaryHostWakeWitness:
             "ha_install_id": attempt.credentials.original[2], "evidence_expires_at_ms": expires}
         return attempt, selection, verify, guard, role_key, spki
 
-    async def offer(self, *, consent_revision):
+    async def offer(self, *, consent_revision, predecessor=None):
         require(self.state == "open" and type(consent_revision) is int and consent_revision > 0, ERROR, 403)
         self.state = "offering"
         try:
             self.purpose = self._display_current()
+            previous_consent = role_thumbprint = None
+            if predecessor is not None:
+                previous_pair = predecessor.pair
+                require(predecessor.neutral is self.neutral and predecessor.state == "role_verified"
+                    and predecessor.consent is not None and type(predecessor.original) is dict
+                    and previous_pair is not None and previous_pair.current() and self.pair.current()
+                    and previous_pair.registration is self.pair.registration
+                    and previous_pair.acknowledgement is self.pair.acknowledgement
+                    and predecessor._display_current() is self.purpose and predecessor.purpose is self.purpose
+                    and predecessor.operation != self.operation and predecessor.native == self.native, ERROR, 403)
+                previous_consent = predecessor.consent
+                role_thumbprint = predecessor.original["role_core_key_thumbprint"]
+                self._deadline_limit = self.deadline = min(self.deadline, predecessor.deadline)
+                self.wall_end = min(self.wall_end, predecessor.wall_end)
             self.consent = await live_activity_consent_generation(self.pair,
-                service_current=lambda: self._display_current() is self.purpose)
+                service_current=lambda: self._display_current() is self.purpose, expected=previous_consent)
             require(self.consent.revision == consent_revision, ERROR, 403)
-            attempt, selection, verify, guard, _key, spki = await self._authority(existing_only=False)
+            attempt, selection, verify, guard, _key, spki = await self._authority(existing_only=predecessor is not None)
+            thumbprint = hashlib.sha256(spki).hexdigest()
+            require(role_thumbprint is None or thumbprint == role_thumbprint, ERROR, 403)
             self.wall_end = min(self.wall_end, self.purpose.original.expires_ms, selection["evidence_expires_at_ms"])
             original = validate_original({**self.native, "version": 1, "operation_id": self.operation,
                 "consent_generation": self.consent.operation_id, "session_binding_sha256": self.purpose.original.session_hash,
                 "original_authorize_request_sha256": self.purpose.original.request_hash,
-                "role_core_key_thumbprint": hashlib.sha256(spki).hexdigest(),
+                "role_core_key_thumbprint": thumbprint,
                 "issued_at_ms": self.wall, "expires_at_ms": self.wall_end}, self.neutral._wall_ms())
             reply = await self.neutral.transport.post_host_wake_witness("challenge",
                 original, attempt.credentials.original[1], guard=guard, deadline=self.deadline)
@@ -90,6 +107,8 @@ class OrdinaryHostWakeWitness:
             await verify()
             now = self.neutral._wall_ms()
             signing_transcripts(original, reply.body, selection, now_ms=now)
+            if predecessor is not None:
+                require(reply.body["first_role"] is False, ERROR, 403)
             self.wall_end = reply.body["expires_at_ms"]
             self.deadline = min(self.deadline, self.service.monotonic() + (self.wall_end - now) / 1000)
             self.original, self.challenge = original, dict(reply.body)
@@ -141,4 +160,4 @@ class OrdinaryHostWakeWitness:
         now = self.neutral._wall_ms()
         require(now < verified_until <= self.original["expires_at_ms"], ERROR, 503)
         self.wall_end = verified_until
-        self.deadline = min(self.mono + 15, self.service.monotonic() + (verified_until - now) / 1000)
+        self.deadline = min(self._deadline_limit, self.service.monotonic() + (verified_until - now) / 1000)
