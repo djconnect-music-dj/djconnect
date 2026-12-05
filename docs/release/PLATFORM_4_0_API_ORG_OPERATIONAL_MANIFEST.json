@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-05bd9c4",
-  "generated_at": "2026-12-04",
+  "manifest_id": "release-4.1.0-api-worker-686f20e",
+  "generated_at": "2026-12-05",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner approved API #324 and authorized deployment to API production on 4 December 2026 in the push production release conversation.",
-    "approved_statement": "Deploy the exact qualified public API artifact for merged API #324 through the protected production workflow, preserving the existing migration and consent boundaries."
+    "authority_record": "The owner authorized protected merges and API production deployment for the integrated five-channel Apple push work in the delivery conversation.",
+    "approved_statement": "Deploy the exact qualified public API artifact for merged API #343 through the protected workflow with the ten checksum-bound additive migrations. This deployment leaves the artifact defaults and existing production opt-in boundaries in place."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "05bd9c4bd88e113271cf8f44951326f5f949a038",
-      "tree": "268e3244f3eb2f434478458fdcca2e0650d4973a",
+      "source_sha": "686f20eb25eda781ba0ea6c5a9a74b666633cfc6",
+      "tree": "8748214e609bddb7352d4d2a1504cf9f29009a47",
       "version": "4.1.0",
-      "validate_run": "47286894006",
-      "artifact_run": "47287230097",
-      "release_evidence_run": "47287230926"
+      "validate_run": "47496934081",
+      "artifact_run": "47497165034",
+      "release_evidence_run": "47497165234"
     }
   ],
   "required_targets": [
@@ -33,22 +33,44 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "15817938496",
-      "artifact_sha256": "569e19a763449375b63af77680a1771f92af5061fd43e18409194f5f6de09863"
+      "artifact_id": "15922514656",
+      "artifact_sha256": "b042c57347312c14377e42fc70fa7e27ec964f7412c7104fc8bb4daa7c0352eb"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "3ef84225736e5eac9d60e4e001733ec1128b3c6f",
-    "cloudflare_deployment_version_id": "0dc7b3e1-d8fe-491d-9f43-68d6b8c20e50",
+    "source_sha": "05bd9c4bd88e113271cf8f44951326f5f949a038",
+    "cloudflare_deployment_version_id": "ff3090bc-41ce-4a18-b87a-7f5cfb69479d",
     "health_check": "PASS",
-    "deployment_identity_source": "Production readiness verified exact public health, one Cloudflare version at 100 percent and 25 already applied D1 migrations.",
-    "read_only_preflight_run": "47287913691",
+    "deployment_identity_source": "Production readiness verified exact public health, one Cloudflare version at 100 percent and 25 applied D1 migrations. All 35 bundled migrations replayed in order on an empty SQLite database with integrity_check=ok.",
+    "read_only_preflight_run": "47499202351",
     "read_only_preflight_result": "PASS"
   },
   "next_authorized_action": "Dispatch the exact API artifact through the production workflow, then verify the exact live identity with the independent smoke.",
   "migration_boundary": {
-    "preflight_pending": [],
-    "pending_sha256": {}
+    "preflight_pending": [
+      "0026_ordinary_host_wake_distributions.sql",
+      "0027_native_paired_transport.sql",
+      "0028_ordinary_activity_targets.sql",
+      "0029_ordinary_host_wake.sql",
+      "0030_portable_moment_outbound_challenges.sql",
+      "0031_ordinary_alert_consent.sql",
+      "0032_ordinary_alert_profile_bindings.sql",
+      "0033_ordinary_alert_recipient_rotations.sql",
+      "0034_ordinary_host_wake_origin.sql",
+      "0035_ordinary_ask_dj_deliveries.sql"
+    ],
+    "pending_sha256": {
+      "0026_ordinary_host_wake_distributions.sql": "2ec258bab1df927201700ca6f78288c7528153420c38cc94b1b6382eb9b7f3e7",
+      "0027_native_paired_transport.sql": "16bcdc48aa21f6d9e221f1d40fb4b0df24888b91d8263371d0421da4b78c7b1c",
+      "0028_ordinary_activity_targets.sql": "b5cffaf013f0b5ca0fd96a7c4f509e29c6a944dbecfa84b5d99f7592f0cb56b0",
+      "0029_ordinary_host_wake.sql": "3af65e082ee582fcfeea383967ff268f4a3f8c8819aa0482c31eafcd3b4a1e60",
+      "0030_portable_moment_outbound_challenges.sql": "32c82b7665871e5681f166c85136e9f01861b0dc238b90ebd6c555df0f2f7d91",
+      "0031_ordinary_alert_consent.sql": "c969de536d899ddcd28dab671c992e04867dbf522282f2cec4cf08b04d0ac87a",
+      "0032_ordinary_alert_profile_bindings.sql": "5eb13449864e4c07d0f4b527cf7d9710ceb7982acb0d9dd2ccc99555175b9ba8",
+      "0033_ordinary_alert_recipient_rotations.sql": "e79857e67dc749ab934b747b2edd7d6eb30825c28b57fd25da0e900d1a531e86",
+      "0034_ordinary_host_wake_origin.sql": "5f709be8e367fa6c1970014f6bc6f410cacb1d0c5425010bdc9fd14507caddb7",
+      "0035_ordinary_ask_dj_deliveries.sql": "9382b844f43e9fd48e94ac4f0d78b51ec30f9618cdf1bf0ca2d564e1a2df3edd"
+    }
   }
 }
