@@ -281,11 +281,11 @@ class BandStoryActualHAEvidenceTests(unittest.TestCase):
         import hashlib
         root = Path(__file__).resolve().parents[1]
         proof = json.loads((root / "examples/client_contracts/band_members_story_v1/actual-ha-current-live-impression-20261119-requested-moments-20261120.json").read_text())
-        current = json.loads((root / 'examples/client_contracts/band_members_story_v1/ha-dev-core-419-ordinary-host-wake-successor-20261204-d8b24b29.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/band_members_story_v1/ha-dev-core-4110-ordinary-push-senders-20261205-d8b24b29.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(current['harness'], proof['harness'])
         self.assertEqual(current['harness_sha256'], proof['harness_sha256'])
-        self.assertEqual(len(current['source_pins']), 385)
+        self.assertEqual(len(current['source_pins']), 387)
         for name, digest in {**current['source_pins'],
                 proof["harness"]: proof["harness_sha256"]}.items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest, name)
