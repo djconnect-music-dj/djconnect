@@ -1,3 +1,8 @@
+## 4.1.10
+
+- Bind ordinary iPhone and iPad Ask DJ and Moments delivery to each paired device and Profile.
+- Register the Host Wake target against the verified relay policy and preserve Pi active sessions within the WebSocket frame.
+
 ## 4.1.9
 
 - Keep Live Activity registration and consent tied to the paired Apple device and its DJ session.
