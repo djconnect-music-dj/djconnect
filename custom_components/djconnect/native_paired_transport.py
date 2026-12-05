@@ -199,6 +199,22 @@ class NativePairedTransport:
                     if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id]
         return matching[0] if len(matching) == 1 else None
 
+    async def restore_committed_ios_recipient(self, runtime, device_id):
+        """Recover an existing event recipient without opening enrollment."""
+        from .direct_rich_pair import capture_committed_ios_pair
+        from .direct_rich_wire import RichError
+        recipient = self.registered_ios_recipient(runtime, device_id)
+        if recipient is not None:
+            return recipient
+        try:
+            pair = capture_committed_ios_pair(self.service.hass, runtime, device_id)
+        except RichError as error:
+            raise SurfacePushError(error.code, error.status) from None
+        attempt, expires, verify = await self.registered_ios_event_evidence(pair)
+        await verify()
+        self._observe_ios_receipt(pair, attempt, "registered", expires)
+        return self.registered_ios_recipient(runtime, device_id)
+
     def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms):
         if pair.client_type != "ios" or not pair.current():
             return

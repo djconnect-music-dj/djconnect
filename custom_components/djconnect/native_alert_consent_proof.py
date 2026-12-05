@@ -216,7 +216,7 @@ class OrdinaryAlertConsentProofs:
                     and original_uuid(original.get("operation_id")) and _scope_key(original) == key, _ERROR, 503)
         return records
 
-    async def has_ask_dj_claim(self, runtime, device_id):
+    async def has_channel_claim(self, runtime, device_id, channel):
         """A captured choice keeps this recipient on the ordinary route."""
         from .const import CONF_HA_INSTALL_ID
 
@@ -227,7 +227,7 @@ class OrdinaryAlertConsentProofs:
         async with self._store_lock:
             records = await self._records(self._store())
         return any(original["ha_install_id"] == installation and original["device_id"] == device_id
-                   and original.get("channel") == "ask_dj"
+                   and original.get("channel") == channel
                    for original in (record["proof"]["original"] for record in records.values()))
 
     async def _remember(self, capture, proof):

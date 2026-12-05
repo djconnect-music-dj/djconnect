@@ -284,6 +284,40 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await producer.send_once(self.runtime, device, publication, current)
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
+    async def test_committed_mobile_moment_restores_paired_receiver_and_checks_its_own_channel(self):
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+
+        neutral, publication, operation, calls = await self.portable_moment_fixture()
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "moment-alert-proof", "synthetic-moment-alert-proof")
+        proofs._store = lambda: store
+        tasks = []
+        self.hass.async_create_task = lambda item: tasks.append(asyncio.create_task(item))
+        relay = AppMomentRelay(self.hass)
+        self.domain["app_moment_relay"] = relay
+
+        async def record(channel):
+            change = self.alert_intent({"operation_id": operation}, channel=channel)
+            capture = await proofs.capture(self.headers, change)
+            await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+
+        async def current():
+            return True
+
+        await record("ask_dj")
+        relay.publish(publication, current)
+        await asyncio.gather(*tasks)
+        self.assertEqual(calls, [])
+        tasks.clear()
+        await record("dj_moments_v1")
+        neutral.invalidate()
+        relay.publish(publication, current)
+        relay.publish(publication, current)
+        self.assertEqual(len(tasks), 1)
+        await asyncio.gather(*tasks)
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
+        self.assertEqual(relay._ordinary_pending, set())
+
     async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec

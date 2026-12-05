@@ -491,7 +491,7 @@ async def async_send_ask_dj_device_event(
         service = getattr(hass, "data", {}).get(DOMAIN, {}).get(KEY)
         if type(service) is NativePairEnrollment:
             try:
-                claimed = await service._ordinary_alert_consent.has_ask_dj_claim(runtime, device_id)
+                claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device_id, "ask_dj")
                 if claimed:
                     await service._ordinary_ask_dj.send_once(
                         paired_headers, runtime, device_id=device_id, owner_profile_id=owner_profile_id,
