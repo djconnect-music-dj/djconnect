@@ -238,8 +238,23 @@ class NativeAlertConsentView(HomeAssistantView):
         self.url = API_BASE + "/push/native/installation/alerts/consent" + ("/status" if readback else "")
         self.name = "api:djconnect:native-alert-consent" + ("-status" if readback else "")
 
-    async def post(self, request):
+    async def get(self, request):
         from .native_alert_consent_proof import OrdinaryAlertConsentProofs
+
+        try:
+            require(not self.readback, "invalid_request", 404)
+            _request_headers(request, self.url)
+            service = _selected_service(self.hass)
+            controller = getattr(service, "_ordinary_alert_consent", None)
+            require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
+            pair = controller.neutral._pair(request.headers)
+            require(pair.client_type == "ios" and pair.current(), "ordinary_alert_consent_unavailable", 403)
+            return _response({"version": 1, "not_dispatched_readback": True})
+        except Exception as error:
+            return _failed(error)
+
+    async def post(self, request):
+        from .native_alert_consent_proof import OrdinaryAlertConsentProofs, OrdinaryAlertNotDispatched
 
         try:
             service = _selected_service(self.hass)
@@ -257,6 +272,8 @@ class NativeAlertConsentView(HomeAssistantView):
                                  "previous_registration_id"},
             )
             return _response(await controller.submit(request.headers, {"version": 1, **payload}))
+        except OrdinaryAlertNotDispatched as error:
+            return _response({"error": error.code, "operation_id": error.operation_id}, error.status)
         except Exception as error:
             return _failed(error)
 

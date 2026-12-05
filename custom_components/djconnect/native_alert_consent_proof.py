@@ -37,6 +37,14 @@ _STORE_KEY = "djconnect_ordinary_alert_consent_attempts"
 _READBACK_SECONDS = 10
 
 
+class OrdinaryAlertNotDispatched(SurfacePushError):
+    """The relay challenge failed before this operation could be applied."""
+
+    def __init__(self, operation_id):
+        super().__init__("ordinary_alert_not_dispatched", 409)
+        self.operation_id = operation_id
+
+
 @dataclass(eq=False, repr=False)
 class _Choice:
     scope: tuple
@@ -319,7 +327,14 @@ class OrdinaryAlertConsentProofs:
         await capture._verify()
         challenge = await post("challenge", original, token, guard=guard, deadline=claim.deadline)
         guard()
-        require(challenge.status == 200, _ERROR, 502)
+        if challenge.status != 200:
+            async with self._store_lock:
+                records = await self._records(self._store())
+                guard()
+                saved = records.get(_scope_key(original))
+                if saved is not None and saved["proof"]["original"]["operation_id"] == original["operation_id"]:
+                    raise SurfacePushError(_ERROR, 502)
+            raise OrdinaryAlertNotDispatched(original["operation_id"])
         proof = await self.sign_challenge(capture, challenge.body)
         guard()
         await self._remember(capture, proof)
