@@ -110,9 +110,9 @@ def validate(plan, previous_validator):
                for path in (ROOT / "custom_components/djconnect").rglob("*")
                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
     successor_proof = json.loads(
-        (ROOT / "docs/verification/ha-dev-core-4113-widget-online-shared-qualification-20261207.json").read_bytes()
+        (ROOT / "docs/verification/ha-dev-core-4114-pair-install-identity-shared-qualification-20261207.json").read_bytes()
     )
-    successor = ROOT / "docs/verification/ha-dev-core-4113-widget-online-actual-ha-matrix-20261207.json"
+    successor = ROOT / "docs/verification/ha-dev-core-4114-pair-install-identity-actual-ha-matrix-20261207.json"
     successor_matrix = json.loads(successor.read_bytes())
     successor_rows = successor_matrix["results"]
     check(current == successor_matrix["source_pins"] == successor_proof["source_pins"]

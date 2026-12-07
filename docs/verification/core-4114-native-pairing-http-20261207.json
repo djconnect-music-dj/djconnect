@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "candidate_sha": "a4bcaca343007bc1c8e6b0272c3b32421548e688",
+  "harness": "scripts/verification/verify_pending_pair_origin_http.py",
+  "harness_sha256": "d44c905e7c0611601fa8b30c90de006d82d330816fbf0da9c4b9068b1948decb",
+  "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
+  "raw_receipt_sha256": "74c14bfb4792dfcc977f959afb4ae36ffbbaa9c51a73270d17e2a03ab06b8a3c",
+  "run_log_sha256": "4e3f35b35b1cb02769b391794d67f8ace59e562f2904f4793674fdab11888840",
+  "source_manifest": "docs/verification/core-4114-pair-install-identity-product-manifest-20261207.json",
+  "status": "PASS",
+  "cases": [
+    "actual_native_created_hook_and_duplicate_POST_record_once",
+    "actual_native_abort_retires_pending_context_without_SQL",
+    "actual_setup_failure_has_no_local_record_or_tombstone",
+    "conflicting_POST_during_actual_unique_id_await_suppresses_registration",
+    "actual_native_abort_during_setup_has_no_late_SQL_ack"
+  ],
+  "home_assistant_flow_manager": true,
+  "pair_view_and_core_hook": true,
+  "sqlite": true,
+  "profile_and_setup_boundaries": "EXPLICIT_SYNTHETIC_FIXTURES_NOT_FULL_ENTRY_SETUP",
+  "model_calls": 0,
+  "external_provider_calls": 0,
+  "installed": "NOT_RUN",
+  "native_push": "NOT_RUN"
+}

@@ -1,0 +1,618 @@
+{
+  "mode": "ordinary-push-senders",
+  "source_before_after_equal": true,
+  "product_files": 388,
+  "all54_executions_success": true,
+  "bindings": [
+    {
+      "test": "test_artist_collections_qualification.ArtistCollectionsQualificationTests.test_original_paired_http_offer_proof_matches_current_source",
+      "predecessor": "examples/client_contracts/artist_collections_v1/ha-dev-core-4113-widget-online-20261207-aa49e678.json",
+      "predecessor_sha256": "3c519ba3d1f258ea16cf6877e26b58087d0935e7dec54be1c29bc4da918b7f79",
+      "current": "examples/client_contracts/artist_collections_v1/ha-dev-core-4114-pair-install-identity-20261207-aa49e678.json",
+      "current_sha256": "a7978a508a9b43a71659bbdd9775260371ea1d00ed87bceffc283fef521ffd57",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recording_production.RecordingProductionTests.test_current_actual_ha_receipt_binds_all_products_without_quality_or_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/ha-dev-core-4113-widget-online-20261207-f6f8c4d8.json",
+      "predecessor_sha256": "65a1d158084322883908747fae08daf98778fc12c21cfdff6513198deacaf2f5",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/ha-dev-core-4114-pair-install-identity-20261207-f6f8c4d8.json",
+      "current_sha256": "0480136aafb4893310275be17efa07eb61566650de89a07c8166ea2cf919e3ab",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_manual_speech_contract.BulletinManualSpeechContractTests.test_actual_paired_manual_use_denial_and_withdrawal_join_current_source",
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/ha-dev-core-4113-widget-online-20261207-279bd2dc.json",
+      "predecessor_sha256": "8a355144d4eced7562ebc18d6307eb677f6ad4214bea55454d90c9ae1b94da1b",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/ha-dev-core-4114-pair-install-identity-20261207-279bd2dc.json",
+      "current_sha256": "f2870cc2c9850c2146cc6226f5083d879e1b4d3cfc22fd4bef73b8b92d84adb3",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_late_confirmation_contract.ForYouLateConfirmationContractTests.test_original_source_sample_confirms_same_mix_without_second_dispatch",
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/ha-dev-core-4113-widget-online-20261207-8b5dc650.json",
+      "predecessor_sha256": "adaa746805bdaeed3b2329c7c5000339c4a6b4abf0f644ef567fd4f5197001e8",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/ha-dev-core-4114-pair-install-identity-20261207-8b5dc650.json",
+      "current_sha256": "0f22b733a4eb55f2e5f492fa1082332208ba86f08f0c517d8695e899bab29405",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_management.ManagementGrammarTests.test_original_actual_HA_receipt_binds_current_source_and_boundaries",
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/ha-dev-core-4113-widget-online-20261207-0c47be5d.json",
+      "predecessor_sha256": "8f87d79c41de27429416853cd5af472af0c035e1911d9e2bd7c1d72d88faa3df",
+      "current": "examples/client_contracts/installation_management_preparation_v1/ha-dev-core-4114-pair-install-identity-20261207-0c47be5d.json",
+      "current_sha256": "82d8c24f824b0821eacc38edf4ad9b8d6daee1300c93e6589c262d0aafa43dab",
+      "field_provenance": {
+        "actual_HA_auth_users_tokens_middleware": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "native_or_push_acceptance": "actual raw field",
+        "provider_or_device_effect": "actual raw field",
+        "real_service_key_or_custody_effect": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_passive_field_expiry_contract.PassiveFieldExpiryContractTests.test_actual_original_frame_survives_only_shorter_field_expiry",
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/ha-dev-core-4113-widget-online-20261207-6ba8b7cf.json",
+      "predecessor_sha256": "bbe3f8c476c03a6c3a2f92bdcabf20f82df9d3812ce94382988621ff8e60b575",
+      "current": "examples/client_contracts/passive_field_expiry_v1/ha-dev-core-4114-pair-install-identity-20261207-6ba8b7cf.json",
+      "current_sha256": "6a5d13852ab4d74a811cd9728db125b3d083b726207701ab29dab6cabd34292d",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_profile_spotify_reconnect_qualification.ProfileSpotifyReconnectQualificationTests.test_current_source_has_profile_owned_callback_and_shared_caller_proof",
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/ha-dev-core-4113-widget-online-20261207-0464d3ed.json",
+      "predecessor_sha256": "1d498ce99e5e29271c141abf14c0ac61867949f5da504a518fd2695b520c267d",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/ha-dev-core-4114-pair-install-identity-20261207-0464d3ed.json",
+      "current_sha256": "225a93acf9707a81ff76b38377b87e42730662baccb3014fd9338fea59a33000",
+      "field_provenance": {
+        "canonical_view_probe": "actual independent authority-view probe",
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_first_play.FirstPlayWireEvidenceTests.test_current_for_you_source_and_frozen_legacy_first_play_evidence_are_distinct",
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4113-widget-online-20261207-930e45a2.json",
+      "predecessor_sha256": "841e55903d6b5f7c1aa13a14ca68510cc50d3812f752c9827676e4a3cc5df4fd",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4114-pair-install-identity-20261207-930e45a2.json",
+      "current_sha256": "227523045386b458da78129317233aa833611ea52e7b0fb2945e99c46223e040",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_volume_action_errors.SpotifyVolumeActionErrorTests.test_actual_paired_ha_volume_receipt_binds_the_current_product_and_verifier",
+      "predecessor": "examples/client_contracts/spotify_volume_v1/ha-dev-core-4113-widget-online-20261207-8da8bb8d.json",
+      "predecessor_sha256": "b135cfe706d6f35512473bba3061600f58beb8b9f2d95a5cb34339efd2565c81",
+      "current": "examples/client_contracts/spotify_volume_v1/ha-dev-core-4114-pair-install-identity-20261207-8da8bb8d.json",
+      "current_sha256": "4a76cdbeae8df7bc0d5152708a8c1f5ae512bd7c57a1b60d9b551118075d0a0a",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_band_story.BandStoryActualHAEvidenceTests.test_current_source_and_original_ha_receipt_are_exact_and_not_editorial_acceptance",
+      "predecessor": "examples/client_contracts/band_members_story_v1/ha-dev-core-4113-widget-online-20261207-d8b24b29.json",
+      "predecessor_sha256": "cec5ede377945c63231aed3f623d7023e0bbe7108beebf8f50f5d138ac8e63fb",
+      "current": "examples/client_contracts/band_members_story_v1/ha-dev-core-4114-pair-install-identity-20261207-d8b24b29.json",
+      "current_sha256": "348b4926441c350516fe7a557110eebf2acab35376e698eee85c4ca2ebf409f3",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_question_continuity.QuestionContinuityTests.test_current_actual_ha_proof_keeps_all_dates_choices_and_conflicts_bound",
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/ha-dev-core-4113-widget-online-20261207-efc4221d.json",
+      "predecessor_sha256": "49427c940b6821f99ecbfbb4060ad19d7c532133d9c7af09fd198ac82e4c857e",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/ha-dev-core-4114-pair-install-identity-20261207-efc4221d.json",
+      "current_sha256": "b32102ef5c2c252cba2c10d952913688da036126ffd8b093ce6fb7ac88672785",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_history_deletion_api.PairedHistoryDeleteTests.test_actual_ha_wire_fixture_binds_current_source_without_claiming_installation",
+      "predecessor": "examples/client_contracts/session_conversation_history/ha-dev-core-4113-widget-online-20261207-04cf842e.json",
+      "predecessor_sha256": "38ff6c7ab64bae79953998358e16be0c2679b8a201f466d5073cdab0efac49a4",
+      "current": "examples/client_contracts/session_conversation_history/ha-dev-core-4114-pair-install-identity-20261207-04cf842e.json",
+      "current_sha256": "39dbbb72eb9cea98ea0646cfb8b41ab45aed8446583859d80cde223d8c65f075",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_once_journal.OriginalActualOnceProofTests.test_current_HA_originals_and_parent_missing_journal_remain_exact",
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/ha-dev-core-4113-widget-online-20261207-d7ff76da.json",
+      "predecessor_sha256": "3c9797f9e54d0e82791df4072eed0543d57cc95e10d4f1382504b0e16d897c2a",
+      "current": "examples/client_contracts/installation_once_metadata_v1/ha-dev-core-4114-pair-install-identity-20261207-d7ff76da.json",
+      "current_sha256": "b1657be2b4f9ab624a30a817cb6a32d8a1c6fbddb817dea92e6396e1dd11f015",
+      "field_provenance": {
+        "actual_key_or_sign_effect": "actual raw field",
+        "cases": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "preceding_installation_codec_cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_installation_principal_data.InstallationPrincipalDataTests.test_actual_HA_original_codec_and_same_final_harness_parent_RED_remain_exact",
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/ha-dev-core-4113-widget-online-20261207-64ab9cf1.json",
+      "predecessor_sha256": "35117c11c6dd793775f99f6aa0afcbd582f76e54dc9209657216d98a7cd90baa",
+      "current": "examples/client_contracts/installation_principal_data_v1/ha-dev-core-4114-pair-install-identity-20261207-64ab9cf1.json",
+      "current_sha256": "49741c4625b42605900201b764a5804740275a33e480dd1e96adfdeb04c57c1f",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "registry_CAS_or_once_or_signer_qualification": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_observation_contract.PassiveObservationContractTests.test_original_grant_frames_and_nonrenewing_reads_match_current_source",
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/ha-dev-core-4113-widget-online-20261207-17960ce6.json",
+      "predecessor_sha256": "1520d9ec780f3b0426c551f3d43f9e3aa22544b88ed34f071694afaa06bd4cfe",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/ha-dev-core-4114-pair-install-identity-20261207-17960ce6.json",
+      "current_sha256": "aa05513b3085f128f3e585b18dfd2c92b98bff12eb91516fcefb1c26249f9d49",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_persona_story_actual_ha.PersonaStoryActualHATest.test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace",
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-4113-widget-online-20261207-ef5df2b2.json",
+      "predecessor_sha256": "6b1bffde389185c1017ea051f3dbd495e347efcc4f462891f9e1c93464f6e32d",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-4114-pair-install-identity-20261207-ef5df2b2.json",
+      "current_sha256": "3148ca798f7ff3dbcddfa14f0b25981ec59578541052ce85e3a4a430453ce379",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_settings_confirmation.SettingsConfirmationTests.test_actual_ha_fixture_pins_source_and_declares_native_install_boundary",
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/ha-dev-core-4113-widget-online-20261207-fc590876.json",
+      "predecessor_sha256": "083fe06a1ad0c0aa29036939d2a92ebfea4c865730ebd0e670e1ddafe48f460c",
+      "current": "examples/client_contracts/settings_confirmation_v1/ha-dev-core-4114-pair-install-identity-20261207-fc590876.json",
+      "current_sha256": "fa5803999e571842d40d0c989223588b8f862df6795124b11d34323cc3ae2875",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_push_context_v3.OriginalClockActualHAProofTests.test_new_v3_actual_fixture_matches_current_product_and_harness",
+      "predecessor": "examples/client_contracts/surface_push_v1/ha-dev-core-4113-widget-online-20261207-c3a825b4.json",
+      "predecessor_sha256": "d793aaf368480d19d416d4b8251440e0a1799cd82e430f12aa65f7fc33c1551a",
+      "current": "examples/client_contracts/surface_push_v1/ha-dev-core-4114-pair-install-identity-20261207-c3a825b4.json",
+      "current_sha256": "a1e2d014aa79799ef893d16d841c70f6d59d972680793877ee62ef33efb0eab1",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_source_origin.SourceOriginActualProofTests.test_current_source_joins_original_actual_HA_and_same_harness_parent_failure",
+      "predecessor": "examples/client_contracts/source_origin_v1/ha-dev-core-4113-widget-online-20261207-0f1af7c7.json",
+      "predecessor_sha256": "6f5d463cd9d81e2085bcc75e5459d900499277552a1de302b6f35bae56966093",
+      "current": "examples/client_contracts/source_origin_v1/ha-dev-core-4114-pair-install-identity-20261207-0f1af7c7.json",
+      "current_sha256": "f6176df4a37757d15ce3ff089b30bddf128b0119d823efe73184475c8c2adde0",
+      "field_provenance": {
+        "af201_native_mapping": "actual raw field",
+        "cases": "actual raw field",
+        "installed_native_provider": "actual raw field",
+        "source_origin_DATA_only": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_current_metadata_history_qualification.CurrentMetadataHistoryQualificationTests.test_current_source_has_real_paired_cross_device_store_proof",
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/ha-dev-core-4113-widget-online-20261207-98b259cd.json",
+      "predecessor_sha256": "898def259ebe551011c7c5c3af581df3022147d21c4e41d3a2c8c23744afd446",
+      "current": "examples/client_contracts/current_metadata_history_v1/ha-dev-core-4114-pair-install-identity-20261207-98b259cd.json",
+      "current_sha256": "ca172962024ce1e3994d38f9281d4883cebed9706cb6d91c272bce04a914f89b",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_original_ha_fixture_matches_the_current_producer_and_harness",
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4113-widget-online-20261207-cc896eb3.json",
+      "predecessor_sha256": "55e262622ae5f0c0ca76367b33e37c1416c3d9ef6ccc08c7e219e72fd0397c05",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4114-pair-install-identity-20261207-cc896eb3.json",
+      "current_sha256": "c08a934fca90a891c118d936d96bcd156c4f05f4d263f295499835fb730fe12c",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.refresh_examples",
+        "fixture_only": "declared network-none synthetic fixture inputs",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_output_readback_proof_is_exact_and_keeps_unconfirmed_effects_closed",
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4113-widget-online-20261207-c8527e8f.json",
+      "predecessor_sha256": "d77fa516ff2dcab6f561db0fd656fea442f19a0b331d7686be4fe91cddf347b7",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4114-pair-install-identity-20261207-c8527e8f.json",
+      "current_sha256": "3769a2159cff291f22e8ddd22b409ae6c19e35623b971e4d9a0d39b4b7b8e264",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.output_readback_examples",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_progress_qualification.PassiveProgressQualificationTests.test_actual_http_receipt_is_bound_to_current_source_and_harnesses",
+      "predecessor": "examples/client_contracts/passive_progress_v3/ha-dev-core-4113-widget-online-20261207-b0749363.json",
+      "predecessor_sha256": "37c79a877991046fb5de72c15ac4a8580eed7ad1d8c78703582907465c762097",
+      "current": "examples/client_contracts/passive_progress_v3/ha-dev-core-4114-pair-install-identity-20261207-b0749363.json",
+      "current_sha256": "6920a768e5578158e20a341d77fce2cef038d717323ed9283f9ee93dfc8f49e0",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_queue_forecast.QueueProjectionTests.test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open",
+      "predecessor": "examples/client_contracts/session_forecast_v1/ha-dev-core-4113-widget-online-20261207-9c140be1.json",
+      "predecessor_sha256": "78fb5b696a661c5a55cbd64253789bced083bee98b9d68038493794a32f4f53e",
+      "current": "examples/client_contracts/session_forecast_v1/ha-dev-core-4114-pair-install-identity-20261207-9c140be1.json",
+      "current_sha256": "4a11f6861682e8fd8a4a1b53df770f00b8a09c18f6636e5b18cf656001c339e7",
+      "field_provenance": {
+        "HA_dev_writes": "actual raw field",
+        "cases": "actual raw field",
+        "native_acceptance": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "stale_results": "actual raw field",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_session_private_catalogue_qualification.SessionPrivateCatalogueQualificationTests.test_actual_original_session_wire_omits_partial_history_objects",
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4113-widget-online-20261207-e5f5356d.json",
+      "predecessor_sha256": "c71210ae57baa181e4cf75636437b6ef5a744fd43f4750088aae0574971f728e",
+      "current": "examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4114-pair-install-identity-20261207-e5f5356d.json",
+      "current_sha256": "3f874d7f891303a5c9ef76862a1836b7b5241306d5530c883f9003d21c07aacc",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_widget_adoption.WidgetActualHAContractTests.test_original_actual_ha_widget_source_join_preserves_closed_acceptance_boundary",
+      "predecessor": "examples/client_contracts/surface_push_v1/ha-dev-core-4113-widget-online-20261207-c3a825b4.json",
+      "predecessor_sha256": "d793aaf368480d19d416d4b8251440e0a1799cd82e430f12aa65f7fc33c1551a",
+      "current": "examples/client_contracts/surface_push_v1/ha-dev-core-4114-pair-install-identity-20261207-c3a825b4.json",
+      "current_sha256": "a1e2d014aa79799ef893d16d841c70f6d59d972680793877ee62ef33efb0eab1",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_visual_director_contract.VisualDirectorContractTests.test_actual_registered_wire_pins_current_producer_and_declares_boundary",
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/ha-dev-core-4113-widget-online-20261207-23245091.json",
+      "predecessor_sha256": "48099d0a5754f34ab787a99902761c456b441a6d156aec29bf2ae4bea8e6a0e2",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/ha-dev-core-4114-pair-install-identity-20261207-23245091.json",
+      "current_sha256": "517a2c5494ccaa68e8fcba76c13e100be55defc1045ee15c851114afcd4420b2",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recent_presentation.RecentDisplayHistoryTests.test_current_actual_ha_original_receipt_matches_display_and_all_products",
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ha-dev-core-4113-widget-online-20261207-7c51686a.json",
+      "predecessor_sha256": "98bc3915d341e87be55ee90cebbdfc8e42d56b4f6896b9f9c3512faa17e9f6f3",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ha-dev-core-4114-pair-install-identity-20261207-7c51686a.json",
+      "current_sha256": "b9ee673c9c7594606e2a2d87749d3bdb44638aef0c7b15582fb72543f137a714",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_contract.BulletinWireContractTests.test_actual_wire_pins_current_source_and_original_admissions_without_native_claim",
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/ha-dev-core-4113-widget-online-20261207-8661943f.json",
+      "predecessor_sha256": "c31e7a40b776e2c907ec04c7ef7dfbcb8290ccadc5b6d2d3cedde0de2044b237",
+      "current": "examples/client_contracts/dj_bulletin_v1/ha-dev-core-4114-pair-install-identity-20261207-8661943f.json",
+      "current_sha256": "7b8e834a2a649e055eee628c0d720c808b337264734168083489291d57afd87c",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_content_deletion_api.PairedContentDeleteTests.test_actual_wire_fixture_source_and_receipt_bindings",
+      "predecessor": "examples/client_contracts/session_conversation_history/ha-dev-core-4113-widget-online-20261207-8831a0c3.json",
+      "predecessor_sha256": "034227ae10877b7248e1fb8406988ceae982ef73509bbd85de24798abae606cb",
+      "current": "examples/client_contracts/session_conversation_history/ha-dev-core-4114-pair-install-identity-20261207-8831a0c3.json",
+      "current_sha256": "917ec6ada5e73535d17c3d70537e57a9a3eaf1f6dc07068b8feaa75f4b31337c",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_current_track_insight.CurrentTrackInsightTests.test_actual_ha_current_fixture_binds_current_source_without_install_or_model_claim",
+      "predecessor": "examples/client_contracts/track_insight/ha-dev-core-4113-widget-online-20261207-22a66460.json",
+      "predecessor_sha256": "65254fb48900a38089dd4f494ec80d0ddce788088520ffd0b7868e060030baaf",
+      "current": "examples/client_contracts/track_insight/ha-dev-core-4114-pair-install-identity-20261207-22a66460.json",
+      "current_sha256": "4177b22f24859b4d6e8ad8f765cac4a67740a1f232b39fde615a237dc10ea00b",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "harness_sha256": "executed harness bytes",
+        "installed": "actual raw field",
+        "model_provider_calls": "actual raw field",
+        "model_reply_fixture_calls": "actual raw field",
+        "native": "actual raw field",
+        "qualification": "actual raw field",
+        "source_files_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_actual_host_wake_HTTP_Broadcast_SQL_originals_bind_current_source",
+      "predecessor": "examples/client_contracts/direct_rich_v1/ha-dev-core-4113-widget-online-20261207-16605d51.json",
+      "predecessor_sha256": "af11b754c79d825f1f12be1cbf909a6eb1308c74b9e8e57bb169ae4efacc9ebd",
+      "current": "examples/client_contracts/direct_rich_v1/ha-dev-core-4114-pair-install-identity-20261207-16605d51.json",
+      "current_sha256": "ea2b35b56e6f54cbc130cd7142a9240e1f4ad66de528ebe62bdd3e5f3f9e2480",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "host_wake_runtime": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_original_actual_HTTP_SQL_and_asset_proof_matches_entire_current_product",
+      "predecessor": "examples/client_contracts/direct_rich_v1/ha-dev-core-4113-widget-online-20261207-262c786e.json",
+      "predecessor_sha256": "68ef0f2c57b52e40072e6e558f53d3126208968ab7e19e5fa59597a394e196e6",
+      "current": "examples/client_contracts/direct_rich_v1/ha-dev-core-4114-pair-install-identity-20261207-262c786e.json",
+      "current_sha256": "922170f7da064e6ef7a8e660bcc2428b30a0e636a831e876b76eebb93fcdb4be",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "ha_credentials_issued": "actual raw field",
+        "host_wake_management": "actual raw field",
+        "model_calls": "actual raw field",
+        "ordinary_pairing": "actual raw field",
+        "original_prepared_covers": "actual raw field",
+        "read_reissues": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_discovery_context_qualification.DiscoveryContextQualificationTests.test_current_source_has_actual_original_card_transport_and_diagnosis_evidence",
+      "predecessor": "examples/client_contracts/discovery_context_v1/ha-dev-core-4113-widget-online-20261207-d097706b.json",
+      "predecessor_sha256": "9f46f2a1a8bf4f80397378cb8c7647392687c64ffc14f9db06acf687579d60e5",
+      "current": "examples/client_contracts/discovery_context_v1/ha-dev-core-4114-pair-install-identity-20261207-d097706b.json",
+      "current_sha256": "4627f228bf655e82e9df32da5b996d77427c700dce810f4b456867952e3665e5",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_custody_once.CustodyOriginalHaProofTests.test_actual_HA_original_source_and_harness_remain_exact_metadata_only",
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/ha-dev-core-4113-widget-online-20261207-90957e06.json",
+      "predecessor_sha256": "6993dc75639517f0847a3611bcfb0e71e7952b86ba1bfe2c2c148b8dc0f9df38",
+      "current": "examples/client_contracts/installation_custody_once_v1/ha-dev-core-4114-pair-install-identity-20261207-90957e06.json",
+      "current_sha256": "a39d34b0ea0ec3a9dfedef2fafa4a44a37c553b530fedf22eed7dc2d4e2b7861",
+      "field_provenance": {
+        "actual_key_generation_signing_registry_provider_or_native_effect": "actual raw field",
+        "cases": "actual raw field",
+        "preceding_installation_once_cases": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_announcement_contract.AnnouncementContractTests.test_current_producer_and_manual_replay_match_original_actual_ha",
+      "predecessor": "examples/client_contracts/music_announcement_v1/ha-dev-core-4113-widget-online-20261207-cccb64fe.json",
+      "predecessor_sha256": "fb9e080c498e931b4a6b3b05608de19c3db74e32892c24068f6d5b5406997f95",
+      "current": "examples/client_contracts/music_announcement_v1/ha-dev-core-4114-pair-install-identity-20261207-cccb64fe.json",
+      "current_sha256": "1401eb85b82b402ff77dfe4efbafd2bd5ac0aeef217b151d49670006ddc51496",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_music_dna_artwork.MusicDNAArtworkTest.test_actual_ha_fixture_binds_current_producer_and_original_clocks",
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/ha-dev-core-4113-widget-online-20261207-65c5ead3.json",
+      "predecessor_sha256": "90d1ef0b67ee6f62570e4633037134e05927ada87d33fe50e453d2c9cad2d034",
+      "current": "examples/client_contracts/music_dna_artwork_v1/ha-dev-core-4114-pair-install-identity-20261207-65c5ead3.json",
+      "current_sha256": "1251b1e36842ef7dbc15d6f805969dd67bd894f99e84fba01d4ef74d3c63ae50",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "installed": "actual raw field",
+        "integration_source_hashes": "entire388 candidate product manifest verified before and after actual executions",
+        "live_spotify": "actual raw field",
+        "music_dna_exact_album": "actual raw field",
+        "music_dna_profile": "actual raw field",
+        "native": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_retained_qualification.PassiveRetainedQualificationTests.test_current_receipt_binds_original_purpose_and_all_product_bytes",
+      "predecessor": "examples/client_contracts/passive_retained_v1/ha-dev-core-4113-widget-online-20261207-bdf4b770.json",
+      "predecessor_sha256": "8d47f8ffb8492c90b476432993edd1cb7af6d0e0cc9669385a35f18d21ecd264",
+      "current": "examples/client_contracts/passive_retained_v1/ha-dev-core-4114-pair-install-identity-20261207-bdf4b770.json",
+      "current_sha256": "64a5068c86f6ad344f3cb1fea5ad2644c6be2fa66f83c336dbf025e9f57f35e8",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_start_dna.OriginalDnaHTTPContractTests.test_actual_cached_offer_keeps_original_committed_basis_and_lease",
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4113-widget-online-20261207-d262f072.json",
+      "predecessor_sha256": "6d193024a016a36424850e4607c0c93e28b7d41a63597f0787d1662e02da18aa",
+      "current": "examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4114-pair-install-identity-20261207-d262f072.json",
+      "current_sha256": "8ed1cc22e8c710cf1d3b0f4e7ba11f5326016a6c179ceb8d1ea013cf0e184355",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_scope_qualification.SpotifyScopeQualificationTests.test_actual_callback_configflow_refresh_and_store_bind_current_source",
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4113-widget-online-20261207-cdcb1b5b.json",
+      "predecessor_sha256": "4fe68c598da1d1d23bd7678f0ae42c771aa4d01363c15bd9fe768401062d7b5d",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4114-pair-install-identity-20261207-cdcb1b5b.json",
+      "current_sha256": "c07c0727cc5f358481bb4226f310888b12ca0f4b8c17eb64211e3eb607e8884e",
+      "field_provenance": {
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_registration.PassiveRegistrationTests.test_actual_HA_fixture_joins_exact_product_and_closed_acceptance",
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/ha-dev-core-4113-widget-online-20261207-9fdac8f1.json",
+      "predecessor_sha256": "3eb6421887a8d5f9ef43c9cc123aa18d3473b014c126256935b1992c01588dc3",
+      "current": "examples/client_contracts/passive_surface_registration_v1/ha-dev-core-4114-pair-install-identity-20261207-9fdac8f1.json",
+      "current_sha256": "a68a384cb493f0892ee0b8f1df6923b5b95700d7ddce478775cd34a2a3c67ee4",
+      "field_provenance": {
+        "actual_temporary_entry_rotation_failed_await_ABA_stays_retired": "actual raw field",
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "model_calls": "actual raw field",
+        "positive_purpose_commit_native_installed_provider": "actual raw field",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_hashes": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_ask_dj_help_live_observation.HelpObservationTests.test_original_actual_ha_wire_binds_all_current_products_without_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/ha-dev-core-4113-widget-online-20261207-6c1d4a34.json",
+      "predecessor_sha256": "e4e26eb546300bdf65d44971d05f5300b8f58734a09cec497e7a89b094cb9ac9",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/ha-dev-core-4114-pair-install-identity-20261207-6c1d4a34.json",
+      "current_sha256": "a9db8d005baa428de1b5b298959700bbe158fc517b207aef05ab968058151c2d",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "installed_native_audio_or_physical_acceptance": "actual raw field",
+        "model_calls": "actual raw field",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_hashes": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    }
+  ]
+}
