@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -83,6 +84,11 @@ def run(row):
     }
     cached.write_text(json.dumps(result, indent=2) + '\n')
     print(row['output'], code, flush=True)
+    if code and row['output'].startswith(('00-', '14-')):
+        for line in log.read_text(errors='replace').splitlines()[-24:]:
+            if re.match(r'^\s*File "(/candidate/|/usr/local/)|^[A-Za-z]+(?:Error|Exception):', line):
+                safe = re.sub(r'(?:djci_|Bearer )[A-Za-z0-9._-]+', '[redacted]', line)
+                print(safe[:360], flush=True)
     return result
 
 with ThreadPoolExecutor(max_workers=2) as executor:
