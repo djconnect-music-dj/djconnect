@@ -1,0 +1,52 @@
+name: Qualify Core 4.1.12 in isolated Home Assistant
+
+on:
+  push:
+    branches: [codex/core-4112-live-wake-qualification-run]
+
+permissions:
+  contents: read
+
+jobs:
+  actual-ha:
+    if: github.repository_id == '1258575431'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 22
+    steps:
+      - name: Checkout the qualification harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: qualification
+          persist-credentials: false
+      - name: Checkout the exact product source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a956fe20054173888c3430ec33fc209a35d263bc
+          path: candidate
+          persist-credentials: false
+      - name: Pull the two original Home Assistant images
+        run: |
+          docker pull ghcr.io/home-assistant/home-assistant@sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4
+          docker pull ghcr.io/home-assistant/home-assistant@sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82
+      - name: Reproduce the original network-isolated HA matrix
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = a956fe20054173888c3430ec33fc209a35d263bc
+          python3 ../qualification/.github/workflows/run-live-wake-ha-matrix.py "$RUNNER_TEMP/live-wake-matrix"
+      - name: Publish isolated fixture receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: core-4112-live-wake-actual-ha-matrix
+          path: |
+            ${{ runner.temp }}/live-wake-matrix/matrix.json
+            ${{ runner.temp }}/live-wake-matrix/*/*receipt.json
+            ${{ runner.temp }}/live-wake-matrix/*/*qualification.json
+            ${{ runner.temp }}/live-wake-matrix/*/*-actual-ha.json
+            ${{ runner.temp }}/live-wake-matrix/*/field-expiry-comparison.json
+            ${{ runner.temp }}/live-wake-matrix/*/bulletin-manual-ha-tts.json
+            ${{ runner.temp }}/live-wake-matrix/*/native-widget-progress.json
+            ${{ runner.temp }}/live-wake-matrix/*/speech-http-early.json
+            ${{ runner.temp }}/live-wake-matrix/*/authority-view-repair.json
+          if-no-files-found: warn
+          retention-days: 7
