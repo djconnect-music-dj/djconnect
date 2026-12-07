@@ -1349,12 +1349,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/ha-dev-core-4111-ordinary-alert-lifecycle-20261205-actual-ha.json").read_text())
-        self.assertEqual(len(proof["source_pins"]), 387)
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-actual-ha.json").read_text())
+        self.assertEqual(len(proof["source_pins"]), 388)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/ha-dev-core-4111-ordinary-alert-lifecycle-actual-ha-matrix-20261205.json").read_text())
+        matrix = json.loads((root/"docs/verification/ha-dev-core-4112-ordinary-activity-wake-actual-ha-matrix-20261207.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)

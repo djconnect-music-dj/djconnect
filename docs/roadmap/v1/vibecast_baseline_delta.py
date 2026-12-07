@@ -110,16 +110,16 @@ def validate(plan, previous_validator):
                for path in (ROOT / "custom_components/djconnect").rglob("*")
                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
     successor_proof = json.loads(
-        (ROOT / "docs/verification/ha-dev-core-4111-ordinary-alert-lifecycle-shared-qualification-20261205.json").read_bytes()
+        (ROOT / "docs/verification/ha-dev-core-4112-ordinary-activity-wake-shared-qualification-20261207.json").read_bytes()
     )
-    successor = ROOT / "docs/verification/ha-dev-core-4111-ordinary-alert-lifecycle-actual-ha-matrix-20261205.json"
+    successor = ROOT / "docs/verification/ha-dev-core-4112-ordinary-activity-wake-actual-ha-matrix-20261207.json"
     successor_matrix = json.loads(successor.read_bytes())
     successor_rows = successor_matrix["results"]
     check(current == successor_matrix["source_pins"] == successor_proof["source_pins"]
           and successor_proof["matrix_path"] == str(successor.relative_to(ROOT))
           and successor_proof["matrix_sha256"] == sha(successor)
           and successor_matrix["source_before_after_equal"] is successor_proof["source_before_after_equal"] is True
-          and len(current) == 387 and len(successor_rows) == successor_proof["execution_count"] == 54
+          and len(current) == 388 and len(successor_rows) == successor_proof["execution_count"] == 54
           and all(row["exit_code"] == 0 and sha(historical_verification_source(
               ROOT, row["harness"], row["harness_sha256"])) == row["harness_sha256"]
                   for row in successor_rows), "current Core exact-source HA requalification")
