@@ -1926,7 +1926,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/ha-dev-core-4111-ordinary-alert-lifecycle-paired-moments-20261205.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/ha-dev-core-4112-ordinary-activity-wake-paired-moments-20261207.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),

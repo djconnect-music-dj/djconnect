@@ -381,9 +381,9 @@ class WidgetActualHAContractTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         wire = json.loads((root / 'examples/client_contracts/surface_push_v1/widget-adoption-actual-ha-live-impression-20261119-requested-moments-20261120.json').read_text())
         self.assertEqual(wire['ha_sdk_version'], '2026.10.0')
-        current = json.loads((root / 'examples/client_contracts/surface_push_v1/ha-dev-core-4111-ordinary-alert-lifecycle-20261205-c3a825b4.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/surface_push_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-c3a825b4.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
-        self.assertEqual(len(current['source_pins']), 387)
+        self.assertEqual(len(current['source_pins']), 388)
         self.assertEqual(current['harness'], wire['harness'])
         self.assertEqual(current['harness_sha256'], wire['harness_sha256'])
         extension = current['receipt']['extension']

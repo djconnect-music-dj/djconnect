@@ -159,6 +159,23 @@ its security policy. Routine builds and new installations use normal pairing
 and attestation without an individual allowlist, extra secret, or API/Core
 redeploy. Each channel still checks its own consent and target before delivery.
 
+### Playback changes after host wake registration
+
+After Core verifies the relay's correlated UIKit target receipt, it may
+subscribe to playback changes on the target's original Session Broadcast.
+A changed track or playback state can trigger a content-free app wake.
+Position ticks and duplicate playback observations do not emit another wake.
+Before signing the relay's dispatch challenge, Core rechecks the original
+device pairing, Profile and Session, consent generation, and verified HA
+origin. The subscription and pending work end with withdrawal, session end,
+or expiration of the original evidence. An uncertain dispatch is never
+replayed.
+
+The client must independently retain an admitted read for the same Activity.
+Provider acceptance gives no evidence that Apple scheduled the app or that
+the Activity was refreshed. This dispatch uses the existing validity bounds
+for target and role evidence.
+
 ## WidgetKit consent and automatic credential candidate
 
 After ordinary pairing, Core may obtain and persist its own installation

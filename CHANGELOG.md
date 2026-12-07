@@ -1,3 +1,7 @@
+## 4.1.12
+
+- Send a background signal on playback changes after verifying the registered Live Activity target and its current consent.
+
 ## 4.1.11
 
 - Report when a paired Ask DJ or Moments notification choice was rejected before dispatch, so the app can retry that exact kind of failure safely.
