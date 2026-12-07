@@ -8,11 +8,11 @@ import unittest
 class PassiveRetainedQualificationTests(unittest.TestCase):
     def test_current_receipt_binds_original_purpose_and_all_product_bytes(self):
         root=Path(__file__).resolve().parents[1]
-        proof=json.loads((root/'examples/client_contracts/passive_retained_v1/ha-dev-core-4111-ordinary-alert-lifecycle-20261205-bdf4b770.json').read_text())
+        proof=json.loads((root/'examples/client_contracts/passive_retained_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-bdf4b770.json').read_text())
         receipt=proof['receipt']
         self.assertTrue(proof['source_before_after_equal'])
         self.assertTrue(receipt['source_unchanged'])
-        self.assertEqual(len(proof['source_pins']),387)
+        self.assertEqual(len(proof['source_pins']),388)
         self.assertEqual(proof['source_pins'],receipt['source_pins'])
         for name,expected in {**proof['source_pins'],**receipt['harness_pins']}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),expected,name)

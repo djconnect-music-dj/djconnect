@@ -1,6 +1,7 @@
 """Actual paired/Core-key Core custody with a deliberately modeled upstream."""
 import asyncio
 import base64
+from dataclasses import replace
 import hashlib
 import json
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from tests import test_native_live_activity_target as fixture
 from custom_components.djconnect.direct_rich_wire import canonical
 from custom_components.djconnect.host_wake_ordinary_role import OrdinaryHostWakeEnrollment
 from custom_components.djconnect.host_wake_ordinary_wire import (
-    AUDIENCE, OFFER_PATH, ORIGIN_AUDIENCE, PREFIX, ROLE_PATH, TARGET_PATH, paired_https_origin_digest,
+    AUDIENCE, OFFER_PATH, ORIGIN_AUDIENCE, PREFIX, ROLE_PATH, TARGET_PATH, WAKE_PATH, paired_https_origin_digest,
     paired_origin_signing_transcript, role_signing_transcript, signing_transcripts,
 )
 from custom_components.djconnect.host_wake_ordinary_witness import OrdinaryHostWakeWitness
@@ -422,6 +423,79 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertNotIn(b"apns_token", accepted.body)
         self.assertEqual((await self.paired_target_confirm(operation)).status, 409)
         self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "confirm"), 1)
+
+    async def test_track_change_wakes_only_the_registered_original_and_never_resends(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        role = owner.originals[operation]
+        wake = role.target.wake
+        broadcast = role.successor.purpose.context.broadcast
+        self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
+        calls = []
+
+        async def route(action, body, token, *, guard, deadline):
+            guard()
+            self.assertEqual(token, "djci_" + "A" * 43)
+            calls.append(action)
+            if action == "challenge":
+                self.assertEqual(body["role_operation_id"], role.receipt["role_operation_id"])
+                self.assertEqual(body["session_binding_sha256"], role.successor.purpose.original.session_hash)
+                return SimpleNamespace(status=200, body={**body, "nonce": "A" * 43,
+                    "deadline_ms": self.neutral._wall_ms() + 2000})
+            challenge = {key: value for key, value in body.items()
+                         if key not in {"command", "role_core_signature_b64url"}}
+            command = body["command"]
+            self.assertEqual(set(command), {"version", "purpose_id", "operation_id", "generation", "revision", "event"})
+            self.assertEqual(challenge["wake_request_sha256"], request_hash("wake", command))
+            self.verify_signature(self.host_wake_spki, body["role_core_signature_b64url"], canonical([
+                "DJC-HOST-WAKE-ORDINARY-OUTBOUND-DISPATCH-V1", "POST", WAKE_PATH + "dispatch", challenge, command]))
+            if calls.count("dispatch") > 1:
+                raise TimeoutError
+            expiry = self.target_original["original_wake_expires_at_ms"]
+            return SimpleNamespace(status=200, target_request_sha256=challenge["wake_request_sha256"], body={
+                "version": VERSION, "purpose_id": command["purpose_id"], "operation_id": command["operation_id"],
+                "state": "registered", "generation": command["generation"], "revision": command["revision"],
+                "expires_at_ms": expiry, "transport_expires_at_ms": min(expiry, challenge["deadline_ms"]),
+                "operation_state": "provider_accepted", "provider_status": 200,
+            })
+
+        self.transport.post_host_wake_dispatch = route
+        playback = replace(broadcast.state.playback, state="playing", item_id="new-track")
+        broadcast.update_playback(playback)
+        await asyncio.wait_for(wake.task, 2)
+        self.assertFalse(wake.closed)
+        broadcast.update_playback(replace(playback, item_id="later-track"))
+        await asyncio.wait_for(wake.task, 2)
+        broadcast.update_playback(replace(playback, item_id="after-unknown-track"))
+        await asyncio.sleep(0)
+        self.assertEqual(calls, ["challenge", "dispatch", "challenge", "dispatch"])
+        self.assertTrue(wake.closed)
+
+    async def test_withdrawing_consent_during_wake_challenge_blocks_dispatch(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        role = owner.originals[operation]
+        wake = role.target.wake
+        broadcast = role.successor.purpose.context.broadcast
+        self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
+        entered = asyncio.Event()
+        calls = []
+
+        async def route(action, body, token, *, guard, deadline):
+            calls.append(action)
+            entered.set()
+            await asyncio.Future()
+
+        self.transport.post_host_wake_dispatch = route
+        broadcast.update_playback(replace(broadcast.state.playback, state="playing", item_id="new-track"))
+        await asyncio.wait_for(entered.wait(), 2)
+        task = wake.task
+        await self.consent(False, 1)
+        await asyncio.gather(task, return_exceptions=True)
+        self.assertTrue(wake.closed)
+        self.assertEqual(calls, ["challenge"])
 
     async def test_paired_target_rejects_policy_from_another_current_witness(self):
         _owner, operation = await self.paired_target_inputs()
