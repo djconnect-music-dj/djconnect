@@ -33,7 +33,7 @@ class SourceOriginActualProofTests(unittest.TestCase):
     def test_current_source_joins_original_actual_HA_and_same_harness_parent_failure(self):
         root = Path(__file__).resolve().parents[1]
         receipt = json.loads((root / "examples/client_contracts/source_origin_v1/actual-ha-source-origin-data-live-impression-20261119-requested-moments-20261120.json").read_text())
-        current = json.loads((root / 'examples/client_contracts/source_origin_v1/ha-dev-core-4114-pair-install-identity-20261207-0f1af7c7.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/source_origin_v1/ha-dev-core-4115-widget-first-key-20261207-0f1af7c7.json').read_text())
         self.assertEqual(current["state"], "PASS")
         self.assertEqual(len(current["cases"]), 19)
         self.assertEqual(len(current["source_sha256"]), 388)
