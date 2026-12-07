@@ -45,6 +45,57 @@ class SurfaceContextTests(unittest.IsolatedAsyncioTestCase):
     async def acquire(self, sequence=1):
         return await self.c.acquire(self.payload(sequence), {})
 
+    async def test_online_widget_registers_without_delegating_read_authority(self):
+        intent = self.f.intent()
+        first = await self.c.register_widget_online(intent, {})
+        replay = await self.c.register_widget_online(intent, {})
+        self.assertEqual(set(first), {"contract_version", "success", "operation_id", "registration"})
+        self.assertTrue(first["success"])
+        self.assertEqual(first, replay)
+        self.assertEqual(first["registration"]["expires_at_ms"], self.f.purpose.original_expiry_ms())
+        self.assertEqual(len(self.f.calls), 1)
+        with self.assertRaisesRegex(SurfacePushError, "surface_context_conflict"):
+            await self.acquire()
+
+    async def test_online_reader_is_bound_to_registration_owner_and_revocation(self):
+        result = await self.c.register_widget_online(self.f.intent(), {})
+        identifier = result["registration"]["registration_id"]
+        registry = self.f.registry
+        other = replace(self.f.admission, owner="9" * 64)
+        with self.assertRaisesRegex(SurfacePushError, "surface_registration_unavailable"):
+            registry.authorize_online_widget_read(other, identifier)
+        authorized = registry.authorize_online_widget_read(self.f.admission, identifier)
+        credential = authorized["credential"]
+        self.assertTrue(credential.startswith("djcwread_"))
+        self.assertEqual(authorized["scope"], "online_widget_read_only")
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
+            registry.read(identifier, credential)
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
+            registry.read(identifier, "djcwread_" + "Z" * 43, online=True)
+        self.assertEqual(registry.read(identifier, credential, online=True)["registration"], result["registration"])
+        self.f.valid = False
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_withdrawn"):
+            registry.read(identifier, credential, online=True)
+        self.f.valid = True
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
+            registry.read(identifier, credential, online=True)
+
+    async def test_online_widget_cannot_reuse_a_two_request_operation(self):
+        await self.acquire()
+        with self.assertRaisesRegex(SurfacePushError, "surface_context_conflict"):
+            await self.c.register_widget_online(self.f.intent(), {})
+        self.assertFalse(self.f.calls)
+
+    async def test_online_widget_withdrawal_prevents_provider_registration(self):
+        self.pause = asyncio.Event()
+        pending = asyncio.create_task(self.c.register_widget_online(self.f.intent(), {}))
+        await self.entered.wait()
+        self.f.valid = False
+        self.pause.set()
+        with self.assertRaisesRegex(SurfacePushError, "surface_authority_changed"):
+            await pending
+        self.assertFalse(self.f.calls)
+
     async def test_original_expiry_and_short_submit_are_separate(self):
         result = await self.acquire()
         self.assertEqual(result['expires_at_ms'], self.f.purpose.original_expiry_ms())

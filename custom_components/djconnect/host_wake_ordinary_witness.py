@@ -39,17 +39,23 @@ class OrdinaryHostWakeWitness:
             pair.retire()
 
     def _display_current(self):
+        require(self.mono <= self.service.monotonic() < self.deadline
+            and self.wall <= self.neutral._wall_ms() < self.wall_end, ERROR, 403)
+        return self._retained_display_current()
+
+    def _retained_display_current(self):
         self.neutral.custody.selected()
         rich = self.service.hass.data.get("djconnect", {}).get(KEY)
         require(rich is not None and self.neutral._epoch is self.epoch
-            and self.service._paired_transport is self.neutral and self.state != "closed"
-            and self.mono <= self.service.monotonic() < self.deadline
-            and self.wall <= self.neutral._wall_ms() < self.wall_end, ERROR, 403)
+            and self.service._paired_transport is self.neutral and self.state != "closed", ERROR, 403)
         return rich.direct_activity_target_purpose(self.pair, operation_id=self.operation, **self.display)
 
-    async def _authority(self, *, existing_only):
+    async def _authority(self, *, existing_only, target_current=None):
         def guard():
-            require(self._display_current() is self.purpose, ERROR, 403)
+            if target_current is None:
+                require(self._display_current() is self.purpose, ERROR, 403)
+            else:
+                target_current()
             return True
 
         guard()

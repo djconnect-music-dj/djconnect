@@ -1,5 +1,8 @@
 # Native surface push V1 — source preparation
 
+The [online registration contract](WIDGET_ONLINE_REGISTRATION_V1.md) defines the
+Core-clock WidgetKit and Smart Stack path and its extension read scope.
+
 ## Selected Watch consumers — 23 November 2026
 
 The current user scope explicitly includes both Watch Moments notifications and

@@ -163,7 +163,8 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                 if self.bad_target_policy:
                     result["current_witness_sha256"] = "0" * 64
             elif path == TARGET_PATH + "challenge":
-                self.assertEqual(set(body), {"version", "role_operation_id", "native_original", "current_witness"})
+                fields = {"version", "role_operation_id", "native_original", "current_witness"}
+                self.assertEqual(set(body), fields | ({"retain_session"} if body.get("retain_session") else set()))
                 self.assertEqual(body["current_witness"], self.latest_verified_witness)
                 self.assertEqual(body["role_operation_id"], self.host_wake_role_challenge["role_operation_id"])
                 self.target_original = target = body["native_original"]
@@ -174,9 +175,12 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                 self.assertEqual(target["selected_ha_origin_sha256"], self.verified_origin["selected_ha_origin_sha256"])
                 self.target_offer = result = {"challenge_id": str(uuid.uuid4()), "nonce_b64url": "A" * 43,
                     "captured_at_ms": wall, "expires_at_ms": min(wall + 3000, self.verified_origin["expires_at_ms"])}
+                if body.get("retain_session"):
+                    result["lease_expires_at_ms"] = min(wall + 45_000, target["original_wake_expires_at_ms"])
             elif path == TARGET_PATH + "confirm":
-                self.assertEqual(set(body), {"version", "role_operation_id", "native_original", "current_witness",
-                    "challenge_id", "command", "core_signature_b64url", "native_assertion_b64"})
+                fields = {"version", "role_operation_id", "native_original", "current_witness",
+                    "challenge_id", "command", "core_signature_b64url", "native_assertion_b64"}
+                self.assertEqual(set(body), fields | ({"retain_session"} if "lease_expires_at_ms" in self.target_offer else set()))
                 self.assertEqual(body["challenge_id"], self.target_offer["challenge_id"])
                 self.assertEqual(body["native_original"], self.target_original)
                 self.assertEqual(body["current_witness"], self.latest_verified_witness)
@@ -193,7 +197,8 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                     correlation = "0" * 64
                 result = {"version": VERSION, "purpose_id": command["purpose_id"], "operation_id": command["operation_id"],
                     "state": "registered", "generation": command["generation"], "revision": command["revision"],
-                    "expires_at_ms": self.target_original["original_wake_expires_at_ms"], "transport_expires_at_ms": None,
+                    "expires_at_ms": self.target_original["original_wake_expires_at_ms"],
+                    "transport_expires_at_ms": self.target_offer.get("lease_expires_at_ms"),
                     "operation_state": "registered", "provider_status": None}
             else:
                 self.assertEqual(path, PREFIX + "confirm")
@@ -379,10 +384,11 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         return canonical(["DJC-HOST-WAKE-ORDINARY-TARGET-V1", "POST", TARGET_PATH + "confirm",
             self.target_offer, self.target_original, self.latest_verified_witness])
 
-    async def paired_target_challenge(self, operation):
+    async def paired_target_challenge(self, operation, *, retain_session=False):
         return await self.post_view(OrdinaryHostWakeView(self.hass, "target/challenge"), {
             "contract_version": 1, "operation_id": operation,
-            "native_token_sha256": hashlib.sha256(self.raw_token).hexdigest()})
+            "native_token_sha256": hashlib.sha256(self.raw_token).hexdigest(),
+            **({"retain_session": True} if retain_session else {})})
 
     async def paired_target_confirm(self, operation, *, token=None):
         signature = self.target_native_key.sign(self.target_signing_bytes(), ec.ECDSA(hashes.SHA256()))
@@ -425,11 +431,23 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "confirm"), 1)
 
     async def test_track_change_wakes_only_the_registered_original_and_never_resends(self):
+        await self.assert_track_changes_wake_once(retain_session=False)
+
+    async def test_retained_session_wakes_after_enrollment_window_and_never_resends(self):
+        await self.assert_track_changes_wake_once(retain_session=True)
+
+    async def assert_track_changes_wake_once(self, *, retain_session):
         owner, operation = await self.paired_target_inputs()
-        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=retain_session)).status, 200)
         self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
         role = owner.originals[operation]
         wake = role.target.wake
+        if retain_session:
+            for witness in (role.witness, role.successor):
+                witness.deadline = self.neutral.service.monotonic() - 1
+                witness.wall_end = self.neutral._wall_ms() - 1
+            owner._retire_expired()
+            self.assertIs(owner.originals[operation].target.wake, wake)
         broadcast = role.successor.purpose.context.broadcast
         self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
         calls = []

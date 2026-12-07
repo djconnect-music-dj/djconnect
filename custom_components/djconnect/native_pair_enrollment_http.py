@@ -87,7 +87,8 @@ class NativePairEnrollmentView(HomeAssistantView):
                 fields.add("operation_id")
             if self.operation == "register":
                 fields.add("apple_proof")
-            optional_fields = {"bootstrap_proof"} if self.operation == "bootstrap" else frozenset()
+            optional_fields = {"bootstrap_proof"} if self.operation == "bootstrap" else (
+                {"apns_environment"} if self.operation == "register" else frozenset())
             payload = await _payload(request, limit=32_768 if self.operation == "register" else 1024,
                                      fields=fields, optional_fields=optional_fields)
             if "bootstrap_proof" in payload:
@@ -295,7 +296,8 @@ class OrdinaryHostWakeView(HomeAssistantView):
             controller = getattr(service, "_ordinary_host_wake", None)
             require(type(controller) is OrdinaryHostWakeEnrollment, "host_wake_ordinary_witness_unavailable", 503)
             fields, limit = OPERATIONS[self.action]
-            payload = await _payload(request, limit=limit, fields=fields)
+            payload = await _payload(request, limit=limit, fields=fields,
+                optional_fields={"retain_session"} if self.action == "target/challenge" else frozenset())
             return _response(await controller.perform(self.action, payload, request.headers))
         except Exception as error:
             return _failed(error)
@@ -348,7 +350,8 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
                 fields.add("first_key_receipt")
             if self.action == "register":
                 fields.add("apple_proof")
-            payload = await _payload(request, limit={"register": 32768, "challenge": 8192, "status": 1024}[self.action], fields=fields)
+            payload = await _payload(request, limit={"register": 32768, "challenge": 8192, "status": 1024}[self.action],
+                fields=fields, optional_fields={"apns_environment"} if self.action == "challenge" else frozenset())
             controller = getattr(service, "_widget_reauthorization", None)
             if controller is None:
                 controller = NativeWidgetReauthorization(service)

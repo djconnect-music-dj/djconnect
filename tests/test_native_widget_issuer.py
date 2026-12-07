@@ -5,6 +5,7 @@ These seams do not prove native enrollment, clock or provider/device delivery.
 import base64
 import asyncio
 import hashlib
+import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
@@ -181,6 +182,13 @@ class NativeWidgetIssuerTests(IsolatedAsyncioTestCase):
         with self.assertRaises(SurfacePushError):
             owner.validate_live(capture)
         owner.validate_withdrawal(capture)
+
+    async def test_production_environment_is_bound_into_the_signed_role_policy(self):
+        operation, _ = await self.f.registered_winner()
+        owner = await issuer.CoreWidgetIssuerOwner.enrol(
+            self.f.service, operation, self.f.headers, apns_environment="production")
+        self.assertEqual(self.role_calls[0]["delegation"]["policy"]["apns_environment"], "production")
+        self.assertEqual(json.loads(owner._live().base.policy_json)["apns_environment"], "production")
 
     async def test_role_policy_uses_original_server_bounds_before_its_real_signature(self):
         owner, _, receipt = await self.enrol()

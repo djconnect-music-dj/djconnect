@@ -1,3 +1,7 @@
+## 4.1.13
+
+- Register WidgetKit and Watch Smart Stack through normal device pairing and load current session data with a revocable read credential.
+
 ## 4.1.12
 
 - Send a background signal on playback changes after verifying the registered Live Activity target and its current consent.

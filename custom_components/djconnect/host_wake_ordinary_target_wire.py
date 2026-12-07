@@ -24,10 +24,11 @@ class OrdinaryHostWakeTarget:
     _native_original: bytes
     _witness: bytes
     _deadline_ms: int
+    retain_session: bool
 
     @classmethod
     def bind(cls, retained_original, *, role, role_witness, current_witness, purpose_id,
-            display_expires_at_ms, now_ms):
+            display_expires_at_ms, now_ms, retain_session=False):
         """Join originals without learning an origin, policy, key or token from a request."""
         original = receiving.original(retained_original)
         require(type(role) is dict and role.keys() == _ROLE_FIELDS
@@ -48,15 +49,22 @@ class OrdinaryHostWakeTarget:
             and original["target"] == {"host_bundle_id": "dev.djconnect.ios", "installation_id": role["host_installation_id"]}
             and all(original[key] == role[key] for key in ("platform", "apns_environment", "native_key_id_b64")))
         return cls(role["role_operation_id"], canonical(original), canonical(current_witness),
-            min(role["expires_at_ms"], current_witness["expires_at_ms"], original["original_wake_expires_at_ms"]))
+            min(role["expires_at_ms"], current_witness["expires_at_ms"], original["original_wake_expires_at_ms"]),
+            retain_session)
 
     def challenge_request(self):
         return {"version": 1, "role_operation_id": self.role_operation_id,
-            "native_original": json.loads(self._native_original), "current_witness": json.loads(self._witness)}
+            "native_original": json.loads(self._native_original), "current_witness": json.loads(self._witness),
+            **({"retain_session": True} if self.retain_session else {})}
 
     def signing_transcript(self, challenge, *, now_ms):
         original = json.loads(self._native_original)
-        receiving.challenge(challenge, original)
+        require(type(challenge) is dict)
+        short_challenge = dict(challenge)
+        if self.retain_session:
+            lease = short_challenge.pop("lease_expires_at_ms", None)
+            require(safe_integer(lease) and now_ms < lease <= original["original_wake_expires_at_ms"])
+        receiving.challenge(short_challenge, original)
         require(safe_integer(now_ms) and challenge["captured_at_ms"] <= now_ms + 1000
             and now_ms < challenge["expires_at_ms"] <= min(self._deadline_ms, challenge["captured_at_ms"] + 5000))
         return canonical(["DJC-HOST-WAKE-ORDINARY-TARGET-V1", "POST", TARGET_PATH + "confirm",
@@ -70,11 +78,12 @@ class OrdinaryHostWakeTarget:
             **{name: original[name] for name in ("operation_id", "generation", "revision", "token_role", "target",
                 "apns_environment")}, "apns_token": uikit_token.hex()})
 
-    def registered_receipt(self, status, value, request_hash, sent):
+    def registered_receipt(self, status, value, request_hash, sent, *, lease_expires_at_ms=None):
         """Accept only the correlated registered ACK. An uncertain reply stays unknown."""
         original = json.loads(self._native_original)
         require(type(status) is int and status == 200 and request_hash == command.request_hash("register", sent))
         reply = command.reply("register", status, value, sent, original, original["core_purpose_id"])
         require(reply["state"] == reply["operation_state"] == "registered"
-            and reply["transport_expires_at_ms"] is None and reply["provider_status"] is None)
+            and reply["transport_expires_at_ms"] == lease_expires_at_ms
+            and self.retain_session == (lease_expires_at_ms is not None) and reply["provider_status"] is None)
         return dict(reply)

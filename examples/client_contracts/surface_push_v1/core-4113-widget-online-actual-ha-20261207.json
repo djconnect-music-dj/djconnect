@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "scope": "isolated_actual_home_assistant_synthetic_pairing_and_relay",
+  "candidate": "9809fd4678dc2661c82297101a3a8f067f0de2bd",
+  "ha_sdk_version": "2026.10.0",
+  "raw_run_sha256": "2c21766eda394ba563c6f55bf375e1c94dcd2fe9578ec2f6963e4b238a0881fe",
+  "harness_sha256": "fade2873c262a0c86acee3aa4d45793c87daba41f8cc03015858527a1eab4664",
+  "run_log_sha256": "9ae3aa60973e13da805f8c79b620d26f8b6ee4eb975118925d55ef24341ceb88",
+  "requests": [
+    {
+      "method": "POST",
+      "route": "widget/register-online",
+      "status": 200,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "widget/register-online",
+      "status": 200,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "widget/authorize-online-read",
+      "status": 200,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "widget/read-online",
+      "status": 200,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "read",
+      "status": 401,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "widget/read-online",
+      "status": 401,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "revoke",
+      "status": 200,
+      "no_store": true
+    },
+    {
+      "method": "POST",
+      "route": "widget/read-online",
+      "status": 401,
+      "no_store": true
+    }
+  ],
+  "assertions": {
+    "replay_equal": true,
+    "read_scope": "online_widget_read_only",
+    "current_track": "Synthetic recording",
+    "revocation_state": "revoked"
+  },
+  "external_API_calls": 0,
+  "native_APNs_acceptance": "NOT_RUN",
+  "runtime_source_files": 363
+}

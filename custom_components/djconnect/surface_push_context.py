@@ -76,6 +76,7 @@ class _Start:
     wall: object
     mono: object
     identity: tuple
+    online_registration: bool
     roots: tuple
     runtime: object
     wall_clock: object
@@ -231,7 +232,23 @@ class SurfaceContextContinuations:
                 'surface_context_conflict', 409)
         return True
 
-    async def acquire(self, payload, headers):
+    async def register_widget_online(self, intent, headers):
+        """Keep both registration clocks on Core for an already admitted Widget."""
+        metadata = intent.metadata()
+        require(metadata["token_role"] == "widget", "surface_widget_role_required", 403)
+        # Reuse the same pre-await capture, owner checks and journal as the
+        # two-request protocol. An operation is committed to its entry point.
+        payload = {key: metadata[key] for key in ("device_id", "client_type", "session_id", "operation_id")}
+        context = await self.acquire({**payload, "contract_version": 3}, headers, online=True)
+        result = await self.register(context["context_handle"], intent, headers, online=True)
+        return {
+            "contract_version": 1,
+            "success": result["success"],
+            "operation_id": result["operation_id"],
+            "registration": result["registration"],
+        }
+
+    async def acquire(self, payload, headers, *, online=False):
         _cancelled()
         require(type(payload.get('contract_version')) is int
             and payload['contract_version'] == 3, 'surface_context_required', 409)
@@ -252,13 +269,14 @@ class SurfaceContextContinuations:
             require(len(self._starts) < MAX_CONTEXTS
                 and sum(start.identity[1] == device_hash for start in self._starts.values()) < MAX_DEVICE,
                 'surface_context_capacity', 503)
-            original_start = _Start(wall, mono, identity,
+            original_start = _Start(wall, mono, identity, online,
                 self._roots(device_hash, payload['session_id']),
                 weakref.ref(runtime) if runtime is not None else None,
                 self.wall, self.monotonic)
             self._starts[operation] = original_start
         else:
-            require(original_start.identity == identity, 'surface_context_conflict', 409)
+            require(original_start.identity == identity and original_start.online_registration is online,
+                'surface_context_conflict', 409)
         wall, mono = original_start.wall, original_start.mono
         require(safe_integer(wall, 1) and _finite_clock(mono)
             and created <= wall + FUTURE_SKEW_MS and wall < created + LIFETIME_MS,
@@ -330,10 +348,11 @@ class SurfaceContextContinuations:
             'context_remaining_at_original_start_ms': h.submit_budget_ms,
             'cache_policy': 'private,no-store'}
 
-    async def register(self, handle, intent, headers):
+    async def register(self, handle, intent, headers, *, online=False):
         _cancelled()
         require(type(handle) is str and handle in self._contexts, 'surface_context_unknown', 409)
         h = self._contexts[handle]
+        require(h.start.online_registration is online, 'surface_context_conflict', 409)
         self._check(h)
         require(intent.metadata()['operation_id'] == h.operation_id, 'surface_context_conflict', 409)
         require(h.task is None, 'surface_context_conflict', 409)
@@ -347,7 +366,8 @@ class SurfaceContextContinuations:
             h.digest = intent.fingerprint  # Before the FIRST journal/effect await.
             # The guard is ONLY for this operation. Registry keeps the original
             # stable admission for the row's longer-lived background authority.
-            result = await self.service.registry.register(intent, fresh, guard=lambda: self._check(h, fresh))
+            result = await self.service.registry.register(intent, fresh,
+                guard=lambda: self._check(h, fresh), online=online)
             self._check(h, fresh)
             self.service.track_registration(result)
             return {**result, 'contract_version': 3, 'context_handle': h.handle,
