@@ -1,3 +1,7 @@
+## 4.1.16
+
+- Remove redundant playlist aliases from oversized Raspberry Pi WebSocket replies while preserving each playlist and the frame size limit.
+
 ## 4.1.15
 
 - Recover WidgetKit setup after an interrupted first-key write. The affected widget can be enabled again using the existing device pairing.
