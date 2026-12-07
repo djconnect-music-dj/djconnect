@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "kind": "djconnect_moment_private_authority_upgrade",
+  "approval": {
+    "state": "APPROVED",
+    "expires_at_ms": 1796746374612
+  },
+  "source": {
+    "repository": "djconnect-music-dj/djconnect-api",
+    "artifact_id": "16080295194",
+    "sha": "281e54f042c271900f8ce79f204c8225067fa6c2",
+    "artifact_sha256": "0f5c1331a96e200bc0b1be36b299adf482f7a8c73ac7f8c5bb0b851490a6105d",
+    "artifact_workflow_run": "47862938032"
+  },
+  "provider": {
+    "worker": "djconnect-moment-core-authority",
+    "account_id": "efe77cadf8317a53832fca0848e3ae51",
+    "expected_authority_version": "fedd9d90-d9e9-40b7-8c19-5b0aeef74c7d",
+    "expected_signer_version": "b457393e-6dcc-4efb-a369-11eb44cbd7cf"
+  }
+}

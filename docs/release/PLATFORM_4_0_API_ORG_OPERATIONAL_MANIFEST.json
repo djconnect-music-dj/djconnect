@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-4994125",
+  "manifest_id": "release-4.1.0-api-worker-281e54f",
   "generated_at": "2026-12-07",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner approved coordinated production deployment of the five Apple push channels. API PR #347 passed exact-head Owner Authorization run 47811681044 and the protected merge.",
-    "approved_statement": "Deploy this immutable API artifact with the centrally configured Apple provider realms and ordinary channel admission. Allow no D1 migration for this deployment. Preserve the active d24d9b3 Worker as rollback."
+    "authority_record": "The owner authorized production rollout of the Apple push fixes. API PR #348 passed exact-head Owner Authorization run 47861455358 before protected merge.",
+    "approved_statement": "Deploy the immutable redirect correction to the production API. Preserve the active 4994125 Worker for rollback. Allow no D1 migration."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "4994125f6f6e2954b0b76c8861c44ea3f9aa2ed4",
-      "tree": "b441ef702cd0a468d7df5405b10ca082cc2f9394",
+      "source_sha": "281e54f042c271900f8ce79f204c8225067fa6c2",
+      "tree": "f9179ea09ee5fe631c846d84a87c16b6eb1348a8",
       "version": "4.1.0",
-      "validate_run": "47812470006",
-      "artifact_run": "47813107228",
-      "release_evidence_run": "47813107527"
+      "validate_run": "47862320389",
+      "artifact_run": "47862938050",
+      "release_evidence_run": "47862938643"
     }
   ],
   "required_targets": [
@@ -33,20 +33,20 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "16056302480",
-      "artifact_sha256": "66beaa92b616f0ef60cfef238e3797de635017109322be805926e4d2f306d840"
+      "artifact_id": "16079396026",
+      "artifact_sha256": "018e22ace6faa379633c8ef1a0103979350d2f6ee0b664e0705b944d1ecbeb49"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "d24d9b330ed5a1f80a8d0f77fc9cd3af961fb268",
-    "cloudflare_version_prefix": "56471568",
+    "source_sha": "4994125f6f6e2954b0b76c8861c44ea3f9aa2ed4",
+    "cloudflare_version_prefix": "5fcad8c4",
     "health_check": "PASS",
-    "deployment_identity_source": "Public health and a single Cloudflare version at 100 percent, verified on 2026-12-07.",
-    "rollback_artifact_id": "16042578535",
-    "rollback_artifact_sha256": "096f17a8ec49448b69b40b89c33300db6ae7d7289e0e83488c189d6414104cf5"
+    "deployment_identity_source": "Public health and production Worker deployment readback on 2026-12-07.",
+    "rollback_artifact_id": "16056302480",
+    "rollback_artifact_sha256": "66beaa92b616f0ef60cfef238e3797de635017109322be805926e4d2f306d840"
   },
-  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, verify staged encrypted provider custody and zero pending D1 migrations, then run independent live smoke.",
+  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, verify encrypted provider bindings and zero pending D1 migrations, then read back the live source and exercise the Moments route.",
   "migration_boundary": {
     "preflight_pending": [],
     "pending_sha256": {}
