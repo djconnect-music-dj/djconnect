@@ -46,7 +46,8 @@ async def _authority_readiness(entry, *, platform, apns_environment, current, tr
             async with transport.get(
                 origin + route,
                 params=params,
-                headers={"Authorization": "Bearer " + credential, "Cache-Control": "no-store"},
+                headers={"Authorization": "Bearer " + credential, "Cache-Control": "no-store",
+                         "Accept-Encoding": "identity"},
                 allow_redirects=False,
                 timeout=aiohttp.ClientTimeout(total=5),
             ) as response:

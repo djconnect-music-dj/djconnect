@@ -128,6 +128,7 @@ class _IssuerWithdrawal:
             async with asyncio.timeout(self._remaining()):
                 origin, bearer, _install = self.installation
                 headers.update({"Content-Type": "application/json", "Authorization": "Bearer " + bearer,
+                    "Accept-Encoding": "identity",
                     **{header: self.sent[key] for key, header in wire.SCOPE_HEADERS.items()}})
                 body = canonical(self.sent)
                 async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar(), trust_env=False,
