@@ -2686,6 +2686,10 @@ async def _handle_pending_config_flow_app_pairing(
         "local_url": data.get("local_url"),
         "firmware": data.get("firmware"),
     }
+    if client_type in (CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_WATCHOS):
+        if CONF_HA_INSTALL_ID not in context:
+            context[CONF_HA_INSTALL_ID] = f"ha_{secrets.token_urlsafe(24)}"
+        received[CONF_HA_INSTALL_ID] = context[CONF_HA_INSTALL_ID]
     from .surface_pair_journal import note_pending_pair
     context["pairing_received"] = note_pending_pair(hass, context, received)
     conf = {
@@ -2707,14 +2711,11 @@ async def _handle_pending_config_flow_app_pairing(
         "status_path": API_STATUS,
         "event_path": API_EVENT,
     }
-    if client_type == CLIENT_TYPE_WATCHOS:
-        if CONF_HA_INSTALL_ID not in context:
-            context[CONF_HA_INSTALL_ID] = f"ha_{secrets.token_urlsafe(24)}"
     response.update(_bootstrap_metadata(
         hass,
         None,
         pairing_session_id=context.get("flow_id"),
-        pending_install_id=context.get(CONF_HA_INSTALL_ID) if client_type == CLIENT_TYPE_WATCHOS else None,
+        pending_install_id=received.get(CONF_HA_INSTALL_ID),
     ))
     response.update(_ask_dj_capabilities())
     response.update(await async_ha_url_payload(hass, conf, client_type=client_type))
@@ -2890,6 +2891,7 @@ class DJConnectPairView(HomeAssistantView):
             token,
             runtime.device_status.get(CONF_CLIENT_TYPE),
         )
+        bootstrap_metadata = _bootstrap_metadata(hass, runtime)
         from .surface_pair_journal import schedule_pair_registration
         schedule_pair_registration(hass, runtime)
         from .device_speech import capture as capture_speech_authority
@@ -2905,7 +2907,7 @@ class DJConnectPairView(HomeAssistantView):
             "status_path": API_STATUS,
             "event_path": API_EVENT,
         }
-        response.update(_bootstrap_metadata(hass, runtime))
+        response.update(bootstrap_metadata)
         response.update(_ask_dj_capabilities(runtime, client_type=client_type))
         response.update(music_backend_metadata(hass, runtime))
         response.update(_esp32_language_payload(runtime))
