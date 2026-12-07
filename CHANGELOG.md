@@ -1,3 +1,7 @@
+## 4.1.14
+
+- Keep the same Home Assistant installation identity from the first Apple pairing response through the committed pairing record and push enrollment.
+
 ## 4.1.13
 
 - Register WidgetKit and Watch Smart Stack through normal device pairing and load current session data with a revocable read credential.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -34,7 +35,8 @@ class PendingOriginTests(unittest.IsolatedAsyncioTestCase):
             async_create_task=asyncio.create_task)
         self.flow = self.new_flow("flow-original")
         self.received = {"device_id": "djconnect-ios-ABCDEF123456", "client_type": "ios",
-                         "device_token": "SYNTHETIC-PENDING-ONLY", "device_name": "Synthetic"}
+                         "device_token": "SYNTHETIC-PENDING-ONLY", "device_name": "Synthetic",
+                         "ha_install_id": "synthetic-install"}
         self.context = self.context_for(self.flow)
 
     async def asyncTearDown(self):
@@ -69,7 +71,7 @@ class PendingOriginTests(unittest.IsolatedAsyncioTestCase):
         journal.clear_pending_context(self.flow, "123456")
 
     def created(self, *, state="loaded", token=None):
-        data = {**self.received, "ha_install_id": "synthetic-install"}
+        data = dict(self.received)
         if token is not None:
             data["device_token"] = token
         entry = SimpleNamespace(entry_id="entry-created", data=data, options={},
@@ -144,6 +146,50 @@ class PendingOriginTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(record.phase, "recorded")
         await self.flow.async_on_create_entry(result)
         self.assertEqual(len(await self.rows()), 1)
+
+    async def test_http_pairing_uses_same_installation_before_and_after_setup(self):
+        from custom_components.djconnect import http
+
+        self.flow._discovered_defaults = {"pair_code": "123456", "client_type": "ios"}
+        self.flow._selected_pair_client_type = "ios"
+        self.flow._ensure_app_pairing_defaults = AsyncMock()
+        self.flow._async_update_discovered_pair_selection = AsyncMock(return_value=False)
+        self.flow.async_set_unique_id = AsyncMock()
+        self.flow._abort_if_unique_id_configured = lambda: None
+        self.flow.async_step_profile_choice = AsyncMock(return_value={"type": "next_step"})
+        request = SimpleNamespace(app={"hass": self.hass}, json=AsyncMock(return_value={
+            "pair_code": "123456", "client_type": "ios", "device_id": self.received["device_id"],
+        }))
+        with patch.object(http, "async_ha_url_payload", AsyncMock(return_value={})):
+            view = http.DJConnectPairView(self.hass)
+            first = await view.post(request)
+            second = await view.post(request)
+        first_payload = first if isinstance(first, dict) else json.loads(first.body)
+        second_payload = second if isinstance(second, dict) else json.loads(second.body)
+        first_payload = first_payload.get("payload", first_payload)
+        second_payload = second_payload.get("payload", second_payload)
+        install_id = first_payload["ha_install_id"]
+        self.assertRegex(install_id, r"^ha_[A-Za-z0-9_-]{32}$")
+        self.assertEqual(second_payload["ha_install_id"], install_id)
+        self.assertEqual(self.context["pairing_received"]["ha_install_id"], install_id)
+        result = await self.flow.async_step_pair({"client_type": "ios"})
+        self.assertEqual(result["type"], "next_step")
+        self.assertEqual(self.flow._pairing["ha_install_id"], install_id)
+        self.received = self.flow._pairing
+        entry, runtime = self.created()
+        await self.flow.async_on_create_entry({"result": entry})
+        record = runtime.surface_pair_registration
+        await asyncio.gather(*tuple(record.tasks))
+        self.assertEqual(record.phase, "recorded")
+        self.assertEqual(record.coordinates[3], install_id)
+
+    async def test_replaced_installation_after_setup_cannot_record_the_original(self):
+        self.handoff(self.post())
+        entry, runtime = self.created()
+        entry.options = {"ha_install_id": "replacement-install"}
+        await self.flow.async_on_create_entry({"result": entry})
+        self.assertFalse(hasattr(runtime, "surface_pair_registration"))
+        self.assertEqual(await self.rows(), [])
 
     async def test_duplicate_POST_keeps_original_object_not_a_new_validation(self):
         original = self.post()

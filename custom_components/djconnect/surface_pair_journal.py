@@ -376,7 +376,8 @@ _HANDOFF_STATUS = "config_flow_app_pairing_handoff_status"
 
 
 def _pair_tuple(data):
-    return (data.get("device_id"), data.get("client_type"), data.get("device_token"))
+    return (data.get("device_id"), data.get("client_type"), data.get("device_token"),
+            data.get(CONF_HA_INSTALL_ID))
 
 
 def _flow_owner(context):
