@@ -94,7 +94,8 @@ class ReadinessTests(fixture.DirectRichContextTests):
         self.assertEqual(arguments["params"], {"platform": "ipados", "apns_environment": "production"})
         self.assertFalse(arguments["allow_redirects"])
         self.assertFalse(constructor.call_args.kwargs["trust_env"])
-        self.assertEqual(arguments["headers"], {"Authorization": "Bearer djci_" + "A" * 43, "Cache-Control": "no-store"})
+        self.assertEqual(arguments["headers"], {"Authorization": "Bearer djci_" + "A" * 43,
+                                               "Cache-Control": "no-store", "Accept-Encoding": "identity"})
         rows = await self.service.async_in_transaction(lambda tx: tx.fetchall(
             "SELECT enabled, revision FROM djconnect_native_live_activity_consent"))
         self.assertEqual([tuple(row) for row in rows], [(1, 1)])
@@ -150,6 +151,7 @@ class ReadinessTests(fixture.DirectRichContextTests):
             self.reply_session(status=404),
             self.reply_session(status=503),
             self.reply_session(headers={"Content-Type": "application/json"}),
+            self.reply_session(headers={**self.api_headers, "Content-Encoding": "zstd"}),
             self.reply_session(raw=b'{"ready":true}'),
             self.reply_session(raw=b'{"ready":false,"ready":true}'),
             *(self.reply_session(value={**self.reply, key: value}) for key, value in (

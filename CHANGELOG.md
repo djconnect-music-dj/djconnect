@@ -1,3 +1,7 @@
+## 4.1.17
+
+- Request uncompressed Live Activity relay responses so Core can verify background push enrollment and withdrawal through Cloudflare.
+
 ## 4.1.16
 
 - Remove redundant playlist aliases from oversized Raspberry Pi WebSocket replies while preserving each playlist and the frame size limit.
