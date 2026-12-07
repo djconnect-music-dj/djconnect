@@ -183,14 +183,15 @@ class PairRegistration:
             self.acknowledgement = None
             self.phase = "unavailable"
 
-    def retire(self):
+    def retire(self, *, already_committed=False):
         if self.retired and self.phase != "suspended":
             return
         # No await or scheduling precedes the local delivery fence.
         self.retired = True
         self.phase = "retired"
         self.acknowledgement = None
-        self.schedule(self._retire())
+        if not already_committed:
+            self.schedule(self._retire())
 
     def suspend_for_credential_reload(self):
         """Close this runtime while preserving the exact ordinary pairing on disk."""

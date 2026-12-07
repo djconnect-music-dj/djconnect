@@ -1,3 +1,7 @@
+## 4.1.15
+
+- Recover WidgetKit setup after an interrupted first-key write. The affected widget can be enabled again using the existing device pairing.
+
 ## 4.1.14
 
 - Keep the same Home Assistant installation identity from the first Apple pairing response through the committed pairing record and push enrollment.
