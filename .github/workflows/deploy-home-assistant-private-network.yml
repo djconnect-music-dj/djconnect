@@ -222,12 +222,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
           ARTIFACT_RUN: ${{ steps.approved_manifest.outputs.artifact_run }}
         run: |
           set -euo pipefail
           printf '%s' "$ARTIFACT_RUN" | grep -Eq '^[0-9]+$'
-          gh run view "$ARTIFACT_RUN" --repo "$GITHUB_REPOSITORY" --json headSha,workflowName,status,conclusion |
-            jq -e --arg sha "$CANDIDATE_SHA" '.headSha == $sha and .workflowName == "Home Assistant release artifact" and .status == "completed" and .conclusion == "success"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ARTIFACT_RUN" |
+            jq -e --argjson repo "$GITHUB_REPOSITORY_ID" '
+              .repository.id == $repo and .head_repository.id == $repo and
+              .path == ".github/workflows/home-assistant-release-artifact.yml" and
+              .event == "workflow_run" and .head_branch == "main" and
+              .status == "completed" and .conclusion == "success"
+            ' >/dev/null
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow validate.yaml --branch main \
+            --commit "$CANDIDATE_SHA" --event push --limit 10 --json headSha,status,conclusion |
+            jq -e --arg sha "$CANDIDATE_SHA" '
+              any(.[]; .headSha == $sha and .status == "completed" and .conclusion == "success")
+            ' >/dev/null
+          # A workflow_run uses the then-current main workflow SHA. The
+          # candidate is the validated predecessor recorded by that workflow.
+          proof_dir="$(mktemp -d)"
+          trap 'rm -rf "$proof_dir"' EXIT
+          gh run download "$ARTIFACT_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name home-assistant-release-artifact-evidence --dir "$proof_dir"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$CANDIDATE_SHA" \
+            --arg artifact "$ARTIFACT_ID" --arg checksum "$ARTIFACT_SHA256" '
+              .schema_version == 1 and .kind == "home_assistant_integration_release_artifact" and
+              .repository == $repo and .candidate_sha == $source and
+              .artifact_id == $artifact and .artifact_sha256 == $checksum
+            ' "$proof_dir/home-assistant-release-artifact-evidence.json" >/dev/null
           printf 'artifact_run=%s\n' "$ARTIFACT_RUN" >> "$GITHUB_OUTPUT"
       - name: Download manifest-bound artifact
         env:
