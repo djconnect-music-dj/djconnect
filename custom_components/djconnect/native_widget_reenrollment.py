@@ -8,7 +8,7 @@ import uuid
 
 from .const import DOMAIN
 from .direct_rich_wire import canonical
-from .native_widget_consent import WidgetConsent
+from .native_widget_consent import WidgetConsent, read_widget_consent_in_transaction
 from .native_widget_consent_epoch import EPOCH_CHANGED, EPOCH_REQUIRED, REVOKED, WidgetEpochRetired, adopt, adoption, epoch_ref
 from .persistence import PERSISTENCE_SERVICE_KEY
 from .surface_pair_journal import LocalPairRecord, PairRegistration, _capture_registration, _uuid
@@ -50,6 +50,37 @@ async def read_widget_epoch(ordinary):
         return _widget_record(ordinary, row, _store_identity(tx))
 
     return await ordinary.journal.persistence.async_in_transaction(read)
+
+
+async def retire_unpublished_widget_epoch(pair, consent, current):
+    """Fence interrupted first trust without retiring the ordinary device."""
+    registration = pair.registration
+    if not registration.widget_only:
+        return
+    binding = registration.binding
+    entry_id = pair.entry.entry_id
+    ordinary = _capture_registration(pair.hass, pair.runtime)
+    if ordinary is None:
+        return
+
+    def retire(tx):
+        row = _last_widget_epoch(tx, ordinary)
+        if (row is None or tuple(row) != (binding, registration.generation, "recorded")
+                or read_widget_consent_in_transaction(tx, pair) != consent):
+            return False
+        # Core stages every issuer request before publication. Leave any
+        # scope with an issuer operation to its existing recovery path.
+        if tx.fetchone("SELECT 1 FROM djconnect_native_pair_retirements WHERE local_binding=? LIMIT 1", (binding,)):
+            return False
+        tx.execute("UPDATE djconnect_surface_pairs SET state='retired' WHERE binding=? AND entry_id=?",
+                   (binding, entry_id))
+        return True
+
+    retired = await pair.persistence.async_in_transaction(
+        retire, authorize=current, finalize_authorize=current, require_full_sync=True,
+    )
+    if retired:
+        registration.retire(already_committed=True)
 
 
 def _terminal_original(tx, ordinary, epoch):

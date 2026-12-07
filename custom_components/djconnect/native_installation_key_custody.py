@@ -21,11 +21,18 @@ import uuid
 
 from .native_widget_consent import read_widget_consent
 from .native_widget_selection import WidgetEnrollmentSelection, capture_widget_owner
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
 
 _ERROR = "native_installation_key_unavailable"
 _MAX_FILE = 16384
+
+
+class InterruptedWidgetFirstKey(SurfacePushError):
+    """The exact prior claim remains, but its private key was never recovered."""
+
+    def __init__(self):
+        super().__init__(_ERROR, 503)
 
 
 def _unique(items):
@@ -114,7 +121,6 @@ class InstallationWidgetKeyCustodian:
 
     async def capture(self, pair, *, channel, existing_only=False):
         from cryptography.exceptions import UnsupportedAlgorithm
-        from .surface_push_contract import SurfacePushError
         try:
             return await self._capture(pair, channel=channel, existing_only=existing_only)
         except SurfacePushError:
@@ -161,7 +167,8 @@ class InstallationWidgetKeyCustodian:
             claim, fresh = await pair.hass.async_add_executor_job(_claim, os.fspath(store.path) + ".claim", binding, document is None and not existing_only)
             await recheck()
             if document is None:
-                require(fresh, _ERROR, 503)  # Unknown generation/write outcome: no retry.
+                if not fresh:
+                    raise InterruptedWidgetFirstKey
                 material = await pair.hass.async_add_executor_job(_generate)
                 await recheck()
                 await store.async_save({"claim": claim, **material})
