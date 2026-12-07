@@ -1,0 +1,35 @@
+# Online WidgetKit and Smart Stack registration
+
+A signed host submits the current WidgetKit token after normal DJConnect
+pairing, per-device consent, native first-key enrollment and preparation
+of the original widget purpose. The Watch uses its own paired identity and
+confirmed Smart Stack display choice. Core verifies the signed relay role,
+Profile, source, Session, token role, environment and target before registration.
+
+`POST /api/djconnect/v1/push/surface/widget/register-online` takes the closed
+version-1 widget registration body. Core captures the original submit and
+purpose clocks before paired resolution and keeps both clocks on the server.
+The exact registration operation is isolated from the two-request v3 entry
+point. The existing journal, compare-and-set coordinate and relay checks
+govern the effect. The response carries the operation ID and registration
+status. It conveys no context handle, cross-clock budget or read credential.
+
+The paired `widget/authorize-online-read` operation issues a credential for
+the exact accepted online registration. The app stores it only in the
+device-only shared Keychain. Host and extension match their signed Apple
+environment. The saved record carries routing and comparison data. It grants
+no local lease or ability to enroll a replacement after restart.
+
+Each extension timeline render requests `widget/read-online` from the exact
+paired HTTPS origin. Core validates the read-only credential, current
+registration, original purpose and Session again. The Watch renders the
+original Smart Stack projection and prepared artwork. iPhone, iPad and Mac
+render the widget projection. A rejected online read cannot render an old
+private cache. Turning the channel off deletes its local reader and withdraws
+the server permission. Session end, pairing loss and expiry retire server
+reads and signals. APNs carries a widget reload signal with no private
+track data.
+
+The original v3 context, registration and clock qualification stay independent.
+Native trust, credential custody and physical APNs delivery require validation
+on the signed build and its original Core and Worker releases.

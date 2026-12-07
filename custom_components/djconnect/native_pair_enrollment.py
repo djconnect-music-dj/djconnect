@@ -580,7 +580,8 @@ class NativePairEnrollment:
         """Internal once-only custody handoff; no HTTP route or widget permission."""
         return await self._registered_handoffs.take(operation_id)
 
-    async def register(self, headers, *, device_id, client_type, operation_id, apple_proof):
+    async def register(self, headers, *, device_id, client_type, operation_id, apple_proof, apns_environment="sandbox"):
+        require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
         deadline, original = self.original(headers, device_id, client_type, operation_id, recoverable=False)
         _validate_attestation(apple_proof)
         reservation = (deadline, None)
@@ -607,7 +608,7 @@ class NativePairEnrollment:
                     from .native_widget_preparation import accept_registered_winner
                     from .transport_operations import OperationError
                     try:
-                        await accept_registered_winner(self, operation_id, headers)
+                        await accept_registered_winner(self, operation_id, headers, apns_environment=apns_environment)
                     except (SurfacePushError, OperationError):
                         # The actual first key is registered. A missing/unknown
                         # separate role never converts status into a new winner.

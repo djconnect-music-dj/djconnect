@@ -23,10 +23,14 @@ class OrdinaryLiveActivityWake:
         self.context = self.witness.purpose.context
         self.broadcast = self.context.broadcast
         self.original = target.binding.challenge_request()["native_original"]
-        self.wall_end = min(self.original["original_wake_expires_at_ms"],
-                            role.origin_receipt["expires_at_ms"], self.witness.wall_end)
+        lease = target.receipt["transport_expires_at_ms"]
+        self.retained_session = lease is not None
+        self.wall_end = (lease if self.retained_session else min(self.original["original_wake_expires_at_ms"],
+                            role.origin_receipt["expires_at_ms"], self.witness.wall_end))
         remaining = max(0, self.wall_end - owner.neutral._wall_ms()) / 1000
-        self.deadline = min(self.witness.deadline, owner.service.monotonic() + remaining)
+        self.deadline = owner.service.monotonic() + remaining
+        if not self.retained_session:
+            self.deadline = min(self.witness.deadline, self.deadline)
         self.playback = self._playback()
         self.pending = self.task = None
         self.closed = False
@@ -53,8 +57,9 @@ class OrdinaryLiveActivityWake:
                 and self.target.wake is self and self.target.state == "registered"
                 and self.role.successor is self.witness
                 and self.owner.service.monotonic() < self.deadline
-                and self.owner.neutral._wall_ms() < self.wall_end
-                and self.witness._display_current().context is self.context, ERROR, 403)
+                and self.owner.neutral._wall_ms() < self.wall_end, ERROR, 403)
+        purpose = self.witness._retained_display_current() if self.retained_session else self.witness._display_current()
+        require(purpose is self.witness.purpose and purpose.context is self.context, ERROR, 403)
 
     def changed(self, event):
         if self.closed or event.get("session_id") != self.context.session_id:
@@ -101,7 +106,8 @@ class OrdinaryLiveActivityWake:
     async def _send(self, command):
         self._current()
         authority = await self.owner._origin_authority(
-            self.role, self.witness.pair, deadline=self.deadline, wall_end=self.wall_end)
+            self.role, self.witness.pair, deadline=self.deadline, wall_end=self.wall_end,
+            registered_wake=self if self.retained_session else None)
         await self.owner._recheck_origin(self.witness.pair, authority)
         require(authority.claims["selected_ha_origin_sha256"] == self.original["selected_ha_origin_sha256"]
                 and authority.claims["role_operation_id"] == self.target.binding.role_operation_id

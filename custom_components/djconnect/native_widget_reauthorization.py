@@ -123,6 +123,8 @@ class NativeWidgetReauthorization:
         from .transport_operations import operation_created_ms
 
         pair = self._caller(payload, headers)
+        apns_environment = payload.get("apns_environment", "sandbox")
+        require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
         operation, request = payload["operation_id"], canonical(payload)
         if operation in self.operations:
             record = self._original(payload, headers)
@@ -187,7 +189,7 @@ class NativeWidgetReauthorization:
             require(now < expiry, _ERROR, 403)
             key = _jwk(spki)
             thumbprint = public_key_thumbprint(key)
-            policy = {"token_role": "widget", "platform": pair.client_type, "apns_environment": "sandbox",
+            policy = {"token_role": "widget", "platform": pair.client_type, "apns_environment": apns_environment,
                 "target": widget_target(pair.client_type), "activity_profile": None,
                 "external_content_allowed": False, "original_grant_expires_at_ms": expiry,
                 "max_operations": 10000, "max_events": 1000, "max_challenges": 100}

@@ -208,6 +208,9 @@ class OrdinaryHostWakeEnrollment:
         now, wall = self.service.monotonic(), self.neutral._wall_ms()
         for operation, original in tuple(self.originals.items()):
             witness = original.witness
+            wake = original.target.wake if original.target is not None else None
+            if wake is not None and wake.retained_session and not wake.closed:
+                continue  # The registered lease owns its own expiry and revocation fence.
             if (witness.state == "closed" or now >= witness.deadline or wall >= witness.wall_end
                     or witness.pair is None or not witness.pair.current()):
                 self._discard(operation)
@@ -245,7 +248,9 @@ class OrdinaryHostWakeEnrollment:
                 require(original.witness.state == "role_verified" and original.successor is not None
                     and original.successor.state == "verified" and original.origin_receipt is not None, ERROR, 409)
                 if action == "target/challenge":
-                    return await self._target_challenge(original, pair, payload["native_token_sha256"])
+                    retain_session = payload.get("retain_session", False)
+                    require(type(retain_session) is bool, "invalid_request")
+                    return await self._target_challenge(original, pair, payload["native_token_sha256"], retain_session)
                 return await self._target_confirm(original, pair, payload)
             require(original.witness.state == phases[action], ERROR, 409)
             try:
@@ -288,7 +293,7 @@ class OrdinaryHostWakeEnrollment:
     async def _origin_digest(pair):
         return paired_https_origin_digest(await async_ha_remote_url(pair.hass, {**pair.data, **pair.options}))
 
-    async def _origin_authority(self, role, pair, *, deadline, wall_end):
+    async def _origin_authority(self, role, pair, *, deadline, wall_end, registered_wake=None):
         first, witness, receipt = role.witness, role.successor, role.receipt
         require(witness is not None and receipt is not None, ERROR, 403)
 
@@ -300,11 +305,16 @@ class OrdinaryHostWakeEnrollment:
                 and retained is not None and retained.current() and pair.current()
                 and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
                 and role.scope == self.neutral._pair_key(pair) and self.service.monotonic() < deadline
-                and self.neutral._wall_ms() < wall_end and witness._display_current() is witness.purpose, ERROR, 403)
+                and self.neutral._wall_ms() < wall_end, ERROR, 403)
+            if registered_wake is None:
+                require(witness._display_current() is witness.purpose, ERROR, 403)
+            else:
+                registered_wake._current()
             return True
 
         guard()
-        attempt, neutral, verify, _purpose_current, key, spki = await witness._authority(existing_only=True)
+        attempt, neutral, verify, _purpose_current, key, spki = await witness._authority(existing_only=True,
+            target_current=guard if registered_wake is not None else None)
         guard()
         origin = await self._origin_digest(pair)
         guard()
@@ -313,8 +323,9 @@ class OrdinaryHostWakeEnrollment:
             "transport_operation_id": neutral["operation_id"], "pairing_generation": neutral["pairing_generation"],
             "role_operation_id": receipt["role_operation_id"], "selected_ha_origin_sha256": origin,
             **{name: witness.original[name] for name in _DISPLAY_DIGEST_FIELDS}},
-            expires_at_ms=min(witness.wall_end, neutral["evidence_expires_at_ms"], witness.purpose.original.expires_ms,
-                receipt["expires_at_ms"]), token=attempt.credentials.original[1], role_key=key, verify=verify, guard=guard)
+            expires_at_ms=min(neutral["evidence_expires_at_ms"], witness.purpose.original.expires_ms,
+                wall_end if registered_wake is not None else min(witness.wall_end, receipt["expires_at_ms"])),
+            token=attempt.credentials.original[1], role_key=key, verify=verify, guard=guard)
 
     def _capture_origin_challenge(self, role, original, challenge):
         witness = role.successor
@@ -404,7 +415,7 @@ class OrdinaryHostWakeEnrollment:
             <= min(authority.expires_at_ms, origin["expires_at_ms"]), ERROR, 503)
         return reply.body
 
-    async def _target_challenge(self, role, pair, token_hash):
+    async def _target_challenge(self, role, pair, token_hash, retain_session=False):
         require(type(token_hash) is str and HASH.fullmatch(token_hash), "invalid_request")
         witness, origin = role.successor, role.origin_receipt
         require(witness is not None and origin is not None, ERROR, 409)
@@ -432,7 +443,7 @@ class OrdinaryHostWakeEnrollment:
                 "original_display_expires_at_ms": parent.expires_ms}
             binding = OrdinaryHostWakeTarget.bind(original, role=receipt, role_witness=role.witness.original,
                 current_witness=witness.original, purpose_id=parent.purpose_id, display_expires_at_ms=parent.expires_ms,
-                now_ms=self.neutral._wall_ms())
+                now_ms=self.neutral._wall_ms(), retain_session=retain_session)
         except BaseException:
             # Policy is read-only. Retain the latch only once the relay may have issued a target challenge.
             if self.targets.get(parent.purpose_id) is attempt:
@@ -487,7 +498,8 @@ class OrdinaryHostWakeEnrollment:
         reply = await self.neutral.transport.post_host_wake_target("confirm", request, authority.token,
             guard=authority.guard, deadline=attempt.deadline)
         await self._recheck_origin(pair, authority)
-        receipt = attempt.binding.registered_receipt(reply.status, reply.body, reply.target_request_sha256, command)
+        receipt = attempt.binding.registered_receipt(reply.status, reply.body, reply.target_request_sha256, command,
+            lease_expires_at_ms=challenge.get("lease_expires_at_ms"))
         attempt.state, attempt.receipt = "registered", receipt
         from .host_wake_ordinary_events import OrdinaryLiveActivityWake
         attempt.wake = OrdinaryLiveActivityWake(self, role, attempt)

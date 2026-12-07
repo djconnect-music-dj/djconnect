@@ -105,14 +105,14 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
         raise TypeError("Widget issuer owners cannot be copied")
 
     @classmethod
-    async def enrol(cls, service, operation_id, headers):
+    async def enrol(cls, service, operation_id, headers, *, apns_environment="sandbox"):
         """Internal original-winner port; no endpoint imports a role or key."""
         from .native_enrollment_handoff import _current
         from .native_installation_runtime import InstallationHTTPS
         from .hybrid_service import PairedAuthority
         from .reply_artwork import source_admission
 
-        require(service.api_audience == "djc-native-push/1"
+        require(apns_environment in ("sandbox", "production") and service.api_audience == "djc-native-push/1"
                 and type(service.transport) is InstallationHTTPS
                 and service._installation is not None, _ERROR, 503)
         witness = await service.take_registered_enrollment(operation_id)
@@ -137,7 +137,9 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
             require(now < expiry, _ERROR, 403)
             key = _jwk(witness.public_key_spki)
             thumbprint = public_key_thumbprint(key)
-            policy = {"token_role": "widget", "platform": identity["client_type"], "apns_environment": "sandbox",
+            # The relay matches this selection against the original Apple-signed
+            # application and environment before admitting the role.
+            policy = {"token_role": "widget", "platform": identity["client_type"], "apns_environment": apns_environment,
                 "target": widget_target(identity["client_type"]),
                 "activity_profile": None, "external_content_allowed": False,
                 "original_grant_expires_at_ms": expiry,
