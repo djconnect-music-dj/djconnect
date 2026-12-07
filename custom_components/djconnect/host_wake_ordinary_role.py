@@ -98,6 +98,7 @@ class _TargetAttempt:
     deadline: float | None = None
     state: str = "preparing"
     receipt: dict | None = None
+    wake: object = None
 
 
 class OrdinaryHostWakeEnrollment:
@@ -121,6 +122,9 @@ class OrdinaryHostWakeEnrollment:
             original.origin_receipt = None
             if original.target is not None:
                 original.target.challenge = None
+                if original.target.wake is not None:
+                    original.target.wake.close()
+                    original.target.wake = None
                 if original.target.state in ("preparing", "prepared", "confirming"):
                     original.target.state = "retired"
             if original.successor is not None:
@@ -485,6 +489,8 @@ class OrdinaryHostWakeEnrollment:
         await self._recheck_origin(pair, authority)
         receipt = attempt.binding.registered_receipt(reply.status, reply.body, reply.target_request_sha256, command)
         attempt.state, attempt.receipt = "registered", receipt
+        from .host_wake_ordinary_events import OrdinaryLiveActivityWake
+        attempt.wake = OrdinaryLiveActivityWake(self, role, attempt)
         return dict(receipt)
 
     async def _begin(self, pair, payload):
