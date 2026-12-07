@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.13-home-assistant-prod-20261207-db94d26",
+  "platform_version": "4.1",
+  "release_version": "4.1.13",
+  "release_profile": "INTERNAL_RELEASE",
+  "generated_at": "2026-12-07",
+  "approval": {
+    "state": "APPROVED",
+    "approved_at": "2026-12-07",
+    "approved_statement": "The maintainer explicitly included HA-prod in the production Apple push rollout and authorized protected merges and deployment.",
+    "effect": "Deploy the exact Core 4.1.13 Home Assistant artifact to HA production after independent HA-dev readback. Preserve existing pairing, Profile and recovery state."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect",
+      "source_sha": "db94d267fd37d25361e6b1b67fb1b51dbee8cde1",
+      "version": "4.1.13",
+      "artifact_run": "47814116661"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "home_assistant_pi5",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "owner": "djconnect-music-dj/djconnect",
+      "target": "home_assistant_pi5",
+      "artifact_id": "release-asset:djconnect-music-dj/djconnect:internal-ha-db94d267fd37d25361e6b1b67fb1b51dbee8cde1:djconnect-home-assistant-integration-db94d267fd37d25361e6b1b67fb1b51dbee8cde1.tar.gz",
+      "artifact_sha256": "755fd3ef1c7821e3101bd15885a01fa55eb8de946ffe04b2fa2c0a9882f1b72d",
+      "artifact_url": "https://github.com/djconnect-music-dj/djconnect/releases/download/internal-ha-db94d267fd37d25361e6b1b67fb1b51dbee8cde1/djconnect-home-assistant-integration-db94d267fd37d25361e6b1b67fb1b51dbee8cde1.tar.gz"
+    }
+  ],
+  "constraints": [
+    "Internal release only; no public HACS promotion or App Store/TestFlight submission.",
+    "Retain previously documented real-provider, editorial and physical product acceptance limits; installation and smoke do not certify those.",
+    "Back up production configuration and retain previous integration before installation.",
+    "Preserve existing pairing and Profile data; keep rollback outside custom_components.",
+    "Exact source main CI, isolated Home Assistant and audio-free EN/NL Golden release checks passed. Native delivery remains a separate physical test."
+  ],
+  "next_authorized_action": "After HA-dev validation, dispatch private-network deployment and separate matching smoke for the exact binding."
+}
