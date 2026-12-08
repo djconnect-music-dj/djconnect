@@ -15,8 +15,10 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/core-4120-pending-fixes-product-manifest-20261208.json'
-PRODUCT_FILE_COUNT = 388
+# Exact source snapshot for the cost-free setup probe only. This does not
+# replace release manifests or qualify a packaged/deployed artifact.
+PRODUCT_MANIFEST = 'docs/verification/core-push-delta-source-only-product-manifest.json'
+PRODUCT_FILE_COUNT = 389
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
     IMAGE, container_absent, product_hashes, profile_source_hashes as historical_profile_source_hashes, write_json,

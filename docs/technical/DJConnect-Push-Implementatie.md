@@ -43,3 +43,15 @@ dezelfde authentieke operatie; er wordt niet opnieuw verzonden.
 - Deze Core-code laat de native Mac ordinary-route en de remote ActivityKit
   start/update buiten de bestaande bevoegdheden ongemoeid. Ze mogen niet als
   ondersteund of end-to-end aanvaard worden gerapporteerd.
+
+
+## Offline matrixcontrole
+
+`python3 tools/verification/verify_push_review_evidence.py MATRIX.json` controleert
+een geredigeerde, door de tester aangeleverde fysieke matrix. Structuur en
+synthetische voorbeelden staan in `tests/test_push_review_evidence.py`. Neem
+geen echte apparaat-ID's, tokens, adressen, APNs-payloads of screenshots op in
+de openbare repo. Gebruik lokale verwijzingen naar afzonderlijk beoordeeld
+bewijs. De tool controleert volledigheid en samenhang, geen echtheid van een
+screenshot of handmatige waarneming. Een succesvolle fixture is geen
+geaccepteerde productmatrix.
