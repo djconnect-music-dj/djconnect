@@ -122,7 +122,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             if not path.startswith(paired.PREFIX):
                 return await normal_api(origin, path, body, headers, guard=guard, deadline=deadline)
             self.assertEqual(origin, "https://api.djconnect.dev")
-            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            confirmed_expiry = headers.get("X-DJConnect-Paired-Transport-Status") == "2"
+            expected_headers = {"Authorization": "Bearer " + TOKEN}
+            if confirmed_expiry:
+                self.assertEqual(path, paired.PREFIX + "status")
+                expected_headers["X-DJConnect-Paired-Transport-Status"] = "2"
+            self.assertEqual(headers, expected_headers)
             guard()
             calls.append((path, body))
             if path == paired.PREFIX + "challenge":
@@ -150,6 +155,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                     state = "expired"
                 else:
                     state, expires = "absent", None
+                if confirmed_expiry and state == "expired":
+                    state = "expired_unregistered"
                 return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
                     "state": state, "expires_at_ms": expires})
             if path == paired.PREFIX + "retire":
@@ -913,6 +920,9 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with self.assertRaisesRegex(SurfacePushError, "native_transport_unavailable"):
             await restarted.challenge(self.headers, apns_environment="sandbox")
         self.paired_status_state = "expired"
+        negotiated = await restarted.status(self.headers, operation_id=operation,
+                                           apns_environment="sandbox", confirmed_expiry=True)
+        self.assertEqual(negotiated, {**pending, "state": "expired_unregistered"})
         successor = (await restarted.challenge(self.headers, apns_environment="sandbox"))["original"]
         self.assertEqual({**successor, "operation_id": operation}, first)
         self.assertNotEqual(successor["operation_id"], operation)
@@ -925,7 +935,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
             await terminal.challenge(self.headers, apns_environment="sandbox")
         self.assertEqual([path for path, _ in calls], [paired.PREFIX + action for action in
-            ("challenge", "status", "status", "status", "status", "challenge", "status", "status", "status")])
+            ("challenge", "status", "status", "status", "status", "status", "challenge", "status", "status", "status")])
 
     async def test_neutral_stale_registered_key_cannot_authorize_replacement(self):
         from custom_components.djconnect import native_paired_transport as paired

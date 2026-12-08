@@ -1,3 +1,10 @@
+## 2026-12-08 — Ordinary paired transport expiry recovery
+
+Apple can negotiate a status that distinguishes elapsed, unregistered
+challenges from established keys. Core forwards the status read and API
+confirms the original had no receipt. Recovery preserves the preceding
+journal, pairing and consent. See the [paired transport contract](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#ordinary-paired-transport-candidate).
+
 ## 2026-12-08 — For-you in the DJ avatar menu
 
 The Apple Session opens For-you only from the DJ avatar's Moments menu. Core
