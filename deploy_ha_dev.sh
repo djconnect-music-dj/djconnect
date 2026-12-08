@@ -140,7 +140,8 @@ if [[ "$RESTART" == true && -z "$COMPOSE_FILE" ]]; then
 fi
 
 run mkdir -p "$(dirname "$DEST_DIR")"
-run rsync -a --delete --delete-excluded \
+# Reproducible release archives can have equal timestamps and equal file sizes.
+run rsync -a --checksum --delete --delete-excluded \
   --exclude __pycache__ \
   --exclude '*.pyc' \
   "$SOURCE_DIR" \
