@@ -1,3 +1,8 @@
+## 4.1.20
+
+- Bound paired Raspberry Pi Broadcast snapshots and allow playlist and queue starts over WebSocket.
+- Confirm speaker selection before starting a For You mix and answer basic chorus questions locally.
+
 ## 4.1.19
 
 - Refresh Apple push device evidence for the existing iPhone or iPad pairing before delivery.
