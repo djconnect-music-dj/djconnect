@@ -227,6 +227,7 @@ async def main():
         state = {
             "index": 1,
             "mutations": 0,
+            "playback_start_bodies": [],
             "token_gate": None,
             "token_entered": None,
             "fail_after_effect": False,
@@ -252,6 +253,8 @@ async def main():
                 provider_calls.append({"method": self.method, "path": self.path})
                 if self.method in {"POST", "PUT", "DELETE", "PATCH"}:
                     state["mutations"] += 1
+                    if self.method == "PUT" and self.path == "/v1/me/player/play":
+                        state["playback_start_bodies"].append(self.body)
                     if self.path.endswith("/next"):
                         state["index"] += 1
                     if state["fail_after_effect"]:

@@ -27,6 +27,7 @@ from .hybrid_contract import (
     MOMENTS_READ_OPERATIONS,
     PI_READ_COMMANDS,
     PI_READ_OPERATIONS,
+    PI_WSS_ACTION_COMMANDS,
     READ_OPERATIONS,
     pi_wss_policy,
 )
@@ -233,7 +234,9 @@ async def invoke(hass, authority, operation, payload):
             'ask_dj/moments/cancel':requested_moments.cancel}[operation]
         return await handler(hass,authority,payload)
     if operation == "command":
-        if not isinstance(payload.get("command"), str) or payload["command"] not in COMMANDS:
+        command = payload.get("command")
+        allowed = PI_WSS_ACTION_COMMANDS if getattr(authority, "pi_wss", False) else COMMANDS
+        if not isinstance(command, str) or command not in allowed:
             raise OperationError("unsupported_command", 400)
         handler = api_handlers.async_handle_command_payload
     else:
@@ -453,7 +456,7 @@ class HybridOperations:
         payload = authority.payload(request["payload"])
         if pi_wss and operation == "command":
             command = payload.get("command")
-            if not isinstance(command, str) or command not in COMMANDS:
+            if not isinstance(command, str) or command not in PI_WSS_ACTION_COMMANDS:
                 raise OperationError("unsupported_command", 400)
             authority = authority.for_active_session(payload.get("session_id"))
         await authority.validate()
