@@ -488,14 +488,14 @@ class ForYouTests(IsolatedAsyncioTestCase):
                 self.assertEqual(self.steering.for_you_projection(self.hass, self.runtime,
                     'synthetic-owner', self.active), terminal)
 
-    async def prepare_current(self, *, locale='nl'):
+    async def prepare_current(self, *, locale='nl', client_type='ios'):
         from tests.test_music_dna import FakeStore
         from custom_components.djconnect.ask_dj_history import AskDJHistoryManager
         from custom_components.djconnect.domain.storage import STORE_KEY
         self.preparation_history = AskDJHistoryManager(store=FakeStore())
         storage = self.hass.data['djconnect'][STORE_KEY]
         self.preparation_context = SimpleNamespace(profile_id='synthetic-owner',
-            profile=storage.household.profiles['synthetic-owner'], client_type='ios', device_id='phone')
+            profile=storage.household.profiles['synthetic-owner'], client_type=client_type, device_id='owner-device')
         source = patch('custom_components.djconnect.reply_artwork.source_admission',
                       return_value=(self.source, lambda: self.allowed))
         source.start()
@@ -529,6 +529,25 @@ class ForYouTests(IsolatedAsyncioTestCase):
         self.assertEqual(offer['language'], 'nl')
         self.assertEqual([o['label'] for o in offer['options'] if o['genre']=='indie rock'], ['indierock'])
         self.assertEqual(set(o['genre'] for o in offer['options']), set(self.owned_genres))
+        self.assertEqual(self.effects, [])
+
+    async def test_paired_pi_reads_and_refreshes_the_profile_owned_offer(self):
+        from custom_components.djconnect.api_handlers import _session_offer_fields
+
+        original = await self.prepare_current(client_type='raspberry_pi')
+        context = self.preparation_context
+        read = _session_offer_fields(self.hass, self.runtime, context, self.active)
+        self.assertEqual(read['for_you']['offer_id'], original['offer_id'])
+        self.assertTrue(read['for_you']['actions_available'])
+
+        before_refresh = len(self.reads)
+        _, status = await self.refresh_mood('party')
+        await self.wait_refresh(status)
+        self.assertEqual(status['state'], 'available')
+        refreshed = _session_offer_fields(self.hass, self.runtime, context, self.active)['for_you']
+        self.assertNotEqual(refreshed['offer_id'], original['offer_id'])
+        self.assertEqual({option['visual_recipe']['mood'] for option in refreshed['options']}, {'party'})
+        self.assertEqual(len([read for read in self.reads[before_refresh:] if read.startswith('/search')]), 3)
         self.assertEqual(self.effects, [])
 
     async def test_locale_projection_never_regenerates_renews_or_changes_mix_ids(self):

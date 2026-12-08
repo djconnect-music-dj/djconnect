@@ -79,7 +79,7 @@ def source_hashes():
     }
 
 
-async def main(*, qualification_extension=None):
+async def main(*, qualification_extension=None, extension_only=False):
     qualified_sources = source_hashes()
     directory = Path(os.environ.get("DJC_LAB_ROOT", "/lab"))
     config = directory / ("config-" + secrets.token_hex(4))
@@ -87,8 +87,6 @@ async def main(*, qualification_extension=None):
     hass = HomeAssistant(str(config))
     device_registry.async_setup(hass)
     await device_registry.async_load(hass, load_empty=True)
-    await entity_registry.async_load(hass, load_empty=True)
-    await area_registry.async_load(hass, load_empty=True)
     hass.auth = await auth.auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
     hass.state = CoreState.running
     hass.config.language = "nl"
@@ -130,6 +128,10 @@ async def main(*, qualification_extension=None):
         {"entries":[client_entry.as_storage_fragment, source_entry.as_storage_fragment]})
     hass.config_entries = ConfigEntries(hass, {})
     await hass.config_entries.async_initialize()
+    if not hasattr(entities := entity_registry.async_get(hass), "entities"):
+        await entities.async_load(load_empty=True)
+    if not hasattr(areas := area_registry.async_get(hass), "areas"):
+        await areas.async_load(load_empty=True)
     client_entry = hass.config_entries.async_get_entry("owner-entry")
     source_entry = hass.config_entries.async_get_entry("source-entry")
     for configured in (client_entry, source_entry):
@@ -248,6 +250,17 @@ async def main(*, qualification_extension=None):
         headers["Authorization"]="Bearer "+paired["device_token"]
         receipts.append({"stage":"ordinary_pairing_before_presence_off" if presence_off else "ordinary_pairing_before_profile_history","token_minted_and_persisted":True,
                          "ha_user_credentials_issued":0})
+        if extension_only:
+            extension_result = await qualification_extension(hass, manager, history, request, client)
+            await async_shutdown_persistence(hass)
+            assert source_hashes() == qualified_sources and not fixture_agent_calls
+            from homeassistant.const import __version__ as sdk_version
+            cases = extension_result["cases"]
+            output = directory / "focused-extension-receipt.json"
+            output.write_text(json.dumps({"extension": extension_result, "ha_sdk_version": sdk_version,
+                "source_files_sha256": qualified_sources, "source_unchanged": True}, indent=2, ensure_ascii=False))
+            print(json.dumps({"result": "PASS", "cases": len(cases), "receipt": str(output)}))
+            return
         caps, status = await request("GET", "/api/djconnect/v1/capabilities")
         assert status == 200 and caps["capabilities"]["session_flow_text_search"]
         _, status = await request("GET", "/api/djconnect/v1/session/history", authorized=False)

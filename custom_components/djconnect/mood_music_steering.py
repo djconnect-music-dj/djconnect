@@ -16,6 +16,9 @@ from copy import deepcopy
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .ask_dj.dialogue import DialogueError, current_turn, valid_uri
+from .const import CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_RASPBERRY_PI
+
+FOR_YOU_PAIRED_CLIENT_TYPES = frozenset((CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_RASPBERRY_PI))
 
 COPY = {
     "en": {"request":"Suggest music for my new session mood", "now":"Start now",
@@ -1395,7 +1398,7 @@ def schedule_for_you_refresh(hass, runtime, context, previous, history_manager, 
     from .session_runtime import session_runtime_manager
     manager = session_runtime_manager(hass)
     active = manager.current_active(context.profile_id)
-    if (context.client_type not in {'ios', 'macos'} or previous is None or active is None
+    if (context.client_type not in FOR_YOU_PAIRED_CLIENT_TYPES or previous is None or active is None
             or active.session_id != previous.session_id or active.mood_revision == previous.mood_revision):
         return None
     broadcast = active.broadcast
