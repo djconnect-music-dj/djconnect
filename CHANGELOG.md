@@ -1,3 +1,7 @@
+## 4.1.18
+
+- Allow Apple push enrollment to recover through the existing pairing when the relay confirms that an earlier attempt expired without registering.
+
 ## 4.1.17
 
 - Request uncompressed Live Activity relay responses so Core can verify background push enrollment and withdrawal through Cloudflare.
