@@ -433,7 +433,7 @@
               "user-read-recently-played",
               "user-top-read"
             ],
-            "observed_at": "2026-12-08T11:36:25.394930+00:00",
+            "observed_at": "2026-12-08T11:52:12.104098+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -467,7 +467,7 @@
             "granted_scopes": [
               "user-read-playback-state"
             ],
-            "observed_at": "2026-12-08T11:36:25.406822+00:00",
+            "observed_at": "2026-12-08T11:52:12.113710+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -508,7 +508,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-12-08T11:36:25.412737+00:00",
+            "observed_at": "2026-12-08T11:52:12.123428+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -538,7 +538,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-12-08T11:36:25.418103+00:00",
+            "observed_at": "2026-12-08T11:52:12.132534+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -568,7 +568,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [],
-            "observed_at": "2026-12-08T11:36:25.423134+00:00",
+            "observed_at": "2026-12-08T11:52:12.137890+00:00",
             "source": "authorization_code",
             "status": "known",
             "version": 1
@@ -610,7 +610,7 @@
           "granted_scope_evidence": {
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null,
-            "observed_at": "2026-12-08T11:36:25.431241+00:00",
+            "observed_at": "2026-12-08T11:52:12.152057+00:00",
             "source": "authorization_code",
             "status": "unknown",
             "version": 1
@@ -653,7 +653,7 @@
             "version": 1,
             "status": "known",
             "source": "authorization_code",
-            "observed_at": "2026-12-08T11:36:25.482437+00:00",
+            "observed_at": "2026-12-08T11:52:12.206276+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state",
@@ -695,7 +695,7 @@
             "version": 1,
             "status": "unknown",
             "source": "authorization_code",
-            "observed_at": "2026-12-08T11:36:25.484055+00:00",
+            "observed_at": "2026-12-08T11:52:12.207172+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": null
           },
@@ -727,7 +727,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-12-08T11:36:25.486006+00:00",
+            "observed_at": "2026-12-08T11:52:12.207833+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state"
@@ -772,7 +772,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-12-08T11:36:25.486006+00:00",
+            "observed_at": "2026-12-08T11:52:12.207833+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state"
@@ -827,7 +827,7 @@
             "version": 1,
             "status": "known",
             "source": "refresh_token",
-            "observed_at": "2026-12-08T11:36:25.494651+00:00",
+            "observed_at": "2026-12-08T11:52:12.213995+00:00",
             "client_id_sha256": "3ba3f5f43b92602683c19aee62a20342b084dd5971ddd33808d81a328879a547",
             "granted_scopes": [
               "user-read-playback-state",
@@ -1251,7 +1251,7 @@
     "harness": "scripts/verification/verify_spotify_scope_evidence_http.py",
     "harness_sha256": "f596843683cfc17f3efadd6fa3067fc91cd5e05bf79d89a9ccfc3bf4bab19c95",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "6f70bbdf0eec30ede23d41930f6b509daf3690a0e1aa9e0233a8c48862d2a045",
+    "raw_receipt_sha256": "8b4f37a039c697cb4d7065067a51cb15fe0b0628cb9a43cb3671b2406b895021",
     "run_log_sha256": "277592f7e7aed32a9cc3b04c63e12ba1265d9227f13a5dfc9729cd96c75d6631",
     "source_before_after_equal": true,
     "scope": "ACTUAL_ISOLATED_HA_WITH_DECLARED_SYNTHETIC_INPUTS; NO_INSTALLED_NATIVE_PROVIDER_EDITORIAL_ACCEPTANCE"

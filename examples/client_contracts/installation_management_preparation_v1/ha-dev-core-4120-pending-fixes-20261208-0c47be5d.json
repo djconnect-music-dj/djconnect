@@ -24,7 +24,7 @@
     {
       "case": "actual normal admin preparation",
       "status": 200,
-      "body_sha256": "53322322fd8fb44b1f54c0a73597989c968bada4dfd652c74647c07d9d6b916f"
+      "body_sha256": "8305f73dbced1434e86b05c2b8aa607414974173ef3976c172243aa927187b84"
     },
     {
       "case": "same original operation not reissued",
@@ -34,7 +34,7 @@
     {
       "case": "same refresh second independent preparation",
       "status": 200,
-      "body_sha256": "04264a95229f7e20d96489384fd503810f67e0d24db367181fea5df55c066828"
+      "body_sha256": "bde65eddb3759fca224f0c5c4ec7b686089d74fd28ef0a805d0ca4b519032014"
     },
     {
       "case": "actual synchronous refresh revoke fence",
@@ -43,7 +43,7 @@
     {
       "case": "prepare before admin ABA",
       "status": 200,
-      "body_sha256": "643e90a9cd322f3abb583e1ec34c69f4a81adfd505c1b84db6327363051c15c3"
+      "body_sha256": "39972122abf45b1ec137ab3c2479c8ad003a0e0ec4b2e44ac659affca9d3bc53"
     },
     {
       "case": "actual HA admin removal/readd ABA remains retired",
@@ -92,7 +92,7 @@
     {
       "case": "prepare before configuration",
       "status": 200,
-      "body_sha256": "39d9a9bd67c34fcebb1b7f24c27b00955a8138d2c624838456e03882c702d360"
+      "body_sha256": "777f1993505cc11887f361360995457a4e6a7a52bb9785b8de4bc3fc353a6508"
     },
     {
       "case": "selected configuration rejects and remains retired after restore",
@@ -101,7 +101,7 @@
     {
       "case": "prepare before runtime",
       "status": 200,
-      "body_sha256": "ef145098033c7ce697f623855ed370b826dffe7e2aa3952371edfc4221e5a647"
+      "body_sha256": "82b709e321dd5f36b3cc2ceedf7229e1dbbd151bddd2345970c29ce089561de9"
     },
     {
       "case": "selected runtime rejects and remains retired after restore",
@@ -110,7 +110,7 @@
     {
       "case": "prepare before entry_state",
       "status": 200,
-      "body_sha256": "72fec174c646c89b57f7ea05db2b978d4db92fe44b59c20a4ad6adba2c74c564"
+      "body_sha256": "997b32abab01f4c2f4e265e2d8849cae348caed5090199214a79637a4f1428e9"
     },
     {
       "case": "selected entry_state rejects and remains retired after restore",
@@ -127,7 +127,7 @@
     {
       "case": "prepare before HA config ABA",
       "status": 200,
-      "body_sha256": "a3a7f0f1a925223c227540efa54dbce5b9f19ca22571c57402a64cd57942e8e8"
+      "body_sha256": "0cf3052deeff29fbb47dc77755f0845fb4dcc7832a58e7b9f3d2433ecc27e896"
     },
     {
       "case": "actual HA public configuration ABA cannot restore original mapping identity",
@@ -136,7 +136,7 @@
     {
       "case": "prepare before real temporary entry flow",
       "status": 200,
-      "body_sha256": "f4407ae6fdc9cf89c6dca829215cb435f2f9ad290dd22a4a7652e83e5fe5cd0c"
+      "body_sha256": "8c66179d5a3738961eff9195a7a685a63a289721e01aa53c53aab9fa3d4fe788"
     },
     {
       "case": "real OptionsFlow failed temporary entry ABA retires pending and prepared management",
@@ -145,12 +145,12 @@
     {
       "case": "prepare before runtime setter A",
       "status": 200,
-      "body_sha256": "9c1d1b23e70a1b87e910dc720a5d68d348ede0206b872b9701c35b448d80f21c"
+      "body_sha256": "cc8b85210f4d2ec7d422501b44edca55091ffd4e07e61d0f6cd87aedd682d2c8"
     },
     {
       "case": "prepare before runtime setter B",
       "status": 200,
-      "body_sha256": "31d81257daf16c416af4c5532d5f2a61cc02feed9bc386fa1f1b6ea4432ead92"
+      "body_sha256": "652cd79b359bec8d167a60c277b264d6298ce2a87c1b431c738d204c1fa5081e"
     },
     {
       "case": "runtime setter ABA retires all siblings despite cleanup failure",
@@ -159,7 +159,7 @@
     {
       "case": "fixed original local clock",
       "status": 200,
-      "body_sha256": "97fa95e09378659b5bb9968131d04dc289d8117e256e2ff3d0e2d5b90d55f449"
+      "body_sha256": "3093df57f83544974120c0f1fece36f14e6394a25c1722eb03c76d20bffa7fd9"
     },
     {
       "case": "exact original wall and mono expiry closes",
@@ -566,7 +566,7 @@
     "harness": "scripts/verification/verify_installation_management_ha.py",
     "harness_sha256": "8df270f8df4b9a5bb09bd5601de583c90ab0ed5112a65f3bd37498c7ab7e36c5",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "9560623f555e69a92acbc016a3d3135a8d76db90502bb7ac2acc10769b740186",
+    "raw_receipt_sha256": "e85abbce95ddc146753a02e76f142eb2767a2839969b128b1ff7297cbbea3114",
     "raw_receipt": {
       "classification": "ACTUAL_ISOLATED_HA_ADMIN_PREPARATION_TESTS_ONLY",
       "source_sha256": {
@@ -983,7 +983,7 @@
         {
           "case": "actual normal admin preparation",
           "status": 200,
-          "body_sha256": "53322322fd8fb44b1f54c0a73597989c968bada4dfd652c74647c07d9d6b916f"
+          "body_sha256": "8305f73dbced1434e86b05c2b8aa607414974173ef3976c172243aa927187b84"
         },
         {
           "case": "same original operation not reissued",
@@ -993,7 +993,7 @@
         {
           "case": "same refresh second independent preparation",
           "status": 200,
-          "body_sha256": "04264a95229f7e20d96489384fd503810f67e0d24db367181fea5df55c066828"
+          "body_sha256": "bde65eddb3759fca224f0c5c4ec7b686089d74fd28ef0a805d0ca4b519032014"
         },
         {
           "case": "actual synchronous refresh revoke fence",
@@ -1002,7 +1002,7 @@
         {
           "case": "prepare before admin ABA",
           "status": 200,
-          "body_sha256": "643e90a9cd322f3abb583e1ec34c69f4a81adfd505c1b84db6327363051c15c3"
+          "body_sha256": "39972122abf45b1ec137ab3c2479c8ad003a0e0ec4b2e44ac659affca9d3bc53"
         },
         {
           "case": "actual HA admin removal/readd ABA remains retired",
@@ -1051,7 +1051,7 @@
         {
           "case": "prepare before configuration",
           "status": 200,
-          "body_sha256": "39d9a9bd67c34fcebb1b7f24c27b00955a8138d2c624838456e03882c702d360"
+          "body_sha256": "777f1993505cc11887f361360995457a4e6a7a52bb9785b8de4bc3fc353a6508"
         },
         {
           "case": "selected configuration rejects and remains retired after restore",
@@ -1060,7 +1060,7 @@
         {
           "case": "prepare before runtime",
           "status": 200,
-          "body_sha256": "ef145098033c7ce697f623855ed370b826dffe7e2aa3952371edfc4221e5a647"
+          "body_sha256": "82b709e321dd5f36b3cc2ceedf7229e1dbbd151bddd2345970c29ce089561de9"
         },
         {
           "case": "selected runtime rejects and remains retired after restore",
@@ -1069,7 +1069,7 @@
         {
           "case": "prepare before entry_state",
           "status": 200,
-          "body_sha256": "72fec174c646c89b57f7ea05db2b978d4db92fe44b59c20a4ad6adba2c74c564"
+          "body_sha256": "997b32abab01f4c2f4e265e2d8849cae348caed5090199214a79637a4f1428e9"
         },
         {
           "case": "selected entry_state rejects and remains retired after restore",
@@ -1086,7 +1086,7 @@
         {
           "case": "prepare before HA config ABA",
           "status": 200,
-          "body_sha256": "a3a7f0f1a925223c227540efa54dbce5b9f19ca22571c57402a64cd57942e8e8"
+          "body_sha256": "0cf3052deeff29fbb47dc77755f0845fb4dcc7832a58e7b9f3d2433ecc27e896"
         },
         {
           "case": "actual HA public configuration ABA cannot restore original mapping identity",
@@ -1095,7 +1095,7 @@
         {
           "case": "prepare before real temporary entry flow",
           "status": 200,
-          "body_sha256": "f4407ae6fdc9cf89c6dca829215cb435f2f9ad290dd22a4a7652e83e5fe5cd0c"
+          "body_sha256": "8c66179d5a3738961eff9195a7a685a63a289721e01aa53c53aab9fa3d4fe788"
         },
         {
           "case": "real OptionsFlow failed temporary entry ABA retires pending and prepared management",
@@ -1104,12 +1104,12 @@
         {
           "case": "prepare before runtime setter A",
           "status": 200,
-          "body_sha256": "9c1d1b23e70a1b87e910dc720a5d68d348ede0206b872b9701c35b448d80f21c"
+          "body_sha256": "cc8b85210f4d2ec7d422501b44edca55091ffd4e07e61d0f6cd87aedd682d2c8"
         },
         {
           "case": "prepare before runtime setter B",
           "status": 200,
-          "body_sha256": "31d81257daf16c416af4c5532d5f2a61cc02feed9bc386fa1f1b6ea4432ead92"
+          "body_sha256": "652cd79b359bec8d167a60c277b264d6298ce2a87c1b431c738d204c1fa5081e"
         },
         {
           "case": "runtime setter ABA retires all siblings despite cleanup failure",
@@ -1118,7 +1118,7 @@
         {
           "case": "fixed original local clock",
           "status": 200,
-          "body_sha256": "97fa95e09378659b5bb9968131d04dc289d8117e256e2ff3d0e2d5b90d55f449"
+          "body_sha256": "3093df57f83544974120c0f1fece36f14e6394a25c1722eb03c76d20bffa7fd9"
         },
         {
           "case": "exact original wall and mono expiry closes",

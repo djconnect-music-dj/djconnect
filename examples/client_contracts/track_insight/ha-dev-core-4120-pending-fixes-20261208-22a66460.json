@@ -424,7 +424,7 @@
     "harness": "scripts/verification/verify_current_track_insight_http.py",
     "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
     "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
-    "raw_receipt_sha256": "5fd8cf95913e76e996fbac6bea1dd8aa9939b85071dd1084969fb8e428d859d8",
+    "raw_receipt_sha256": "2ac37502af23594261ed445952e45b3adeba053fc68f53f5615ddae193724693",
     "raw_receipt": {
       "schema_version": 1,
       "qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_SYNTHETIC_ONLY",
@@ -846,7 +846,7 @@
       "responses": {
         "current": {
           "id": "track_insight_46f2f86799b7612de36684bd",
-          "created_at": "2026-12-08T11:35:12.137567+00:00",
+          "created_at": "2026-12-08T11:50:57.404658+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -913,13 +913,13 @@
             "schema_version": 1,
             "media_identity": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1796729742.1347294,
+            "expires_at": 1796730687.4016218,
             "expires_in": 29
           }
         },
         "on_demand_credit": {
-          "id": "track_insight_c0753134be7d886dbf0746dc",
-          "created_at": "2026-12-08T11:35:12.230534+00:00",
+          "id": "track_insight_1c7835a79f7f412f713a6636",
+          "created_at": "2026-12-08T11:50:57.483780+00:00",
           "source": "current_detail",
           "language": "nl",
           "mood_context": null,
@@ -983,14 +983,14 @@
           },
           "cache": {
             "hit": false,
-            "key": "c0753134be7d886dbf0746dc"
+            "key": "1c7835a79f7f412f713a6636"
           },
           "subject": {
             "mode": "current",
             "schema_version": 1,
             "media_identity": "spotify:track:BBBBBBBBBBBBBBBBBBBBBB",
             "observation_id": "<opaque-observation-redacted>",
-            "expires_at": 1796729742.2275574,
+            "expires_at": 1796730687.480084,
             "expires_in": 29
           }
         },
