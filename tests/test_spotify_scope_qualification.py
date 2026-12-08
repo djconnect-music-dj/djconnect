@@ -8,12 +8,12 @@ import unittest
 class SpotifyScopeQualificationTests(unittest.TestCase):
     def test_actual_callback_configflow_refresh_and_store_bind_current_source(self):
         root=Path(__file__).resolve().parents[1]
-        proof=json.loads((root/'examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4120-pending-fixes-20261208-cdcb1b5b.json').read_text())
+        proof=json.loads((root/'examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4121-five-channel-push-20261208-cdcb1b5b.json').read_text())
         receipt=proof['receipt']
         self.assertTrue(proof['source_before_after_equal'])
         self.assertTrue(receipt['source_unchanged'])
         self.assertTrue(receipt['actual_ha_store_readback'])
-        self.assertEqual(len(proof['source_pins']),388)
+        self.assertEqual(len(proof['source_pins']),392)
         for name,expected in {**proof['source_pins'],**receipt['harness_pins']}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),expected,name)
         self.assertEqual(len(receipt['cases']),14)

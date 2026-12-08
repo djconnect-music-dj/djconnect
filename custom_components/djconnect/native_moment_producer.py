@@ -1,7 +1,7 @@
-"""Ordinary mobile pairing proof for a committed proactive Moment.
+"""Ordinary native Apple pairing proof for a committed proactive Moment.
 
-The existing App Moment publisher does not select this producer until the
-independently qualified API route and provider are available.
+The App Moment publisher selects this producer only for an ordinary claim.
+Central API qualification stays separate from the local publication proof.
 """
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ import re
 
 from .native_installation_runtime import _loaded
 from .native_paired_transport import _closed, _digest, _sign_raw
+from .push_evidence import PushOutcome, confirmed_push_outcome
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import safe_integer
 
 _AUDIENCE = "djconnect-moment-outbound-paired-transport"
+_MAC_AUDIENCE = "djconnect-moment-outbound-paired-transport-macos"
 _ERROR = "portable_moment_unavailable"
 _CHALLENGE_LIFETIME_MS = 5_000
 _MOMENT_LIFETIME_MS = 300_000
@@ -21,27 +23,28 @@ _MAX_IN_FLIGHT_AND_RECENT = 1024
 
 
 class PortableAppMomentProducer:
-    """Prove the exact Core publication once for the enrolled iPhone/iPad."""
+    """Prove the exact Core publication once for the enrolled Apple recipient."""
 
     def __init__(self, neutral):
         self.neutral = neutral
         self._publications = {}
 
-    async def send_once(self, runtime, device_id, publication, verify_original):
+    async def send_once(self, runtime, device_id, publication, verify_original, *, client_type="ios"):
         from .push import app_moment_recipient_binding
         from .session_runtime import WatchMomentPublication
 
-        require(type(publication) is WatchMomentPublication, _ERROR, 403)
+        require(type(publication) is WatchMomentPublication and client_type in ("ios", "macos"), _ERROR, 403)
+        audience = _MAC_AUDIENCE if client_type == "macos" else _AUDIENCE
         neutral = self.neutral
         service = neutral.service
         epoch = neutral._epoch
-        recipient = neutral.registered_ios_recipient(runtime, device_id)
+        recipient = neutral.registered_alert_recipient(runtime, device_id, client_type)
         require(recipient is not None, _ERROR, 403)
         pair = recipient.pair
 
         def owner_binding():
             return app_moment_recipient_binding(
-                service.hass, runtime, device_id, "ios", owner_profile_id=publication.owner_profile_id,
+                service.hass, runtime, device_id, client_type, owner_profile_id=publication.owner_profile_id,
             )
 
         binding = owner_binding()
@@ -51,9 +54,9 @@ class PortableAppMomentProducer:
                 and publication.created_at_ms <= neutral._wall_ms() + _CHALLENGE_LIFETIME_MS
                 and neutral._wall_ms() < publication.expires_at_ms, _ERROR, 403)
         require(await verify_original() is True
-                and neutral.registered_ios_recipient(runtime, device_id) is recipient
+                and neutral.registered_alert_recipient(runtime, device_id, client_type) is recipient
                 and owner_binding() == binding, _ERROR, 403)
-        attempt, pair_expires_at_ms, verify_pair = await neutral.direct_activity_evidence(
+        attempt, pair_expires_at_ms, verify_pair = await neutral.registered_alert_evidence(
             pair, recipient.operation_id, recipient.apns_environment,
         )
         credential = attempt.credentials.original
@@ -62,7 +65,7 @@ class PortableAppMomentProducer:
         require(attempt.original["owner_binding"] == _digest(
                     ["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", install_id, binding])
                 and attempt.original["device_binding"] == _digest(
-                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", install_id, "ios", device_id]),
+                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", install_id, client_type, device_id]),
                 _ERROR, 403)
         body = {"version": 1, "event": event, "transport_operation_id": recipient.operation_id}
         expires_at_ms = min(publication.expires_at_ms, recipient.expires_at_ms, pair_expires_at_ms)
@@ -72,7 +75,7 @@ class PortableAppMomentProducer:
         def guard():
             require(neutral._epoch is epoch and service.monotonic() < deadline
                     and neutral._wall_ms() < expires_at_ms
-                    and neutral.registered_ios_recipient(runtime, device_id) is recipient
+                    and neutral.registered_alert_recipient(runtime, device_id, client_type) is recipient
                     and attempt.owner_current() and _loaded(pair.entry) == credential
                     and owner_binding() == binding, _ERROR, 403)
 
@@ -86,7 +89,7 @@ class PortableAppMomentProducer:
 
         # A retry cannot reopen a send after timeout, cancellation or loss of
         # the receipt. The API independently enforces this across restarts.
-        publication_key = (install_id, device_id, publication.event_id)
+        publication_key = (install_id, client_type, device_id, publication.event_id)
         for key, until in tuple(self._publications.items()):
             if service.monotonic() >= until:
                 del self._publications[key]
@@ -97,7 +100,7 @@ class PortableAppMomentProducer:
         try:
             require(await verify(), _ERROR, 403)
             reply = await neutral.transport.post_portable_moment(
-                "challenge", body, credential[1], guard=guard, deadline=deadline,
+                "challenge", body, credential[1], guard=guard, deadline=deadline, client_type=client_type,
             )
             guard()
             require(reply.status == 200, _ERROR, 502)
@@ -109,7 +112,7 @@ class PortableAppMomentProducer:
             require(challenge["event_sha256"] == _digest(event)
                     and challenge["transport_operation_id"] == recipient.operation_id
                     and challenge["pairing_generation"] == attempt.original["pairing_generation"]
-                    and challenge["audience"] == _AUDIENCE and safe_integer(end, 1)
+                    and challenge["audience"] == audience and safe_integer(end, 1)
                     and neutral._wall_ms() < end <= min(expires_at_ms, neutral._wall_ms() + _CHALLENGE_LIFETIME_MS)
                     and type(nonce) is str and re.fullmatch(r"[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]", nonce),
                     _ERROR, 502)
@@ -121,7 +124,7 @@ class PortableAppMomentProducer:
 
             try:
                 signature = await publication.sign_core_challenge(
-                    audience=_AUDIENCE, challenge=nonce, action="send", deadline_ms=end, ha_install_id=install_id,
+                    audience=audience, challenge=nonce, action="send", deadline_ms=end, ha_install_id=install_id,
                     ha_user_hash=binding, device_id=device_id, verify_current=verify, sign=sign,
                 )
             except (TimeoutError, PermissionError, ValueError):
@@ -132,14 +135,15 @@ class PortableAppMomentProducer:
                 "dispatch", {**body, "challenge": nonce, "deadline_ms": end,
                              "pairing_generation": attempt.original["pairing_generation"],
                              "signature": base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")},
-                credential[1], guard=guard, deadline=deadline,
+                credential[1], guard=guard, deadline=deadline, client_type=client_type,
             )
             guard()
             receipt = sent.body
             _closed(receipt, {"event_id", "state", "provider_status", "expires_at_ms", "retry_at_ms"}, _ERROR, 502)
             require(sent.status == 200 and receipt["event_id"] == publication.event_id
-                    and receipt["state"] == "provider_accepted" and receipt["provider_status"] == 200
-                    and type(receipt["provider_status"]) is int and receipt["expires_at_ms"] == publication.expires_at_ms
+                    and confirmed_push_outcome(receipt["state"], receipt["provider_status"])
+                        is PushOutcome.PROVIDER_ACCEPTED
+                    and receipt["expires_at_ms"] == publication.expires_at_ms
                     and type(receipt["expires_at_ms"]) is int and receipt["retry_at_ms"] is None, _ERROR, 502)
             return dict(receipt)
         finally:

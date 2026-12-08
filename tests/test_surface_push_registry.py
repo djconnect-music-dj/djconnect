@@ -451,5 +451,6 @@ class SurfaceRegistryTests(unittest.IsolatedAsyncioTestCase):
         equivalent_new = replace(self.purpose)
         response = await self.registry.register(intent,replace(self.admission,purpose=equivalent_new))
         self.assertFalse(response["success"])
+        self.assertIsNone(response["registration"])
         self.assertNotIn("background_read",response)
         self.assertEqual(len(self.calls),1)

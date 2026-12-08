@@ -38,8 +38,11 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with patch.object(pair_fixture, "SimpleNamespace", ConfiguredHass):
             await pair_fixture.NativePairEnrollmentTests.asyncSetUp(self)
 
-    async def production(self):
-        await self.prepare_custodian()
+    async def production(self, *, client_type="ios"):
+        if client_type == "macos":
+            await self.prepare_mac_alert_runtime()
+        else:
+            await self.prepare_custodian()
         self.service = create_installation_service(self.hass)
         self.domain[KEY] = self.service
         self.negative_store = fixture.PrivateStore(Path(self.temp.name) / "negative", "synthetic-negative", 2)
@@ -48,6 +51,40 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.resolve_override = None
         self.service.transport._post = self.production_api
         return self.service
+
+    async def prepare_mac_alert_runtime(self):
+        """Switch the fixture to a real committed Mac journal/normal Profile, not iOS with a label."""
+        from tests import test_direct_rich_pair as pair
+        previous_entry = self.entry
+        self.registration.retire()
+        await self.settle()
+        del self.domain[previous_entry.entry_id]
+        self.entry = pair_fixture.SimpleNamespace(
+            entry_id="synthetic-mac-entry", disabled_by=None, state=previous_entry.state,
+            data={"device_id": "djconnect-macos-ABCDEF123456", "client_type": "macos",
+                  "device_token": "SYNTHETIC-ONLY-MAC-PAIR"}, options=dict(previous_entry.options),
+        )
+        self.runtime = pair.Runtime()
+        self.runtime.entry = self.entry
+        self.runtime.device_token = self.entry.data["device_token"]
+        self.runtime.pairing_device_id = self.entry.data["device_id"]
+        self.runtime.surface_registration_retirement = pair.PairingRetirement()
+        self.domain[self.entry.entry_id] = self.runtime
+        self.headers = pair.Headers({"Authorization": "Bearer " + self.runtime.device_token,
+                                     "X-DJConnect-Client-Type": "macos",
+                                     "X-DJConnect-Device-ID": self.runtime.pairing_device_id})
+        self.save_credential()
+        pair.schedule_pair_registration(self.hass, self.runtime)
+        self.registration = self.runtime.surface_pair_registration
+        await self.settle()
+        self.assertEqual(self.registration.phase, "recorded")
+        fixture.observation.bootstrap_from_integration_setup(self.hass)
+        store = fixture.PrivateStore(Path(self.temp.name) / "profiles", fixture.STORE_KEY, fixture.STORE_VERSION)
+        self.profiles = fixture.ProfilePlatformStorage(self.hass, store=store)
+        fixture.observation.publish_manager(self.hass, self.domain, self.profiles)
+        await self.profiles.async_create_profile("Synthetic owner", profile_id="synthetic-owner")
+        await self.profiles.async_upsert_device(self.runtime.pairing_device_id, "macos",
+                                               linked_profile_id="synthetic-owner")
 
     async def production_api(self, origin, path, body, headers, *, guard, deadline):
         guard()
@@ -102,9 +139,9 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             self.assertEqual(service.api_audience, "djc-native-push/1")
             self.assertEqual(list(service._installation.tasks), [])
 
-    async def paired_transport_fixture(self):
+    async def paired_transport_fixture(self, *, client_type="ios"):
         from custom_components.djconnect import native_paired_transport as paired
-        await self.production()
+        await self.production(client_type=client_type)
         directory = Path(self.temp.name)
         override = patch.object(paired, "_key_store", side_effect=lambda pair, identity:
             fixture.PrivateStore(directory / ("paired-key." + identity), "paired-key." + identity))
@@ -188,7 +225,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         transport._post = api
         return self.service._paired_transport, calls
 
-    async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False):
+    async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False,
+                                      apns_environment="production", client_type="ios"):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -196,10 +234,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         from custom_components.djconnect.native_paired_transport import PREFIX
         from custom_components.djconnect.session_runtime import WatchMomentPublication
 
-        neutral, paired_calls = await self.paired_transport_fixture()
+        neutral, paired_calls = await self.paired_transport_fixture(client_type=client_type)
         transport = self.service.transport
         paired_api = transport._post
-        prefix = "/v1/push/moments/outbound/ios/"
+        prefix = f"/v1/push/moments/outbound/{client_type}/"
+        audience = ("djconnect-moment-outbound-paired-transport-macos" if client_type == "macos"
+                    else "djconnect-moment-outbound-paired-transport")
         calls = []
 
         async def api(origin, path, body, headers, *, guard, deadline):
@@ -229,7 +269,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 self.assertEqual(set(body), {"version", "event", "transport_operation_id"})
                 nonce = base64.urlsafe_b64encode(bytes(range(32))).decode().rstrip("=")
                 statement = {"version": 1, "event_sha256": event_hash, "challenge": nonce,
-                             "audience": "djconnect-moment-outbound-paired-transport",
+                             "audience": audience,
                              "deadline_ms": time.time_ns() // 1_000_000 + 4500,
                              "pairing_generation": original["pairing_generation"],
                              "transport_operation_id": original["operation_id"]}
@@ -263,7 +303,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         now = time.time_ns() // 1_000_000
         publication = WatchMomentPublication("synthetic-owner", "session-original", "moment-original",
                                              "event-original", now, now + 60_000, "nl")
-        prepare = await neutral.challenge(self.headers, apns_environment="production")
+        prepare = await neutral.challenge(self.headers, apns_environment=apns_environment)
         operation = prepare["original"]["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
         await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
@@ -321,18 +361,28 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         relay.publish(publication, current)
         relay.publish(publication, current)
         self.assertEqual(len(tasks), 1)
-        await asyncio.gather(*tasks)
+        with self.assertLogs("custom_components.djconnect.moment_app_relay", level="DEBUG") as evidence:
+            await asyncio.gather(*tasks)
+        self.assertEqual(evidence.output, [
+            "DEBUG:custom_components.djconnect.moment_app_relay:DJConnect push evidence: "
+            "channel=moments route=ordinary_ios state=provider_accepted provider_status=200",
+        ])
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
         self.assertEqual(relay._ordinary_pending, set())
 
-    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False):
+    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False,
+                                      apns_environment="production", client_type="ios"):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
-        from custom_components.djconnect.native_ask_dj_producer import PREFIX
+        PREFIX = f"/v1/push/ask-dj/outbound/{client_type}/"
 
-        neutral, _, operation, _ = await self.portable_moment_fixture()
-        attempt, _, _ = await neutral.registered_ios_evidence(neutral._pair(self.headers), operation, "production")
+        neutral, _, operation, _ = await self.portable_moment_fixture(
+            apns_environment=apns_environment, client_type=client_type,
+        )
+        attempt, _, _ = await neutral.registered_alert_evidence(
+            neutral._pair(self.headers), operation, apns_environment,
+        )
         key = attempt.key.public_key()
         transport = self.service._installation.transport
         previous = transport._post
@@ -348,7 +398,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             calls.append((action, body))
             if action == "challenge":
                 self.assertEqual(body["transport_operation_id"], operation)
-                self.assertEqual(body["apns_environment"], "production")
+                self.assertEqual(body["apns_environment"], apns_environment)
+                self.assertEqual(body["client_type"], client_type)
                 self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
                 if unclaimed:
                     return pair_fixture.SimpleNamespace(status=404, body={"error": "ordinary_ask_dj_unclaimed"})
@@ -393,6 +444,148 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_already_attempted"):
             await self.send_ordinary_ask_dj(needs_confirmation=False)
         self.assertEqual(len(calls), 3)
+
+    async def test_ordinary_ask_dj_uses_paired_sandbox_on_the_same_api_origin(self):
+        neutral, calls = await self.ordinary_ask_dj_fixture(apns_environment="sandbox")
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(calls, [])
+        result = await self.send_ordinary_ask_dj()
+        self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual([action for action, _ in calls], ["challenge", "dispatch"])
+        self.assertEqual(calls[0][1]["apns_environment"], "sandbox")
+
+    async def test_mac_ask_dj_binds_real_sandbox_pair_and_recovers_only_the_same_path(self):
+        neutral, calls = await self.ordinary_ask_dj_fixture(
+            lose_dispatch=True, apns_environment="sandbox", client_type="macos",
+        )
+        pair = neutral._pair(self.headers)
+        with self.assertRaises(SurfacePushError):
+            await neutral.registered_ios_event_evidence(pair)
+        with self.assertRaises(SurfacePushError):
+            await self.send_ordinary_ask_dj(client_type="ios")
+        self.assertEqual(calls, [])
+        result = await self.send_ordinary_ask_dj(client_type="macos")
+        self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "status"])
+        self.assertEqual(calls[0][1]["apns_environment"], "sandbox")
+
+    async def test_mac_moment_uses_distinct_audience_and_never_uses_mobile_recipient(self):
+        neutral, publication, operation, calls = await self.portable_moment_fixture(
+            apns_environment="sandbox", client_type="macos",
+        )
+        device = self.runtime.pairing_device_id
+        async def verify():
+            return True
+
+        neutral.invalidate()
+        recipient = await neutral.restore_committed_alert_recipient(self.runtime, device, "macos")
+        self.assertEqual(recipient.operation_id, operation)
+        self.assertIsNone(neutral.registered_ios_recipient(self.runtime, device))
+        with self.assertRaises(SurfacePushError):
+            await self.service._portable_moments.send_once(self.runtime, device, publication, verify)
+        self.assertEqual(calls, [])
+        self.assertEqual((await self.service._portable_moments.send_once(
+            self.runtime, device, publication, verify, client_type="macos",
+        ))["state"], "provider_accepted")
+        self.assertEqual(calls, [f"/v1/push/moments/outbound/macos/{action}" for action in ("challenge", "dispatch")])
+
+    async def test_mac_moment_declines_mobile_audience_before_dispatch(self):
+        _, publication, _, calls = await self.portable_moment_fixture(
+            apns_environment="sandbox", client_type="macos",
+            change_challenge={"audience": "djconnect-moment-outbound-paired-transport"},
+        )
+        async def verify():
+            return True
+
+        with self.assertRaisesRegex(SurfacePushError, "portable_moment_unavailable"):
+            await self.service._portable_moments.send_once(
+                self.runtime, self.runtime.pairing_device_id, publication, verify, client_type="macos",
+            )
+        self.assertEqual(calls, ["/v1/push/moments/outbound/macos/challenge"])
+
+    async def test_mac_ask_dj_claim_keeps_legacy_route_closed_on_uncertain_send_or_missing_headers(self):
+        from custom_components.djconnect.push import async_send_ask_dj_device_event
+
+        neutral, calls = await self.ordinary_ask_dj_fixture(apns_environment="sandbox", client_type="macos")
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "mac-alert-proof", "synthetic-mac-alert-proof")
+        proofs._store = lambda: store
+        attempt, _, _ = await neutral.registered_alert_event_evidence(neutral._pair(self.headers))
+        intent = self.alert_intent(attempt.original) | {"apns_environment": "sandbox"}
+        capture = await proofs.capture(self.headers, intent)
+        await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+
+        async def send(headers):
+            await async_send_ask_dj_device_event(
+                self.hass, self.runtime, user_id="synthetic-user", device_id=self.runtime.pairing_device_id,
+                client_type="macos", owner_profile_id="synthetic-owner", history_revision=5,
+                needs_confirmation=False, is_current=lambda: True, paired_headers=headers,
+                committed_at_ms=time.time_ns() // 1_000_000,
+            )
+
+        with (patch("custom_components.djconnect.push.should_send_push", return_value={"send": True}),
+              patch("custom_components.djconnect.push.async_central_post", new_callable=AsyncMock) as legacy,
+              patch.object(self.service._ordinary_ask_dj, "send_once", side_effect=OSError()) as producer):
+            with self.assertLogs("custom_components.djconnect.push", level="DEBUG") as evidence:
+                await send(self.headers)
+                await send(None)
+            self.assertIn("route=ordinary_macos state=unknown", evidence.output[0])
+            self.assertIn("route=ordinary_macos state=withheld", evidence.output[1])
+            producer.assert_awaited_once()
+            self.assertEqual(producer.call_args.kwargs["client_type"], "macos")
+            legacy.assert_not_awaited()
+        self.assertEqual(calls, [])
+
+    async def test_mac_moments_claim_never_falls_back_to_private_callback_after_uncertainty(self):
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+
+        neutral, publication, operation, calls = await self.portable_moment_fixture(
+            apns_environment="sandbox", client_type="macos", lose_dispatch=True,
+        )
+        relay = AppMomentRelay(self.hass)
+        self.domain["app_moment_relay"] = relay
+        self.domain["app_moment_producer_authority"] = object()
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "mac-moment-proof", "synthetic-mac-moment-proof")
+        proofs._store = lambda: store
+        intent = self.alert_intent({"operation_id": operation}, channel="dj_moments_v1")
+        capture = await proofs.capture(self.headers, intent | {"apns_environment": "sandbox"})
+        await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+        tasks = []
+        self.hass.async_create_task = lambda item: tasks.append(asyncio.create_task(item))
+
+        async def current():
+            return True
+
+        neutral.invalidate()
+        with patch.object(relay, "_enqueue", side_effect=AssertionError("Legacy callback forbidden once claimed")):
+            relay.publish(publication, current)
+            self.assertEqual(len(tasks), 1)
+            with self.assertLogs("custom_components.djconnect.moment_app_relay", level="DEBUG") as evidence:
+                await asyncio.gather(*tasks)
+            self.assertIn("route=ordinary_macos state=unknown", evidence.output[0])
+        self.assertEqual(calls, [f"/v1/push/moments/outbound/macos/{action}" for action in ("challenge", "dispatch")])
+
+    async def test_mac_consent_captures_sandbox_for_exact_real_pair_and_no_production_io(self):
+        neutral, _, operation, _ = await self.portable_moment_fixture(
+            apns_environment="sandbox", client_type="macos",
+        )
+        proofs = self.service._ordinary_alert_consent
+        request = self.alert_intent({"operation_id": operation})
+        with patch.object(neutral.transport, "_post", side_effect=AssertionError("Mac production is unreleased")):
+            with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
+                await proofs.capture(self.headers, request)
+            pair = neutral._pair(self.headers)
+            with self.assertRaises(SurfacePushError):
+                await neutral.registered_alert_evidence(pair, operation, "production")
+        captured = await proofs.capture(self.headers, {**request, "apns_environment": "sandbox"})
+        original = captured.original
+        self.assertEqual((original["client_type"], original["apns_environment"], original["device_id"]),
+                         ("macos", "sandbox", self.runtime.pairing_device_id))
+        signed = await proofs.sign_challenge(captured, self.alert_challenge(original))
+        self.assertEqual(signed["original"], original)
+        self.assertNotIn(request["apns_token"], canonical(signed))
 
     async def test_ordinary_ask_dj_requires_unchanged_response_owner_at_signing(self):
         _, calls = await self.ordinary_ask_dj_fixture()
@@ -450,7 +643,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             self.assertEqual(calls, [])
             await record("ask_dj")
             neutral.invalidate()
-            await publish()
+            with self.assertLogs("custom_components.djconnect.push", level="DEBUG") as evidence:
+                await publish()
+            self.assertEqual(evidence.output, [
+                "DEBUG:custom_components.djconnect.push:DJConnect push evidence: "
+                "channel=ask_dj route=ordinary_ios state=provider_accepted provider_status=200",
+            ])
             legacy.assert_awaited_once()
             self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "status"])
 

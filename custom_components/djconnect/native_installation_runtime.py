@@ -92,16 +92,18 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
-    async def post_portable_moment(self, action, body, token, *, guard, deadline):
+    async def post_portable_moment(self, action, body, token, *, guard, deadline, client_type="ios"):
+        from .native_alert_platform import ordinary_alert_outbound_prefix
         require(action in ("challenge", "dispatch"), _ERROR, 403)
-        path = "/v1/push/moments/outbound/ios/" + action
+        path = ordinary_alert_outbound_prefix("moments", client_type) + action
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
-    async def post_ordinary_ask_dj(self, action, body, token, *, guard, deadline):
-        from .native_ask_dj_producer import PREFIX
+    async def post_ordinary_ask_dj(self, action, body, token, *, guard, deadline, client_type="ios"):
+        from .native_alert_platform import ordinary_alert_outbound_prefix
         require(action in ("challenge", "dispatch", "status"), _ERROR, 403)
-        return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
+        path = ordinary_alert_outbound_prefix("ask-dj", client_type) + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
     async def post_activity_target(self, action, body, token, *, guard, deadline):
@@ -114,6 +116,13 @@ class InstallationHTTPS(IssuerHTTPS):
         from .live_activity_target_wire import END_PATH
         require(action in ("challenge", "end", "withdraw"), _ERROR, 403)
         path = END_PATH if action == "end" else END_PATH + "/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_activity_update(self, action, body, token, *, guard, deadline):
+        from .live_activity_target_wire import UPDATE_PATH
+        require(action in ("challenge", "update"), _ERROR, 403)
+        path = UPDATE_PATH if action == "update" else UPDATE_PATH + "/challenge"
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 

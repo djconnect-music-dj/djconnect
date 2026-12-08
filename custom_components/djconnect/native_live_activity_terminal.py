@@ -4,11 +4,14 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 import hashlib
+import logging
 import uuid
 
 from .direct_rich_wire import require
 from .persistence.sessions import ENDED, PersistentSession
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 
+_LOGGER = logging.getLogger(__name__)
 _UNAVAILABLE = "native_live_activity_terminal_unavailable"
 
 
@@ -26,11 +29,18 @@ class ConfirmedActivityTarget:
     clock_end: float
     retired: bool = False
     expiration: object = None
+    updates: object = None
+
+    def stop_updates(self):
+        updates, self.updates = self.updates, None
+        if updates is not None:
+            updates.close()
 
     def close(self):
         if self.retired:
             return
         self.retired = True
+        self.stop_updates()
         if self.expiration is not None:
             self.expiration.cancel()
         self.controller.ending.discard(self)
@@ -89,12 +99,14 @@ class OriginalActivityEnd:
         except asyncio.CancelledError:
             raise
         except Exception:
-            pass  # An optional sent-or-unknown terminal effect cannot restart.
+            # An optional sent-or-unknown terminal effect cannot restart.
+            log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_END,
+                              PushOutcome.UNKNOWN)
         finally:
             target.close()
 
     async def _send(self):
-        from .live_activity_target_wire import end_request, end_signing_transcript
+        from .live_activity_target_wire import activity_effect_receipt, end_request, end_signing_transcript
         from .native_live_activity_consent import live_activity_consent_generation
         from .native_paired_transport import _sign
 
@@ -141,10 +153,10 @@ class OriginalActivityEnd:
         result = await transaction("end", {"version": 1, "request": request,
             "challenge_id": reply.body["challenge_id"], "role_core_signature_b64url": _sign(key, transcript)},
             credential, guard=guard, deadline=mono_limit)
-        require(result.status == 200 and type(result.body) is dict and result.body.keys() == {
-            "version", "state", "operation_id", "provider_status"} and result.body["version"] == 1
-            and result.body["operation_id"] == self.operation_id and result.body["state"] == "provider_accepted"
-            and result.body["provider_status"] == 200, _UNAVAILABLE, 503)
+        outcome, provider_status = activity_effect_receipt(result, self.operation_id, _UNAVAILABLE)
+        require(outcome is PushOutcome.PROVIDER_ACCEPTED, _UNAVAILABLE, 503)
+        log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_END,
+                          outcome, provider_status)
 
 
 def capture_activity_end(manager, owner, session_id):
@@ -164,6 +176,7 @@ def capture_activity_end(manager, owner, session_id):
         if target.manager is not manager or target.owner != owner or target.broadcast is not active.broadcast:
             continue
         controller.confirmed.pop(locator)
+        target.stop_updates()  # Negative fence before any Session/end await.
         try:
             target.current()
             controller._purpose(target.pair, target.display, target.original["operation_id"])

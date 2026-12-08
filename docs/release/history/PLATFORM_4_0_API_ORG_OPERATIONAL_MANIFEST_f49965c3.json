@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.0-api-worker-f49965c",
+  "generated_at": "2026-12-08T11:16:13Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The owner authorized production rollout of the Apple push fixes. API PR #353 passed exact-head Owner Authorization run 48046638490 before protected merge.",
+    "approved_statement": "Deploy the fresh WidgetKit first-key verification correction while retaining paired Apple device evidence renewal. Preserve the verified 4e48fda Worker for rollback. Allow no D1 migration."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "f49965c3c590a77c8bd88112bfcf891e022620bb",
+      "tree": "fac297d7268b18538a9e08337f598eaa5316f7b6",
+      "version": "4.1.0",
+      "validate_run": "48047220310",
+      "artifact_run": "48047718519",
+      "release_evidence_run": "48047718988"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "16162461525",
+      "artifact_sha256": "b5d5bec36f742749e9c8febcaf76f743fd82ca871633a01ee89e02cd0732039b"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.0",
+    "source_sha": "4e48fda9dc80f6eab20930a6d1b75c9feaf676f9",
+    "cloudflare_version_prefix": "347fe516",
+    "health_check": "PASS",
+    "deployment_identity_source": "Cloudflare version and migration ledger read back by production readiness run 48047793765. The known-good rollback remains Worker version 347fe516.",
+    "rollback_artifact_id": "16154050520",
+    "rollback_artifact_sha256": "4f16451a7021ad19630bb78ab98c1334d61d7f70a630f23d646aa8a050bcb16a"
+  },
+  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, verify no pending D1 migrations, read back the live source, then verify renewal through the unchanged ordinary iPad pairing.",
+  "migration_boundary": {
+    "preflight_pending": [],
+    "pending_sha256": {}
+  }
+}

@@ -11,13 +11,16 @@ import asyncio
 from dataclasses import dataclass, field, replace
 import hashlib
 import hmac
+import logging
 import secrets
 from typing import Callable
 
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 from .surface_push_contract import RegistrationIntent, SurfacePushError, require
 from .surface_push_wire import acknowledged, operation_body
 from .surface_push_purpose import SurfacePurposeCredential
 
+_LOGGER = logging.getLogger(__name__)
 MAX_REGISTRATIONS = 64
 MAX_OWNER_REGISTRATIONS = 16
 GRANT_SECONDS = 8 * 60 * 60
@@ -224,14 +227,17 @@ class SurfacePushRegistry:
                 row = self._entries.get(record[0]) if record else None
                 self._require_open()
                 admission.validate()
+                # The durable intent can be replayed, but the live registration
+                # is not evidence for a new purpose or a different surface mode.
+                same_target = (row is not None and record[1] == row.revision
+                               and row.key == target and row.admission.purpose is admission.purpose
+                               and row.online_widget is online)
                 response = {
-                    "success": bool(operation["phase"] == "confirmed" and row is not None
-                        and record[1] == row.revision and row.admission.purpose is admission.purpose
-                        and row.live(self.journal.now_ms())),
+                    "success": bool(operation["phase"] == "confirmed" and same_target
+                                    and row.live(self.journal.now_ms())),
                     "replayed": True,
                     "operation": operation,
-                    "registration": (row.receipt(self.journal.now_ms())
-                        if row is not None and record[1] == row.revision else None),
+                    "registration": row.receipt(self.journal.now_ms()) if same_target else None,
                 }
                 # Recover the same RAM credential after a lost response, only for
                 # this original accepted revision. Replay never rotates or renews.
@@ -666,6 +672,13 @@ class SurfacePushRegistry:
             # A durable completion await can itself overlap withdrawal/rotation.
             matched = bool(matched and not self.closed and self._entries.get(row.registration_id) is row
                 and row.coordinate()==expected and row.live(self.journal.now_ms()) and admission.is_current())
+            channel = (PushChannel.WATCH_SMART_STACK if row.metadata["platform"] == "watchos"
+                       else PushChannel.WIDGETKIT)
+            log_push_evidence(
+                _LOGGER, channel, PushRoute.WIDGET_SIGNAL,
+                PushOutcome.PROVIDER_ACCEPTED if matched else PushOutcome.UNKNOWN,
+                200 if matched else None,
+            )
             return {"success":matched,"replayed":False,"provider_accepted":matched,
                 "operation":operation,"registration":row.receipt(self.journal.now_ms())}
 

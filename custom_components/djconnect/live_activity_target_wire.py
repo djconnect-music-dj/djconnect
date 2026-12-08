@@ -6,9 +6,13 @@ import re
 
 from .direct_rich_wire import HASH, IDENTIFIER, canonical, digest, domain, original_uuid, require, safe_integer
 
+from .push_evidence import PushOutcome, confirmed_push_outcome
+
 PREFIX = "/v1/push/live-activity/ordinary/target/"
 END_PATH = "/v1/push/live-activity/ordinary/dispatch"
 ROLE = "live_activity_update"
+UPDATE_PATH = "/v1/push/live-activity/ordinary/update"
+UPDATE_SCOPE = "neutral_existing_activity_v1"
 _ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-TARGET-V1"
 _FIRST_ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-FIRST-ROLE-POSSESSION-V1"
 _FIRST_WITHDRAW_ROLE = "DJC-ORDINARY-ACTIVITY-FIRST-TARGET-WITHDRAW-ROLE-V1"
@@ -27,6 +31,10 @@ _CHALLENGE_FIELDS = {"version", "challenge_id", "nonce_b64url", "first_role",
 _END_BINDING_FIELDS = ("transport_operation_id", "activity_id", "session_binding_sha256",
     "consent_generation", "original_authorize_request_sha256")
 _END_CHALLENGE_FIELDS = {"version", "challenge_id", "nonce_b64url", "request_sha256", "deadline_ms"}
+_UPDATE_FIELDS = set(_END_BINDING_FIELDS) | {
+    "version", "event", "registration_operation_id", "operation_id", "issued_at_ms", "expires_at_ms",
+    "revision", "source_observed_at_ms", "source_expires_at_ms",
+}
 
 
 def validate_target(target):
@@ -40,7 +48,9 @@ def validate_target(target):
 
 
 def validate_original(original, now_ms):
-    require(type(original) is dict and original.keys() == _ORIGINAL_FIELDS)
+    require(type(original) is dict and _ORIGINAL_FIELDS <= original.keys() <= _ORIGINAL_FIELDS | {"update_scope"})
+    if "update_scope" in original:
+        require(original["update_scope"] == UPDATE_SCOPE)
     domain(original)
     validate_target(original)
     require(type(original["version"]) is int and original["version"] == 1 and original["token_role"] == ROLE)
@@ -101,6 +111,27 @@ def end_signing_transcript(original, operation_id, challenge, *, captured_ms, de
     return canonical(["DJC-ORDINARY-ACTIVITY-DISPATCH-V1", "POST", END_PATH, challenge, request])
 
 
+def update_request(original, operation_id, *, captured_ms, deadline_ms, revision, observed_ms, stale_ms):
+    """Only clock metadata for an explicitly opted-in, existing target."""
+    require(original.get("update_scope") == UPDATE_SCOPE and safe_integer(revision, 1)
+        and all(safe_integer(value, 1) for value in (observed_ms, captured_ms, deadline_ms, stale_ms))
+        and original["issued_at_ms"] <= observed_ms <= captured_ms < deadline_ms <= stale_ms
+        <= min(observed_ms + 120_000, original["original_activity_expires_at_ms"]))
+    return end_request(original, operation_id, captured_ms=captured_ms, deadline_ms=deadline_ms) | {
+        "event": "update", "revision": revision, "source_observed_at_ms": observed_ms,
+        "source_expires_at_ms": stale_ms,
+    }
+
+
+def update_signing_transcript(request, challenge, *, now_ms):
+    """Sign the exact pre-captured request in the separate update domain."""
+    require(type(request) is dict and request.keys() == _UPDATE_FIELDS and request["event"] == "update"
+        and safe_integer(now_ms) and request["issued_at_ms"] <= now_ms < request["expires_at_ms"])
+    _validate_challenge(challenge, _END_CHALLENGE_FIELDS, now_ms, request["expires_at_ms"])
+    require(challenge["request_sha256"] == digest(request))
+    return canonical(["DJC-ORDINARY-ACTIVITY-UPDATE-V1", "POST", UPDATE_PATH, challenge, request])
+
+
 def first_target_withdrawal_transcripts(original, challenge, *, now_ms, paired_evidence_expires_ms):
     """Negative proof may cover only the retained first-role target challenge."""
     validate_original(original, now_ms)
@@ -114,3 +145,15 @@ def first_target_withdrawal_transcripts(original, challenge, *, now_ms, paired_e
 
 def withdrawal_signing_transcript(request):
     return canonical(["DJC-ORDINARY-ACTIVITY-WITHDRAW-V1", "POST", END_PATH + "/withdraw", request])
+
+
+def activity_effect_receipt(response, operation_id, error):
+    """One exact reply contract for update/end; callers keep separate policy."""
+    body = response.body
+    require(response.status == 200 and type(body) is dict and body.keys() == {
+        "version", "state", "operation_id", "provider_status",
+    } and safe_integer(body["version"], 1) and body["version"] == 1
+        and body["operation_id"] == operation_id, error, 503)
+    outcome = confirmed_push_outcome(body["state"], body["provider_status"])
+    require(outcome in (PushOutcome.PROVIDER_ACCEPTED, PushOutcome.PROVIDER_REJECTED), error, 503)
+    return outcome, body["provider_status"]

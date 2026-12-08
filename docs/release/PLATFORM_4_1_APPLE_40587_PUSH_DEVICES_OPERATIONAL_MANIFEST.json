@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.19-40587-push-devices",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.19",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "After the protected production API deployment and smoke and the applicable Core readiness checks, privately sign, install and verify Apple 4.1.19 build 40587 only on the owner’s Mac mini, MacBook, iPhone and paired Watch, iPad mini and iPad Pro. Do not publish a public Apple release.",
+    "authority_record": "This is the proposed private deployment binding for Core PR #1947. It takes effect only after Owner Authorization on the exact final Core PR head and its protected merge to Core main; this branch is not a dispatch authorization. Apple PR #634 is merged; exact main CI 48070840968 and package run 48075074241 attempt 2 passed. All five named assets were read back from private prerelease 473854706 and match the digests below (private staging evidence artifact 16174939146). Installation and physical push are not yet verified by this record."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "00671dc9de9d2221a15f44201155bfede6df0d87",
+      "version": "4.1.19",
+      "build_number": "40587"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "artifact_id": "850812482",
+      "artifact_sha256": "13da92189f6d073d236f37a40602daa0d0aef5ff6a51e3524b6315302edb0a32",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 850812482,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "macbook",
+      "artifact_id": "850812486",
+      "artifact_sha256": "13da92189f6d073d236f37a40602daa0d0aef5ff6a51e3524b6315302edb0a32",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 850812486,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "artifact_id": "850812487",
+      "artifact_sha256": "b1a5afb12a5747796d5e783c3b6b3ea33bfbefd229ca42f80be1f72e3dcace86",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 850812487,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "artifact_id": "850812485",
+      "artifact_sha256": "b1a5afb12a5747796d5e783c3b6b3ea33bfbefd229ca42f80be1f72e3dcace86",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 850812485,
+      "signing": "local_developer_provisioning_required"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad",
+      "artifact_id": "850812481",
+      "artifact_sha256": "b1a5afb12a5747796d5e783c3b6b3ea33bfbefd229ca42f80be1f72e3dcace86",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 850812481,
+      "signing": "local_developer_provisioning_required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "macmini",
+      "macbook",
+      "iphone",
+      "ipad-mini",
+      "ipad"
+    ]
+  },
+  "private_release_evidence": {
+    "release_id": 473854706,
+    "release_tag": "apple-internal-4.1.19-40587",
+    "main_ci_run": "48070840968",
+    "packaging_run": "48075074241",
+    "packaging_attempt": 2,
+    "readback_evidence_artifact_id": "16174939146"
+  }
+}

@@ -1,4 +1,4 @@
-"""Proof of one explicit alert choice from a currently paired mobile device.
+"""Proof of one explicit alert choice from a currently paired native Apple device.
 
 The ordinary register and unregister routes do not select this proof.
 The per-channel relay receipt does not depend on transport token rotation.
@@ -15,6 +15,7 @@ import re
 from homeassistant.helpers.storage import Store
 
 from .direct_rich_wire import original_uuid
+from .native_alert_platform import ordinary_alert_device_platform, ordinary_alert_realm
 from .native_paired_transport import _ID, _closed, _digest, _sign
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical, safe_integer
@@ -146,9 +147,10 @@ class OrdinaryAlertConsentProofs:
         neutral = self.neutral
         epoch = neutral._epoch
         pair = neutral._pair(headers)
-        require(pair.client_type == "ios" and pair.current(), _ERROR, 403)
+        client_type = pair.client_type
+        require(ordinary_alert_realm(client_type, original["apns_environment"]) and pair.current(), _ERROR, 403)
         hass, runtime, device = pair.hass, pair.runtime, pair.device_id
-        profile = app_moment_recipient_binding(hass, runtime, device, "ios")
+        profile = app_moment_recipient_binding(hass, runtime, device, client_type)
         require(profile is not None, _ERROR, 403)
         pair_key = neutral._pair_key(pair)
         scope = (pair_key, profile, original["apns_environment"], original.get("channel"))
@@ -170,10 +172,10 @@ class OrdinaryAlertConsentProofs:
             return (neutral._epoch is epoch and self._latest.get(scope) is claim
                     and now() < claim.deadline and neutral._wall_ms() < claim.wall_end
                     and pair.current() and not neutral._retiring_original(pair_key, transport_operation)
-                    and app_moment_recipient_binding(hass, runtime, device, "ios") == profile)
+                    and app_moment_recipient_binding(hass, runtime, device, client_type) == profile)
 
         require(current(), _ERROR, 403)
-        evidence, pair_expires_at_ms, verify_pair = await neutral.direct_activity_evidence(
+        evidence, pair_expires_at_ms, verify_pair = await neutral.registered_alert_evidence(
             pair, transport_operation, original["apns_environment"],
         )
         original_credential = evidence.credentials.original
@@ -181,13 +183,13 @@ class OrdinaryAlertConsentProofs:
         require(current() and evidence.original["owner_binding"] == _digest(
                     ["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", install, profile])
                 and evidence.original["device_binding"] == _digest(
-                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", install, "ios", device]), _ERROR, 403)
+                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", install, client_type, device]), _ERROR, 403)
         # A recovered neutral receipt does not reset or extend the captured choice.
         claim.deadline = min(claim.deadline, now() + (pair_expires_at_ms - neutral._wall_ms()) / 1000)
         claim.wall_end = min(claim.wall_end, pair_expires_at_ms)
         original.update(ha_install_id=install, install_credential_id=evidence.credentials.credential_id,
                         pairing_generation=evidence.original["pairing_generation"], device_id=device,
-                        client_type="ios", profile_binding=profile)
+                        client_type=client_type, profile_binding=profile)
 
         def require_current():
             neutral.custody.selected()
@@ -230,11 +232,13 @@ class OrdinaryAlertConsentProofs:
 
         entry = runtime.entry
         installation = entry.options.get(CONF_HA_INSTALL_ID) or entry.data.get(CONF_HA_INSTALL_ID)
-        if not isinstance(installation, str) or not installation:
+        client_type = ordinary_alert_device_platform(device_id)
+        if not isinstance(installation, str) or not installation or client_type is None:
             return False
         async with self._store_lock:
             records = await self._records(self._store())
         return any(original["ha_install_id"] == installation and original["device_id"] == device_id
+                   and original["client_type"] == client_type
                    and original.get("channel") == channel
                    for original in (record["proof"]["original"] for record in records.values()))
 
@@ -273,21 +277,22 @@ class OrdinaryAlertConsentProofs:
         neutral = self.neutral
         epoch = neutral._epoch
         pair = neutral._pair(headers)
-        require(pair.client_type == "ios" and pair.current(), _ERROR, 403)
+        client_type = pair.client_type
+        require(ordinary_alert_realm(client_type, environment) and pair.current(), _ERROR, 403)
         hass, runtime, device = pair.hass, pair.runtime, pair.device_id
-        profile = app_moment_recipient_binding(hass, runtime, device, "ios")
+        profile = app_moment_recipient_binding(hass, runtime, device, client_type)
         require(profile is not None, _ERROR, 403)
         pair_key = neutral._pair_key(pair)
-        evidence, pair_expires_at_ms, verify = await neutral.direct_activity_evidence(pair, transport_operation, environment)
+        evidence, pair_expires_at_ms, verify = await neutral.registered_alert_evidence(pair, transport_operation, environment)
         credential = evidence.credentials.original
         expected = {"ha_install_id": credential[2], "install_credential_id": evidence.credentials.credential_id,
-                    "device_id": device, "client_type": "ios", "profile_binding": profile,
+                    "device_id": device, "client_type": client_type, "profile_binding": profile,
                     "transport_operation_id": transport_operation, "pairing_generation": evidence.original["pairing_generation"],
                     "apns_environment": environment}
         require(evidence.original["owner_binding"] == _digest(
                     ["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", credential[2], profile])
                 and evidence.original["device_binding"] == _digest(
-                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", credential[2], "ios", device]), _ERROR, 403)
+                    ["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", credential[2], client_type, device]), _ERROR, 403)
         wall_end = min(pair_expires_at_ms, neutral._wall_ms() + _READBACK_SECONDS * 1000)
         clock = neutral.service.monotonic
         deadline = clock() + (wall_end - neutral._wall_ms()) / 1000
@@ -296,7 +301,7 @@ class OrdinaryAlertConsentProofs:
             neutral.custody.selected()
             require(neutral._epoch is epoch and clock() < deadline and neutral._wall_ms() < wall_end
                     and pair.current() and not neutral._retiring_original(pair_key, transport_operation)
-                    and app_moment_recipient_binding(hass, runtime, device, "ios") == profile
+                    and app_moment_recipient_binding(hass, runtime, device, client_type) == profile
                     and evidence.owner_current() and _loaded(pair.entry) == credential, _ERROR, 403)
 
         guard()

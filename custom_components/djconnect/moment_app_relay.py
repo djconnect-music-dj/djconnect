@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
 import re
 import time
 from urllib.parse import urlsplit
@@ -16,10 +17,12 @@ from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INST
 from .domain.storage import STORE_KEY
 from .native_pair_enrollment import KEY, NativePairEnrollment
 from .push import app_moment_recipient_binding
+from .push_evidence import PushChannel, PushOutcome, log_push_evidence, ordinary_alert_route
 from .request_auth import runtime_matches_device
 from .surface_push_contract import SurfacePushError
 
 _MAX_ACTIVE = 32
+_LOGGER = logging.getLogger(__name__)
 
 
 def _event_hash(event):
@@ -90,16 +93,19 @@ class AppMomentRelay:
                         and runtime_matches_device(runtime, device.device_id)]
             if len(runtimes) == 1:
                 runtime = runtimes[0]
-                if device.client_type == "ios" and type(service) is NativePairEnrollment:
+                if type(service) is NativePairEnrollment:
                     work = (publication.event_id, device.device_id)
                     if work not in self._ordinary_pending:
                         self._ordinary_pending.add(work)
                         self.hass.async_create_task(
-                            self._choose_mobile_sender(work, publication, verify_original, authority, runtime, device, service))
+                            self._choose_alert_sender(work, publication, verify_original, authority, runtime, device, service))
                 elif authority is not None:
                     self._enqueue(publication, verify_original, authority, runtime, device)
 
-    async def _choose_mobile_sender(self, work, publication, verify_original, authority, runtime, device, service):
+    async def _choose_alert_sender(self, work, publication, verify_original, authority, runtime, device, service):
+        client_type = device.client_type
+        route = ordinary_alert_route(client_type)
+
         def current():
             domain = self.hass.data.get(DOMAIN, {})
             return domain.get("app_moment_relay") is self and domain.get(KEY) is service
@@ -114,12 +120,18 @@ class AppMomentRelay:
             if not await verify():
                 return
             if claimed:
-                await service._paired_transport.restore_committed_ios_recipient(runtime, device.device_id)
-                await service._portable_moments.send_once(runtime, device.device_id, publication, verify)
+                await service._paired_transport.restore_committed_alert_recipient(runtime, device.device_id, client_type)
+                receipt = await service._portable_moments.send_once(
+                    runtime, device.device_id, publication, verify, client_type=client_type,
+                )
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, route,
+                                  receipt["state"], receipt["provider_status"])
             elif authority is not None:
                 self._enqueue(publication, verify_original, authority, runtime, device)
         except (SurfacePushError, OSError):
             # A claimed event never re-enters the older sender after uncertainty.
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, route,
+                              PushOutcome.UNKNOWN)
             return
         finally:
             self._ordinary_pending.discard(work)

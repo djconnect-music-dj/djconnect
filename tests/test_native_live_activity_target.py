@@ -16,8 +16,8 @@ from custom_components.djconnect import direct_rich_runtime as rich, native_pair
 from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, canonical, digest
 from custom_components.djconnect.domain.storage import STORE_KEY, STORE_VERSION, household_to_storage
 from custom_components.djconnect.live_activity_target_wire import (
-    END_PATH, PREFIX, end_signing_transcript, first_target_withdrawal_transcripts,
-    signing_transcripts, withdrawal_signing_transcript,
+    END_PATH, PREFIX, UPDATE_PATH, UPDATE_SCOPE, end_signing_transcript, first_target_withdrawal_transcripts,
+    signing_transcripts, update_signing_transcript, withdrawal_signing_transcript,
 )
 from custom_components.djconnect.native_installation_runtime import create_installation_service
 from custom_components.djconnect.native_pair_enrollment import KEY
@@ -61,6 +61,12 @@ class TargetTests(fixture.ReadinessTests):
         self.first_confirm_release = asyncio.Event()
         self.withdrawal_signal = asyncio.Event()
         self.withdrawn_generation = None
+        self.update_signal = asyncio.Event()
+        self.update_challenge_entered = asyncio.Event()
+        self.hold_update_challenge = False
+        self.update_challenge_release = asyncio.Event()
+        self.update_unknown = False
+        self.omit_update_echo = False
         await self.consent(True, 0)
         prepare = {"contract_version": 2, "profile_id": ACTIVITY_PROFILE, "operation_id": str(uuid.uuid4()),
             "device_id": self.device, "client_type": "ios", "session_id": self.active.session_id,
@@ -145,6 +151,8 @@ class TargetTests(fixture.ReadinessTests):
                 "consent_generation", "apns_environment")}
             result.update(version=1, state="registered", token_role="live_activity_update",
                 registration_operation_id=source["operation_id"], expires_at_ms=source["original_activity_expires_at_ms"])
+            if "update_scope" in source and not self.omit_update_echo:
+                result["update_scope"] = source["update_scope"]
         elif path == PREFIX + "withdraw-first":
             self.assertEqual(set(body), {"version", "original", "challenge_id", "role_core_public_key_spki_b64",
                 "role_core_signature_b64url", "neutral_core_signature_b64url"})
@@ -159,6 +167,35 @@ class TargetTests(fixture.ReadinessTests):
             self.withdrawn_generation = source["consent_generation"]
             result = {"version": 1, "state": "withdrawn", "consent_generation": self.withdrawn_generation}
             self.withdrawal_signal.set()
+        elif path == UPDATE_PATH + "/challenge":
+            source = self.registered_original
+            self.assertEqual(source["update_scope"], UPDATE_SCOPE)
+            self.assertEqual(body["event"], "update")
+            self.assertEqual(body["registration_operation_id"], source["operation_id"])
+            self.assertEqual(body["activity_id"], source["activity_id"])
+            self.assertEqual(body["consent_generation"], source["consent_generation"])
+            self.assertEqual(body["transport_operation_id"], source["transport_operation_id"])
+            self.assertEqual(set(body), {"version", "event", "operation_id", "registration_operation_id",
+                "transport_operation_id", "activity_id", "session_binding_sha256", "consent_generation",
+                "original_authorize_request_sha256", "issued_at_ms", "expires_at_ms", "revision",
+                "source_observed_at_ms", "source_expires_at_ms"})
+            self.update_request = dict(body)
+            self.update_challenge = result = {"version": 1, "challenge_id": str(uuid.uuid4()),
+                "nonce_b64url": "B" * 42 + "A", "request_sha256": digest(body),
+                "deadline_ms": min(now + 4800, body["expires_at_ms"])}
+            self.update_challenge_entered.set()
+            if self.hold_update_challenge:
+                await self.update_challenge_release.wait()
+        elif path == UPDATE_PATH:
+            self.assertEqual(body["request"], self.update_request)
+            self.assertEqual(body["challenge_id"], self.update_challenge["challenge_id"])
+            self.verify_signature(self.role_spki, body["role_core_signature_b64url"],
+                update_signing_transcript(self.update_request, self.update_challenge, now_ms=now))
+            self.update_signal.set()
+            if self.update_unknown:
+                return SimpleNamespace(status=202, body={"version": 1, "state": "unknown"})
+            result = {"version": 1, "state": "provider_accepted",
+                "operation_id": self.update_request["operation_id"], "provider_status": 200}
         elif path == END_PATH + "/withdraw":
             request = body["request"]
             self.assertEqual(request["consent_generation"], self.registered_original["consent_generation"])
@@ -255,13 +292,136 @@ class TargetTests(fixture.ReadinessTests):
                 "public_key_spki_b64": base64.b64encode(b"S" * 91).decode(), "assertion_b64": "QQ==",
                 "bundle_version": "40564"}}
 
+    async def observe_update(self, *, position_ms=None, state="playing", item="first"):
+        return await self.manager.async_update_playback_projection(
+            owner_profile_id="synthetic-owner", session_id=self.active.session_id, state=state,
+            media_identity=item, title="never send this private title", artist="never send this private artist",
+            target_name="do not send output name", position_ms=position_ms, duration_ms=180_000)
+
+    async def owned_updates(self):
+        self.request["update_scope"] = UPDATE_SCOPE
+        await self.accept_terminal_target()
+        controller = self.neutral.service._live_activity_target
+        return next(iter(controller.confirmed.values())).updates
+
+    async def test_scoped_target_preserves_legacy_separation_and_exact_update(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.assertIsNotNone(updates)
+        self.assertNotIn(UPDATE_PATH, self.api_calls)
+        with self.assertLogs("custom_components.djconnect.native_live_activity_update", level="DEBUG") as evidence:
+            self.assertTrue(await self.observe_update(position_ms=5))
+            await asyncio.wait_for(self.update_signal.wait(), 2)
+            if updates.task is not None:
+                await updates.task
+        self.assertEqual(len(evidence.output), 1)
+        self.assertIn("route=activitykit_update state=provider_accepted provider_status=200", evidence.output[0])
+        self.assertTrue(await self.observe_update(position_ms=10))
+        self.assertIsNone(updates.task)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        self.assertEqual(self.update_request["source_expires_at_ms"] - self.update_request["source_observed_at_ms"], 120_000)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertTrue(updates.closed)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+
+    async def test_legacy_or_unconfirmed_opt_in_never_arms_update(self):
+        await self.direct_fixture()
+        await self.accept_terminal_target()
+        controller = self.neutral.service._live_activity_target
+        self.assertIsNone(next(iter(controller.confirmed.values())).updates)
+        self.assertTrue(await self.observe_update())
+        self.assertNotIn(UPDATE_PATH + "/challenge", self.api_calls)
+        self.request["update_scope"] = UPDATE_SCOPE
+        self.request["expected_registration_operation_id"] = self.registered_original["operation_id"]
+        upgraded = await self.request_target("challenge", self.request)
+        self.assertEqual(upgraded.status, 409)
+        self.request["activity_id"] = "distinct-local-activity"
+        self.request["expected_registration_operation_id"] = None
+        self.omit_update_echo = True
+        payload = await self.direct_confirmation_payload()
+        reply = await self.request_target("confirm", payload)
+        self.assertEqual(reply.status, 503)
+        self.assertTrue(all(target.updates is None for target in controller.confirmed.values()))
+
+    async def test_off_during_update_challenge_cannot_dispatch_or_be_rotated_back_on(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.hold_update_challenge = True
+        await self.observe_update()
+        await asyncio.wait_for(self.update_challenge_entered.wait(), 2)
+        await self.neutral.service.live_activity_consent(self.headers,
+            enabled=False, expected_revision=1, operation_id=str(uuid.uuid4()))
+        await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+        self.update_challenge_release.set()
+        self.assertTrue(updates.closed)
+        self.assertNotIn(UPDATE_PATH, self.api_calls)
+
+    async def test_coalesces_only_the_latest_original_broadcast_observation(self):
+        from custom_components.djconnect.session_runtime import RendererSafePlaybackProjection
+
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        broadcast = self.active.broadcast
+        async with self.manager._lock:
+            for track in ("superseded", "latest"):
+                playback = RendererSafePlaybackProjection.from_observation(
+                    state="playing", media_identity=track, title="never send this")
+                broadcast.passive_observation = (time.monotonic(), time.time(), playback)
+                self.assertTrue(broadcast.update_playback(playback))
+                await asyncio.sleep(0)
+            revision = broadcast.delivery_sequence
+            observed_ms = int(broadcast.passive_observation[1] * 1000)
+            self.assertNotIn(UPDATE_PATH + "/challenge", self.api_calls)
+        await asyncio.wait_for(self.update_signal.wait(), 2)
+        self.assertEqual(self.update_request["revision"], revision)
+        self.assertEqual(self.update_request["source_observed_at_ms"], observed_ms)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        updates.close()
+
+    async def test_terminal_capture_cancels_pending_update_before_terminal_commit(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.hold_update_challenge = True
+        await self.observe_update()
+        await asyncio.wait_for(self.update_challenge_entered.wait(), 2)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.update_challenge_release.set()
+        self.assertTrue(updates.closed)
+        self.assertNotIn(UPDATE_PATH, self.api_calls)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+
+    async def test_unknown_update_never_reissues_and_does_not_consume_terminal(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.update_unknown = True
+        with self.assertLogs("custom_components.djconnect.native_live_activity_update", level="DEBUG") as evidence:
+            await self.observe_update()
+            await asyncio.wait_for(self.update_signal.wait(), 2)
+            if updates.task is not None:
+                await updates.task
+        self.assertIn("state=unknown provider_status=None", evidence.output[0])
+        self.assertTrue(updates.closed)
+        await self.observe_update(state="paused", item="other")
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+
     async def test_actual_committed_session_end_dispatches_only_the_original_activity(self):
         await self.direct_fixture()
         await self.accept_terminal_target()
         origin = self.active.session_id
-        end = await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=origin)
-        self.assertEqual(end.session_id, origin)
-        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        with self.assertLogs(
+            "custom_components.djconnect.native_live_activity_terminal", level="DEBUG",
+        ) as evidence:
+            end = await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=origin)
+            self.assertEqual(end.session_id, origin)
+            await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertEqual(evidence.output, [
+            "DEBUG:custom_components.djconnect.native_live_activity_terminal:DJConnect push evidence: "
+            "channel=live_activity route=activitykit_end state=provider_accepted provider_status=200",
+        ])
         self.assertEqual(self.api_calls.count(END_PATH + "/challenge"), 1)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
         self.assertEqual(self.terminal_request["registration_operation_id"], self.registered_original["operation_id"])

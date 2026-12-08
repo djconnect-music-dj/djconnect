@@ -1,5 +1,6 @@
 """Ordinary direct ActivityKit target wire vectors and scope substitutions."""
 import json
+from types import SimpleNamespace
 import unittest
 
 from tests.test_http_voice_helpers import install_http_stubs
@@ -8,7 +9,8 @@ install_http_stubs()
 
 from custom_components.djconnect.direct_rich_wire import RichError, digest  # noqa: E402
 from custom_components.djconnect.live_activity_target_wire import (  # noqa: E402
-    end_request, end_signing_transcript, signing_transcripts,
+    UPDATE_PATH, UPDATE_SCOPE, activity_effect_receipt, end_request, end_signing_transcript, signing_transcripts,
+    update_request, update_signing_transcript,
 )
 
 
@@ -81,3 +83,47 @@ class LiveActivityTargetWireTests(unittest.TestCase):
         with self.assertRaises(RichError):
             end_signing_transcript(self.original, operation, challenge,
                 captured_ms=20_000, deadline_ms=24_000, now_ms=23_000)
+
+
+    def test_neutral_update_uses_separate_exact_domain_and_original_window(self):
+        opt_in = self.original | {"update_scope": UPDATE_SCOPE}
+        operation = "44444444-4444-4444-8444-444444444444"
+        times = dict(captured_ms=20_000, deadline_ms=24_000, observed_ms=19_000, stale_ms=25_000)
+        request = update_request(opt_in, operation, revision=2, **times)
+        challenge = {key: self.challenge[key] for key in ("version", "challenge_id", "nonce_b64url")}
+        challenge.update(request_sha256=digest(request), deadline_ms=23_000)
+        self.assertEqual(json.loads(update_signing_transcript(request, challenge, now_ms=21_000)),
+            ["DJC-ORDINARY-ACTIVITY-UPDATE-V1", "POST", UPDATE_PATH, challenge, request])
+        with self.assertRaises(RichError):
+            update_request(self.original, operation, revision=2, **times)
+        with self.assertRaises(RichError):
+            end_signing_transcript(opt_in, operation, challenge,
+                captured_ms=20_000, deadline_ms=24_000, now_ms=21_000)
+        for override in ({"observed_ms": 999}, {"observed_ms": 20_001}, {"stale_ms": 25_001},
+                {"deadline_ms": 25_001}, {"captured_ms": 23_000, "deadline_ms": 22_999},
+                {"observed_ms": True}, {"deadline_ms": "24000"}):
+            with self.subTest(override=override), self.assertRaises(RichError):
+                update_request(opt_in, operation, revision=2, **(times | override))
+        for mutation in ({"source_observed_at_ms": 19_001}, {"event": "end"}, {"track": "not permitted"}):
+            with self.subTest(mutation=mutation), self.assertRaises(RichError):
+                update_signing_transcript(request | mutation, challenge, now_ms=21_000)
+        with self.assertRaises(RichError):
+            update_signing_transcript(request, challenge, now_ms=23_000)
+        with self.assertRaises(RichError):
+            update_request(opt_in, operation, revision=True, **times)
+
+
+    def test_shared_provider_receipt_preserves_exact_effect_and_rejects_malformed_evidence(self):
+        original = {"version": 1, "state": "provider_accepted", "operation_id": "exact",
+                    "provider_status": 200}
+        def response(body):
+            return SimpleNamespace(status=200, body=body)
+        self.assertEqual(activity_effect_receipt(response(original), "exact", "unavailable"),
+                         ("provider_accepted", 200))
+        self.assertEqual(activity_effect_receipt(response(
+            {**original, "state": "provider_rejected", "provider_status": 410}), "exact", "unavailable"),
+            ("provider_rejected", 410))
+        for override in ({"operation_id": "other"}, {"version": True}, {"provider_status": 200.0},
+                         {"state": "surface_visible"}, {"unexpected": True}):
+            with self.subTest(override=override), self.assertRaises(RichError):
+                activity_effect_receipt(response({**original, **override}), "exact", "unavailable")
