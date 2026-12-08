@@ -116,7 +116,8 @@ class LiveActivityTargetWireTests(unittest.TestCase):
     def test_shared_provider_receipt_preserves_exact_effect_and_rejects_malformed_evidence(self):
         original = {"version": 1, "state": "provider_accepted", "operation_id": "exact",
                     "provider_status": 200}
-        response = lambda body: SimpleNamespace(status=200, body=body)
+        def response(body):
+            return SimpleNamespace(status=200, body=body)
         self.assertEqual(activity_effect_receipt(response(original), "exact", "unavailable"),
                          ("provider_accepted", 200))
         self.assertEqual(activity_effect_receipt(response(

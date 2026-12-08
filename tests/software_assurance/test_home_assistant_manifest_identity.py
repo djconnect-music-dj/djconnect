@@ -91,18 +91,56 @@ class HomeAssistantManifestIdentityTest(unittest.TestCase):
         part = data.split("name: Verify immutable artifact provenance", 1)[1]
         body = part.split("        run: |\n", 1)[1].split("\n      - ", 1)[0]
         script = textwrap.dedent(body)
-        valid = {"headSha": self.sha, "workflowName": "Home Assistant release artifact", "status": "completed", "conclusion": "success"}
-        cases = [(valid, True)]
-        for field, value in (("headSha", "0" * 40), ("workflowName", "other"), ("status", "in_progress"), ("conclusion", "failure")):
-            cases.append((valid | {field: value}, False))
+        valid_run = {
+            "repository": {"id": 1258575431}, "head_repository": {"id": 1258575431},
+            "path": ".github/workflows/home-assistant-release-artifact.yml",
+            "event": "workflow_run", "head_branch": "main", "status": "completed", "conclusion": "success",
+        }
+        valid_validation = [{"headSha": self.sha, "status": "completed", "conclusion": "success"}]
+        valid_proof = {
+            "schema_version": 1, "kind": "home_assistant_integration_release_artifact",
+            "repository": OLD, "candidate_sha": self.sha,
+            "artifact_id": self.binding["artifact_id"], "artifact_sha256": self.binding["artifact_sha256"],
+        }
+        cases = [
+            (valid_run, valid_validation, valid_proof, True),
+            (valid_run | {"head_repository": {"id": 1}}, valid_validation, valid_proof, False),
+            (valid_run | {"path": "other"}, valid_validation, valid_proof, False),
+            (valid_run | {"status": "in_progress"}, valid_validation, valid_proof, False),
+            (valid_run | {"conclusion": "failure"}, valid_validation, valid_proof, False),
+            (valid_run, [valid_validation[0] | {"headSha": "0" * 40}], valid_proof, False),
+            (valid_run, [valid_validation[0] | {"conclusion": "failure"}], valid_proof, False),
+            (valid_run, valid_validation, valid_proof | {"candidate_sha": "0" * 40}, False),
+            (valid_run, valid_validation, valid_proof | {"artifact_sha256": "0" * 64}, False),
+        ]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             gh = root / "gh"
-            gh.write_text('#!/bin/bash\nprintf "%s" "$MOCK_RUN"\n')
+            gh.write_text("""#!/bin/bash
+case "$1 $2" in
+  "api "*) printf '%s' "$MOCK_RUN";;
+  "run list") printf '%s' "$MOCK_VALIDATION";;
+  "run download")
+    while (($#)); do
+      if [[ "$1" == "--dir" ]]; then shift; d="$1"; fi
+      shift
+    done
+    test -d "$d" || exit 1
+    printf '%s' "$MOCK_PROOF" > "$d/home-assistant-release-artifact-evidence.json"
+    ;;
+  *) exit 1;;
+esac
+""")
             gh.chmod(0o700)
-            for result, expected in cases:
-                with self.subTest(result=result):
-                    env = os.environ | {"PATH": f"{root}:{os.environ['PATH']}", "MOCK_RUN": json.dumps(result), "ARTIFACT_RUN": "123", "CANDIDATE_SHA": self.sha, "GITHUB_REPOSITORY": OLD, "GITHUB_OUTPUT": str(root / "out")}
+            for run, validation, proof, expected in cases:
+                with self.subTest(run=run, validation=validation, proof=proof):
+                    env = os.environ | {
+                        "PATH": f"{root}:{os.environ['PATH']}", "GITHUB_REPOSITORY": OLD,
+                        "GITHUB_REPOSITORY_ID": "1258575431", "GITHUB_OUTPUT": str(root / "out"),
+                        "MOCK_RUN": json.dumps(run), "MOCK_VALIDATION": json.dumps(validation),
+                        "MOCK_PROOF": json.dumps(proof), "ARTIFACT_RUN": "123", "CANDIDATE_SHA": self.sha,
+                        "ARTIFACT_ID": self.binding["artifact_id"], "ARTIFACT_SHA256": self.binding["artifact_sha256"],
+                    }
                     actual = subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False)
                     self.assertEqual(actual.returncode == 0, expected)
             env["ARTIFACT_RUN"] = "missing"
