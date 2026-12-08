@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCT_MANIFEST = 'docs/verification/core-4117-avatar-for-you-product-manifest-20261208.json'
+PRODUCT_MANIFEST = 'docs/verification/core-4118-paired-transport-expiry-product-manifest-20261208.json'
 PRODUCT_FILE_COUNT = 388
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
