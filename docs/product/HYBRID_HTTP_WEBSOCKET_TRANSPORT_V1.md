@@ -163,6 +163,12 @@ advertises the exact operation and command names.
 
 The Pi's execute `command` payloads include the active `session_id`. Core checks
 it against the bound Profile at acceptance and immediately before dispatch.
+The Pi's TLS action policy also advertises `start_playlist` for starting a
+selected playlist and `play_context_at` for starting a selected track in its
+playback context. Both use `djconnect/operation/execute` with
+`operation: "command"`, the existing command value and the paired device's
+operation ID and epoch. The read allowlist and the Apple action allowlist are
+unchanged.
 Other operations retain their existing device, Profile, Session, revision,
 provider and effect checks as applicable.
 

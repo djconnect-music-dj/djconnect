@@ -113,6 +113,40 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
             denied = await request(socket, "djconnect/read", id=rid, operation=operation, payload=payload)
             assert denied["error"]["code"] == expected, denied
 
+        playlist_uri = "spotify:playlist:" + "p" * 22
+        track_uri = "spotify:track:" + "t" * 22
+        media_start_baseline = state["mutations"]
+        start_bodies_before = len(state["playback_start_bodies"])
+        for index, (command, value) in enumerate((
+            ("start_playlist", playlist_uri),
+            ("play_context_at", {"context_uri": playlist_uri, "uri": track_uri}),
+        )):
+            rid = 20 + index * 4
+            assert command in context["pi_wss"]["action_commands"]
+            payload = {"command": command, "value": value, "session_id": session_id}
+            intent = {
+                "contract_version": 1, "operation_id": new_id(),
+                "operation_epoch": context["operation_epoch"], "operation": "command",
+            }
+            denied = await request(socket, "djconnect/read", id=rid, operation="command", payload=payload)
+            assert denied["error"]["code"] == "unsupported_command", denied
+            denied = await request(socket, "djconnect/operation/execute", id=rid + 1,
+                                   **intent, payload={**payload, "session_id": "wrong-session"})
+            assert denied["error"]["code"] == "session_context_changed", denied
+            assert state["mutations"] == media_start_baseline + index
+            started = await request(socket, "djconnect/operation/execute", id=rid + 2,
+                                    **intent, payload=payload)
+            assert started["success"] and started["result"]["operation_receipt"]["phase"] == "confirmed", started
+            recovered = await request(socket, "djconnect/operation/execute", id=rid + 3,
+                                      **intent, payload=payload)
+            assert recovered["result"]["operation_receipt"]["phase"] == "confirmed", recovered
+            assert state["mutations"] == media_start_baseline + index + 1
+        assert state["playback_start_bodies"][start_bodies_before:] == [
+            {"context_uri": playlist_uri},
+            {"context_uri": playlist_uri, "offset": {"uri": track_uri}},
+        ]
+        cases.append("pi_playlist_and_context_start_are_bound_wss_actions")
+
         settings = await request(socket, "djconnect/read", id=5, operation="profile/settings",
                                  payload={"contract_version": 3})
         assert settings["success"], settings

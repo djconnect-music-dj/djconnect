@@ -72,6 +72,8 @@ COMMANDS = frozenset(
     }
 )
 
+PI_WSS_ACTION_COMMANDS = COMMANDS | {"start_playlist", "play_context_at"}
+
 # Pi additionally supports a read envelope for this subset of the shared commands.
 PI_READ_COMMANDS = frozenset({
     "status", "devices", "queue", "playlists", "search_tracks", "search_albums",
@@ -94,7 +96,7 @@ def pi_wss_policy():
         "read_operations": sorted(PI_READ_OPERATIONS),
         "action_operations": sorted(ACTION_OPERATIONS),
         "read_commands": sorted(PI_READ_COMMANDS),
-        "action_commands": sorted(COMMANDS),
+        "action_commands": sorted(PI_WSS_ACTION_COMMANDS),
         "after_send_retry": "reconcile_original_operation_only",
     }
 
