@@ -171,6 +171,17 @@ When a Pi's WSS `playlists` read exceeds the frame budget, Core first removes
 duplicate response and row aliases. The compact response keeps the original
 order, each playlist and distinct metadata under `playlists`. If that response
 still exceeds the budget, Core returns `projection_too_large`.
+
+Pi Broadcast snapshots use the existing 65,536-byte Actions limit and
+262,144-byte paired subscription limit. When a snapshot exceeds the limit,
+Core keeps the Session, playback, watermark and recovery cursor. It removes
+whole contributions together with their Flow rows, presentations, speech and
+delivery admissions. A retained current Moment keeps its original Flow
+membership when both scopes were granted. A replay that cannot fit is rejected
+as `projection_too_large`, so the Pi can reconnect and subscribe for a snapshot.
+An oversized live event closes the stream with WebSocket code 1009 so the Pi
+can reconnect without an undetected gap.
+
 Existing Pi HTTPS Moments grants stay scoped to those
 operations. If a socket drops after sending a mutation, reconnect and query the
 original receipt. An unknown outcome never starts a new operation over HTTPS.

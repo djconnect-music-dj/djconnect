@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import suppress
 
-from aiohttp import WSMsgType, web
+from aiohttp import WSCloseCode, WSMsgType, web
 from homeassistant.components.http import HomeAssistantView
 
 from .api_handlers import (
@@ -13,6 +13,7 @@ from .api_handlers import (
     async_handle_session_broadcast_subscribe_payload,
 )
 from .const import DOMAIN
+from .hybrid_contract import bounded_pi_broadcast_frame
 from .hybrid_service import OperationError, PairedAuthority
 from .profile_context import async_resolve_device_bound_request_context
 from .request_auth import authorize_runtime_device_request, resolve_runtime, runtime_matches_device
@@ -172,6 +173,16 @@ class DJConnectPairedLiveView(HomeAssistantView):
                         except asyncio.QueueFull:
                             overflow = True
 
+                    async def send_broadcast(frame):
+                        if pi_authority is None:
+                            await ws.send_json(frame)
+                        else:
+                            encoded = bounded_pi_broadcast_frame(frame)
+                            if encoded is None:
+                                return False
+                            await ws.send_str(encoded)
+                        return True
+
                     # One reader task; event and authority checks continue while input is idle.
                     receive = asyncio.create_task(ws.receive())
                     try:
@@ -190,13 +201,16 @@ class DJConnectPairedLiveView(HomeAssistantView):
                                         {"type": "auth_invalid", "code": revoked or "slow_consumer"}
                                     )
                                     return ws
-                                await ws.send_json(
+                                if not await send_broadcast(
                                     {
                                         "type": "event",
                                         "event_type": "djconnect/session/broadcast",
                                         "data": event,
                                     }
-                                )
+                                ):
+                                    # A partial event would leave a hole in the owner stream.
+                                    await ws.close(code=WSCloseCode.MESSAGE_TOO_BIG)
+                                    return ws
                             done, _ = await asyncio.wait(
                                 {receive},
                                 timeout=min(
@@ -271,7 +285,7 @@ class DJConnectPairedLiveView(HomeAssistantView):
                                         {"type": "auth_invalid", "code": revoked or "slow_consumer"}
                                     )
                                     break
-                                await ws.send_json(
+                                if not await send_broadcast(
                                     {
                                         "id": command_id,
                                         "type": "result",
@@ -286,7 +300,14 @@ class DJConnectPairedLiveView(HomeAssistantView):
                                             }
                                         ),
                                     }
-                                )
+                                ):
+                                    await ws.send_json({
+                                        "id": command_id,
+                                        "type": "result",
+                                        "success": False,
+                                        "error": {"code": "projection_too_large"},
+                                    })
+                                    return ws
                                 if activate:
                                     await activate()
                             receive = asyncio.create_task(ws.receive())
