@@ -11,6 +11,43 @@ from tests import test_ask_dj_contextual_dialogue as fixtures
 from tests.test_transport_operation_journal import Store, identifier
 
 
+def pi_broadcast_result():
+    moment_ids = [f"moment-{index}" for index in range(12)]
+    current = moment_ids[4]
+    allowed = moment_ids[:-1]
+    return {
+        "success": True,
+        "session_id": "session-1",
+        "snapshot": {
+            "session": {"session_id": "session-1", "runtime_state": "active"},
+            "playback": {"item_id": "track-1", "state": "playing"},
+            "broadcast": {"snapshot_watermark": 46},
+            "session_flow": {
+                "flow_id": "flow-1",
+                "items": [{"kind": "playback"}] + [{"moment_id": moment} for moment in moment_ids],
+            },
+            "dj_moments": [{"moment_id": moment, "content": "é" * 14000} for moment in moment_ids],
+            "presentations": [{"source_moment_id": moment} for moment in moment_ids],
+            "native_delivery": {
+                "session_id": "session-1",
+                "revision": "source-revision",
+                "current_moment_id": current,
+                "current_silence_moment_id": allowed[-1],
+                "active_flow_moment_ids": allowed,
+                "admissions": [
+                    {
+                        "moment_id": moment,
+                        "active_flow_display_allowed": moment in allowed,
+                        "current_display_allowed": moment == current,
+                    }
+                    for moment in moment_ids
+                ],
+            },
+            "session_speech": {"moments": [{"reference": {"moment_id": moment}} for moment in moment_ids]},
+        },
+    }
+
+
 class Authority:
     owner = "owner-fingerprint"
     device = "device-fingerprint"
@@ -342,12 +379,13 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         playlists[0]["subtitle"] = "Distinct subtitle"
         frame = {"id": 1, "connection_id": "pi-connection", "type": "result", "success": True, "status": 200}
         small = {**frame, "result": _with_playlist_aliases({"playlists": playlists[:5]})}
-        self.assertEqual(bounded_frame(small, pi_playlist_read=True), bounded_frame(small))
+        pi_playlist = {"client_type": "raspberry_pi", "read": ("command", {"command": "playlists"})}
+        self.assertEqual(bounded_frame(small, **pi_playlist), bounded_frame(small))
 
         full = {**frame, "result": _with_playlist_aliases({"playlists": playlists, "data": {"more": False}})}
         original = json.dumps(full)
         self.assertEqual(json.loads(bounded_frame(full))["error"]["code"], "projection_too_large")
-        wire = bounded_frame(full, pi_playlist_read=True)
+        wire = bounded_frame(full, **pi_playlist)
         self.assertLessEqual(len(wire.encode()), FRAME_LIMIT)
         self.assertEqual(json.dumps(full), original)
         response = json.loads(wire)
@@ -362,7 +400,7 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([row[field] for row in result["playlists"]], [row[field] for row in playlists])
 
         full["result"]["other_metadata"] = "é" * FRAME_LIMIT
-        refused = json.loads(bounded_frame(full, pi_playlist_read=True))
+        refused = json.loads(bounded_frame(full, **pi_playlist))
         self.assertEqual(refused["error"]["code"], "projection_too_large")
 
     async def test_oversized_watch_session_retains_consistent_live_view(self):
@@ -384,7 +422,7 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
             "native_delivery": {
                 "revision": "source-revision",
                 "current_moment_id": "now",
-                "active_flow_moment_ids": ["recent", "older"],
+                "active_flow_moment_ids": ["recent", "now", "older"],
                 "admissions": [{"moment_id": moment, "qualification": "qualified"} for moment in moments],
             },
             "session_speech": {
@@ -407,7 +445,7 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
             "success": True, "result": {"success": True, "session": session, "for_you": {"state": "available"}},
         }
         self.assertEqual(json.loads(bounded_frame(item))["status"], 413)
-        encoded = bounded_frame(item, active_session_client="watchos")
+        encoded = bounded_frame(item, client_type="watchos", read=("session/active", {}))
         self.assertLessEqual(len(encoded.encode()), FRAME_LIMIT)
         frame = json.loads(encoded)
         self.assertEqual(frame["status"], 200)
@@ -423,23 +461,101 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         delivery = projected["native_delivery"]
         self.assertEqual(delivery["revision"], "source-revision")
         self.assertEqual(delivery["current_moment_id"], "now")
-        self.assertEqual(delivery["active_flow_moment_ids"], ["recent"])
+        self.assertEqual(delivery["active_flow_moment_ids"], ["recent", "now"])
         self.assertEqual(delivery["admissions"], broadcast["native_delivery"]["admissions"][:2])
         self.assertEqual(projected["session_speech"]["moments"], broadcast["session_speech"]["moments"][:2])
         self.assertEqual(len(broadcast["dj_moments"]), 4)
 
-        phone_wire = bounded_frame(item, active_session_client="ios")
+        phone_wire = bounded_frame(item, client_type="ios", read=("session/active", {}))
         self.assertLessEqual(len(phone_wire.encode()), FRAME_LIMIT)
         phone = json.loads(phone_wire)["result"]
         self.assertEqual(phone["for_you"], item["result"]["for_you"])
         self.assertEqual(phone["session"]["broadcast"]["dj_moments"], broadcast["dj_moments"][:2])
         self.assertEqual(phone["session"]["broadcast"]["presentations"], broadcast["presentations"][:2])
         self.assertEqual(phone["session"]["planner"]["output"]["session_flow"], projected["session_flow"])
-        pi_wire = bounded_frame(item, active_session_client="raspberry_pi")
+        pi_wire = bounded_frame(item, client_type="raspberry_pi", read=("session/active", {}))
         self.assertLessEqual(len(pi_wire.encode()), FRAME_LIMIT)
         pi_frame = json.loads(pi_wire)
         self.assertEqual(pi_frame["status"], 200)
         self.assertEqual(pi_frame["result"], phone)
+
+    def assert_bounded_pi_broadcast(self, original, compact):
+        self.assertEqual(compact["session_id"], original["session_id"])
+        source, projected = original["snapshot"], compact["snapshot"]
+        for field in ("session", "playback", "broadcast"):
+            self.assertEqual(projected[field], source[field])
+        retained = {row["moment_id"] for row in projected["dj_moments"]}
+        self.assertTrue(retained)
+        self.assertLess(len(retained), len(source["dj_moments"]))
+        self.assertNotIn("moment-11", retained)
+        self.assertEqual(projected["session_flow"]["flow_id"], source["session_flow"]["flow_id"])
+        self.assertEqual(projected["session_flow"]["items"], [
+            row for row in source["session_flow"]["items"]
+            if not row.get("moment_id") or row["moment_id"] in retained
+        ])
+        for field, key in (("dj_moments", "moment_id"), ("presentations", "source_moment_id")):
+            self.assertEqual(projected[field], [row for row in source[field] if row[key] in retained])
+        self.assertEqual(projected["session_speech"]["moments"], [
+            row for row in source["session_speech"]["moments"] if row["reference"]["moment_id"] in retained
+        ])
+        delivery = projected["native_delivery"]
+        original_delivery = source["native_delivery"]
+        self.assertEqual(delivery["session_id"], original_delivery["session_id"])
+        self.assertEqual(delivery["revision"], original_delivery["revision"])
+        self.assertEqual(delivery["current_moment_id"], original_delivery["current_moment_id"])
+        self.assertIn(delivery["current_moment_id"], delivery["active_flow_moment_ids"])
+        self.assertIsNone(delivery["current_silence_moment_id"])
+        self.assertEqual(delivery["active_flow_moment_ids"], [
+            moment for moment in original_delivery["active_flow_moment_ids"] if moment in retained
+        ])
+        self.assertEqual(delivery["admissions"], [
+            row for row in original_delivery["admissions"] if row["moment_id"] in retained
+        ])
+
+    def test_oversized_pi_actions_broadcast_snapshot_fits_the_action_frame(self):
+        from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
+
+        result = pi_broadcast_result()
+        frame = {"type": "result", "id": 8, "connection_id": "pi", "status": 200, "success": True, "result": result}
+        original = json.dumps(frame)
+        payload = {"session_id": result["session_id"]}
+        for operation in ("session/broadcast/snapshot", "session/broadcast/recover"):
+            with self.subTest(operation=operation):
+                read = (operation, payload)
+                self.assertEqual(json.loads(bounded_frame(frame, client_type="ios", read=read))["status"], 413)
+                wire = bounded_frame(frame, client_type="raspberry_pi", read=read)
+                self.assertLessEqual(len(wire.encode()), FRAME_LIMIT)
+                response = json.loads(wire)
+                self.assertEqual((response["id"], response["connection_id"], response["status"]), (8, "pi", 200))
+                self.assert_bounded_pi_broadcast(result, response["result"])
+        self.assertEqual(json.dumps(frame), original)
+
+    def test_oversized_pi_live_subscribe_and_snapshot_recovery_keep_the_subscription(self):
+        from custom_components.djconnect.hybrid_contract import bounded_pi_broadcast_frame
+        from custom_components.djconnect.paired_live_contract import PI_BROADCAST_FRAME_LIMIT
+
+        result = {**pi_broadcast_result(), "subscription_id": "subscription-1", "recovery_cursor": "c" * 32}
+        frame = {"type": "result", "id": 1, "success": True, "result": result}
+        self.assertGreater(len(json.dumps(frame, ensure_ascii=False).encode()), PI_BROADCAST_FRAME_LIMIT)
+        for mode in (None, "snapshot_required"):
+            with self.subTest(mode=mode):
+                snapshot_result = {**result, "recovery": mode} if mode else result
+                wire = bounded_pi_broadcast_frame({**frame, "result": snapshot_result})
+                self.assertLessEqual(len(wire.encode()), PI_BROADCAST_FRAME_LIMIT)
+                response = json.loads(wire)
+                self.assertTrue(response["success"])
+                self.assertEqual(response["id"], 1)
+                projected = response["result"]
+                for field in ("subscription_id", "recovery_cursor", "recovery"):
+                    self.assertEqual(projected.get(field), snapshot_result.get(field))
+                self.assert_bounded_pi_broadcast(snapshot_result, projected)
+
+        event = {"type": "event", "data": {"session_id": "session-1", "delivery_sequence": 47}}
+        self.assertEqual(json.loads(bounded_pi_broadcast_frame(event)), event)
+        event["data"]["payload"] = "é" * PI_BROADCAST_FRAME_LIMIT
+        self.assertIsNone(bounded_pi_broadcast_frame(event))
+        replay = {"recovery": "replayed", "events": [event]}
+        self.assertIsNone(bounded_pi_broadcast_frame({**frame, "result": replay}))
 
     async def test_identity_and_flattened_compatibility_payload_cannot_override_owner(self):
         authority = self.service.PairedAuthority(

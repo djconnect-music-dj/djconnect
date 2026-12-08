@@ -7,6 +7,7 @@ PAIRED_LIVE_VERSION = 1
 AUTH_TIMEOUT_SECONDS = 5
 LEASE_SECONDS = 300
 RECHECK_SECONDS = 1
+PI_BROADCAST_FRAME_LIMIT = 262_144
 CLIENT_TYPES = ("ios", "macos", "watchos", "raspberry_pi")
 COMMANDS = (
     "djconnect/session/broadcast/subscribe",
