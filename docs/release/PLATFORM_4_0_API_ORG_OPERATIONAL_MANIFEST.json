@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-4e48fda",
-  "generated_at": "2026-12-08T09:25:19Z",
+  "manifest_id": "release-4.1.0-api-worker-d2c47d9",
+  "generated_at": "2026-12-08T10:55:03Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner authorized production rollout of the Apple push fixes. API PR #351 passed exact-head Owner Authorization run 48028123398 before the protected merge.",
-    "approved_statement": "Deploy the immutable paired transport expiry confirmation to the production API. Preserve the active 281e54f Worker for rollback. Allow no D1 migration."
+    "authority_record": "The owner authorized production rollout of the Apple push fixes. API PR #352 passed exact-head Owner Authorization run 48043729741 before protected merge.",
+    "approved_statement": "Deploy ordinary paired iPhone and iPad device evidence renewal to the production API. Preserve the active 4e48fda Worker for rollback. Permit only migration 0036."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "4e48fda9dc80f6eab20930a6d1b75c9feaf676f9",
-      "tree": "9a57b15a7f581983f0fd0e3351523d1d57666b45",
+      "source_sha": "d2c47d920075ea75438a032678d65f2a93a0622c",
+      "tree": "d4fb6e16bd8403146fd1d9a4f4baf75b2b3378e9",
       "version": "4.1.0",
-      "validate_run": "48028168137",
-      "artifact_run": "48028640564",
-      "release_evidence_run": "48028641305"
+      "validate_run": "48043931461",
+      "artifact_run": "48044350119",
+      "release_evidence_run": "48044350840"
     }
   ],
   "required_targets": [
@@ -33,22 +33,26 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "16154050520",
-      "artifact_sha256": "4f16451a7021ad19630bb78ab98c1334d61d7f70a630f23d646aa8a050bcb16a"
+      "artifact_id": "16160670614",
+      "artifact_sha256": "0e78a40bebfc4c4f344fefeed807c5896ab89276f92e364bf9e90e9878719aa1"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "281e54f042c271900f8ce79f204c8225067fa6c2",
-    "cloudflare_version_prefix": "8fd7ba93",
+    "source_sha": "4e48fda9dc80f6eab20930a6d1b75c9feaf676f9",
+    "cloudflare_version_prefix": "347fe516",
     "health_check": "PASS",
-    "deployment_identity_source": "Public health on 2026-12-08 and the current Cloudflare version in production deployment run 47865488468.",
-    "rollback_artifact_id": "16079396026",
-    "rollback_artifact_sha256": "018e22ace6faa379633c8ef1a0103979350d2f6ee0b664e0705b944d1ecbeb49"
+    "deployment_identity_source": "Cloudflare version and migration ledger read back by production readiness run 48041028751.",
+    "rollback_artifact_id": "16154050520",
+    "rollback_artifact_sha256": "4f16451a7021ad19630bb78ab98c1334d61d7f70a630f23d646aa8a050bcb16a"
   },
-  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, verify existing provider bindings and zero pending D1 migrations, then read back the live source and qualify the existing iPad pairing.",
+  "next_authorized_action": "Dispatch the exact API artifact through the protected production workflow, apply only the approved D1 migration, read back the live source, then verify renewal through the unchanged ordinary iPad pairing.",
   "migration_boundary": {
-    "preflight_pending": [],
-    "pending_sha256": {}
+    "preflight_pending": [
+      "0036_paired_transport_apple_status.sql"
+    ],
+    "pending_sha256": {
+      "0036_paired_transport_apple_status.sql": "31647c3e24d7da7fa7862d52c9756bcec13a7150a9cdda2ec2360ba735de25a3"
+    }
   }
 }
