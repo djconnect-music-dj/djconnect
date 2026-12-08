@@ -23,16 +23,20 @@ async def qualify(hass, manager, history, request, client):
         original_request = wire.request
         cases = {}
         mode = ''
+        post_transfer_player_reads = 0
 
         def provider(method, url, **kwargs):
+            nonlocal post_transfer_player_reads
             response = original_request(method, url, **kwargs)
             path = urlsplit(url).path.removeprefix('/v1')
             transferred = any(e['kind'] == 'output' for e in state['effects'])
             if method == 'GET' and transferred:
                 if path == '/me/player/devices':
                     response.value['devices'][0]['is_active'] = False
-                elif path == '/me/player' and mode == 'unconfirmed':
-                    response.value['device']['id'] = 'synthetic-other-output'
+                elif path == '/me/player':
+                    post_transfer_player_reads += 1
+                    if mode == 'unconfirmed' or (mode == 'delayed' and post_transfer_player_reads == 1):
+                        response.value['device']['id'] = 'synthetic-other-output'
             return response
 
         async def choose(context, results, item, identifier, locale):
@@ -44,16 +48,22 @@ async def qualify(hass, manager, history, request, client):
 
         with patch.object(wire, 'request', provider):
             for locale in ('en', 'nl'):
-                for current_mode in ('confirmed', 'unconfirmed'):
+                for current_mode in ('confirmed', 'delayed', 'unconfirmed'):
                     mode = current_mode
+                    post_transfer_player_reads = 0
                     old = manager.current_active('profile-a')
                     if old:
                         await manager.async_end(owner_profile_id='profile-a', session_id=old.session_id)
                     state.update(active=True, playing=False, track=None, effects=[], reads=[], tracks={})
                     started, status = await request('POST', '/api/djconnect/v1/session/start',
-                                                    {'mood': 'chill', 'language': locale})
-                    assert status == 201, started
-                    offer = started['for_you']
+                                                    {'mood': 'chill', 'language': locale, 'for_you_manual': True})
+                    assert status == 201 and not started['for_you']['options'], started
+                    opened, status = await request('POST', '/api/djconnect/v1/ask_dj/message', {
+                        'for_you_action': 'open', 'language': locale,
+                        'conversation_context': {'session_id': started['session']['session_id']},
+                    })
+                    assert status == 200 and opened['for_you']['actions_available'], opened
+                    offer = opened['for_you']
                     state['active'] = False
                     # A paused old track is expected after an output-only transfer;
                     # it does not establish that the selected mix has started.
@@ -70,7 +80,7 @@ async def qualify(hass, manager, history, request, client):
                     context = offer['conversation_context']
                     result, status = await choose(context, speakers['result_set'], output,
                                                   prefix + '-output', locale)
-                    if mode == 'confirmed':
+                    if mode in ('confirmed', 'delayed'):
                         assert status == 200 and result['action_outcome']['readback_confirmed'], result
                         assert state['effects'] == [{'kind': 'output', 'play': False},
                             {'kind': 'play', 'uris': item['uris'], 'output': 'synthetic-first-play-output'}]
@@ -79,16 +89,31 @@ async def qualify(hass, manager, history, request, client):
                         assert duplicate_status == 200
                         assert repeated['assistant_message']['id'] == result['assistant_message']['id']
                         assert len(state['effects']) == 2
-                        cases[locale + '_confirmed_original_output_beats_lagging_inventory_same_mix_once'] = 'PASS'
                         assert result['for_you']['state'] == 'confirmed'
-                        cases[locale + '_old_paused_track_is_not_mix_confirmation'] = 'PASS'
+                        if mode == 'delayed':
+                            assert post_transfer_player_reads >= 3
+                            cases[locale + '_delayed_speaker_confirmation_plays_original_mix_once'] = 'PASS'
+                        else:
+                            cases[locale + '_confirmed_original_output_beats_lagging_inventory_same_mix_once'] = 'PASS'
+                            cases[locale + '_old_paused_track_is_not_mix_confirmation'] = 'PASS'
                     else:
                         assert status == 409 and result.get('error') == 'first_play_output_changed', result
                         assert state['effects'] == [{'kind': 'output', 'play': False}]
                         repeated, duplicate_status = await choose(context, speakers['result_set'], output,
                                                                   prefix + '-output', locale)
                         assert duplicate_status == 409 and len(state['effects']) == 1
+                        snapshot, snapshot_status = await request('GET', '/api/djconnect/v1/session/active')
+                        assert snapshot_status == 200 and snapshot['for_you']['state'] == 'unavailable', snapshot
+                        assert snapshot['for_you']['reason'] == 'first_play_output_changed', snapshot
+                        assert 'continuation' not in snapshot['for_you'], snapshot
+                        reopened, reopen_status = await request('POST', '/api/djconnect/v1/ask_dj/message', {
+                            'for_you_action': 'open', 'language': locale, 'conversation_context': context,
+                        })
+                        assert reopen_status == 200 and reopened['for_you']['actions_available'], reopened
+                        assert reopened['for_you']['offer_id'] != offer['offer_id'], reopened
+                        assert len(state['effects']) == 1
                         cases[locale + '_unconfirmed_output_no_mix_no_transfer_retry'] = 'PASS'
+                        cases[locale + '_unconfirmed_output_allows_explicit_new_offer'] = 'PASS'
                     examples.append({'language': locale, 'case': mode, 'status': status, 'body': result,
                                      'synthetic_effects': list(state['effects'])})
         return cases

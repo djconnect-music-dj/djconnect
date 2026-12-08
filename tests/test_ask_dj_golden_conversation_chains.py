@@ -102,6 +102,8 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
              ("baslijn", "akkoorden"), 2),
             ("Leg in één zin uit wat een syncope is in muziek, zonder iets af te spelen.",
              ("accent", "zwakke tel"), 1),
+            ("Wat is een refrein? Leg uit in één zin, zonder iets af te spelen.",
+             ("dezelfde melodie en tekst", "terugkomt"), 1),
             ("Wat is een syncope? Leg het in één zin uit, zonder iets af te spelen.",
              ("accent", "zwakke tel"), 1),
             ("Noem in één zin het verschil tussen een backbeat en een offbeat. Speel niets af.",
@@ -130,12 +132,17 @@ class GoldenConversationChains(unittest.IsolatedAsyncioTestCase):
             ("de", "Was ist ein Ostinato?", "musikalisches Muster"),
             ("fr", "Qu’est-ce qu’un ostinato ?", "motif musical"),
             ("es", "¿Qué es un ostinato?", "patrón musical"),
+            ("en", "What is a chorus in music?", "same melody and lyrics"),
+            ("de", "Was ist ein Refrain?", "derselben Melodie"),
+            ("fr", "Qu’est-ce qu’un refrain ?", "mêmes paroles"),
+            ("es", "¿Qué es un estribillo?", "misma melodía y letra"),
         ):
             with self.subTest(locale=locale):
                 self.assertIn(expected, answer(question, locale))
         for request in (
             "Speel Canto Ostinato",
             "Wat is een ostinato? Speel het huidige album af.",
+            "Wat is een refrein? Leg uit in één zin en speel daarna het huidige nummer af.",
             "Noem iets over de single en het album van deadmau5.",
         ):
             self.assertIsNone(answer(request, "nl"))

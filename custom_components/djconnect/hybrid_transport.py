@@ -340,19 +340,8 @@ class HybridActionsView(HomeAssistantView):
                                 item['reaction_observation'] = value
                             else:
                                 item['result'] = {'success': True, 'reaction_observation': value}
-                        active_session_client = (
-                            identity["client_type"]
-                            if read is not None and read[0] == "session/active" else None
-                        )
-                        pi_playlist_read = (
-                            identity["client_type"] == "raspberry_pi"
-                            and read is not None
-                            and read[0] == "command"
-                            and isinstance(read[1], dict)
-                            and read[1].get("command") == "playlists"
-                        )
                         await ws.send_str(bounded_frame(
-                            item, active_session_client=active_session_client, pi_playlist_read=pi_playlist_read,
+                            item, client_type=identity["client_type"], read=read,
                         ))
 
             writer = asyncio.create_task(send())

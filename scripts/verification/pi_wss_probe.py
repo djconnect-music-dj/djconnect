@@ -1,15 +1,90 @@
 """Real paired Raspberry Pi identities on the existing isolated HA TLS fixture."""
 
 import asyncio
+import json
 import time
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import patch
+
+from aiohttp import WSCloseCode, WSMsgType
 
 from custom_components.djconnect.domain.profile.dj_settings import DJSettings
 from custom_components.djconnect.persistence import persistence_service
 from custom_components.djconnect.persistence.dj_settings import ProfileDJSettingsRepository
-from custom_components.djconnect.hybrid_contract import pi_wss_policy
-from custom_components.djconnect.paired_live_contract import PAIRED_LIVE_PATH
+from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, pi_wss_policy
+from custom_components.djconnect.paired_live_contract import PAIRED_LIVE_PATH, PI_BROADCAST_FRAME_LIMIT
+
+
+async def probe_large_broadcast(client, actions, broadcast, authenticate, session_id, engine):
+    """Keep actual pairing and snapshot ownership, with synthetic large contribution rows."""
+    snapshot = engine.as_dict()
+    moment_ids = [f"synthetic-large-{index}" for index in range(12)]
+    current = moment_ids[4]
+    snapshot["dj_moments"] = [
+        {"moment_id": moment, "content": "é" * 14000} for moment in moment_ids
+    ]
+    snapshot["presentations"] = [{"source_moment_id": moment} for moment in moment_ids]
+    snapshot["session_flow"]["items"] = [{"moment_id": moment} for moment in moment_ids]
+    snapshot["native_delivery"].update(
+        current_moment_id=current,
+        active_flow_moment_ids=moment_ids,
+        admissions=[{"moment_id": moment, "active_flow_display_allowed": True} for moment in moment_ids],
+    )
+    assert len(json.dumps(snapshot, ensure_ascii=False).encode()) > PI_BROADCAST_FRAME_LIMIT
+
+    measured = {}
+    with patch.object(engine, "as_dict", return_value=snapshot):
+        for route, path, command, limit in (
+            ("actions_snapshot", actions, "djconnect/read", FRAME_LIMIT),
+            ("live_subscribe", broadcast, "djconnect/session/broadcast/subscribe", PI_BROADCAST_FRAME_LIMIT),
+            ("live_recover", broadcast, "djconnect/session/broadcast/recover", PI_BROADCAST_FRAME_LIMIT),
+        ):
+            async with client.ws_connect(path) as socket:
+                accepted = await authenticate(socket, command=route == "actions_snapshot")
+                assert accepted["type"] == "auth_ok"
+                frame = {"id": 1, "type": command, "session_id": session_id}
+                if route == "actions_snapshot":
+                    frame = {"id": 1, "type": command, "operation": "session/broadcast/snapshot",
+                             "payload": {"session_id": session_id}}
+                elif route == "live_recover":
+                    frame["recovery_cursor"] = "unused-synthetic-cursor-".ljust(40, "x")
+                await socket.send_json(frame)
+                text = await socket.receive_str(timeout=5)
+                measured[route] = len(text.encode())
+                reply = json.loads(text)
+                assert reply["id"] == 1 and reply["success"] is True, reply.get("error")
+                assert measured[route] <= limit
+                result = reply["result"]
+                assert result["session_id"] == session_id
+                if route != "actions_snapshot":
+                    assert result["subscription_id"] and result["recovery_cursor"] is not None
+                if route == "live_recover":
+                    assert result["recovery"] == "snapshot_required"
+                compact = result["snapshot"]
+                for key in ("session", "playback", "broadcast"):
+                    assert compact[key] == snapshot[key]
+                ids = [row["moment_id"] for row in compact["dj_moments"]]
+                assert current in ids and len(ids) < len(moment_ids)
+                assert [row["moment_id"] for row in compact["session_flow"]["items"]] == ids
+                assert compact["native_delivery"]["active_flow_moment_ids"] == ids
+                assert compact["native_delivery"]["current_moment_id"] == current
+                if route == "actions_snapshot":
+                    await socket.send_json({
+                        **frame, "id": 2, "payload": {"session_id": "unbound-session"},
+                    })
+                    denied = await socket.receive_json(timeout=4)
+                    assert denied["id"] == 2 and denied["status"] == 404 and not denied["success"]
+                if route == "live_recover":
+                    callback, _ = engine._subscribers[result["subscription_id"]]
+                    callback({
+                        "event_type": "session_flow_updated",
+                        "session_id": session_id,
+                        "payload": {"session_flow": {"items": snapshot["dj_moments"]}},
+                    })
+                    closed = await socket.receive(timeout=5)
+                    assert (closed.type, closed.data) == (WSMsgType.CLOSE, WSCloseCode.MESSAGE_TOO_BIG)
+    return measured
 
 
 async def probe(hass, client, secure, session_id, entries, storage, state, new_id):
@@ -96,6 +171,12 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
         assert not denied["success"], denied
     cases.append("other_profile_cannot_recover")
 
+    broadcast_frame_bytes = await probe_large_broadcast(
+        client, actions, broadcast, partial(auth, identity=own, secret=token),
+        session_id, manager.current_active("profile-a").broadcast,
+    )
+    cases.append("oversized_pi_broadcast_actions_subscribe_and_recovery_fit")
+
     async with client.ws_connect(actions) as socket:
         context = await auth(socket, own, token)
         assert context["type"] == "auth_ok" and context["pi_wss"] == pi_wss_policy(), context
@@ -112,6 +193,40 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
         ), start=3):
             denied = await request(socket, "djconnect/read", id=rid, operation=operation, payload=payload)
             assert denied["error"]["code"] == expected, denied
+
+        playlist_uri = "spotify:playlist:" + "p" * 22
+        track_uri = "spotify:track:" + "t" * 22
+        media_start_baseline = state["mutations"]
+        start_bodies_before = len(state["playback_start_bodies"])
+        for index, (command, value) in enumerate((
+            ("start_playlist", playlist_uri),
+            ("play_context_at", {"context_uri": playlist_uri, "uri": track_uri}),
+        )):
+            rid = 20 + index * 4
+            assert command in context["pi_wss"]["action_commands"]
+            payload = {"command": command, "value": value, "session_id": session_id}
+            intent = {
+                "contract_version": 1, "operation_id": new_id(),
+                "operation_epoch": context["operation_epoch"], "operation": "command",
+            }
+            denied = await request(socket, "djconnect/read", id=rid, operation="command", payload=payload)
+            assert denied["error"]["code"] == "unsupported_command", denied
+            denied = await request(socket, "djconnect/operation/execute", id=rid + 1,
+                                   **intent, payload={**payload, "session_id": "wrong-session"})
+            assert denied["error"]["code"] == "session_context_changed", denied
+            assert state["mutations"] == media_start_baseline + index
+            started = await request(socket, "djconnect/operation/execute", id=rid + 2,
+                                    **intent, payload=payload)
+            assert started["success"] and started["result"]["operation_receipt"]["phase"] == "confirmed", started
+            recovered = await request(socket, "djconnect/operation/execute", id=rid + 3,
+                                      **intent, payload=payload)
+            assert recovered["result"]["operation_receipt"]["phase"] == "confirmed", recovered
+            assert state["mutations"] == media_start_baseline + index + 1
+        assert state["playback_start_bodies"][start_bodies_before:] == [
+            {"context_uri": playlist_uri},
+            {"context_uri": playlist_uri, "offset": {"uri": track_uri}},
+        ]
+        cases.append("pi_playlist_and_context_start_are_bound_wss_actions")
 
         settings = await request(socket, "djconnect/read", id=5, operation="profile/settings",
                                  payload={"contract_version": 3})
@@ -282,6 +397,7 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
         async with client.ws_connect(path) as socket:
             assert (await auth(socket, own, token, command=is_action))["type"] == "auth_invalid"
     cases.append("revoked_pairing_cannot_reconnect")
-    return {"result": "PASS", "cases": cases, "fixture_mutations": state["mutations"] - baseline,
+    return {"result": "PASS", "cases": cases, "broadcast_frame_bytes": broadcast_frame_bytes,
+            "fixture_mutations": state["mutations"] - baseline,
             "client_type": "raspberry_pi", "transport": "real_local_ha_tls",
             "cloudflare_and_physical_pi": "NOT_RUN"}

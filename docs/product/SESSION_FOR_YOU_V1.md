@@ -231,11 +231,14 @@ that already confirmed transfer. This is output confirmation only: an old paused
 track is not proof that the selected mix started. The same frozen mix still requires
 its own exact output/first-track/playing readback to close the card.
 
-Without that exact output confirmation, the existing guarded fresh inventory
-check remains mandatory. A transfer acknowledgement alone, a wrong output ID or
-an uncertain response does not grant playback. Neither path repeats a transfer,
-retries a start or renews the original Session/context/choice lease. External
-provider responses remain distinct from native/audible acceptance.
+After a transfer acknowledgement, Core checks the fresh devices inventory if
+the first player readback has yet to confirm the selected speaker. Core can
+recheck the player and inventory for up to four seconds, within the original
+Session and choice lease. Playback requires exact confirmation of the chosen
+speaker. If confirmation stays unavailable, Core reports
+`first_play_output_changed` and retires the continuation. An explicit open can
+prepare new choices. The checks are read-only and use the original mix and
+lease. External provider responses remain distinct from audible acceptance.
 
 ### Original late playback output witness (7 November 2026)
 

@@ -3,6 +3,7 @@
 import json
 
 from .hybrid_local_policy import transport_security_policy
+from .paired_live_contract import PI_BROADCAST_FRAME_LIMIT
 
 FRAME_LIMIT = 65_536
 
@@ -72,6 +73,8 @@ COMMANDS = frozenset(
     }
 )
 
+PI_WSS_ACTION_COMMANDS = COMMANDS | {"start_playlist", "play_context_at"}
+
 # Pi additionally supports a read envelope for this subset of the shared commands.
 PI_READ_COMMANDS = frozenset({
     "status", "devices", "queue", "playlists", "search_tracks", "search_albums",
@@ -94,7 +97,7 @@ def pi_wss_policy():
         "read_operations": sorted(PI_READ_OPERATIONS),
         "action_operations": sorted(ACTION_OPERATIONS),
         "read_commands": sorted(PI_READ_COMMANDS),
-        "action_commands": sorted(COMMANDS),
+        "action_commands": sorted(PI_WSS_ACTION_COMMANDS),
         "after_send_retry": "reconcile_original_operation_only",
     }
 
@@ -103,21 +106,16 @@ def _encode_frame(item):
     return json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def _active_session_frames(item, *, watch):
-    """Preserve the live session and original authority for retained contributions."""
-    session = (item.get("result") or {}).get("session")
-    if not session or not item.get("success"):
-        return
-    broadcast = session["broadcast"]
+def _broadcast_frames(broadcast, *, watch=False):
+    """Keep retained contributions and their original authority together."""
     delivery = broadcast.get("native_delivery") or {}
     flow = broadcast["session_flow"]
     speech = broadcast.get("session_speech") or {}
     current = delivery.get("current_moment_id")
-    flow_ids = [
-        moment_id for moment_id in dict.fromkeys(delivery.get("active_flow_moment_ids", []))
-        if moment_id != current
-    ][:8 if watch else 24]
-    preferred = ([current] if current else []) + flow_ids
+    silence = delivery.get("current_silence_moment_id")
+    flow_ids = list(dict.fromkeys(delivery.get("active_flow_moment_ids", [])))
+    other_flow_ids = [moment_id for moment_id in flow_ids if moment_id != current][:8 if watch else 24]
+    preferred = ([current] if current else []) + other_flow_ids
 
     # Drop whole contributions with their admission and speech data as the frame
     # fills up. Preserve the published order and source fields of retained rows.
@@ -157,6 +155,8 @@ def _active_session_frames(item, *, watch):
                     row for row in delivery["admissions"] if row["moment_id"] in kept
                 ],
             }
+            if "current_silence_moment_id" in delivery and silence not in kept:
+                compact["native_delivery"]["current_silence_moment_id"] = None
         if speech:
             compact["session_speech"] = {
                 **speech,
@@ -165,6 +165,14 @@ def _active_session_frames(item, *, watch):
                     if row["reference"].get("moment_id") in kept
                 ],
             }
+        yield compact
+
+
+def _active_session_frames(item, *, watch):
+    session = (item.get("result") or {}).get("session")
+    if not session or not item.get("success"):
+        return
+    for compact in _broadcast_frames(session["broadcast"], watch=watch):
         planner = session["planner"]
         if watch:
             planner = {"planning_horizon_minutes": planner["planning_horizon_minutes"]}
@@ -175,6 +183,30 @@ def _active_session_frames(item, *, watch):
             **item,
             "result": {**result, "session": {**session, "planner": planner, "broadcast": compact}},
         }
+
+
+def _broadcast_snapshot_frames(item):
+    result = item.get("result") or {}
+    snapshot = result.get("snapshot")
+    if item.get("success") and isinstance(snapshot, dict) and "session_flow" in snapshot:
+        for compact in _broadcast_frames(snapshot):
+            yield {**item, "result": {**result, "snapshot": compact}}
+
+
+def _fitting_frame(candidates, limit):
+    for candidate in candidates:
+        encoded = _encode_frame(candidate)
+        if len(encoded.encode()) <= limit:
+            return encoded
+    return None
+
+
+def bounded_pi_broadcast_frame(item):
+    """Fit the paired-live envelope without truncating events or replay."""
+    encoded = _encode_frame(item)
+    if len(encoded.encode()) <= PI_BROADCAST_FRAME_LIMIT:
+        return encoded
+    return _fitting_frame(_broadcast_snapshot_frames(item), PI_BROADCAST_FRAME_LIMIT)
 
 
 _PLAYLIST_ROW_ALIASES = {
@@ -226,17 +258,24 @@ def _pi_playlist_frame(item):
     return {**item, "result": compact}
 
 
-def bounded_frame(item, *, active_session_client=None, pi_playlist_read=False):
+def bounded_frame(item, *, client_type=None, read=None):
     """Bound the wire response, keeping the original payload when it fits."""
     encoded = _encode_frame(item)
     if len(encoded.encode()) <= FRAME_LIMIT:
         return encoded
-    if active_session_client in {"ios", "watchos", "raspberry_pi"}:
-        for compact in _active_session_frames(item, watch=active_session_client == "watchos"):
-            encoded = _encode_frame(compact)
-            if len(encoded.encode()) <= FRAME_LIMIT:
-                return encoded
-    if pi_playlist_read and (compact := _pi_playlist_frame(item)) is not None:
+    operation, payload = read or (None, None)
+    candidates = ()
+    if operation == "session/active" and client_type in {"ios", "watchos", "raspberry_pi"}:
+        candidates = _active_session_frames(item, watch=client_type == "watchos")
+    elif client_type == "raspberry_pi" and operation in {"session/broadcast/snapshot", "session/broadcast/recover"}:
+        candidates = _broadcast_snapshot_frames(item)
+    if (compact := _fitting_frame(candidates, FRAME_LIMIT)) is not None:
+        return compact
+    if (
+        client_type == "raspberry_pi" and operation == "command"
+        and isinstance(payload, dict) and payload.get("command") == "playlists"
+        and (compact := _pi_playlist_frame(item)) is not None
+    ):
         encoded = _encode_frame(compact)
         if len(encoded.encode()) <= FRAME_LIMIT:
             return encoded

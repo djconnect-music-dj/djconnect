@@ -756,6 +756,7 @@ class FirstPlayAdmission:
     phase: str = "output"
     output_attempted: bool = False
     output_dispatched: bool = False
+    output_confirmation_failed: bool = False
     selection_pending: bool = False
     play_attempted: bool = False
     play_dispatched: bool = False
@@ -1075,10 +1076,13 @@ async def first_play_choose(hass, runtime, action, shown, turn):
         # The normal adapter already performs a fresh player read after the
         # transfer. Its exact output receipt is stronger than an independently
         # lagging devices list, and does not confirm the mix or grant a retry.
-        if not _confirmed_first_play_output(result, output_id):
-            devices = await admission.outputs(backend)
-            if [d["id"] for d in devices if d.get("is_active") or d.get("active")] != [output_id]:
-                raise DialogueError("first_play_output_changed", 409)
+        if (not _confirmed_first_play_output(result, output_id)
+                and not await _wait_for_first_play_output(admission, backend)):
+            admission.guard()
+            admission.output_confirmation_failed = True
+            admission.withdrawn = True
+            admission.active.broadcast.first_play_continuation = None
+            raise DialogueError("first_play_output_changed", 409)
         return await _for_you_dispatch(hass, runtime, admission, admission.chosen_action, turn)
     if action.get("kind") != "track_mix" or admission.phase != "genres":
         raise DialogueError("choice_unavailable", 409)
@@ -1110,6 +1114,27 @@ def _confirmed_first_play_output(result, output_id):
             and receipt.get("readback_confirmed") is True
             and receipt.get("selected_output_id") == output_id
             and playback["device"].get("id") == output_id)
+
+
+async def _wait_for_first_play_output(admission, backend):
+    """Allow Spotify Connect to report an acknowledged transfer."""
+    from .spotify_backend import SpotifyBackendError
+
+    try:
+        async with asyncio.timeout(4):
+            for delay in (0, 0.35, 0.7, 1.4):
+                if delay:
+                    await asyncio.sleep(delay)
+                    observed = await admission.read(backend.async_observe_current_playback())
+                    if observed.target_id == admission.output_id:
+                        return True
+                devices = await admission.outputs(backend)
+                active_ids = [d["id"] for d in devices if d.get("is_active") or d.get("active")]
+                if active_ids == [admission.output_id]:
+                    return True
+    except (SpotifyBackendError, TimeoutError):
+        admission.guard()
+    return False
 
 
 FOR_YOU_LABELS = dict(zip(COPY, ("For you", "Voor jou", "Für dich", "Pour toi", "Para ti")))
@@ -1281,9 +1306,12 @@ def for_you_projection(hass, runtime, profile_id, active, *, client_device_id=""
             _withdraw_for_you_source(offer, 'session_settings_changed')
             result.update(actions_available=False, reason='session_settings_changed')
         pending = active.broadcast.first_play_pending
-        if (type(pending) is FirstPlayAdmission and pending.chosen_action is not None
-                and not pending.play_dispatched and not pending.withdrawn):
-            result.update(state='awaiting_output', actions_available=False)
+        if type(pending) is FirstPlayAdmission and pending.chosen_action is not None:
+            if pending.output_confirmation_failed:
+                result.update(state='unavailable', reason='first_play_output_changed', actions_available=False)
+                result.pop('result_set', None)
+            elif not pending.play_dispatched and not pending.withdrawn:
+                result.update(state='awaiting_output', actions_available=False)
     if result['visible']:
         from .reply_artwork import source_admission
         from .session_runtime import session_runtime_manager
@@ -1402,6 +1430,7 @@ async def open_for_you(hass, runtime, context, active, history_manager, validate
     pending = broadcast.first_play_pending
     if broadcast.first_play_state not in {"ready", "confirmed"} or (
         pending is not None and broadcast.first_play_state != "confirmed"
+        and not pending.output_confirmation_failed
         and (pending.selection_pending or pending.output_attempted or pending.play_attempted
              or (pending.chosen_action is not None and not pending.withdrawn
                  and pending.clock() < pending.deadline and time.time() < pending.wall_deadline))
