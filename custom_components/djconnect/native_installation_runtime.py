@@ -77,7 +77,7 @@ class InstallationHTTPS(IssuerHTTPS):
             {"Authorization": "Bearer " + token}, guard=guard, deadline=deadline)
 
     async def post_paired_transport(self, action, body, token, *, guard, deadline, confirmed_expiry=False):
-        require(action in ("challenge", "register", "retire", "status"), _ERROR, 403)
+        require(action in ("challenge", "register", "retire", "status", "renew", "restore-evidence"), _ERROR, 403)
         path = _PREFIX + "transport/" + action
         headers = {"Authorization": "Bearer " + token}
         if action == "status" and confirmed_expiry:

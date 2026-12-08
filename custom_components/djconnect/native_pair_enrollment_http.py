@@ -321,15 +321,15 @@ class NativePairedTransportView(HomeAssistantView):
             require(type(controller) is NativePairedTransport, "native_transport_unavailable", 503)
             fields = {
                 "bootstrap": set(), "challenge": {"apns_environment"},
-                "register": {"operation_id", "apple_proof"},
+                "register": {"operation_id", "apple_proof"}, "restore-evidence": {"operation_id", "apple_proof"},
                 "status": {"operation_id", "apns_environment"}, "retire": {"operation_id"},
             }[self.action]
             optional = {"bootstrap_proof"} if self.action == "bootstrap" else frozenset()
-            payload = await _payload(request, limit=16_384 if self.action == "register" else 1024,
+            payload = await _payload(request, limit=16_384 if self.action in ("register", "restore-evidence") else 1024,
                 fields=fields, optional_fields=optional, version_key="version")
             if self.action == "status" and request.headers.get("X-DJConnect-Paired-Transport-Status") == "2":
                 return _response(await controller.status(request.headers, **payload, confirmed_expiry=True))
-            return _response(await getattr(controller, self.action)(request.headers, **payload))
+            return _response(await getattr(controller, self.action.replace("-", "_"))(request.headers, **payload))
         except Exception as error:
             return _failed(error)
 
@@ -366,7 +366,8 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
 
 def native_pair_enrollment_views(hass):
     return [
-        *(NativePairedTransportView(hass, action) for action in ("bootstrap", "challenge", "register", "status", "retire")),
+        *(NativePairedTransportView(hass, action) for action in
+          ("bootstrap", "challenge", "register", "status", "retire", "restore-evidence")),
         *(NativeLiveActivityTargetView(hass, action) for action in ("challenge", "confirm")),
         *(OrdinaryHostWakeView(hass, action) for action in ("witness/challenge", "witness/confirm",
                                                           "role/challenge", "role/complete",

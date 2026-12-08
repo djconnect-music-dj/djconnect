@@ -13,7 +13,7 @@ def sha(path):
 
 class SharedGuestActualHAEvidenceTests(unittest.TestCase):
     def test_full_current_manifest_and_all_executed_adapters_are_bound(self):
-        proof = json.loads((ROOT/'docs/verification/ha-dev-core-4118-paired-transport-expiry-shared-qualification-20261208.json').read_text())
+        proof = json.loads((ROOT/'docs/verification/ha-dev-core-4119-paired-transport-renewal-shared-qualification-20261208.json').read_text())
         actual = {str(p.relative_to(ROOT)):sha(p) for p in (ROOT/'custom_components/djconnect').rglob('*')
                   if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc'}
         self.assertEqual(len(actual), 388)

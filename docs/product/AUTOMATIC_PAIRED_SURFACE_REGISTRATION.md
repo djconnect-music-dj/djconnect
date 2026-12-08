@@ -152,6 +152,37 @@ returns `stale` and remains the only key for that real pair. Pending, registered
 stale, retired or unknown status does not authorize replacement. Retirement
 stays terminal for that ordinary pairing generation.
 
+### Relay refresh of Apple certificate status
+
+Ordinary iOS and iPadOS delivery may refresh the Apple receipt-signer
+certificate status for an already registered device. Core uses a separate
+relay operation after reading the exact retained receipt near or after its
+status expiry. It signs the operation, pair binding and previous verification
+deadline with the original Core key. The relay checks the current installation
+credential and signed distribution, then verifies fresh Apple CRL and OCSP
+evidence. The result remains bounded by the original Apple receipt and device
+certificate validity.
+
+The initial receipt remains in custody. A new status verification changes only
+the current evidence deadline for the same operation. In-flight delivery
+checks retain their original bounds. A refresh neither opens a new App Attest
+enrollment nor changes a registration, a channel preference or any
+Session-scoped expiry. A lost refresh reply is resolved with status readback.
+An unavailable or withdrawn witness grants no additional delivery time.
+
+An older Apple build may already have the exact successful enrollment in its
+protected journal. A later build sends that same attestation through
+`restore-evidence`. Core signs its digest from the original pair. The relay
+compares the prior Apple key digest and transcript, revalidates the Apple
+receipt at its recorded issuance window, checks current Apple certificate
+status and verifies the original release is still eligible. It retains only
+the public Apple signer certificates for later checks. A pure status read
+never sends a refresh request. An application update can resume this
+enrollment without generating a replacement App Attest key.
+
+Verification beyond the original Apple receipt or device certificate
+validity requires a separately qualified Apple receipt or key transition.
+
 Core routes these operations to the owning installation service. Positive
 enrollment requires the protected API composition and signed Apple consumer.
 The API issuer verifies the genuine bootstrap authority for fresh
