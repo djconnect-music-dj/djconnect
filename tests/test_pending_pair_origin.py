@@ -148,6 +148,8 @@ class PendingOriginTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await self.rows()), 1)
 
     async def test_http_pairing_uses_same_installation_before_and_after_setup(self):
+        from homeassistant.components import conversation
+        from homeassistant.components.assist_pipeline import pipeline as assist_pipeline
         from custom_components.djconnect import http
 
         self.flow._discovered_defaults = {"pair_code": "123456", "client_type": "ios"}
@@ -172,8 +174,15 @@ class PendingOriginTests(unittest.IsolatedAsyncioTestCase):
         self.assertRegex(install_id, r"^ha_[A-Za-z0-9_-]{32}$")
         self.assertEqual(second_payload["ha_install_id"], install_id)
         self.assertEqual(self.context["pairing_received"]["ha_install_id"], install_id)
-        result = await self.flow.async_step_pair({"client_type": "ios"})
-        self.assertEqual(result["type"], "next_step")
+        pipeline = SimpleNamespace(conversation_engine="conversation.synthetic")
+        agent = SimpleNamespace(available=True, async_process=AsyncMock())
+        with (
+            patch.object(assist_pipeline, "async_get_pipeline", return_value=pipeline),
+            patch.object(conversation, "async_get_agent", return_value=agent),
+        ):
+            result = await self.flow.async_step_pair_app_ios_details({})
+        self.assertEqual(result["type"], "next_step", result)
+        agent.async_process.assert_not_called()
         self.assertEqual(self.flow._pairing["ha_install_id"], install_id)
         self.received = self.flow._pairing
         entry, runtime = self.created()

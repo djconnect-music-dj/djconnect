@@ -87,6 +87,9 @@ async def main(*, qualification_extension=None, extension_only=False):
     hass = HomeAssistant(str(config))
     device_registry.async_setup(hass)
     await device_registry.async_load(hass, load_empty=True)
+    if not extension_only:
+        await entity_registry.async_load(hass, load_empty=True)
+        await area_registry.async_load(hass, load_empty=True)
     hass.auth = await auth.auth_manager_from_config(hass, [{"type": "homeassistant"}], [])
     hass.state = CoreState.running
     hass.config.language = "nl"
@@ -128,10 +131,12 @@ async def main(*, qualification_extension=None, extension_only=False):
         {"entries":[client_entry.as_storage_fragment, source_entry.as_storage_fragment]})
     hass.config_entries = ConfigEntries(hass, {})
     await hass.config_entries.async_initialize()
-    if not hasattr(entities := entity_registry.async_get(hass), "entities"):
-        await entities.async_load(load_empty=True)
-    if not hasattr(areas := area_registry.async_get(hass), "areas"):
-        await areas.async_load(load_empty=True)
+    if extension_only:
+        # HA 2026.12's registry loader awaits ConfigEntries initialization.
+        if not hasattr(entities := entity_registry.async_get(hass), "entities"):
+            await entities.async_load(load_empty=True)
+        if not hasattr(areas := area_registry.async_get(hass), "areas"):
+            await areas.async_load(load_empty=True)
     client_entry = hass.config_entries.async_get_entry("owner-entry")
     source_entry = hass.config_entries.async_get_entry("source-entry")
     for configured in (client_entry, source_entry):
