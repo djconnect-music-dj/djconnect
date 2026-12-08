@@ -26,9 +26,12 @@ from .surface_push_wire import canonical, safe_integer
 PREFIX = "/v1/push/native/installation/transport/"
 AUDIENCE = "djconnect-installation-paired-transport"
 DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-V1"
+RENEWAL_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RENEWAL-V1"
+RESTORE_EVIDENCE_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RESTORE-EVIDENCE-V1"
 ERROR = "native_transport_unavailable"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _MAX_ATTEMPTS = 64
+_RENEWAL_LEAD_MS = 30_000
 
 
 def _digest(value):
@@ -204,7 +207,7 @@ class NativePairedTransport:
         from .direct_rich_pair import capture_committed_ios_pair
         from .direct_rich_wire import RichError
         recipient = self.registered_ios_recipient(runtime, device_id)
-        if recipient is not None:
+        if recipient is not None and recipient.expires_at_ms > self._wall_ms() + _RENEWAL_LEAD_MS:
             return recipient
         try:
             pair = capture_committed_ios_pair(self.service.hass, runtime, device_id)
@@ -212,10 +215,10 @@ class NativePairedTransport:
             raise SurfacePushError(error.code, error.status) from None
         attempt, expires, verify = await self.registered_ios_event_evidence(pair)
         await verify()
-        self._observe_ios_receipt(pair, attempt, "registered", expires)
+        self._observe_ios_receipt(pair, attempt, "registered", expires, fresh_evidence=True)
         return self.registered_ios_recipient(runtime, device_id)
 
-    def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms):
+    def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms, *, fresh_evidence=False):
         if pair.client_type != "ios" or not pair.current():
             return
         key = self._pair_key(pair)
@@ -227,9 +230,10 @@ class NativePairedTransport:
                 del recipients[key]
             return
         if existing is not None and existing.operation_id == operation:
-            # A repeated observation must neither extend the receipt nor rearm
-            # an expired or locally retired original.
-            if expires_at_ms >= existing.expires_at_ms:
+            # Only the dispatch-time authenticated evidence path can adopt
+            # a strictly later bound. An equal read never rearms the clock.
+            if expires_at_ms == existing.expires_at_ms or (
+                    expires_at_ms > existing.expires_at_ms and not fresh_evidence):
                 return
         remaining = (expires_at_ms - self._wall_ms()) / 1000
         candidate = _RegisteredRecipient(pair, operation, attempt.original["apns_environment"],
@@ -423,13 +427,17 @@ class NativePairedTransport:
         original = record.original
         retiring = action == "retire"
         status_only = action == "status"
-        deadline = self.service.monotonic() + 10 if retiring or status_only else attempt.deadline
+        refreshing = action in ("renew", "restore-evidence")
+        read_or_renew = status_only or refreshing
+        deadline = self.service.monotonic() + 10 if retiring or read_or_renew else attempt.deadline
 
         def guard():
             self.custody.selected()
             require(attempt.epoch is self._epoch and record.pair.current() and _loaded(record.pair.entry) == original
                     and self.service.monotonic() < deadline and (retiring or attempt.owner_current())
-                    and (retiring or status_only or (not attempt.retired and self._wall_ms() < attempt.wall_end
+                    and (not refreshing or not self._retiring_original(
+                        self._pair_key(record.pair), attempt.original["operation_id"]))
+                    and (retiring or read_or_renew or (not attempt.retired and self._wall_ms() < attempt.wall_end
                         and (attempt.challenge is None or self._wall_ms() < attempt.challenge["expires_at_ms"]))),
                     ERROR, 403)
         require(not attempt.busy, "native_transport_original_conflict", 409)
@@ -507,6 +515,31 @@ class NativePairedTransport:
                 ERROR, 502)
         return result
 
+    async def _renew_ios_evidence(self, attempt, receipt, verify):
+        """Renew the same owner's verification without changing keys or grants."""
+        expires = receipt["expires_at_ms"]
+        if receipt["state"] not in ("registered", "stale") or expires > self._wall_ms() + _RENEWAL_LEAD_MS:
+            return receipt
+        operation = attempt.original["operation_id"]
+        binding = attempt.original["pair_binding"]
+        transcript = canonical([RENEWAL_DOMAIN, "POST", PREFIX + "renew", operation, binding, expires]).encode("utf-8")
+        signature = await attempt.credentials.pair.hass.async_add_executor_job(_sign, attempt.key, transcript)
+        await verify()
+        try:
+            renewed = await self._post(attempt, "renew", {"version": 1, "operation_id": operation,
+                "pair_binding": binding, "previous_evidence_expires_at_ms": expires,
+                "core_signature_b64url": signature})
+        except SurfacePushError:
+            # A lost renewal response is resolved by a pure status read.
+            # Older relays may continue using their original unexpired proof.
+            await verify()
+            return await self._status(attempt)
+        await verify()
+        _closed(renewed, {"version", "state", "expires_at_ms"}, ERROR, 502)
+        require(renewed["state"] == "registered" and safe_integer(renewed["expires_at_ms"], 1)
+                and renewed["expires_at_ms"] >= expires, ERROR, 502)
+        return renewed
+
     async def status(self, headers, *, operation_id, apns_environment, confirmed_expiry=False):
         require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and apns_environment in ("sandbox", "production"), "invalid_request")
@@ -554,7 +587,10 @@ class NativePairedTransport:
         attempt.original = original
         receipt = await self._status(attempt)
         await verify()
-        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
+        receipt = await self._renew_ios_evidence(attempt, receipt, verify)
+        await verify()
+        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms()
+                and not self._retiring_original(self._pair_key(pair), original["operation_id"]), ERROR, 403)
         return attempt, receipt["expires_at_ms"], verify
 
     async def register(self, headers, *, operation_id, apple_proof):
@@ -585,6 +621,37 @@ class NativePairedTransport:
                 and self._wall_ms() < body["evidence_expires_at_ms"], ERROR, 502)
         self._observe_ios_receipt(attempt.credentials.pair, attempt, "registered", body["evidence_expires_at_ms"])
         return dict(body)
+
+    async def restore_evidence(self, headers, *, operation_id, apple_proof):
+        require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
+        _closed(apple_proof, {"key_id_b64", "proof_b64"}, "invalid_request", 400)
+        _b64(apple_proof["key_id_b64"], 32, 32)
+        _b64(apple_proof["proof_b64"], 1, 10_000)
+        pair = self._pair(headers)
+        require(pair.client_type == "ios", ERROR, 403)
+        attempt, path, verify = await self._context(pair, self._pair_key(pair), None, self._epoch, existing_only=True)
+        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original, True)
+        await verify()
+        require(original is not None and original["operation_id"] == operation_id, ERROR, 403)
+        attempt.original = original
+        route = "restore-evidence"
+        transcript = canonical([RESTORE_EVIDENCE_DOMAIN, "POST", PREFIX + route, operation_id,
+                                original["pair_binding"], _digest(apple_proof)]).encode("utf-8")
+        signature = await pair.hass.async_add_executor_job(_sign, attempt.key, transcript)
+        await verify()
+        result = await self._post(attempt, route, {"version": 1, "operation_id": operation_id,
+            "core_public_key_spki_b64": base64.b64encode(attempt.spki).decode("ascii"),
+            "core_signature_b64url": signature, "apple_proof": dict(apple_proof)})
+        await verify()
+        _closed(result, {"version", "state"}, ERROR, 502)
+        require(result["state"] == "retained", ERROR, 502)
+        receipt = await self._status(attempt)
+        await verify()
+        receipt = await self._renew_ios_evidence(attempt, receipt, verify)
+        await verify()
+        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
+        self._observe_ios_receipt(pair, attempt, "registered", receipt["expires_at_ms"], fresh_evidence=True)
+        return {**result, "expires_at_ms": receipt["expires_at_ms"]}
 
     async def retire(self, headers, *, operation_id):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
