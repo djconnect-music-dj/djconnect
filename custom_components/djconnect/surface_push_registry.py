@@ -227,14 +227,17 @@ class SurfacePushRegistry:
                 row = self._entries.get(record[0]) if record else None
                 self._require_open()
                 admission.validate()
+                # The durable intent can be replayed, but the live registration
+                # is not evidence for a new purpose or a different surface mode.
+                same_target = (row is not None and record[1] == row.revision
+                               and row.key == target and row.admission.purpose is admission.purpose
+                               and row.online_widget is online)
                 response = {
-                    "success": bool(operation["phase"] == "confirmed" and row is not None
-                        and record[1] == row.revision and row.admission.purpose is admission.purpose
-                        and row.live(self.journal.now_ms())),
+                    "success": bool(operation["phase"] == "confirmed" and same_target
+                                    and row.live(self.journal.now_ms())),
                     "replayed": True,
                     "operation": operation,
-                    "registration": (row.receipt(self.journal.now_ms())
-                        if row is not None and record[1] == row.revision else None),
+                    "registration": row.receipt(self.journal.now_ms()) if same_target else None,
                 }
                 # Recover the same RAM credential after a lost response, only for
                 # this original accepted revision. Replay never rotates or renews.

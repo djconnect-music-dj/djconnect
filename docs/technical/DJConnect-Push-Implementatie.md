@@ -22,7 +22,11 @@ De regel bevat alleen kanaal, route, eindtoestand en eventueel een gevalideerde
 HTTP-status. Geen token, pairing-ID, gebruikersinhoud of ruwe fouttekst.
 `unknown` betekent dat Core geen bruikbare bevestiging heeft. Het betekent niet
 'provider wees af' en machtigt geen retry of fallback. Deze wijziging wijzigt
-geen wire contract, route, opt-in, token, registratie, retry of relay-configuratie.
+geen route, opt-in, token of relay-configuratie. Bij een herhaalde WidgetKit-
+registratie geeft Core geen verouderde registratiegegevens terug als het
+oorspronkelijke doel, de exacte bevoegdheid of de oppervlakmodus niet meer
+overeenkomt. Het bewijs van de oorspronkelijke operatie blijft leesbaar voor
+dezelfde authentieke operatie; er wordt niet opnieuw verzonden.
 
 ## Acceptatiegrens
 
