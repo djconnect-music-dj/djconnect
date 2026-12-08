@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.17-40585-ipad-mini-moments",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.17",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Privately sign, install and verify Apple build 40585 on the iPad mini for proactive DJ Moments.",
+    "authority_record": "The owner authorized private iPad mini deployment and push validation. Apple main CI 48025541842 and packaging run 48028207512 passed. Asset 849726610 was verified after readback from private prerelease 473495256. Apple installer PR #628 received exact-head Owner Authorization 48029853176."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "a9f9216cfea71b64c34b6d227e0b4d227d76b30a",
+      "version": "4.1.17",
+      "build_number": "40585"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "artifact_id": "849726610",
+      "artifact_sha256": "792df769bc605d47b06f8e5725a89c5eac676004ed0737342120adad450ad9d8",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 849726610,
+      "signing": "local_developer_provisioning_required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad-mini"
+    ]
+  }
+}
