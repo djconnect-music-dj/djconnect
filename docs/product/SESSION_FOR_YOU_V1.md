@@ -8,6 +8,23 @@ HTTP receipts describe historical behavior; this document owns the new behavior.
 
 ## Presentation and contract
 
+### Manual opening from the DJ avatar
+
+The current Apple app lists For-you alongside the other Moments when the user
+taps the DJ avatar. Selecting it replaces the list inside the same card.
+The back arrow shows the Moments list again and makes no server request.
+
+Core advertises `session_for_you_manual_open` contract1. A Session start with
+`for_you_manual: true` skips preparation at start and on Mood changes. On a
+deliberate tap the paired client sends `for_you_action: open` with the current
+`conversation_context.session_id` using the existing Ask DJ message operation.
+Core prepares fresh choices without a chat turn, speech or playback. A new
+request can follow confirmed playback. An unfinished output or uncertain
+playback operation retains its original admission. The response returns the
+ordinary `for_you` projection and selection still uses its opaque action IDs.
+
+Older clients use the existing Session-start contract described below.
+
 Paired iOS/iPadOS, macOS and Profile-authorized Raspberry Pi Session start and
 active responses expose `for_you` schema1. Native clients place one compact card
 below the Session mode bar and above artwork/playback. No initial launcher or

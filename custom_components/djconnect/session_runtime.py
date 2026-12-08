@@ -4590,6 +4590,7 @@ class DJSessionBroadcastEngine:
     first_play_offer: Any = field(default=None, init=False, repr=False)
     track_announcements: Any = field(default=None, init=False, repr=False)
     first_play_preparation: Any = field(default=None, init=False, repr=False)
+    for_you_manual: bool = field(default=False, init=False, repr=False)
     first_play_refresh: Any = field(default=None, init=False, repr=False)
     first_play_continuation: Any = field(default=None, init=False, repr=False)
     first_play_pending: Any = field(default=None, init=False, repr=False)

@@ -1,3 +1,11 @@
+## 2026-12-08 — For-you in the DJ avatar menu
+
+The Apple Session opens For-you only from the DJ avatar's Moments menu. Core
+accepts an explicit paired `for_you_action: open` on the existing Ask DJ message
+operation. Opted-in Session starts and later Mood changes skip automatic
+preparation. Returning to the menu has no server-side effect. See the
+[manual opening contract](docs/product/SESSION_FOR_YOU_V1.md#manual-opening-from-the-dj-avatar).
+
 ## 2026-12-04 — Ordinary paired transport candidate
 
 Core owns the paired installation credential and the dedicated transport-only
