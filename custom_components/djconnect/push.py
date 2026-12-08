@@ -27,6 +27,7 @@ from .const import (
     CONF_LAST_PUSH_STATUS,
     DOMAIN,
 )
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 
 SUPPORTED_CLIENT_TYPES = {CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_WATCHOS}
 SUPPORTED_ENVIRONMENTS = {"development", "production"}
@@ -493,15 +494,19 @@ async def async_send_ask_dj_device_event(
             try:
                 claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device_id, "ask_dj")
                 if claimed:
-                    await service._ordinary_ask_dj.send_once(
+                    receipt = await service._ordinary_ask_dj.send_once(
                         paired_headers, runtime, device_id=device_id, owner_profile_id=owner_profile_id,
                         created_at_ms=committed_at_ms, history_revision=history_revision,
                         needs_confirmation=needs_confirmation, client_message_id=correlation,
                         private_reply_expires_at=private_reply_expires_at, is_current=is_current,
                     )
+                    log_push_evidence(_LOGGER, PushChannel.ASK_DJ, PushRoute.ORDINARY_IOS,
+                                      receipt["state"], receipt["provider_status"])
                     return
             except (OSError, SurfacePushError):
-                _LOGGER.debug("DJConnect Ask DJ paired push did not finish")
+                # No valid receipt is not evidence of provider rejection or permission to resend.
+                log_push_evidence(_LOGGER, PushChannel.ASK_DJ, PushRoute.ORDINARY_IOS,
+                                  PushOutcome.UNKNOWN)
                 return
             if not is_current():
                 return

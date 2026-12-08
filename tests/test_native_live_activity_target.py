@@ -259,9 +259,16 @@ class TargetTests(fixture.ReadinessTests):
         await self.direct_fixture()
         await self.accept_terminal_target()
         origin = self.active.session_id
-        end = await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=origin)
-        self.assertEqual(end.session_id, origin)
-        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        with self.assertLogs(
+            "custom_components.djconnect.native_live_activity_terminal", level="DEBUG",
+        ) as evidence:
+            end = await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=origin)
+            self.assertEqual(end.session_id, origin)
+            await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertEqual(evidence.output, [
+            "DEBUG:custom_components.djconnect.native_live_activity_terminal:DJConnect push evidence: "
+            "channel=live_activity route=activitykit_end state=provider_accepted provider_status=200",
+        ])
         self.assertEqual(self.api_calls.count(END_PATH + "/challenge"), 1)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
         self.assertEqual(self.terminal_request["registration_operation_id"], self.registered_original["operation_id"])

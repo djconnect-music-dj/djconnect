@@ -4,11 +4,14 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 import hashlib
+import logging
 import uuid
 
 from .direct_rich_wire import require
 from .persistence.sessions import ENDED, PersistentSession
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 
+_LOGGER = logging.getLogger(__name__)
 _UNAVAILABLE = "native_live_activity_terminal_unavailable"
 
 
@@ -89,7 +92,9 @@ class OriginalActivityEnd:
         except asyncio.CancelledError:
             raise
         except Exception:
-            pass  # An optional sent-or-unknown terminal effect cannot restart.
+            # An optional sent-or-unknown terminal effect cannot restart.
+            log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_END,
+                              PushOutcome.UNKNOWN)
         finally:
             target.close()
 
@@ -144,7 +149,10 @@ class OriginalActivityEnd:
         require(result.status == 200 and type(result.body) is dict and result.body.keys() == {
             "version", "state", "operation_id", "provider_status"} and result.body["version"] == 1
             and result.body["operation_id"] == self.operation_id and result.body["state"] == "provider_accepted"
+            and type(result.body["provider_status"]) is int
             and result.body["provider_status"] == 200, _UNAVAILABLE, 503)
+        log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_END,
+                          PushOutcome.PROVIDER_ACCEPTED, 200)
 
 
 def capture_activity_end(manager, owner, session_id):

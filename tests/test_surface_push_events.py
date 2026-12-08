@@ -34,8 +34,13 @@ class SurfaceEventTests(unittest.IsolatedAsyncioTestCase):
         return await self.f.registry.signal_widget(self.f.admission,self.expected,operation_id=self.operation)
 
     async def test_signal_only_once_no_content_or_deadline_renewal(self):
-        result = await self.signal()
-        replay = await self.signal()
+        with self.assertLogs("custom_components.djconnect.surface_push_registry", level="DEBUG") as evidence:
+            result = await self.signal()
+            replay = await self.signal()
+        self.assertEqual(evidence.output, [
+            "DEBUG:custom_components.djconnect.surface_push_registry:DJConnect push evidence: "
+            "channel=widgetkit route=widget_signal state=provider_accepted provider_status=200",
+        ])
         self.assertTrue(result['provider_accepted'])
         self.assertTrue(replay['replayed'])
         self.assertTrue(replay['success'])

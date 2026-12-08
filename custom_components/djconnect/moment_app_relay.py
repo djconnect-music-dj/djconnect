@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
 import re
 import time
 from urllib.parse import urlsplit
@@ -16,10 +17,12 @@ from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INST
 from .domain.storage import STORE_KEY
 from .native_pair_enrollment import KEY, NativePairEnrollment
 from .push import app_moment_recipient_binding
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 from .request_auth import runtime_matches_device
 from .surface_push_contract import SurfacePushError
 
 _MAX_ACTIVE = 32
+_LOGGER = logging.getLogger(__name__)
 
 
 def _event_hash(event):
@@ -115,11 +118,15 @@ class AppMomentRelay:
                 return
             if claimed:
                 await service._paired_transport.restore_committed_ios_recipient(runtime, device.device_id)
-                await service._portable_moments.send_once(runtime, device.device_id, publication, verify)
+                receipt = await service._portable_moments.send_once(runtime, device.device_id, publication, verify)
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.ORDINARY_IOS,
+                                  receipt["state"], receipt["provider_status"])
             elif authority is not None:
                 self._enqueue(publication, verify_original, authority, runtime, device)
         except (SurfacePushError, OSError):
             # A claimed event never re-enters the older sender after uncertainty.
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.ORDINARY_IOS,
+                              PushOutcome.UNKNOWN)
             return
         finally:
             self._ordinary_pending.discard(work)

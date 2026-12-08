@@ -188,7 +188,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         transport._post = api
         return self.service._paired_transport, calls
 
-    async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False):
+    async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False,
+                                      apns_environment="production"):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -263,7 +264,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         now = time.time_ns() // 1_000_000
         publication = WatchMomentPublication("synthetic-owner", "session-original", "moment-original",
                                              "event-original", now, now + 60_000, "nl")
-        prepare = await neutral.challenge(self.headers, apns_environment="production")
+        prepare = await neutral.challenge(self.headers, apns_environment=apns_environment)
         operation = prepare["original"]["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
         await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
@@ -321,18 +322,26 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         relay.publish(publication, current)
         relay.publish(publication, current)
         self.assertEqual(len(tasks), 1)
-        await asyncio.gather(*tasks)
+        with self.assertLogs("custom_components.djconnect.moment_app_relay", level="DEBUG") as evidence:
+            await asyncio.gather(*tasks)
+        self.assertEqual(evidence.output, [
+            "DEBUG:custom_components.djconnect.moment_app_relay:DJConnect push evidence: "
+            "channel=moments route=ordinary_ios state=provider_accepted provider_status=200",
+        ])
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
         self.assertEqual(relay._ordinary_pending, set())
 
-    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False):
+    async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False,
+                                      apns_environment="production"):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
         from custom_components.djconnect.native_ask_dj_producer import PREFIX
 
-        neutral, _, operation, _ = await self.portable_moment_fixture()
-        attempt, _, _ = await neutral.registered_ios_evidence(neutral._pair(self.headers), operation, "production")
+        neutral, _, operation, _ = await self.portable_moment_fixture(apns_environment=apns_environment)
+        attempt, _, _ = await neutral.registered_ios_evidence(
+            neutral._pair(self.headers), operation, apns_environment,
+        )
         key = attempt.key.public_key()
         transport = self.service._installation.transport
         previous = transport._post
@@ -348,7 +357,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             calls.append((action, body))
             if action == "challenge":
                 self.assertEqual(body["transport_operation_id"], operation)
-                self.assertEqual(body["apns_environment"], "production")
+                self.assertEqual(body["apns_environment"], apns_environment)
                 self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
                 if unclaimed:
                     return pair_fixture.SimpleNamespace(status=404, body={"error": "ordinary_ask_dj_unclaimed"})
@@ -393,6 +402,16 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_already_attempted"):
             await self.send_ordinary_ask_dj(needs_confirmation=False)
         self.assertEqual(len(calls), 3)
+
+    async def test_ordinary_ask_dj_uses_paired_sandbox_on_the_same_api_origin(self):
+        neutral, calls = await self.ordinary_ask_dj_fixture(apns_environment="sandbox")
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(calls, [])
+        result = await self.send_ordinary_ask_dj()
+        self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual([action for action, _ in calls], ["challenge", "dispatch"])
+        self.assertEqual(calls[0][1]["apns_environment"], "sandbox")
 
     async def test_ordinary_ask_dj_requires_unchanged_response_owner_at_signing(self):
         _, calls = await self.ordinary_ask_dj_fixture()
@@ -450,7 +469,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             self.assertEqual(calls, [])
             await record("ask_dj")
             neutral.invalidate()
-            await publish()
+            with self.assertLogs("custom_components.djconnect.push", level="DEBUG") as evidence:
+                await publish()
+            self.assertEqual(evidence.output, [
+                "DEBUG:custom_components.djconnect.push:DJConnect push evidence: "
+                "channel=ask_dj route=ordinary_ios state=provider_accepted provider_status=200",
+            ])
             legacy.assert_awaited_once()
             self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "status"])
 
