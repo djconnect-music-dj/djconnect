@@ -38,7 +38,12 @@ private atomic key record with its exact original claim can reload the same key;
 that is custody recovery, not a registered-key receipt or an issuer grant.
 Malformed, mismatched, symlinked, publicly readable or orphaned state fails
 closed and is never overwritten, reset or automatically migrated. Normal
-explicit recovery is required. The API can independently reject first trust;
+explicit recovery is required. When a Widget-only epoch has an exact claim
+without key material, the first-key route retires that epoch only if no issuer
+operation was ever staged for it. The next consent read exposes the committed
+retirement. A new explicit WidgetKit opt-in creates a new native epoch on the
+same ordinary pair. The old claim stays in custody and the other push roles keep
+their existing bindings. The API can independently reject first trust;
 local key creation does not assert that its key registry is empty or enrolled.
 
 The unit qualification uses real P-256 signatures, the actual SQLite pair and

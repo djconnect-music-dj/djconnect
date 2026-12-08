@@ -201,6 +201,75 @@ class HostWakePrepareCompositionTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(self.child.context.pair.current())
             self.assertFalse(self.lab.rich.host_wake_children.tasks)
 
+    async def test_signed_dispatch_consent_reads_only_one_current_broadcast(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from tests.test_http_voice_helpers import install_http_stubs
+
+        install_http_stubs()
+        from custom_components.djconnect import host_wake_operator_consent as consent
+
+        api_key = ec.generate_private_key(ec.SECP256R1())
+        core_key = ec.generate_private_key(ec.SECP256R1())
+        installation_id = self.lab.entry.data["ha_install_id"]
+        broker = consent.OperatorConsentBroker(self.lab.rich, installation_id, api_key.public_key(), core_key)
+        self.lab.rich.host_wake_operator_consent = broker
+        wire = consent.wire
+        self.wake_started, self.wake_release = asyncio.Event(), asyncio.Event()
+        self.addCleanup(self.wake_release.set)
+
+        async def read(packet, key=api_key):
+            raw = canonical(packet)
+            signed = wire._sign(b"DJC-HOST-WAKE-DISPATCH-CONSENT-REQUEST-V1\n", raw, key)
+            return await broker.dispatch_reply(raw, signed)
+
+        with self.synthetic_HTTP():
+            watch = await self.registered_child()
+            await self.change_playback()
+            await asyncio.wait_for(self.wake_started.wait(), 2)
+            self.assertEqual(self.calls[-1][0], "wake")
+            sent = self.calls[-1][1]
+            now = wire.utc_ms()
+            packet = {"version": "djc-host-wake-dispatch-consent/1", "audience": wire.AUDIENCE,
+                "installation_id": installation_id, "authorization_id": self.child._role["authorization_id"],
+                "core_purpose_id": self.child._original["core_purpose_id"],
+                "original_sha256": digest(self.child._original), "operation_id": sent["operation_id"],
+                "wake_request_sha256": target.request_hash("wake", sent),
+                "nonce": wire._base64(b"x" * 32), "issued_at_ms": now, "expires_at_ms": now + 2500}
+            with self.assertRaises(RichError):
+                await read(packet, key=core_key)
+            with self.assertRaises(RichError):
+                await read({**packet, "nonce": wire._base64(b"y" * 32), "original_sha256": "0" * 64})
+            body, signed = await read(packet)
+            wire._verify(signed, b"DJC-HOST-WAKE-DISPATCH-CONSENT-RESPONSE-V1\n", body, core_key.public_key())
+            response = json.loads(body)
+            self.assertEqual(response["request_sha256"], hashlib.sha256(canonical(packet)).hexdigest())
+            self.assertEqual({name: response[name] for name in packet}, packet)
+            self.assertLess(response["observed_at_ms"], response["current_until_ms"])
+            self.assertLessEqual(response["current_until_ms"], packet["expires_at_ms"])
+            with self.assertRaises(RichError):
+                await read({**packet, "nonce": wire._base64(b"z" * 32)})
+            self.wake_release.set()
+            await self.drain_watch(watch)
+            self.assertEqual(broker.dispatches, {})
+            with self.assertRaises(RichError):
+                await read({**packet, "nonce": wire._base64(b"w" * 32)})
+
+            self.wake_started.clear()
+            self.wake_release.clear()
+            await self.change_playback("paused")
+            await asyncio.wait_for(self.wake_started.wait(), 2)
+            task = watch.task
+            sent = self.calls[-1][1]
+            now = wire.utc_ms()
+            withdrawn = {**packet, "operation_id": sent["operation_id"],
+                "wake_request_sha256": target.request_hash("wake", sent),
+                "nonce": wire._base64(b"v" * 32), "issued_at_ms": now, "expires_at_ms": now + 2500}
+            self.child.parent.retire()
+            with self.assertRaises(RichError):
+                await read(withdrawn)
+            await asyncio.gather(task, return_exceptions=True)
+            self.assertEqual(broker.dispatches, {})
+
     async def test_observation_progress_and_same_semantics_never_send_or_renew(self):
         with self.synthetic_HTTP():
             watch = await self.registered_child()

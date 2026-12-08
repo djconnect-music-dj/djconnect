@@ -14,8 +14,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL, DOMAIN
 from .domain.storage import STORE_KEY
+from .native_pair_enrollment import KEY, NativePairEnrollment
 from .push import app_moment_recipient_binding
 from .request_auth import runtime_matches_device
+from .surface_push_contract import SurfacePushError
 
 _MAX_ACTIVE = 32
 
@@ -64,20 +66,22 @@ class _Pending:
 
 
 class AppMomentRelay:
-    """Only an independently enrolled producer can open a Core submission."""
+    """Select the normal paired sender or an existing independently enrolled sender."""
 
     def __init__(self, hass):
         self.hass = hass
         self.pending = {}
+        self._ordinary_pending = set()
 
     def publish(self, publication, verify_original):
         domain = self.hass.data.get(DOMAIN, {})
         authority = domain.get("app_moment_producer_authority")
+        service = domain.get(KEY)
         storage = domain.get(STORE_KEY)
-        if authority is None or storage is None:
+        if storage is None or (authority is None and type(service) is not NativePairEnrollment):
             return
         for device in storage.household.devices.values():
-            if len(self.pending) >= _MAX_ACTIVE:
+            if len(self.pending) + len(self._ordinary_pending) >= _MAX_ACTIVE:
                 return
             if device.linked_profile_id != publication.owner_profile_id or device.client_type not in ("ios", "macos"):
                 continue
@@ -85,7 +89,40 @@ class AppMomentRelay:
                         if getattr(getattr(runtime, "entry", None), "entry_id", None) == entry_id
                         and runtime_matches_device(runtime, device.device_id)]
             if len(runtimes) == 1:
-                self._enqueue(publication, verify_original, authority, runtimes[0], device)
+                runtime = runtimes[0]
+                if device.client_type == "ios" and type(service) is NativePairEnrollment:
+                    work = (publication.event_id, device.device_id)
+                    if work not in self._ordinary_pending:
+                        self._ordinary_pending.add(work)
+                        self.hass.async_create_task(
+                            self._choose_mobile_sender(work, publication, verify_original, authority, runtime, device, service))
+                elif authority is not None:
+                    self._enqueue(publication, verify_original, authority, runtime, device)
+
+    async def _choose_mobile_sender(self, work, publication, verify_original, authority, runtime, device, service):
+        def current():
+            domain = self.hass.data.get(DOMAIN, {})
+            return domain.get("app_moment_relay") is self and domain.get(KEY) is service
+
+        async def verify():
+            return current() and await verify_original() is True and current()
+
+        try:
+            if not current():
+                return
+            claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device.device_id, "dj_moments_v1")
+            if not await verify():
+                return
+            if claimed:
+                await service._paired_transport.restore_committed_ios_recipient(runtime, device.device_id)
+                await service._portable_moments.send_once(runtime, device.device_id, publication, verify)
+            elif authority is not None:
+                self._enqueue(publication, verify_original, authority, runtime, device)
+        except (SurfacePushError, OSError):
+            # A claimed event never re-enters the older sender after uncertainty.
+            return
+        finally:
+            self._ordinary_pending.discard(work)
 
     def _enqueue(self, publication, verify_original, authority, runtime, device):
         binding = app_moment_recipient_binding(self.hass, runtime, device.device_id, device.client_type,

@@ -179,6 +179,45 @@ class PushTest(unittest.TestCase):
 
         asyncio.run(scenario())
 
+    def test_stale_push_write_cannot_overwrite_the_current_registration_receipt(self):
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        payload = {"device_id": device, "client_type": "ios", "push_environment": "sandbox",
+                   "push_token": "a" * 64, "categories": ["ask_dj"]}
+        for operation in (self.push.async_register, self.push.async_unregister):
+            with self.subTest(operation=operation.__name__):
+                runtime = self._runtime()
+                runtime.entry.data.update(device_id=device, client_type="ios")
+                self.push._remember_status(runtime, device, "ios", registered=True,
+                                           environment="production", registration_id="reg-original")
+
+                class LateResponse(FakeResponse):
+                    async def json(response):
+                        self.push._remember_status(runtime, device, "ios", registered=True,
+                                                   environment="production", registration_id="reg-current")
+                        return await super().json()
+
+                session = FakeSession()
+                session.response = LateResponse(data={"success": True, "id": "reg-original"})
+                hass = types.SimpleNamespace(session=session, data={"djconnect": {"entry-1": runtime}})
+                result = asyncio.run(operation(hass, runtime, user_id=None, payload=payload))
+                self.assertEqual(result, {"success": False, "error": "push_registration_scope_changed"})
+                self.assertEqual(self.push._status_for(runtime, device, "ios"), {
+                    "push_registered": True, "push_environment": "production", "last_push_error": None,
+                    "registration_id": "reg-current",
+                })
+
+    def test_paired_push_registration_requires_the_relay_receipt(self):
+        device = "djconnect-ios-ABCDEFGHIJKL"
+        runtime = self._runtime()
+        runtime.entry.data.update(device_id=device, client_type="ios")
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}})
+        result = asyncio.run(self.push.async_register(hass, runtime, user_id=None, payload={
+            "device_id": device, "client_type": "ios", "push_environment": "sandbox",
+            "push_token": "a" * 64, "categories": ["ask_dj"],
+        }))
+        self.assertFalse(result["push_registered"])
+        self.assertEqual(result["last_push_error"], "push_registration_receipt_required")
+
     def test_disabled_without_relay_config_does_not_raise(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession())
         runtime = self._runtime(token=None)
@@ -745,10 +784,12 @@ class PushTest(unittest.TestCase):
             "app_bundle_id": "dev.djconnect.ios.watch",
             "notification_categories": ["dj_moments_v1"],
         }
-        for overrides in (
-            {},
-            {"categories": []},
-            {"categories": ["dj_moments_v1"]},
+        for overrides, expected in (
+            ({}, ["ask_dj"]),
+            ({"categories": []}, []),
+            ({"categories": ["dj_moments_v1"]}, []),
+            ({"categories": ["ask_dj", "dj_moments_v1"], "private_reply_readback": True},
+             ["ask_dj", "ask_dj_private_reply_v1"]),
         ):
             with self.subTest(overrides=overrides):
                 result = asyncio.run(self.push.async_register(
@@ -760,7 +801,7 @@ class PushTest(unittest.TestCase):
                 self.assertEqual(outbound["ha_install_id"], "ha-install-1")
                 self.assertEqual(outbound["apns_token"], watch["push_token"])
                 self.assertEqual(outbound["device_id"], overrides.get("device_id", watch["device_id"]))
-                self.assertEqual(outbound["categories"], ["ask_dj"])
+                self.assertEqual(outbound["categories"], expected)
 
     def test_watch_moment_registration_timeout_is_not_acknowledged(self) -> None:
         class TimeoutSession(FakeSession):
@@ -780,7 +821,7 @@ class PushTest(unittest.TestCase):
                 "categories": [],
             },
         ))
-        self.assertEqual(hass.session.calls[-1]["json"]["categories"], ["ask_dj"])
+        self.assertEqual(hass.session.calls[-1]["json"]["categories"], [])
         self.assertFalse(result["success"])
         self.assertFalse(result["push_registered"])
 

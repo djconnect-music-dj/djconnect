@@ -122,9 +122,9 @@ class SurfacePushService:
         project()
         return grant, project
 
-    def read_watch_widget(self, registration_id, credential):
+    def read_watch_widget(self, registration_id, credential, *, online=False):
         """Deliver only the original registered Watch projection and its prepared cover."""
-        result = self.registry.read(registration_id, credential, watch_widget=True)
+        result = self.registry.read(registration_id, credential, watch_widget=True, online=online)
         row = self.registry._entries[registration_id]
         frame = result["passive_session"]
         require(frame.get("scope") == "paired_watch_widget_v1"
@@ -151,6 +151,12 @@ class SurfacePushService:
             frame = {**frame, "artwork": [], "artwork_status": status("asset_not_supported")}
             frame["revision"] = digest({key: value for key, value in frame.items() if key not in {"as_of", "revision"}})
         return {**result, "passive_session": frame, "artwork_b64": image}
+
+    def read_online_widget(self, registration_id, credential):
+        row = self.registry._entries.get(registration_id)
+        if row is not None and row.metadata["platform"] == "watchos":
+            return self.read_watch_widget(registration_id, credential, online=True)
+        return self.registry.read(registration_id, credential, online=True)
 
     def widget_signal_frame(self, row):
         if row.retained_read is not None:

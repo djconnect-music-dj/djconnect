@@ -8,9 +8,31 @@ HTTP receipts describe historical behavior; this document owns the new behavior.
 
 ## Presentation and contract
 
-Only authenticated iOS/iPadOS and macOS Session start/active responses expose
-`for_you` schema1. Native clients place one compact card below the Session mode
-bar and above artwork/playback. No initial launcher or fourth Ask DJ suggestion.
+### Manual opening from the DJ avatar
+
+The current Apple app lists For-you alongside the other Moments when the user
+taps the DJ avatar. Selecting it replaces the list inside the same card.
+The back arrow shows the Moments list again and makes no server request.
+
+Core advertises `session_for_you_manual_open` contract1. A Session start with
+`for_you_manual: true` skips preparation at start and on Mood changes. On a
+deliberate tap the paired client sends `for_you_action: open` with the current
+`conversation_context.session_id` using the existing Ask DJ message operation.
+Core prepares fresh choices without a chat turn, speech or playback. A new
+request can follow confirmed playback. An unfinished output or uncertain
+playback operation retains its original admission. The response returns the
+ordinary `for_you` projection and selection still uses its opaque action IDs.
+
+Older clients use the existing Session-start contract described below.
+
+Paired iOS/iPadOS, macOS and Profile-authorized Raspberry Pi Session start and
+active responses expose `for_you` schema1. Native clients place one compact card
+below the Session mode bar and above artwork/playback. No initial launcher or
+fourth Ask DJ suggestion. Raspberry Pi starts a Session on the existing HTTPS
+route and can read the card and submit its select and dismiss actions over the
+existing paired Actions WebSocket (`session/active` and `ask_dj/message`).
+Preparation, expiry and choice handling use the same owner-bound Session,
+authorized source and Music DNA consent as the Apple clients.
 Watch has neither this card nor automatic preparation. Its ordinary Ask DJ,
 playback, pairing and speech routes retain their existing authority.
 
@@ -33,11 +55,11 @@ label and visual_recipe. The bounded recipe contains only schema_version1,
 revision1, variation_id, original owned genre, current mood, persona,
 artistic_direction (layered_dunes, misty_valley or mountain_horizon), and
 illustrative_not_audio_analysis:true. It contains no raw DNA/history, catalogue
-URIs, action grants, images or Spotify artwork URLs. Pass **only this recipe**
-to Apple's local model. Native Foundation Models may turn it into a bounded
-SceneSpec for a native landscape renderer; procedural fallback must be honest
-when local generation is unavailable. Core does not generate genre images or
-claim native AI execution. Cache native results by Session/option/recipe revision;
+URIs, action grants, images or Spotify artwork URLs. Apple may pass **only
+this recipe** to its local Foundation Models to create a bounded SceneSpec for
+the native landscape renderer. Raspberry Pi can render the recipe procedurally.
+Core does not generate genre images or claim native AI execution. Cache native
+results by Session/option/recipe revision;
 normal polling must not change imagery. Three directions are deliberately distinct.
 
 ## Preparation and lifetime

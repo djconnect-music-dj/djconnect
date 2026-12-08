@@ -92,7 +92,7 @@ class HostWakeApiTests(fixture.DirectRichContextTests):
             self.assertFalse(kwargs["allow_redirects"])
             self.assertNotIn("ssl", kwargs)  # No caller CA or disabled verification.
             self.assertEqual(kwargs["headers"], {"Content-Type": "application/json",
-                "Authorization": "Bearer djci_" + "A" * 43})
+                "Authorization": "Bearer djci_" + "A" * 43, "Accept-Encoding": "identity"})
             self.assertFalse(constructor.call_args.kwargs["trust_env"])
             self.assertFalse(constructor.call_args.kwargs["auto_decompress"])
             with self.assertRaises(RichError):
@@ -135,7 +135,8 @@ class HostWakeApiTests(fixture.DirectRichContextTests):
             self.assertEqual(result, (case["status"], response.body))
             self.assertEqual(len(session.calls), 1)
             headers = session.calls[0][1]["headers"]
-            self.assertEqual(headers, case["request_headers"] | {"Authorization": "Bearer djci_" + "A" * 43})
+            self.assertEqual(headers, case["request_headers"] | {"Authorization": "Bearer djci_" + "A" * 43,
+                                                               "Accept-Encoding": "identity"})
             self.assertNotIn("X-DJConnect-Device-ID", headers)
             self.assertIsNone(channel.original)
 

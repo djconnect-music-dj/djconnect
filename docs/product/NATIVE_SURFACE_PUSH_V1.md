@@ -1,5 +1,8 @@
 # Native surface push V1 — source preparation
 
+The [online registration contract](WIDGET_ONLINE_REGISTRATION_V1.md) defines the
+Core-clock WidgetKit and Smart Stack path and its extension read scope.
+
 ## Selected Watch consumers — 23 November 2026
 
 The current user scope explicitly includes both Watch Moments notifications and
@@ -152,6 +155,80 @@ installation identity and the ownership of the current ActivityKit instance.
 The relay must recheck the separate consent and the original Session before it
 may use that ActivityKit token. Republishing a WidgetKit consent, a historical
 Live Activity token or an operator-selected test build grants no authority.
+
+Ordinary direct ActivityKit enrollment uses the paired
+`/api/djconnect/v1/push/native/live-activity/target` routes. The separate
+`GET /readiness` verifies the current consent revision, active Session, and
+the app's registered neutral transport before returning the API's
+terminal-end-only readiness. It grants no token or send authority.
+
+`POST /challenge` binds the actual ActivityKit ID, original presentation
+identity and attributes, and update token digest to the current iPhone or
+iPad pairing, locked display grant and exact durable Live Activity consent
+generation. The challenge returns the unchanged API proof transcript inputs.
+`POST /confirm` accepts only the captured update token and app proof while
+the original is current. Core proves a separate private per-pair role key.
+Only a first-role challenge permits proof of the neutral key in the separate
+first-role possession domain. Each confirmation is once-only, and a token
+replacement must name its exact previously confirmed registration.
+
+The registered receipt establishes one ActivityKit target and its original
+deadline. APNs delivery needs a separate live dispatch and provider receipt.
+Rich update payloads additionally require the original permitted field-level
+relay rights and their qualified codec.
+
+The paired Host Wake owner can prepare a Core signature for the bilateral HTTPS
+origin proof while the original native role, pairing, consent and Session are
+current. It compares the claimed origin digest with the remote HTTPS origin in
+the owning Home Assistant configuration and signs the closed nonce transcript
+with the existing role key. The relay still needs an authenticated challenge
+issuer that verifies the role signature and the matching Apple assertion and
+consumes the challenge. The paired Core `POST` routes
+`/api/djconnect/v1/push/native/live-activity/host-wake/origin/challenge` and
+`/api/djconnect/v1/push/native/live-activity/host-wake/origin/confirm` use the
+same local operation as the verified Host Wake role. The app supplies that
+operation and its assertion. Core holds the relay credential and chooses the
+configured HTTPS origin. It consumes the local confirmation before calling
+the relay and requires the acknowledgement to match the issued challenge and
+original authority deadline.
+
+Role completion consumes its own neutral-key assertion. Before requesting the
+origin challenge, a paired app asks Core for a successor witness using
+`POST /api/djconnect/v1/push/native/live-activity/host-wake/witness/renew/challenge`
+and confirms it on the corresponding `/confirm` route. Core retains the first
+witness and role as the original authority and checks the successor against the
+same pairing, native role key, live display purpose, consent and original
+deadline. Once verified, the successor is the current witness for the origin
+exchange. The app keeps using the original local operation to address these
+routes.
+
+After the origin is verified, the paired app requests an ordinary target
+challenge using the original local role operation and the hash of its current
+UIKit token. Core obtains the current relay policy for the exact origin receipt
+and successor witness. It binds that policy to the original display purpose,
+Profile and role, then returns the target challenge. Confirmation carries the
+original UIKit token and the native role assertion. Core confirms only that
+retained challenge and checks the relay's exact registration receipt and request
+hash. An uncertain confirmation remains reserved for its original display
+purpose in the running process. Repeating it cannot trigger a second request.
+
+The terminal sender captures the confirmed target from the original active
+Session before Core retires the display purpose. Only the same durable
+Session's transition to `ENDED` releases that attempt. It rechecks the
+owning pairing, installed credential, role key and consent generation before
+signing a fresh bounded API challenge. A failed transition, changed consent,
+expired target or uncertain send cannot replay the terminal effect. The
+terminal request carries only the original target and correlation fields.
+
+An accepted OFF closes local terminal work for the previous consent
+generation immediately. Core validates the exact adjacent durable ON and
+OFF records before forwarding a negative proof. A confirmed role signs the
+ordinary withdrawal with its dedicated role key. An in-flight first role
+keeps only its exact original and short-lived challenge, without the APNs
+token or Apple proof. For that original, the dedicated role candidate and
+the recorded neutral transport key sign separate negative-only transcripts.
+The relay tombstones the previous consent generation. A fresh ON has its
+own generation and receives no authority from the withdrawal.
 
 ## Original widget issuer-to-service adoption — 23 October 2026
 

@@ -71,6 +71,7 @@ class SurfaceRegistration:
     mutation_pending: bool = False
     retire_callback: object = field(default=None, repr=False)
     retained_read: RetainedWidgetRead | None = field(default=None, repr=False)
+    online_widget: bool = False
 
     def coordinate(self):
         return {
@@ -184,7 +185,7 @@ class SurfacePushRegistry:
         finally:
             self.journal.release(key)
 
-    async def register(self, intent: RegistrationIntent, admission: SurfaceAdmission, *, guard=None):
+    async def register(self, intent: RegistrationIntent, admission: SurfaceAdmission, *, guard=None, online=False):
         stable_admission = admission
         if guard is not None:
             admission = replace(admission, current=lambda: stable_admission.is_current() and guard() is True)
@@ -197,7 +198,8 @@ class SurfacePushRegistry:
         target = self._target(admission, metadata)
         rotating = None
         prior = self._entries.get(self._by_target.get(target,""))
-        if (prior is not None and metadata["expected_registration"]==prior.coordinate()
+        if (prior is not None and prior.online_widget is online
+                and metadata["expected_registration"]==prior.coordinate()
                 and key not in self.journal._state["records"]):
             self.journal._validate_time(operation_id)
             require(prior.phase=="registered" and prior.live(self.journal.now_ms()),
@@ -244,7 +246,8 @@ class SurfacePushRegistry:
                 expected = metadata["expected_registration"]
                 require(
                     (existing is None and expected is None)
-                    or (existing is not None and expected == existing.coordinate()),
+                    or (existing is not None and existing.online_widget is online
+                        and expected == existing.coordinate()),
                     "surface_registration_conflict",
                     409,
                 )
@@ -276,7 +279,8 @@ class SurfacePushRegistry:
                     stable_admission,
                     metadata,
                     existing.expires_ms if existing else admission.purpose.original_expiry_ms(),
-                    "djcsurface_" + secrets.token_urlsafe(32),
+                    ("djcwread_" if online else "djcsurface_") + secrets.token_urlsafe(32),
+                    online_widget=online,
                 )
                 self._entries[row.registration_id] = row
                 self._by_target[target] = row.registration_id
@@ -382,7 +386,7 @@ class SurfacePushRegistry:
 
     @staticmethod
     def _include_background_read(response, row):
-        if row.metadata["consent"]["background_read"]:
+        if not row.online_widget and row.metadata["consent"]["background_read"]:
             response["background_read"] = {
                 "credential": row.read_secret,
                 "expires_at_ms": row.expires_ms,
@@ -391,7 +395,7 @@ class SurfacePushRegistry:
                 "cache_policy": "private,no-store",
             }
 
-    def read(self, registration_id, credential, *, watch_widget=False):
+    def read(self, registration_id, credential, *, watch_widget=False, online=False):
         self._require_open()
         require(
             type(registration_id) is str and type(credential) is str,
@@ -400,7 +404,7 @@ class SurfacePushRegistry:
         )
         row = self._entries.get(registration_id)
         require(
-            row is not None and hmac.compare_digest(row.read_secret, credential)
+            row is not None and row.online_widget is online and hmac.compare_digest(row.read_secret, credential)
             and (row.metadata["platform"] == "watchos") == watch_widget,
             "surface_read_unauthorized",
             401,
@@ -440,11 +444,22 @@ class SurfacePushRegistry:
             "registration": row.receipt(self.journal.now_ms()),
         }
 
+    def authorize_online_widget_read(self, admission, registration_id):
+        """Return the read-only credential for this exact online widget row."""
+        self.status(admission, registration_id)
+        row = self._entries[registration_id]
+        require(row.online_widget and row.metadata["token_role"] == "widget"
+            and row.metadata["consent"]["background_read"]
+            and row.metadata["consent"]["os_snapshot_cache"] and row.live(self.journal.now_ms()),
+            "surface_read_withdrawn", 403)
+        return {"success": True, "contract_version": 1, "registration": row.receipt(self.journal.now_ms()),
+            "credential": row.read_secret, "scope": "online_widget_read_only", "cache_policy": "private,no-store"}
+
     def admit_retained_read(self, admission, registration_id, grant_id, capture):
         """Bind a separate credential to an exact registered widget and v4 grant."""
         self.status(admission, registration_id)
         row = self._entries[registration_id]
-        require(row.metadata["token_role"] == "widget"
+        require(not row.online_widget and row.metadata["token_role"] == "widget"
             and row.metadata["consent"]["background_read"]
             and row.metadata["consent"]["os_snapshot_cache"]
             and row.live(self.journal.now_ms()), "surface_read_withdrawn", 403)

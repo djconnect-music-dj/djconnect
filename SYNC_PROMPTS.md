@@ -1,3 +1,30 @@
+## 2026-12-08 — For-you in the DJ avatar menu
+
+The Apple Session opens For-you only from the DJ avatar's Moments menu. Core
+accepts an explicit paired `for_you_action: open` on the existing Ask DJ message
+operation. Opted-in Session starts and later Mood changes skip automatic
+preparation. Returning to the menu has no server-side effect. See the
+[manual opening contract](docs/product/SESSION_FOR_YOU_V1.md#manual-opening-from-the-dj-avatar).
+
+## 2026-12-04 — Ordinary paired transport candidate
+
+Core owns the paired installation credential and the dedicated transport-only
+signer. Apple supplies real first-key attestation from the current signed host.
+API owns transport verification and the durable original. The agreed release
+family enrolls fresh ordinary pairings without enabling any other push channel
+or assigning a secret to each build or installation. See the [ordinary paired
+transport contract](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#ordinary-paired-transport-candidate)
+for the candidate wire and unmounted status.
+
+## 2026-12-04 — Ordinary Live Activity readiness
+
+Apple checks paired Core readiness per current Session, platform and signed APNs
+environment before creating the first-key claim. Core checks the committed pair,
+active Session and unchanged explicit consent around the production API read.
+API owns the actual ordinary enrollment availability decision for the
+authenticated installation. The existing operator composition remains separate.
+See the [ordinary paired enrollment contract](docs/product/HOST_WAKE_FIRST_KEY_V1.md#ordinary-paired-production-enrollment).
+
 ## 2026-11-29 — Private Ask DJ reply notifications
 
 Apple clients that can open the original private playback reply advertise

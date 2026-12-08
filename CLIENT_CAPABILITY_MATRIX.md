@@ -54,6 +54,8 @@ Screen size changes presentation, not entitlement. Current Pi hardware lacks
 speech input and local audio playback; availability is detected and negotiated
 with the server, not permanently prohibited by `client_type`. Unavailable local
 routes are hidden; text and authorized remote Spotify/HA controls remain usable.
+Core admits the paired Pi to the owner-bound [For-you Session card](docs/product/SESSION_FOR_YOU_V1.md),
+including the existing offer read, refresh, selection and dismissal contracts.
 Implementation, common producer gaps, installation and physical acceptance stay
 separate from this product decision. Shared/guest/VibeCast authority is unchanged.
 

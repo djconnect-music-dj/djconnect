@@ -103,7 +103,7 @@ def _encode_frame(item):
     return json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
-def _apple_active_session_frames(item, *, watch):
+def _active_session_frames(item, *, watch):
     """Preserve the live session and original authority for retained contributions."""
     session = (item.get("result") or {}).get("session")
     if not session or not item.get("success"):
@@ -177,16 +177,69 @@ def _apple_active_session_frames(item, *, watch):
         }
 
 
-def bounded_frame(item, *, active_session_client=None):
-    """Use a bounded Apple session view when an authorized active read is oversized."""
+_PLAYLIST_ROW_ALIASES = {
+    "title": "name",
+    "display_title": "name",
+    "subtitle": "owner",
+    "value": "uri",
+    "playlist_uri": "uri",
+    "imageUrl": "image_url",
+    "album_image_url": "image_url",
+    "albumImageUrl": "image_url",
+    "album_art_url": "image_url",
+    "media_image_url": "image_url",
+    "entity_picture": "image_url",
+    "thumbnail_url": "image_url",
+}
+
+
+def _pi_playlist_frame(item):
+    """Keep distinct metadata and every row while removing redundant aliases."""
+    result = item.get("result") or {}
+    playlists = result.get("playlists")
+    if not item.get("success") or not isinstance(playlists, list):
+        return None
+
+    compact = dict(result)
+    if compact.get("items") == playlists:
+        compact.pop("items")
+    for alias in ("data", "result"):
+        container = compact.get(alias)
+        if not isinstance(container, dict):
+            continue
+        remaining = {
+            key: value for key, value in container.items()
+            if key not in {"items", "playlists"} or value != playlists
+        }
+        if remaining:
+            compact[alias] = remaining
+        else:
+            compact.pop(alias)
+
+    compact["playlists"] = [
+        {
+            key: value for key, value in row.items()
+            if (primary := _PLAYLIST_ROW_ALIASES.get(key)) not in row or row[primary] != value
+        } if isinstance(row, dict) else row
+        for row in playlists
+    ]
+    return {**item, "result": compact}
+
+
+def bounded_frame(item, *, active_session_client=None, pi_playlist_read=False):
+    """Bound the wire response, keeping the original payload when it fits."""
     encoded = _encode_frame(item)
     if len(encoded.encode()) <= FRAME_LIMIT:
         return encoded
-    if active_session_client in {"ios", "watchos"}:
-        for compact in _apple_active_session_frames(item, watch=active_session_client == "watchos"):
+    if active_session_client in {"ios", "watchos", "raspberry_pi"}:
+        for compact in _active_session_frames(item, watch=active_session_client == "watchos"):
             encoded = _encode_frame(compact)
             if len(encoded.encode()) <= FRAME_LIMIT:
                 return encoded
+    if pi_playlist_read and (compact := _pi_playlist_frame(item)) is not None:
+        encoded = _encode_frame(compact)
+        if len(encoded.encode()) <= FRAME_LIMIT:
+            return encoded
     receipt = (item.get("result") or {}).get("operation_receipt")
     minimal = {k: item[k] for k in ("id", "connection_id", "type")}
     if receipt is not None:

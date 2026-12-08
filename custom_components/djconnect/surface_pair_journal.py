@@ -183,14 +183,15 @@ class PairRegistration:
             self.acknowledgement = None
             self.phase = "unavailable"
 
-    def retire(self):
+    def retire(self, *, already_committed=False):
         if self.retired and self.phase != "suspended":
             return
         # No await or scheduling precedes the local delivery fence.
         self.retired = True
         self.phase = "retired"
         self.acknowledgement = None
-        self.schedule(self._retire())
+        if not already_committed:
+            self.schedule(self._retire())
 
     def suspend_for_credential_reload(self):
         """Close this runtime while preserving the exact ordinary pairing on disk."""
@@ -376,7 +377,8 @@ _HANDOFF_STATUS = "config_flow_app_pairing_handoff_status"
 
 
 def _pair_tuple(data):
-    return (data.get("device_id"), data.get("client_type"), data.get("device_token"))
+    return (data.get("device_id"), data.get("client_type"), data.get("device_token"),
+            data.get(CONF_HA_INSTALL_ID))
 
 
 def _flow_owner(context):

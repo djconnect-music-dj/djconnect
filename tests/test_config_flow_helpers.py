@@ -1125,6 +1125,7 @@ class ConfigFlowHelperTest(unittest.TestCase):
             self.const.CONF_DEVICE_NAME: "Peter Apple Watch",
             self.const.CONF_CLIENT_TYPE: self.const.CLIENT_TYPE_WATCHOS,
             self.const.CONF_DEVICE_TOKEN: "pending-watch-token",
+            self.const.CONF_HA_INSTALL_ID: "ha_watch_flow",
         })
 
         async def fake_set_unique_id(unique_id):

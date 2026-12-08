@@ -1,3 +1,10 @@
+## Ordinary Live Activity enrollment readiness
+
+Paired iPhone and iPad clients can check whether the production API can accept
+Live Activity enrollment for their current Session and signed environment.
+Core checks the committed device and consent around the read-only request.
+See the [Live Activity first-key contract](docs/product/HOST_WAKE_FIRST_KEY_V1.md#ordinary-paired-production-enrollment).
+
 ## 23 November 2026 — native VibeCast Live additions
 
 The optional guest-scoped prepared artwork binary read, public observed-playback

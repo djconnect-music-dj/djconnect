@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
@@ -41,7 +42,7 @@ def _request_headers(request, path):
             "invalid_request")
 
 
-async def _payload(request, *, limit, fields, optional_fields=frozenset(), version=1):
+async def _payload(request, *, limit, fields, optional_fields=frozenset(), version=1, version_key="contract_version"):
     require(one_header(request.headers, "Content-Type").lower() == "application/json", "invalid_request")
     require(request.content_length is None or request.content_length <= limit, "payload_too_large", 413)
     raw = bytearray()
@@ -50,11 +51,10 @@ async def _payload(request, *, limit, fields, optional_fields=frozenset(), versi
             raw.extend(chunk)
             require(len(raw) <= limit, "payload_too_large", 413)
     payload = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
-    required_fields = fields | {"contract_version"}
+    required_fields = fields | {version_key}
     require(type(payload) is dict and required_fields <= payload.keys() <= required_fields | optional_fields
-            and type(payload["contract_version"]) is int
-            and payload["contract_version"] == version, "invalid_request")
-    del payload["contract_version"]
+            and type(payload[version_key]) is int and payload[version_key] == version, "invalid_request")
+    del payload[version_key]
     return payload
 
 
@@ -87,7 +87,8 @@ class NativePairEnrollmentView(HomeAssistantView):
                 fields.add("operation_id")
             if self.operation == "register":
                 fields.add("apple_proof")
-            optional_fields = {"bootstrap_proof"} if self.operation == "bootstrap" else frozenset()
+            optional_fields = {"bootstrap_proof"} if self.operation == "bootstrap" else (
+                {"apns_environment"} if self.operation == "register" else frozenset())
             payload = await _payload(request, limit=32_768 if self.operation == "register" else 1024,
                                      fields=fields, optional_fields=optional_fields)
             if "bootstrap_proof" in payload:
@@ -160,6 +161,177 @@ class NativeLiveActivityConsentView(HomeAssistantView):
             return _failed(error)
 
 
+class NativeLiveActivityReadinessView(HomeAssistantView):
+    requires_auth = False  # The exact paired request is authenticated below.
+    url = API_BASE + "/push/native/readiness/live-activity-host"
+    name = "api:djconnect:native-readiness:live-activity-host"
+
+    def __init__(self, hass, *, direct=False):
+        self.hass = hass
+        self.direct = direct
+        if direct:
+            self.url = API_BASE + "/push/native/live-activity/target/readiness"
+            self.name = "api:djconnect:native-readiness:live-activity-direct"
+
+    async def get(self, request):
+        from .host_wake_readiness import read_live_activity_readiness
+
+        try:
+            require(
+                request.rel_url.raw_path == self.url and not request.can_read_body
+                and len(request.rel_url.raw_query_string) <= (512 if self.direct else 256)
+                and not any(name in request.headers for name in ("Origin", "Cookie", "Content-Encoding")),
+                "invalid_request",
+            )
+            fields = {"session_id", "platform", "apns_environment"}
+            if self.direct:
+                fields |= {"transport_operation_id", "consent_revision"}
+            query = tuple(request.query.items())
+            require(len(query) == len(fields) and {key for key, _ in query} == fields, "invalid_request")
+            service = _selected_service(self.hass)
+            payload = dict(query)
+            if self.direct:
+                from .native_paired_transport import NativePairedTransport
+                neutral = getattr(service, "_paired_transport", None)
+                require(type(neutral) is NativePairedTransport, "native_live_activity_target_unavailable", 503)
+                revision = payload["consent_revision"]
+                require(type(revision) is str and re.fullmatch(r"[1-9][0-9]{0,15}", revision), "invalid_request")
+                payload.update(consent_revision=int(revision), neutral=neutral)
+
+            def service_current():
+                return self.hass.data.get(DOMAIN, {}).get(KEY) is service
+
+            return _response(await read_live_activity_readiness(
+                self.hass, request.headers, **payload, service_current=service_current,
+            ))
+        except Exception as error:
+            return _failed(error)
+
+
+class NativeLiveActivityTargetView(HomeAssistantView):
+    requires_auth = False  # The controller authenticates the exact paired client.
+
+    def __init__(self, hass, action):
+        self.hass, self.action = hass, action
+        self.url = API_BASE + "/push/native/live-activity/target/" + action
+        self.name = "api:djconnect:native-live-activity-target:" + action
+
+    async def post(self, request):
+        from .native_live_activity_target import CHALLENGE_FIELDS, CONFIRM_FIELDS, NativeLiveActivityTarget
+
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            controller = getattr(service, "_live_activity_target", None)
+            require(type(controller) is NativeLiveActivityTarget, "native_live_activity_target_unavailable", 503)
+            challenge = self.action == "challenge"
+            payload = await _payload(request, limit=4096 if challenge else 16_384,
+                fields=CHALLENGE_FIELDS if challenge else CONFIRM_FIELDS)
+            return _response(await getattr(controller, self.action)(payload, request.headers))
+        except Exception as error:
+            return _failed(error)
+
+
+class NativeAlertConsentView(HomeAssistantView):
+    requires_auth = False  # The controller authenticates the exact paired client.
+    def __init__(self, hass, readback=False):
+        self.hass, self.readback = hass, readback
+        self.url = API_BASE + "/push/native/installation/alerts/consent" + ("/status" if readback else "")
+        self.name = "api:djconnect:native-alert-consent" + ("-status" if readback else "")
+
+    async def get(self, request):
+        from .native_alert_consent_proof import OrdinaryAlertConsentProofs
+
+        try:
+            require(not self.readback, "invalid_request", 404)
+            _request_headers(request, self.url)
+            service = _selected_service(self.hass)
+            controller = getattr(service, "_ordinary_alert_consent", None)
+            require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
+            pair = controller.neutral._pair(request.headers)
+            require(pair.client_type == "ios" and pair.current(), "ordinary_alert_consent_unavailable", 403)
+            return _response({"version": 1, "not_dispatched_readback": True})
+        except Exception as error:
+            return _failed(error)
+
+    async def post(self, request):
+        from .native_alert_consent_proof import OrdinaryAlertConsentProofs, OrdinaryAlertNotDispatched
+
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            controller = getattr(service, "_ordinary_alert_consent", None)
+            require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
+            if self.readback:
+                payload = await _payload(request, limit=1024, version_key="version",
+                    fields={"operation_id", "transport_operation_id", "apns_environment"})
+                return _response(await controller.status(request.headers, {"version": 1, **payload}))
+            payload = await _payload(
+                request, limit=8192, version_key="version",
+                fields={"action", "operation_id", "transport_operation_id", "apns_environment"},
+                optional_fields={"enabled", "channel", "previous", "apns_token", "private_reply_readback",
+                                 "previous_registration_id"},
+            )
+            return _response(await controller.submit(request.headers, {"version": 1, **payload}))
+        except OrdinaryAlertNotDispatched as error:
+            return _response({"error": error.code, "operation_id": error.operation_id}, error.status)
+        except Exception as error:
+            return _failed(error)
+
+
+class OrdinaryHostWakeView(HomeAssistantView):
+    requires_auth = False  # The controller authenticates the exact paired client.
+
+    def __init__(self, hass, action):
+        self.hass, self.action = hass, action
+        self.url = API_BASE + "/push/native/live-activity/host-wake/" + action
+        self.name = "api:djconnect:ordinary-host-wake:" + action.replace("/", ":")
+
+    async def post(self, request):
+        from .host_wake_ordinary_role import OPERATIONS, OrdinaryHostWakeEnrollment
+
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            controller = getattr(service, "_ordinary_host_wake", None)
+            require(type(controller) is OrdinaryHostWakeEnrollment, "host_wake_ordinary_witness_unavailable", 503)
+            fields, limit = OPERATIONS[self.action]
+            payload = await _payload(request, limit=limit, fields=fields,
+                optional_fields={"retain_session"} if self.action == "target/challenge" else frozenset())
+            return _response(await controller.perform(self.action, payload, request.headers))
+        except Exception as error:
+            return _failed(error)
+
+
+class NativePairedTransportView(HomeAssistantView):
+    requires_auth = False  # The selected service authenticates the exact paired client.
+
+    def __init__(self, hass, action):
+        self.hass, self.action = hass, action
+        self.url = API_BASE + "/push/native/paired-transport/" + action
+        self.name = "api:djconnect:native-paired-transport:" + action
+
+    async def post(self, request):
+        from .native_paired_transport import NativePairedTransport
+
+        try:
+            service = _selected_service(self.hass)
+            _request_headers(request, self.url)
+            controller = getattr(service, "_paired_transport", None)
+            require(type(controller) is NativePairedTransport, "native_transport_unavailable", 503)
+            fields = {
+                "bootstrap": set(), "challenge": {"apns_environment"},
+                "register": {"operation_id", "apple_proof"},
+                "status": {"operation_id", "apns_environment"}, "retire": {"operation_id"},
+            }[self.action]
+            optional = {"bootstrap_proof"} if self.action == "bootstrap" else frozenset()
+            payload = await _payload(request, limit=16_384 if self.action == "register" else 1024,
+                fields=fields, optional_fields=optional, version_key="version")
+            return _response(await getattr(controller, self.action)(request.headers, **payload))
+        except Exception as error:
+            return _failed(error)
+
+
 class NativeWidgetReauthorizationView(HomeAssistantView):
     requires_auth = False  # Exact ordinary pair and current SQLite consent.
 
@@ -178,7 +350,8 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
                 fields.add("first_key_receipt")
             if self.action == "register":
                 fields.add("apple_proof")
-            payload = await _payload(request, limit={"register": 32768, "challenge": 8192, "status": 1024}[self.action], fields=fields)
+            payload = await _payload(request, limit={"register": 32768, "challenge": 8192, "status": 1024}[self.action],
+                fields=fields, optional_fields={"apns_environment"} if self.action == "challenge" else frozenset())
             controller = getattr(service, "_widget_reauthorization", None)
             if controller is None:
                 controller = NativeWidgetReauthorization(service)
@@ -191,8 +364,19 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
 
 def native_pair_enrollment_views(hass):
     return [
+        *(NativePairedTransportView(hass, action) for action in ("bootstrap", "challenge", "register", "status", "retire")),
+        *(NativeLiveActivityTargetView(hass, action) for action in ("challenge", "confirm")),
+        *(OrdinaryHostWakeView(hass, action) for action in ("witness/challenge", "witness/confirm",
+                                                          "role/challenge", "role/complete",
+                                                          "witness/renew/challenge", "witness/renew/confirm",
+                                                          "origin/challenge", "origin/confirm",
+                                                          "target/challenge", "target/confirm")),
         *(NativeWidgetReauthorizationView(hass, operation) for operation in ("challenge", "register", "status")),
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
+        NativeAlertConsentView(hass),
+        NativeAlertConsentView(hass, readback=True),
         NativeWidgetConsentView(hass),
         NativeLiveActivityConsentView(hass),
+        NativeLiveActivityReadinessView(hass),
+        NativeLiveActivityReadinessView(hass, direct=True),
     ]

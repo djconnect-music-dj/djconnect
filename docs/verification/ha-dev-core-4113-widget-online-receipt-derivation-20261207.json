@@ -1,0 +1,618 @@
+{
+  "mode": "ordinary-push-senders",
+  "source_before_after_equal": true,
+  "product_files": 388,
+  "all54_executions_success": true,
+  "bindings": [
+    {
+      "test": "test_artist_collections_qualification.ArtistCollectionsQualificationTests.test_original_paired_http_offer_proof_matches_current_source",
+      "predecessor": "examples/client_contracts/artist_collections_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-aa49e678.json",
+      "predecessor_sha256": "648ccee3f4b76ae3da4d0f95fc1c2ce3b1e661fd5a2e35fcd562d395dc43db3a",
+      "current": "examples/client_contracts/artist_collections_v1/ha-dev-core-4113-widget-online-20261207-aa49e678.json",
+      "current_sha256": "3c519ba3d1f258ea16cf6877e26b58087d0935e7dec54be1c29bc4da918b7f79",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recording_production.RecordingProductionTests.test_current_actual_ha_receipt_binds_all_products_without_quality_or_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-f6f8c4d8.json",
+      "predecessor_sha256": "9e99ae9f3929ea2d1ee34feead94d1f04228dcf3da2432a13dcaa04805ffc981",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/ha-dev-core-4113-widget-online-20261207-f6f8c4d8.json",
+      "current_sha256": "65a1d158084322883908747fae08daf98778fc12c21cfdff6513198deacaf2f5",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_manual_speech_contract.BulletinManualSpeechContractTests.test_actual_paired_manual_use_denial_and_withdrawal_join_current_source",
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-279bd2dc.json",
+      "predecessor_sha256": "241593fdc8d0c81dbd2bfbe00c59c3f6f205d607c590c24b4da6713a32b4b415",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/ha-dev-core-4113-widget-online-20261207-279bd2dc.json",
+      "current_sha256": "8a355144d4eced7562ebc18d6307eb677f6ad4214bea55454d90c9ae1b94da1b",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_late_confirmation_contract.ForYouLateConfirmationContractTests.test_original_source_sample_confirms_same_mix_without_second_dispatch",
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-8b5dc650.json",
+      "predecessor_sha256": "8c3bcadf6570465aa889bf6f59aab5437a4dc687f6afe2dbc67ae4ac2951d16c",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/ha-dev-core-4113-widget-online-20261207-8b5dc650.json",
+      "current_sha256": "adaa746805bdaeed3b2329c7c5000339c4a6b4abf0f644ef567fd4f5197001e8",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_management.ManagementGrammarTests.test_original_actual_HA_receipt_binds_current_source_and_boundaries",
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-0c47be5d.json",
+      "predecessor_sha256": "d079cfc2db0d749954fab5f61c651ac0edb0f5d874f73a0c0a34593404762264",
+      "current": "examples/client_contracts/installation_management_preparation_v1/ha-dev-core-4113-widget-online-20261207-0c47be5d.json",
+      "current_sha256": "8f87d79c41de27429416853cd5af472af0c035e1911d9e2bd7c1d72d88faa3df",
+      "field_provenance": {
+        "actual_HA_auth_users_tokens_middleware": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "native_or_push_acceptance": "actual raw field",
+        "provider_or_device_effect": "actual raw field",
+        "real_service_key_or_custody_effect": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_passive_field_expiry_contract.PassiveFieldExpiryContractTests.test_actual_original_frame_survives_only_shorter_field_expiry",
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-6ba8b7cf.json",
+      "predecessor_sha256": "3e2038518911377bce4950a9cd9aca231827902832d12968b7b58e4dface2331",
+      "current": "examples/client_contracts/passive_field_expiry_v1/ha-dev-core-4113-widget-online-20261207-6ba8b7cf.json",
+      "current_sha256": "bbe3f8c476c03a6c3a2f92bdcabf20f82df9d3812ce94382988621ff8e60b575",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_profile_spotify_reconnect_qualification.ProfileSpotifyReconnectQualificationTests.test_current_source_has_profile_owned_callback_and_shared_caller_proof",
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-0464d3ed.json",
+      "predecessor_sha256": "7fec54d5d15d9a55f7662f424f508484e5a6ec0a0f0a3ee2af169dd3c1de1373",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/ha-dev-core-4113-widget-online-20261207-0464d3ed.json",
+      "current_sha256": "1d498ce99e5e29271c141abf14c0ac61867949f5da504a518fd2695b520c267d",
+      "field_provenance": {
+        "canonical_view_probe": "actual independent authority-view probe",
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_first_play.FirstPlayWireEvidenceTests.test_current_for_you_source_and_frozen_legacy_first_play_evidence_are_distinct",
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-930e45a2.json",
+      "predecessor_sha256": "e4220c7968486ea5fb23c9c1731a110fbfd1b94a62f1284ad496140544f0b474",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4113-widget-online-20261207-930e45a2.json",
+      "current_sha256": "841e55903d6b5f7c1aa13a14ca68510cc50d3812f752c9827676e4a3cc5df4fd",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_volume_action_errors.SpotifyVolumeActionErrorTests.test_actual_paired_ha_volume_receipt_binds_the_current_product_and_verifier",
+      "predecessor": "examples/client_contracts/spotify_volume_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-8da8bb8d.json",
+      "predecessor_sha256": "9aa24d912b85919a040cf3e81da142af3cfcdc67653222786155c4ceaab04fdc",
+      "current": "examples/client_contracts/spotify_volume_v1/ha-dev-core-4113-widget-online-20261207-8da8bb8d.json",
+      "current_sha256": "b135cfe706d6f35512473bba3061600f58beb8b9f2d95a5cb34339efd2565c81",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_band_story.BandStoryActualHAEvidenceTests.test_current_source_and_original_ha_receipt_are_exact_and_not_editorial_acceptance",
+      "predecessor": "examples/client_contracts/band_members_story_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-d8b24b29.json",
+      "predecessor_sha256": "ed88391c650c08ba243ad25ccc029d24e104c7f66eece9bf6a6b779d2b0a0baa",
+      "current": "examples/client_contracts/band_members_story_v1/ha-dev-core-4113-widget-online-20261207-d8b24b29.json",
+      "current_sha256": "cec5ede377945c63231aed3f623d7023e0bbe7108beebf8f50f5d138ac8e63fb",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_question_continuity.QuestionContinuityTests.test_current_actual_ha_proof_keeps_all_dates_choices_and_conflicts_bound",
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-efc4221d.json",
+      "predecessor_sha256": "3dd6a9429f2e153c91f187ed5c1b76d821a146cc0045c0f2485c44e6abd3750d",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/ha-dev-core-4113-widget-online-20261207-efc4221d.json",
+      "current_sha256": "49427c940b6821f99ecbfbb4060ad19d7c532133d9c7af09fd198ac82e4c857e",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_history_deletion_api.PairedHistoryDeleteTests.test_actual_ha_wire_fixture_binds_current_source_without_claiming_installation",
+      "predecessor": "examples/client_contracts/session_conversation_history/ha-dev-core-4112-ordinary-activity-wake-20261207-04cf842e.json",
+      "predecessor_sha256": "c7a9b18beec8366eba447417f60e9344b4f4a82254cd7e2269f7aeb05f7b2ab6",
+      "current": "examples/client_contracts/session_conversation_history/ha-dev-core-4113-widget-online-20261207-04cf842e.json",
+      "current_sha256": "38ff6c7ab64bae79953998358e16be0c2679b8a201f466d5073cdab0efac49a4",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_once_journal.OriginalActualOnceProofTests.test_current_HA_originals_and_parent_missing_journal_remain_exact",
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-d7ff76da.json",
+      "predecessor_sha256": "7674e99c4b61f5a0d876e90ef7189dd15e8c0eae9918b44c113866ae29a982d6",
+      "current": "examples/client_contracts/installation_once_metadata_v1/ha-dev-core-4113-widget-online-20261207-d7ff76da.json",
+      "current_sha256": "3c9797f9e54d0e82791df4072eed0543d57cc95e10d4f1382504b0e16d897c2a",
+      "field_provenance": {
+        "actual_key_or_sign_effect": "actual raw field",
+        "cases": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "preceding_installation_codec_cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_installation_principal_data.InstallationPrincipalDataTests.test_actual_HA_original_codec_and_same_final_harness_parent_RED_remain_exact",
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-64ab9cf1.json",
+      "predecessor_sha256": "9cb01ed363a600fd693b56ef1b130013987d2b155fc924bb93d1fe52fa05d965",
+      "current": "examples/client_contracts/installation_principal_data_v1/ha-dev-core-4113-widget-online-20261207-64ab9cf1.json",
+      "current_sha256": "35117c11c6dd793775f99f6aa0afcbd582f76e54dc9209657216d98a7cd90baa",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "preceding_source_origin_cases": "actual raw field",
+        "registry_CAS_or_once_or_signer_qualification": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_observation_contract.PassiveObservationContractTests.test_original_grant_frames_and_nonrenewing_reads_match_current_source",
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-17960ce6.json",
+      "predecessor_sha256": "dcff044efc5a4660521f1321d091e965c757f7b49b5329b459a1a40b63b85144",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/ha-dev-core-4113-widget-online-20261207-17960ce6.json",
+      "current_sha256": "1520d9ec780f3b0426c551f3d43f9e3aa22544b88ed34f071694afaa06bd4cfe",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_persona_story_actual_ha.PersonaStoryActualHATest.test_current_source_and_verifiers_are_bound_to_the_original_actual_ha_trace",
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-ef5df2b2.json",
+      "predecessor_sha256": "22b37643b9e60194b1ac2c8bcda691f65e67bfbc7e63251b8ee2f1fbff648c28",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-4113-widget-online-20261207-ef5df2b2.json",
+      "current_sha256": "6b1bffde389185c1017ea051f3dbd495e347efcc4f462891f9e1c93464f6e32d",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_settings_confirmation.SettingsConfirmationTests.test_actual_ha_fixture_pins_source_and_declares_native_install_boundary",
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-fc590876.json",
+      "predecessor_sha256": "350747703e968a2491f8769ca42826747ef03a18b246fe15db578adf1c7705c7",
+      "current": "examples/client_contracts/settings_confirmation_v1/ha-dev-core-4113-widget-online-20261207-fc590876.json",
+      "current_sha256": "083fe06a1ad0c0aa29036939d2a92ebfea4c865730ebd0e670e1ddafe48f460c",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_push_context_v3.OriginalClockActualHAProofTests.test_new_v3_actual_fixture_matches_current_product_and_harness",
+      "predecessor": "examples/client_contracts/surface_push_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-c3a825b4.json",
+      "predecessor_sha256": "4c57ce7503752a3a35fa68f6eeb91a09217aa36fac7d50c383c792c912df866a",
+      "current": "examples/client_contracts/surface_push_v1/ha-dev-core-4113-widget-online-20261207-c3a825b4.json",
+      "current_sha256": "d793aaf368480d19d416d4b8251440e0a1799cd82e430f12aa65f7fc33c1551a",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_source_origin.SourceOriginActualProofTests.test_current_source_joins_original_actual_HA_and_same_harness_parent_failure",
+      "predecessor": "examples/client_contracts/source_origin_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-0f1af7c7.json",
+      "predecessor_sha256": "63d50cb38a846411f7d68acf376a5e90431e1948d851aa1022d66be3f29b3f5e",
+      "current": "examples/client_contracts/source_origin_v1/ha-dev-core-4113-widget-online-20261207-0f1af7c7.json",
+      "current_sha256": "6f5d463cd9d81e2085bcc75e5459d900499277552a1de302b6f35bae56966093",
+      "field_provenance": {
+        "af201_native_mapping": "actual raw field",
+        "cases": "actual raw field",
+        "installed_native_provider": "actual raw field",
+        "source_origin_DATA_only": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_current_metadata_history_qualification.CurrentMetadataHistoryQualificationTests.test_current_source_has_real_paired_cross_device_store_proof",
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-98b259cd.json",
+      "predecessor_sha256": "1a06570c34515b6c63bbc79e5136ad64044ff449b6808f4d798559d4d0212a22",
+      "current": "examples/client_contracts/current_metadata_history_v1/ha-dev-core-4113-widget-online-20261207-98b259cd.json",
+      "current_sha256": "898def259ebe551011c7c5c3af581df3022147d21c4e41d3a2c8c23744afd446",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_original_ha_fixture_matches_the_current_producer_and_harness",
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-cc896eb3.json",
+      "predecessor_sha256": "5f0caf9a247aa9278bc7684bd9958df297dc74de4fbf23b41d0766f945d3dfde",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4113-widget-online-20261207-cc896eb3.json",
+      "current_sha256": "55e262622ae5f0c0ca76367b33e37c1416c3d9ef6ccc08c7e219e72fd0397c05",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.refresh_examples",
+        "fixture_only": "declared network-none synthetic fixture inputs",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_for_you_refresh_contract.ForYouRefreshContractTests.test_output_readback_proof_is_exact_and_keeps_unconfirmed_effects_closed",
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-c8527e8f.json",
+      "predecessor_sha256": "bf0bc3fc319c820b3a98c0f1db7ea083a7378e60bf2fbad24da79974c160513e",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4113-widget-online-20261207-c8527e8f.json",
+      "current_sha256": "d77fa516ff2dcab6f561db0fd656fea442f19a0b331d7686be4fe91cddf347b7",
+      "field_provenance": {
+        "cases": "same named actual case subset",
+        "examples": "actual extension.output_readback_examples",
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "installed_native_audible_apns": "actual extension.native_installed_acceptance",
+        "real_model_calls": "actual extension.model_provider_calls",
+        "real_provider_calls": "actual extension.real_provider_calls",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_progress_qualification.PassiveProgressQualificationTests.test_actual_http_receipt_is_bound_to_current_source_and_harnesses",
+      "predecessor": "examples/client_contracts/passive_progress_v3/ha-dev-core-4112-ordinary-activity-wake-20261207-b0749363.json",
+      "predecessor_sha256": "729ff0ace6367430aa4170fc183296e0755b51bf3057938af64b49473cccb3cf",
+      "current": "examples/client_contracts/passive_progress_v3/ha-dev-core-4113-widget-online-20261207-b0749363.json",
+      "current_sha256": "37c79a877991046fb5de72c15ac4a8580eed7ad1d8c78703582907465c762097",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_queue_forecast.QueueProjectionTests.test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open",
+      "predecessor": "examples/client_contracts/session_forecast_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-9c140be1.json",
+      "predecessor_sha256": "6bb5690b5be07f0c7e233e3b3589a73ee99e906dd76ef4985a65f72c7d815d9c",
+      "current": "examples/client_contracts/session_forecast_v1/ha-dev-core-4113-widget-online-20261207-9c140be1.json",
+      "current_sha256": "78fb5b696a661c5a55cbd64253789bced083bee98b9d68038493794a32f4f53e",
+      "field_provenance": {
+        "HA_dev_writes": "actual raw field",
+        "cases": "actual raw field",
+        "native_acceptance": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "stale_results": "actual raw field",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_session_private_catalogue_qualification.SessionPrivateCatalogueQualificationTests.test_actual_original_session_wire_omits_partial_history_objects",
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-e5f5356d.json",
+      "predecessor_sha256": "0692252120e464095bdeb8ef3658de2d69c93dfa0a895bfde655f08ed65453a8",
+      "current": "examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4113-widget-online-20261207-e5f5356d.json",
+      "current_sha256": "c71210ae57baa181e4cf75636437b6ef5a744fd43f4750088aae0574971f728e",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_widget_adoption.WidgetActualHAContractTests.test_original_actual_ha_widget_source_join_preserves_closed_acceptance_boundary",
+      "predecessor": "examples/client_contracts/surface_push_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-c3a825b4.json",
+      "predecessor_sha256": "4c57ce7503752a3a35fa68f6eeb91a09217aa36fac7d50c383c792c912df866a",
+      "current": "examples/client_contracts/surface_push_v1/ha-dev-core-4113-widget-online-20261207-c3a825b4.json",
+      "current_sha256": "d793aaf368480d19d416d4b8251440e0a1799cd82e430f12aa65f7fc33c1551a",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_visual_director_contract.VisualDirectorContractTests.test_actual_registered_wire_pins_current_producer_and_declares_boundary",
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-23245091.json",
+      "predecessor_sha256": "c7ff1a6a0876502e4925d8305172ece1d3ee11166add501ab1bb576e2b9854ff",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/ha-dev-core-4113-widget-online-20261207-23245091.json",
+      "current_sha256": "48099d0a5754f34ab787a99902761c456b441a6d156aec29bf2ae4bea8e6a0e2",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_ask_dj_recent_presentation.RecentDisplayHistoryTests.test_current_actual_ha_original_receipt_matches_display_and_all_products",
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-7c51686a.json",
+      "predecessor_sha256": "186cba80ab95381265f30d131d93c1a5e85bba16b317c79f321fdb06f9b1c2d7",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ha-dev-core-4113-widget-online-20261207-7c51686a.json",
+      "current_sha256": "98bc3915d341e87be55ee90cebbdfc8e42d56b4f6896b9f9c3512faa17e9f6f3",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_bulletin_contract.BulletinWireContractTests.test_actual_wire_pins_current_source_and_original_admissions_without_native_claim",
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-8661943f.json",
+      "predecessor_sha256": "96d2862dd0a342b1906314911adb672320b6cdf97fe3f48e92cdd44104479a69",
+      "current": "examples/client_contracts/dj_bulletin_v1/ha-dev-core-4113-widget-online-20261207-8661943f.json",
+      "current_sha256": "c31e7a40b776e2c907ec04c7ef7dfbcb8290ccadc5b6d2d3cedde0de2044b237",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_content_deletion_api.PairedContentDeleteTests.test_actual_wire_fixture_source_and_receipt_bindings",
+      "predecessor": "examples/client_contracts/session_conversation_history/ha-dev-core-4112-ordinary-activity-wake-20261207-8831a0c3.json",
+      "predecessor_sha256": "26a4d776d2510a518a74745f75bc909d1e29d2a99860fb6854142438956729f0",
+      "current": "examples/client_contracts/session_conversation_history/ha-dev-core-4113-widget-online-20261207-8831a0c3.json",
+      "current_sha256": "034227ae10877b7248e1fb8406988ceae982ef73509bbd85de24798abae606cb",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_current_track_insight.CurrentTrackInsightTests.test_actual_ha_current_fixture_binds_current_source_without_install_or_model_claim",
+      "predecessor": "examples/client_contracts/track_insight/ha-dev-core-4112-ordinary-activity-wake-20261207-22a66460.json",
+      "predecessor_sha256": "25a003f1db1a58ec95606f593ed740e6f0c88b38c0d28aa2033e35c8484507f7",
+      "current": "examples/client_contracts/track_insight/ha-dev-core-4113-widget-online-20261207-22a66460.json",
+      "current_sha256": "65254fb48900a38089dd4f494ec80d0ddce788088520ffd0b7868e060030baaf",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "harness_sha256": "executed harness bytes",
+        "installed": "actual raw field",
+        "model_provider_calls": "actual raw field",
+        "model_reply_fixture_calls": "actual raw field",
+        "native": "actual raw field",
+        "qualification": "actual raw field",
+        "source_files_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "source_unchanged": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_actual_host_wake_HTTP_Broadcast_SQL_originals_bind_current_source",
+      "predecessor": "examples/client_contracts/direct_rich_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-16605d51.json",
+      "predecessor_sha256": "53a26526c8362d6e37fafe4d235ca76bd65ff161a08ba6a19a91ce3226e395d8",
+      "current": "examples/client_contracts/direct_rich_v1/ha-dev-core-4113-widget-online-20261207-16605d51.json",
+      "current_sha256": "af11b754c79d825f1f12be1cbf909a6eb1308c74b9e8e57bb169ae4efacc9ebd",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "host_wake_runtime": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_direct_rich_actual_ha.DirectRichOriginalActualHATests.test_original_actual_HTTP_SQL_and_asset_proof_matches_entire_current_product",
+      "predecessor": "examples/client_contracts/direct_rich_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-262c786e.json",
+      "predecessor_sha256": "ba3dd86bc69aa70674a023f8c579c21ab683a9edf71d825c46dcfc29bcc63819",
+      "current": "examples/client_contracts/direct_rich_v1/ha-dev-core-4113-widget-online-20261207-262c786e.json",
+      "current_sha256": "68ef0f2c57b52e40072e6e558f53d3126208968ab7e19e5fa59597a394e196e6",
+      "field_provenance": {
+        "actual_operator_enrollment_native_clock_or_APNs_GO": "actual raw field",
+        "cases": "actual raw field",
+        "classification": "actual raw field",
+        "current_harness_sha256": "executed harness bytes",
+        "ha_credentials_issued": "actual raw field",
+        "host_wake_management": "actual raw field",
+        "model_calls": "actual raw field",
+        "ordinary_pairing": "actual raw field",
+        "original_prepared_covers": "actual raw field",
+        "read_reissues": "actual raw field",
+        "schema_version": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_discovery_context_qualification.DiscoveryContextQualificationTests.test_current_source_has_actual_original_card_transport_and_diagnosis_evidence",
+      "predecessor": "examples/client_contracts/discovery_context_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-d097706b.json",
+      "predecessor_sha256": "1e47fd5bee06b4c01f762c59a0946fb1d2fc021a4a17a9b8c4e3d7c18ce2e26e",
+      "current": "examples/client_contracts/discovery_context_v1/ha-dev-core-4113-widget-online-20261207-d097706b.json",
+      "current_sha256": "9f46f2a1a8bf4f80397378cb8c7647392687c64ffc14f9db06acf687579d60e5",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_installation_custody_once.CustodyOriginalHaProofTests.test_actual_HA_original_source_and_harness_remain_exact_metadata_only",
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-90957e06.json",
+      "predecessor_sha256": "db584479e0d0f8df6f89b60a391076f848ca623d4bf67796345da273b4c8f7d0",
+      "current": "examples/client_contracts/installation_custody_once_v1/ha-dev-core-4113-widget-online-20261207-90957e06.json",
+      "current_sha256": "6993dc75639517f0847a3611bcfb0e71e7952b86ba1bfe2c2c148b8dc0f9df38",
+      "field_provenance": {
+        "actual_key_generation_signing_registry_provider_or_native_effect": "actual raw field",
+        "cases": "actual raw field",
+        "preceding_installation_once_cases": "actual raw field",
+        "source_sha256": "entire388 candidate product manifest verified before and after actual executions",
+        "state": "actual raw field"
+      }
+    },
+    {
+      "test": "test_music_announcement_contract.AnnouncementContractTests.test_current_producer_and_manual_replay_match_original_actual_ha",
+      "predecessor": "examples/client_contracts/music_announcement_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-cccb64fe.json",
+      "predecessor_sha256": "b86c964054af4d5a0f4dbe779e42f13836f582805a18f5c584f0a14a5d05fc30",
+      "current": "examples/client_contracts/music_announcement_v1/ha-dev-core-4113-widget-online-20261207-cccb64fe.json",
+      "current_sha256": "fb9e080c498e931b4a6b3b05608de19c3db74e32892c24068f6d5b5406997f95",
+      "field_provenance": {
+        "harness": "executed command",
+        "harness_sha256": "executed harness bytes",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_music_dna_artwork.MusicDNAArtworkTest.test_actual_ha_fixture_binds_current_producer_and_original_clocks",
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-65c5ead3.json",
+      "predecessor_sha256": "7e84660513a8e66681a2afadfc8716cb599526a0243a3835e99b6fb0028deb3b",
+      "current": "examples/client_contracts/music_dna_artwork_v1/ha-dev-core-4113-widget-online-20261207-65c5ead3.json",
+      "current_sha256": "90d1ef0b67ee6f62570e4633037134e05927ada87d33fe50e453d2c9cad2d034",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "installed": "actual raw field",
+        "integration_source_hashes": "entire388 candidate product manifest verified before and after actual executions",
+        "live_spotify": "actual raw field",
+        "music_dna_exact_album": "actual raw field",
+        "music_dna_profile": "actual raw field",
+        "native": "actual raw field"
+      }
+    },
+    {
+      "test": "test_passive_retained_qualification.PassiveRetainedQualificationTests.test_current_receipt_binds_original_purpose_and_all_product_bytes",
+      "predecessor": "examples/client_contracts/passive_retained_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-bdf4b770.json",
+      "predecessor_sha256": "11084680da1738ca5bdf736b81f4d271dad242bc4e31456bf30a6b764e1a3de9",
+      "current": "examples/client_contracts/passive_retained_v1/ha-dev-core-4113-widget-online-20261207-bdf4b770.json",
+      "current_sha256": "8d47f8ffb8492c90b476432993edd1cb7af6d0e0cc9669385a35f18d21ecd264",
+      "field_provenance": {
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_session_start_dna.OriginalDnaHTTPContractTests.test_actual_cached_offer_keeps_original_committed_basis_and_lease",
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-d262f072.json",
+      "predecessor_sha256": "7c04a0ce0096f8817ecd0692465b3db89bbe2c3a80277a8d6dd20e54a1184ce8",
+      "current": "examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4113-widget-online-20261207-d262f072.json",
+      "current_sha256": "6d193024a016a36424850e4607c0c93e28b7d41a63597f0787d1662e02da18aa",
+      "field_provenance": {
+        "harness_pins": "actual executed current harness/helper map",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_spotify_scope_qualification.SpotifyScopeQualificationTests.test_actual_callback_configflow_refresh_and_store_bind_current_source",
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-cdcb1b5b.json",
+      "predecessor_sha256": "cf09fd985999ce0c63ef22cc2dd1504eb438cd8fab7c9b1274e3325f21865789",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4113-widget-online-20261207-cdcb1b5b.json",
+      "current_sha256": "4fe68c598da1d1d23bd7678f0ae42c771aa4d01363c15bd9fe768401062d7b5d",
+      "field_provenance": {
+        "native_installed_acceptance": "explicit unexecuted provider/device boundary",
+        "receipt": "actual new raw receipt",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_pins": "entire388 candidate product manifest verified before and after actual executions"
+      }
+    },
+    {
+      "test": "test_surface_registration.PassiveRegistrationTests.test_actual_HA_fixture_joins_exact_product_and_closed_acceptance",
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-9fdac8f1.json",
+      "predecessor_sha256": "b6571df2f562252f2d38f2db7fc2632998236c2a09261d149b177096595b5653",
+      "current": "examples/client_contracts/passive_surface_registration_v1/ha-dev-core-4113-widget-online-20261207-9fdac8f1.json",
+      "current_sha256": "3eb6421887a8d5f9ef43c9cc123aa18d3473b014c126256935b1992c01588dc3",
+      "field_provenance": {
+        "actual_temporary_entry_rotation_failed_await_ABA_stays_retired": "actual raw field",
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "model_calls": "actual raw field",
+        "positive_purpose_commit_native_installed_provider": "actual raw field",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_hashes": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    },
+    {
+      "test": "test_ask_dj_help_live_observation.HelpObservationTests.test_original_actual_ha_wire_binds_all_current_products_without_native_claim",
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/ha-dev-core-4112-ordinary-activity-wake-20261207-6c1d4a34.json",
+      "predecessor_sha256": "c3ff37a2139dfd3298d1dc9018a1313c25a58152c4f35fb07e973baa4ee61fed",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/ha-dev-core-4113-widget-online-20261207-6c1d4a34.json",
+      "current_sha256": "e4e26eb546300bdf65d44971d05f5300b8f58734a09cec497e7a89b094cb9ac9",
+      "field_provenance": {
+        "cases": "actual raw field",
+        "external_provider_calls": "actual raw field",
+        "installed_native_audio_or_physical_acceptance": "actual raw field",
+        "model_calls": "actual raw field",
+        "source_before_after_equal": "full388 manifest comparison",
+        "source_hashes": "entire388 candidate product manifest verified before and after actual executions",
+        "status": "actual raw field"
+      }
+    }
+  ]
+}

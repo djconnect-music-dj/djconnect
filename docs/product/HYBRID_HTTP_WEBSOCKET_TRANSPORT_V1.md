@@ -167,6 +167,10 @@ Other operations retain their existing device, Profile, Session, revision,
 provider and effect checks as applicable.
 
 Pairing, uploads, media and paged reads use their existing HTTPS routes.
+When a Pi's WSS `playlists` read exceeds the frame budget, Core first removes
+duplicate response and row aliases. The compact response keeps the original
+order, each playlist and distinct metadata under `playlists`. If that response
+still exceeds the budget, Core returns `projection_too_large`.
 Existing Pi HTTPS Moments grants stay scoped to those
 operations. If a socket drops after sending a mutation, reconnect and query the
 original receipt. An unknown outcome never starts a new operation over HTTPS.

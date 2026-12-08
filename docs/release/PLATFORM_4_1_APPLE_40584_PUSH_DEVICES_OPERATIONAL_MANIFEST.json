@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.16-40584-push-devices",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.16",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Privately sign, install and verify Apple build 40584 on the iPad mini, Mac mini, iPhone and its paired Watch.",
+    "authority_record": "The planned private Apple deployment and avatar validation require owner authorization on this exact manifest and the protected installer PR. The exact source passed Apple main run 48008422433 and packaging run 48010549887. The packages matched private prerelease 473376091. The protected Apple installer admission and this Core manifest must be merged before dispatch."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "467977331240b9002848d53b0dae17621bf5e498",
+      "version": "4.1.16",
+      "build_number": "40584"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "artifact_id": "849311460",
+      "artifact_sha256": "a8db89d2b7a9633ca2338bf7395d6949d0654801643bab0ea9fe6af66556822f",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 849311460,
+      "signing": "local_developer_provisioning_required"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "artifact_id": "849311464",
+      "artifact_sha256": "73f0bd63556ad0f3843338613270ecee93a772c51f127cdbfb7154727361664c",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 849311464,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "artifact_id": "849311461",
+      "artifact_sha256": "a8db89d2b7a9633ca2338bf7395d6949d0654801643bab0ea9fe6af66556822f",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 849311461,
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad-mini",
+      "macmini",
+      "iphone"
+    ]
+  }
+}

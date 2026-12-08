@@ -37,6 +37,10 @@ def parse(raw):
 
 
 def validate(kind, data):
+    if kind == "widget/register-online":
+        intent = validate_registration(data, now_ms=now_ms())
+        require(intent.metadata()["token_role"] == "widget", "surface_widget_role_required", 403)
+        return intent
     if kind == "widget/prepare":
         require(type(data) is dict and set(data) == COMMON | {"operation_id"}
             and type(data["contract_version"]) is int and data["contract_version"] == 1
@@ -73,8 +77,8 @@ def validate(kind, data):
         from .transport_operations import operation_created_ms
         operation_created_ms(data["operation_id"])
         return None
-    expected = ({"contract_version","registration_id"} if kind in {"read", "watch-read"} else
-        COMMON | ({"registration_id"} if kind=="status" else
+    expected = ({"contract_version","registration_id"} if kind in {"read", "watch-read", "widget/read-online"} else
+        COMMON | ({"registration_id"} if kind in {"status", "widget/authorize-online-read"} else
             {"operation_id","expected_registration"} if kind=="revoke" else set()))
     require(type(data) is dict and set(data)==expected and type(data["contract_version"]) is int
         and data["contract_version"]==1,"invalid_request")
@@ -105,17 +109,26 @@ async def handle(hass, kind, data, headers):
             "surface_read_unauthorized",401)
         read = service.read_watch_widget if kind == "watch-read" else service.registry.read
         return read(data["registration_id"], authorization[7:]), 200
+    if kind == "widget/read-online":
+        authorization = headers.get("Authorization", "")
+        require(type(authorization) is str and re.fullmatch(r"Bearer djcwread_[A-Za-z0-9_-]{43}", authorization),
+            "surface_read_unauthorized", 401)
+        return service.read_online_widget(data["registration_id"], authorization[7:]), 200
     if kind == "retained-read":
         authorization = headers.get("Authorization", "")
         require(type(authorization) is str
             and re.fullmatch(r"Bearer djcretained_[A-Za-z0-9_-]{43}", authorization),
             "surface_read_unauthorized", 401)
         return service.registry.read_retained(data["registration_id"], authorization[7:]), 200
+    if kind == "widget/register-online":
+        return await service.run(service.contexts.register_widget_online(intent, headers)), 200
     if kind == "context":
         return await service.run(service.contexts.acquire(data, headers)), 200
     if kind == "register":
         return await service.run(service.contexts.register(data["context_handle"], intent, headers)), 200
     admission = await service.admission(data, headers)
+    if kind == "widget/authorize-online-read":
+        return service.registry.authorize_online_widget_read(admission, data["registration_id"]), 200
     if kind == "retained-authorize":
         return service.registry.admit_retained_read(admission, data["registration_id"],
             data["grant_id"], service.capture_retained_widget), 200
@@ -184,4 +197,4 @@ class SurfacePushView(HomeAssistantView):
 def surface_views(hass):
     return [SurfacePushView(hass, kind) for kind in (
         "context", "register", "revoke", "status", "read", "watch-read", "retained-authorize", "retained-read",
-        "widget/prepare")]
+        "widget/prepare", "widget/register-online", "widget/authorize-online-read", "widget/read-online")]

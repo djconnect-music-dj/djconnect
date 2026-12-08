@@ -1,3 +1,40 @@
+## 4.1.17
+
+- Request uncompressed Live Activity relay responses so Core can verify background push enrollment and withdrawal through Cloudflare.
+
+## 4.1.16
+
+- Remove redundant playlist aliases from oversized Raspberry Pi WebSocket replies while preserving each playlist and the frame size limit.
+
+## 4.1.15
+
+- Recover WidgetKit setup after an interrupted first-key write. The affected widget can be enabled again using the existing device pairing.
+
+## 4.1.14
+
+- Keep the same Home Assistant installation identity from the first Apple pairing response through the committed pairing record and push enrollment.
+
+## 4.1.13
+
+- Register WidgetKit and Watch Smart Stack through normal device pairing and load current session data with a revocable read credential.
+
+## 4.1.12
+
+- Send a background signal on playback changes after verifying the registered Live Activity target and its current consent.
+
+## 4.1.11
+
+- Report when a paired Ask DJ or Moments notification choice was rejected before dispatch, so the app can retry that exact kind of failure safely.
+
+## 4.1.10
+
+- Bind ordinary iPhone and iPad Ask DJ and Moments delivery to each paired device and Profile.
+- Register the Host Wake target against the verified relay policy and preserve Pi active sessions within the WebSocket frame.
+
+## 4.1.9
+
+- Keep Live Activity registration and consent tied to the paired Apple device and its DJ session.
+
 ## 4.1.8
 
 - Keep long DJ sessions readable over WebSocket on Apple Watch, iPhone and iPad.

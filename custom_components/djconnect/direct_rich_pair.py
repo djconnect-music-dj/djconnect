@@ -146,6 +146,24 @@ def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
         and config.get("device_token") == known, "unauthorized", 401)
     require(config.get("client_type") == client and runtime.pairing_device_id == device,
         "rich_not_allowed", 403)
+    return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=allow_watch)
+
+
+def capture_committed_ios_pair(hass, runtime, device_id):
+    """Resolve the recorded server-side pairing for an already committed event."""
+    entry = runtime.entry
+    config = {**entry.data, **entry.options}
+    domain = hass.data.get("djconnect", {})
+    known = getattr(runtime, "device_token", None)
+    require(type(device_id) is str and DEVICE.fullmatch(device_id) is not None
+            and device_id.startswith("djconnect-ios-") and config.get("client_type") == "ios"
+            and config.get("device_id") == device_id and runtime.pairing_device_id == device_id
+            and type(known) is str and bool(known) and config.get("device_token") == known
+            and domain.get(entry.entry_id) is runtime, "rich_unavailable", 503)
+    return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=False)
+
+
+def _capture_recorded_pair(hass, domain, runtime, entry, *, allow_watch):
     registration = getattr(runtime, "surface_pair_registration", None)
     persistence = domain.get(PERSISTENCE_SERVICE_KEY)
     require(type(registration) is PairRegistration and type(persistence) is PersistenceService

@@ -1,0 +1,370 @@
+"""Mounted paired target route using genuine Core storage and synthetic relay."""
+import asyncio
+import base64
+import hashlib
+import json
+from pathlib import Path
+import time
+from types import SimpleNamespace
+import uuid
+from urllib.parse import parse_qsl, urlencode
+from unittest.mock import patch
+
+from tests import test_host_wake_readiness as fixture
+from tests.test_native_installation_key_custody import PrivateStore
+from custom_components.djconnect import direct_rich_runtime as rich, native_paired_transport as neutral
+from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, canonical, digest
+from custom_components.djconnect.domain.storage import STORE_KEY, STORE_VERSION, household_to_storage
+from custom_components.djconnect.live_activity_target_wire import (
+    END_PATH, PREFIX, end_signing_transcript, first_target_withdrawal_transcripts,
+    signing_transcripts, withdrawal_signing_transcript,
+)
+from custom_components.djconnect.native_installation_runtime import create_installation_service
+from custom_components.djconnect.native_pair_enrollment import KEY
+from custom_components.djconnect.native_pair_enrollment_http import (
+    NativeLiveActivityReadinessView, NativeLiveActivityTargetView, NativePairedTransportView,
+)
+
+
+class TargetTests(fixture.ReadinessTests):
+    async def direct_fixture(self):
+        private_profile = PrivateStore(Path(self.temp.name) / "profiles", STORE_KEY, STORE_VERSION)
+        await private_profile.async_save(household_to_storage(self.storage.household))
+        self.storage._store.path = private_profile.path
+        installation = create_installation_service(self.hass)
+        self.domain[KEY] = installation
+        rich.setup_service(self.hass)
+        self.rich = self.domain[rich.KEY]
+        self.manager._hass = self.hass
+        self.addCleanup(self.rich.close)
+        self.key_paths = []
+
+        def key_store(_pair, identity):
+            path = Path(self.temp.name) / ("key." + identity)
+            self.key_paths.append(path)
+            return PrivateStore(path, path.name)
+
+        override = patch.object(neutral, "_key_store", side_effect=key_store)
+        override.start()
+        self.addCleanup(override.stop)
+        self.transport = installation.transport
+        self.transport._post = self.upstream
+        self.neutral = installation._paired_transport
+        self.central_state = "pending"
+        self.api_calls = []
+        self.target_challenge = None
+        self.end_consent_during_challenge = False
+        self.terminal_signal = asyncio.Event()
+        self.revoke_before_terminal_dispatch = False
+        self.held_confirmation = None
+        self.first_confirm_entered = asyncio.Event()
+        self.first_confirm_release = asyncio.Event()
+        self.withdrawal_signal = asyncio.Event()
+        self.withdrawn_generation = None
+        await self.consent(True, 0)
+        prepare = {"contract_version": 2, "profile_id": ACTIVITY_PROFILE, "operation_id": str(uuid.uuid4()),
+            "device_id": self.device, "client_type": "ios", "session_id": self.active.session_id,
+            "surface": "live_activity", "enabled": True, "os_snapshot_cache": True, "locked_display": True}
+        display = await self.rich.authorize(prepare, self.headers, (time.time(), time.monotonic()))
+        challenge = await self.post_view(NativePairedTransportView(self.hass, "challenge"),
+            {"version": 1, "apns_environment": "production"})
+        self.assertEqual(challenge.status, 200, challenge.body)
+        paired = json.loads(challenge.body)
+        self.transport_original = paired["original"]
+        operation = self.transport_original["operation_id"]
+        registered = await self.post_view(NativePairedTransportView(self.hass, "register"), {
+            "version": 1, "operation_id": operation,
+            "apple_proof": {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}})
+        self.assertEqual(registered.status, 200, registered.body)
+        self.raw_token = b"A" * 32
+        self.request = {"contract_version": 1, "session_id": self.active.session_id,
+            "purpose_id": display["purpose_id"], "original_authorize_request_sha256": display["request_sha256"],
+            "consent_revision": 1, "transport_operation_id": operation, "activity_id": "original:opaque.activity",
+            "presentation_id": "original-presentation", "presentation_generation": "original-generation",
+            "apns_environment": "production", "platform": "ipados",
+            "attributes_utf8_b64u": base64.urlsafe_b64encode(
+                b'{"presentationID":"original-presentation"}').decode().rstrip("="),
+            "native_token_sha256": hashlib.sha256(self.raw_token).hexdigest(),
+            "expected_registration_operation_id": None}
+
+    async def upstream(self, origin, path, body, headers, *, guard, deadline):
+        guard()
+        self.assertEqual(headers, {"Authorization": "Bearer djci_" + "A" * 43})
+        self.assertEqual(origin, "https://api.djconnect.dev")
+        self.api_calls.append(path)
+        now = self.neutral._wall_ms()
+        if path.endswith("/resolve"):
+            result = {"contract_version": 1, "install_credential_id": "ordinary-credential",
+                "ha_install_id": "synthetic-ha"}
+        elif path == neutral.PREFIX + "challenge":
+            self.paired_challenge = result = {"version": 1, "audience": neutral.AUDIENCE,
+                "operation_id": body["operation_id"], "ha_install_id": "synthetic-ha",
+                "install_credential_id": "ordinary-credential", "challenge_id": "neutral-challenge",
+                "challenge_nonce": "A" * 43, "expires_at_ms": now + 60_000}
+        elif path == neutral.PREFIX + "register":
+            source = self.transport_original
+            self.neutral_spki = base64.b64decode(body["core_public_key_spki_b64"])
+            statement = canonical([neutral.DOMAIN, "POST", path, self.paired_challenge, source])
+            self.verify_signature(self.neutral_spki, body["core_signature_b64url"], statement)
+            result = {key: source[key] for key in ("version", "operation_id", "pairing_generation",
+                "core_key_thumbprint", "client_type", "apns_environment")}
+            result.update(state="registered", audience=neutral.AUDIENCE, ha_install_id="synthetic-ha",
+                install_credential_id="ordinary-credential", transcript_sha256=hashlib.sha256(statement).hexdigest(),
+                evidence_expires_at_ms=now + 90_000)
+            self.central_state = "registered"
+        elif path == neutral.PREFIX + "status":
+            result = {"version": 1, "state": self.central_state, "expires_at_ms": now + 60_000}
+        elif path == PREFIX + "challenge":
+            self.assertNotIn("apns_token", body)
+            self.assertEqual(body["owner_binding_sha256"], self.transport_original["owner_binding"])
+            self.assertEqual(body["device_binding_sha256"], self.transport_original["device_binding"])
+            self.target_challenge = result = {"version": 1, "challenge_id": str(uuid.uuid4()),
+                "nonce_b64url": "A" * 43, "first_role": True, "original_sha256": digest(body),
+                "deadline_ms": min(now + 4800, body["expires_at_ms"])}
+            if self.end_consent_during_challenge:
+                await self.consent(False, 1)
+                await self.consent(True, 2)
+        elif path == PREFIX + "confirm":
+            source = body["original"]
+            spki = base64.b64decode(body["role_core_public_key_spki_b64"])
+            self.assertNotEqual(spki, self.neutral_spki)
+            self.role_spki = spki
+            self.registered_original = source
+            role, first = signing_transcripts(source, self.target_challenge, now_ms=now,
+                paired_evidence_expires_ms=now + 60_000)
+            self.verify_signature(spki, body["role_core_signature_b64url"], role)
+            self.verify_signature(self.neutral_spki, body["neutral_core_signature_b64url"], first)
+            self.assertEqual(bytes.fromhex(body["apns_token"]), self.raw_token)
+            if self.held_confirmation is not None:
+                # Model D1 confirm either just before or just after OFF's transaction.
+                self.first_confirm_entered.set()
+                await self.first_confirm_release.wait()
+                if self.held_confirmation == "before_commit" and self.withdrawn_generation is not None:
+                    return SimpleNamespace(status=503, body={})
+            result = {key: source[key] for key in ("activity_id", "presentation_id", "presentation_generation",
+                "consent_generation", "apns_environment")}
+            result.update(version=1, state="registered", token_role="live_activity_update",
+                registration_operation_id=source["operation_id"], expires_at_ms=source["original_activity_expires_at_ms"])
+        elif path == PREFIX + "withdraw-first":
+            self.assertEqual(set(body), {"version", "original", "challenge_id", "role_core_public_key_spki_b64",
+                "role_core_signature_b64url", "neutral_core_signature_b64url"})
+            source = body["original"]
+            self.assertEqual(self.target_challenge["challenge_id"], body["challenge_id"])
+            role_bytes, pair_bytes = first_target_withdrawal_transcripts(source, self.target_challenge,
+                now_ms=now, paired_evidence_expires_ms=now + 60_000)
+            candidate = base64.b64decode(body["role_core_public_key_spki_b64"])
+            self.assertNotEqual(candidate, self.neutral_spki)
+            self.verify_signature(candidate, body["role_core_signature_b64url"], role_bytes)
+            self.verify_signature(self.neutral_spki, body["neutral_core_signature_b64url"], pair_bytes)
+            self.withdrawn_generation = source["consent_generation"]
+            result = {"version": 1, "state": "withdrawn", "consent_generation": self.withdrawn_generation}
+            self.withdrawal_signal.set()
+        elif path == END_PATH + "/withdraw":
+            request = body["request"]
+            self.assertEqual(request["consent_generation"], self.registered_original["consent_generation"])
+            self.verify_signature(self.role_spki, body["role_core_signature_b64url"], withdrawal_signing_transcript(request))
+            self.withdrawn_generation = request["consent_generation"]
+            result = {"version": 1, "state": "withdrawn", "consent_generation": self.withdrawn_generation}
+            self.withdrawal_signal.set()
+        elif path == END_PATH + "/challenge":
+            self.assertEqual(body["event"], "end")
+            self.terminal_request = dict(body)
+            self.terminal_challenge = result = {"version": 1, "challenge_id": str(uuid.uuid4()),
+                "nonce_b64url": "A" * 43, "request_sha256": digest(body),
+                "deadline_ms": min(now + 4800, body["expires_at_ms"])}
+            if self.revoke_before_terminal_dispatch:
+                await self.neutral.service.live_activity_consent(self.headers,
+                    enabled=False, expected_revision=1, operation_id=str(uuid.uuid4()))
+                self.terminal_signal.set()
+        elif path == END_PATH:
+            request = self.terminal_request
+            self.assertEqual(body["request"], request)
+            signing = end_signing_transcript(self.registered_original, request["operation_id"],
+                self.terminal_challenge, captured_ms=request["issued_at_ms"], deadline_ms=request["expires_at_ms"],
+                now_ms=now)
+            self.verify_signature(self.role_spki, body["role_core_signature_b64url"], signing)
+            result = {"version": 1, "state": "provider_accepted",
+                "operation_id": request["operation_id"], "provider_status": 200}
+            self.terminal_signal.set()
+        else:
+            raise AssertionError(path)
+        guard()
+        return SimpleNamespace(status=200, body=result)
+
+    @staticmethod
+    def verify_signature(spki, signature, statement):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+        from cryptography.hazmat.primitives.serialization import load_der_public_key
+
+        raw = base64.urlsafe_b64decode(signature + "==")
+        load_der_public_key(spki).verify(encode_dss_signature(int.from_bytes(raw[:32]),
+            int.from_bytes(raw[32:])), statement, ec.ECDSA(hashes.SHA256()))
+
+    async def request_target(self, action, payload):
+        return await self.post_view(NativeLiveActivityTargetView(self.hass, action), payload)
+
+    async def post_view(self, view, payload):
+        raw = canonical(payload)
+
+        async def chunks(_size):
+            yield raw
+
+        return await view.post(SimpleNamespace(raw_path=view.url, content_length=len(raw),
+            content=SimpleNamespace(iter_chunked=chunks),
+            headers=fixture.Headers({**self.headers, "Content-Type": "application/json"})))
+
+    async def test_real_private_keys_and_sqlite_gate_exact_target_once(self):
+        await self.direct_fixture()
+        self.central_state = "stale"
+        refused = await self.request_target("challenge", self.request)
+        self.assertEqual(refused.status, 403)
+        self.assertEqual(len(set(self.key_paths)), 1)
+        self.assertNotIn(PREFIX + "challenge", self.api_calls)
+        self.central_state = "registered"
+        result = await self.request_target("challenge", self.request)
+        self.assertEqual(result.status, 200, result.body)
+        self.assertEqual(result.headers["Cache-Control"], "no-store")
+        value = json.loads(result.body)
+        self.assertEqual(value["original"]["consent_generation"], "00000000-0000-4000-8000-000000000001")
+        self.assertEqual(len(set(self.key_paths)), 2)
+        self.assertTrue(all(path.stat().st_mode & 0o777 == 0o600 for path in self.key_paths))
+        confirm = {"contract_version": 1, "challenge_id": value["challenge"]["challenge_id"],
+            "apns_token": self.raw_token.hex(), "apple_proof": {"key_id_b64": base64.b64encode(b"A" * 32).decode(),
+                "public_key_spki_b64": base64.b64encode(b"S" * 91).decode(), "assertion_b64": "QQ==",
+                "bundle_version": "40564"}}
+        changed = await self.request_target("confirm", confirm | {"apns_token": (b"B" * 32).hex()})
+        self.assertEqual(changed.status, 403)
+        accepted = await self.request_target("confirm", confirm)
+        self.assertEqual(accepted.status, 200, accepted.body)
+        self.assertEqual(json.loads(accepted.body)["state"], "registered")
+        self.assertEqual((await self.request_target("confirm", confirm)).status, 403)
+        self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
+
+    async def accept_terminal_target(self):
+        payload = await self.direct_confirmation_payload()
+        result = await self.request_target("confirm", payload)
+        self.assertEqual(result.status, 200, result.body)
+
+    async def direct_confirmation_payload(self):
+        challenge = await self.request_target("challenge", self.request)
+        self.assertEqual(challenge.status, 200, challenge.body)
+        return {"contract_version": 1, "challenge_id": json.loads(challenge.body)["challenge"]["challenge_id"],
+            "apns_token": self.raw_token.hex(), "apple_proof": {"key_id_b64": base64.b64encode(b"A" * 32).decode(),
+                "public_key_spki_b64": base64.b64encode(b"S" * 91).decode(), "assertion_b64": "QQ==",
+                "bundle_version": "40564"}}
+
+    async def test_actual_committed_session_end_dispatches_only_the_original_activity(self):
+        await self.direct_fixture()
+        await self.accept_terminal_target()
+        origin = self.active.session_id
+        end = await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=origin)
+        self.assertEqual(end.session_id, origin)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertEqual(self.api_calls.count(END_PATH + "/challenge"), 1)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+        self.assertEqual(self.terminal_request["registration_operation_id"], self.registered_original["operation_id"])
+        self.assertIsNone(await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=origin))
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+
+    async def test_explicit_opt_out_while_terminal_challenge_is_open_blocks_dispatch(self):
+        await self.direct_fixture()
+        await self.accept_terminal_target()
+        self.revoke_before_terminal_dispatch = True
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+        self.assertEqual(self.api_calls.count(END_PATH + "/challenge"), 1)
+        self.assertNotIn(END_PATH, self.api_calls)
+        self.assertEqual(self.api_calls.count(END_PATH + "/withdraw"), 1)
+
+    async def check_inflight_first_role_off(self, ordering):
+        await self.direct_fixture()
+        self.held_confirmation = ordering
+        payload = await self.direct_confirmation_payload()
+        in_flight = asyncio.create_task(self.request_target("confirm", payload))
+        try:
+            await asyncio.wait_for(self.first_confirm_entered.wait(), 2)
+            retained, = self.neutral.service._live_activity_target.confirming.values()
+            self.assertEqual(retained.challenge["challenge_id"], payload["challenge_id"])
+            off_id = str(uuid.uuid4())
+            off = await self.neutral.service.live_activity_consent(self.headers,
+                enabled=False, expected_revision=1, operation_id=off_id)
+            self.assertEqual(off["revision"], 2)
+            self.assertEqual(off, await self.neutral.service.live_activity_consent(self.headers,
+                enabled=False, expected_revision=1, operation_id=off_id))
+            later = await self.neutral.service.live_activity_consent(self.headers,
+                enabled=True, expected_revision=2, operation_id=str(uuid.uuid4()))
+            await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+            self.assertEqual(self.withdrawn_generation, self.registered_original["consent_generation"])
+            self.assertNotEqual(self.withdrawn_generation, later["operation_id"])
+        finally:
+            self.first_confirm_release.set()
+        result = await asyncio.wait_for(in_flight, 2)
+        self.assertIn(result.status, (403, 503))
+        self.assertEqual(self.api_calls.count(PREFIX + "withdraw-first"), 1)
+        self.assertNotIn(END_PATH, self.api_calls)
+
+    async def test_off_during_first_confirm_uses_exact_negative_challenge_before_api_commit(self):
+        await self.check_inflight_first_role_off("before_commit")
+
+    async def test_off_during_first_confirm_purges_exact_old_consent_after_api_commit(self):
+        await self.check_inflight_first_role_off("after_commit")
+
+    async def test_failed_original_session_transition_produces_no_terminal_attempt(self):
+        await self.direct_fixture()
+        await self.accept_terminal_target()
+        with patch.object(self.manager._persistent_sessions, "async_transition",
+                          side_effect=OSError("synthetic transition failure")):
+            ending = asyncio.create_task(self.manager.async_end(
+                owner_profile_id="synthetic-owner", session_id=self.active.session_id))
+            with self.assertRaises(OSError):
+                await ending
+        self.assertNotIn(END_PATH + "/challenge", self.api_calls)
+        self.assertNotIn(END_PATH, self.api_calls)
+        self.assertEqual(self.neutral.service._live_activity_target.ending, set())
+
+    async def test_off_on_during_upstream_challenge_cannot_disclose_original_nonce(self):
+        await self.direct_fixture()
+        self.end_consent_during_challenge = True
+        result = await self.request_target("challenge", self.request)
+        self.assertEqual(result.status, 403, result.body)
+        self.assertNotIn("challenge", json.loads(result.body))
+        self.assertEqual(self.neutral.service._live_activity_target.pending, {})
+
+    async def test_direct_readiness_requires_separate_actual_neutral_receipt_and_terminal_scope(self):
+        await self.direct_fixture()
+        view = NativeLiveActivityReadinessView(self.hass, direct=True)
+        params = dict(self.scope, consent_revision=1,
+                      transport_operation_id=self.request["transport_operation_id"])
+        query = urlencode(params)
+
+        def request():
+            return SimpleNamespace(
+                rel_url=SimpleNamespace(raw_path=view.url, raw_query_string=query),
+                can_read_body=False, query=SimpleNamespace(items=lambda: parse_qsl(query)),
+                headers=self.headers)
+
+        self.central_state = "stale"
+        with fixture.ReadinessTests.transport(self) as network:
+            self.assertEqual((await view.get(request())).status, 403)
+            network.assert_not_called()
+        self.central_state = "registered"
+        value = {"version": 1, "ready": True, "installation_id": "synthetic-ha",
+            "platform": "ipados", "apns_environment": "production",
+            "token_role": "live_activity_update", "terminal_end_only": True}
+        session = self.reply_session(value=value)
+        with fixture.ReadinessTests.transport(self, session):
+            result = await view.get(request())
+        self.assertEqual(result.status, 200, result.body)
+        self.assertEqual(json.loads(result.body), {**self.scope, "contract_version": 1, "ready": True,
+            "installation_id": "synthetic-ha", "consent_revision": 1,
+            "token_role": "live_activity_update", "terminal_end_only": True})
+        url, args = session.calls[0]
+        self.assertEqual(url, "https://api.djconnect.dev/v1/push/live-activity/ordinary/readiness")
+        self.assertEqual(args["params"], {key: params[key] for key in
+            ("platform", "apns_environment", "transport_operation_id")})
+        unavailable = self.reply_session(value=value | {"terminal_end_only": False})
+        with fixture.ReadinessTests.transport(self, unavailable):
+            self.assertEqual((await view.get(request())).status, 503)

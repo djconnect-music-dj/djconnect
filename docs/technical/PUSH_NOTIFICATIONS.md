@@ -39,6 +39,81 @@ Home Assistant also refreshes Music DNA and the Music Discovery cache
 server-side about once per hour when Music DNA is enabled, using compact
 Spotify recently-played/top profile data as recommendation seeds.
 
+### Ordinary iPhone and iPad Moments
+
+The portable Core producer can prove a newly committed Moment for the exact
+Profile, paired device and active session. It uses the installation's existing
+relay credential and ordinary registered Core signing key. An authenticated
+pair status can restore the producer's recipient evidence after a restart. The
+challenge binds the original Moment and pairing generation for at most five
+seconds. The relay checks the device's current Moments preference before sending.
+Core makes one dispatch attempt for the occurrence and keeps it spent if the
+outcome is uncertain.
+
+The existing Moment publisher currently uses its configured authority. Selecting
+the portable producer requires qualification of the production relay, provider
+and recipient enrollment. The source addition leaves publication behavior in
+place until those dependencies are available.
+
+### Live Activity host enrollment
+
+An ordinarily paired iPhone or iPad can prepare the host's App Attest role
+through the Core prefix `/api/djconnect/v1/push/native/live-activity/host-wake/`.
+It submits the four `POST` operations `witness/challenge`, `witness/confirm`,
+`role/challenge` and `role/complete` after normal Live Activity consent. Core
+binds each operation to the existing device, Profile, session, and consent
+generation. The existing installation key proves the pairing and a dedicated
+role key proves Core's request to the relay. The app supplies its own neutral
+assertion and separate App Attest role key.
+
+The verified role is proof of host enrollment only. Push delivery still
+requires a current app wake target and the relay's separate send authorization.
+Core retires the locally retained attempt when Live Activity consent is turned
+off. It forwards the exact prior ON generation through the ordinary relay
+withdrawal route when the existing pairing is still registered. Core reads the
+committed ON and OFF decisions and the existing paired transport from storage,
+so this does not depend on retaining the role attempt across a restart.
+
+When an ordinary target original is available, registration must use the
+retained UIKit token hash, a fresh witness for the same consent and session, and
+the verified native role. The original also requires independently issued HA
+origin, identity policy and deployment policy hashes. The ordinary role
+receipt itself supplies the signed Apple environment receipt only.
+
+### Paired proof for individual iPhone and iPad alert preferences
+
+Core can capture an explicit Ask DJ or Moments choice from the authenticated
+iOS device. The proof uses the existing registered neutral pairing, its Core
+key and the current committed Profile. It includes the original relay
+registration ID and consent generation when changing or withdrawing an
+existing channel. A registration proof binds a digest of its APNs token. A
+withdrawal carries only the channel and exact preceding receipt.
+
+The proof uses the stable neutral operation and the Core key already in private
+custody. After a Core restart it reads the durable original and confirms that
+the relay still considers it registered. The app supplies the original neutral
+operation ID through the authenticated request. The relay challenge binds the
+complete canonical request for up to five seconds. Core signs one challenge for
+that capture and keeps the attempt spent if its response is lost.
+
+A transport rotation proves the prior registration and the digest of the new
+token as a separate action. It carries no channel choice. Core applies a signed
+request once. If its result is uncertain, Core asks the relay to read back the
+same proof while the original pairing and Profile are still current.
+
+The paired route is `POST /api/djconnect/v1/push/native/installation/alerts/consent`.
+Core stores the exact signed proof before sending the change. The store holds
+the digest of the APNs token and excludes the token and relay credential.
+After a restart the app can use `POST /api/djconnect/v1/push/native/installation/alerts/consent/status`
+to recover the receipt with the same current paired transport, Profile and
+Apple realm. Readback is a query against the original proof and performs no
+new mutation. A successor paired transport needs its own authorized readback
+before it can recover the older proof.
+
+The app must retain the opaque receipt and generation for each channel before
+it uses these routes. macOS and watchOS require their own verified issuer policy.
+Existing alert routes continue to serve their current callers.
+
 ### Administrator diagnostics
 
 The `APNs registratie` diagnostic sensor and `djconnect.test_apns_push` developer

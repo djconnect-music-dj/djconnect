@@ -1,0 +1,593 @@
+"""Ordinary paired transport enrollment, independent of any push category.
+
+The private installation composition may construct this emitter without any
+side effect. Only a selected caller may use it; this module mounts no routes.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+from dataclasses import dataclass
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import re
+import stat
+import tempfile
+from types import SimpleNamespace
+import uuid
+
+from .const import DEFAULT_API_BASE_URL
+from .native_installation_key_custody import _claim, _private_read
+from .surface_push_contract import SurfacePushError, require
+from .surface_push_wire import canonical, safe_integer
+
+PREFIX = "/v1/push/native/installation/transport/"
+AUDIENCE = "djconnect-installation-paired-transport"
+DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-V1"
+ERROR = "native_transport_unavailable"
+_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
+_MAX_ATTEMPTS = 64
+
+
+def _digest(value):
+    return hashlib.sha256(canonical(value).encode("utf-8")).hexdigest()
+
+
+def _closed(value, fields, code, status):
+    require(type(value) is dict and value.keys() == fields, code, status)
+    if "version" in fields:
+        require(type(value["version"]) is int and value["version"] == 1, code, status)
+
+
+def _b64(value, minimum, maximum):
+    require(type(value) is str and 0 < len(value) <= ((maximum + 2) // 3) * 4, "invalid_request")
+    try:
+        decoded = base64.b64decode(value, validate=True)
+    except ValueError:
+        raise SurfacePushError("invalid_request", 400) from None
+    require(minimum <= len(decoded) <= maximum and base64.b64encode(decoded).decode("ascii") == value,
+            "invalid_request")
+
+
+def _key_store(pair, identity):
+    from homeassistant.helpers.storage import Store
+    return Store(pair.hass, 1, "djconnect_paired_transport_key." + identity, private=True, atomic_writes=True)
+
+
+def _new_signing_key():
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+    key = ec.generate_private_key(ec.SECP256R1())
+    return base64.b64encode(key.private_bytes(Encoding.DER, PrivateFormat.PKCS8, NoEncryption())).decode("ascii")
+
+
+def _read_signing_key(document, store, claim):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.serialization import load_der_private_key
+    require(type(document) is dict and document.get("key") == store.key
+            and type(document.get("version")) is int and document["version"] == 1, ERROR, 503)
+    data = document.get("data")
+    _closed(data, {"claim", "signing_key_der_b64"}, ERROR, 503)
+    require(data["claim"] == claim, ERROR, 503)
+    key = load_der_private_key(base64.b64decode(data["signing_key_der_b64"], validate=True), None)
+    require(isinstance(key, ec.EllipticCurvePrivateKey) and isinstance(key.curve, ec.SECP256R1), ERROR, 503)
+    return key
+
+
+def _sign_raw(key, transcript):
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    from cryptography.hazmat.primitives.hashes import SHA256
+    r, s = decode_dss_signature(key.sign(transcript, ec.ECDSA(SHA256())))
+    return r.to_bytes(32, "big") + s.to_bytes(32, "big")
+
+
+def _sign(key, transcript):
+    return base64.urlsafe_b64encode(_sign_raw(key, transcript)).decode("ascii").rstrip("=")
+
+
+def _read_original(path, base, withdrawal=False):
+    document = _private_read(path)
+    if document is None:
+        return None
+    _closed(document, {"binding", "claim_id"}, ERROR, 503)
+    original = document["binding"]
+    _closed(original, set(base), ERROR, 503)
+    if withdrawal:
+        require(base["apns_environment"] is None and original["apns_environment"] in ("sandbox", "production"),
+            ERROR, 503)
+        base = {**base, "apns_environment": original["apns_environment"]}
+    require(type(document["claim_id"]) is str and str(uuid.UUID(document["claim_id"])) == document["claim_id"]
+            and uuid.UUID(document["claim_id"]).version == 4 and type(original["operation_id"]) is str
+            and _ID.fullmatch(original["operation_id"])
+            and all(original[field] == value for field, value in base.items() if field != "operation_id"), ERROR, 503)
+    return original
+
+
+def _replace_original(path, previous, successor):
+    """Local CAS only. Never hold the file lock across a proof or network call."""
+    fd = os.open(path + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "rb+") as lock:
+        info = os.fstat(lock.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and stat.S_IMODE(info.st_mode) == 0o600, ERROR, 503)
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(_read_original(path, previous) == previous, "native_transport_original_conflict", 409)
+        parent = Path(path).parent
+        with tempfile.NamedTemporaryFile(dir=parent, delete=False) as staged:
+            name = staged.name
+            try:
+                body = {"binding": successor, "claim_id": str(uuid.uuid4())}
+                staged.write(canonical(body).encode("utf-8"))
+                staged.flush()
+                os.fsync(staged.fileno())
+                os.replace(name, path)
+                directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(directory)
+                finally:
+                    os.close(directory)
+            finally:
+                if os.path.exists(name):
+                    os.unlink(name)
+
+
+@dataclass(repr=False)
+class _Attempt:
+    epoch: object
+    original: dict
+    credentials: object
+    owner_current: object
+    key: object
+    spki: bytes
+    deadline: float
+    wall_end: int
+    challenge: dict | None = None
+    register_digest: str | None = None
+    signature: str | None = None
+    busy: bool = False
+    retired: bool = False
+
+
+@dataclass(frozen=True, repr=False)
+class _RegisteredRecipient:
+    pair: object
+    operation_id: str
+    apns_environment: str
+    expires_at_ms: int
+    deadline: float
+
+
+class NativePairedTransport:
+    """Only the current ordinary pairing can submit an original or replay it."""
+
+    def __init__(self, custody):
+        self.custody = custody
+        self.service = custody.service
+        self.transport = custody.transport
+        self._attempts = {}
+        self._preparing = {}
+        self._registered_recipients = {}
+        self._key_lock = asyncio.Lock()
+        self._epoch = object()
+
+    def invalidate(self):
+        self._epoch = object()
+        self._attempts.clear()
+        self._preparing.clear()
+        self._registered_recipients.clear()
+
+    def _retiring_original(self, key, operation_id):
+        attempt = self._attempts.get(key)
+        return (attempt is not None and attempt.retired
+                and attempt.original["operation_id"] == operation_id)
+
+    def _recipient_current(self, key, recipient):
+        return (recipient.pair.current() and self.service.monotonic() < recipient.deadline
+                and self._wall_ms() < recipient.expires_at_ms
+                and not self._retiring_original(key, recipient.operation_id))
+
+    def registered_ios_recipient(self, runtime, device_id):
+        self.custody.selected()
+        recipients = self._registered_recipients
+        for key, recipient in tuple(recipients.items()):
+            if not self._recipient_current(key, recipient):
+                del recipients[key]
+        matching = [recipient for recipient in recipients.values()
+                    if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id]
+        return matching[0] if len(matching) == 1 else None
+
+    async def restore_committed_ios_recipient(self, runtime, device_id):
+        """Recover an existing event recipient without opening enrollment."""
+        from .direct_rich_pair import capture_committed_ios_pair
+        from .direct_rich_wire import RichError
+        recipient = self.registered_ios_recipient(runtime, device_id)
+        if recipient is not None:
+            return recipient
+        try:
+            pair = capture_committed_ios_pair(self.service.hass, runtime, device_id)
+        except RichError as error:
+            raise SurfacePushError(error.code, error.status) from None
+        attempt, expires, verify = await self.registered_ios_event_evidence(pair)
+        await verify()
+        self._observe_ios_receipt(pair, attempt, "registered", expires)
+        return self.registered_ios_recipient(runtime, device_id)
+
+    def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms):
+        if pair.client_type != "ios" or not pair.current():
+            return
+        key = self._pair_key(pair)
+        recipients = self._registered_recipients
+        existing = recipients.get(key)
+        operation = attempt.original["operation_id"]
+        if state != "registered" or not self._wall_ms() < expires_at_ms:
+            if existing is not None and existing.operation_id == operation:
+                del recipients[key]
+            return
+        if existing is not None and existing.operation_id == operation:
+            # A repeated observation must neither extend the receipt nor rearm
+            # an expired or locally retired original.
+            if expires_at_ms >= existing.expires_at_ms:
+                return
+        remaining = (expires_at_ms - self._wall_ms()) / 1000
+        candidate = _RegisteredRecipient(pair, operation, attempt.original["apns_environment"],
+                                         expires_at_ms, self.service.monotonic() + remaining)
+        if not self._recipient_current(key, candidate):
+            return
+        for other_key, recipient in tuple(recipients.items()):
+            if not self._recipient_current(other_key, recipient):
+                del recipients[other_key]
+        if key in recipients or len(recipients) < _MAX_ATTEMPTS:
+            recipients[key] = candidate
+
+    def _pair(self, headers):
+        from .direct_rich_pair import capture_pair
+        from .direct_rich_wire import RichError
+        from .surface_registration import RegistrationReadError, _header
+        self.custody.selected()
+        try:
+            device, client = (_header(headers, name) for name in ("X-DJConnect-Device-ID", "X-DJConnect-Client-Type"))
+        except RegistrationReadError:
+            raise SurfacePushError("invalid_request", 400) from None
+        require(client in ("ios", "macos"), ERROR, 403)
+        try:
+            return capture_pair(self.service.hass, headers, device_id=device, client_type=client)
+        except RichError as error:
+            raise SurfacePushError(error.code, error.status) from None
+
+    @staticmethod
+    def _pair_key(pair):
+        return (pair.acknowledgement.instance_id, pair.acknowledgement.auth_generation, pair.registration.binding)
+
+    def _owner(self, pair):
+        from .domain.storage import STORE_KEY, STORE_VERSION, household_to_storage
+        from .native_widget_selection import _matches_storage
+        from .profile_observation import capture_source_committed
+        from .push import app_moment_recipient_binding
+        hass, runtime = pair.hass, pair.runtime
+        device, client = pair.device_id, pair.client_type
+        snapshot = capture_source_committed(hass)
+        require(snapshot is not None, ERROR, 503)
+        recipient = app_moment_recipient_binding(hass, runtime, device, client)
+        require(type(recipient) is str and re.fullmatch(r"[a-f0-9]{64}", recipient), ERROR, 403)
+        def current():
+            return (pair.current() and snapshot.current()
+                    and app_moment_recipient_binding(hass, runtime, device, client) == recipient)
+        async def committed():
+            require(current(), ERROR, 403)
+            saved = await hass.async_add_executor_job(_matches_storage, snapshot.original.store.path,
+                STORE_KEY, STORE_VERSION, household_to_storage(snapshot.household))
+            require(saved and current(), ERROR, 403)
+        return recipient, current, committed
+
+    async def _key(self, pair, credential, verify, *, existing_only=False,
+            activity_pair_binding=None, host_wake_pair_binding=None):
+        binding = {"origin": DEFAULT_API_BASE_URL, "ha_install_id": credential.original[2],
+                   "install_credential_id": credential.credential_id, "purpose": DOMAIN}
+        require(activity_pair_binding is None or host_wake_pair_binding is None, ERROR, 403)
+        if activity_pair_binding is not None:
+            binding.update(purpose="DJC-ORDINARY-ACTIVITY-TARGET-V1", pair_binding=activity_pair_binding)
+        if host_wake_pair_binding is not None:
+            binding.update(purpose="DJC-HOST-WAKE-ORDINARY-CONSENT-V1", pair_binding=host_wake_pair_binding)
+        store = _key_store(pair, _digest(binding))
+        async with self._key_lock:
+            await verify()
+            doc = await pair.hass.async_add_executor_job(_private_read, store.path)
+            await verify()
+            require(not existing_only or doc is not None, "native_transport_original_conflict", 409)
+            claim, fresh = await pair.hass.async_add_executor_job(_claim, os.fspath(store.path) + ".claim",
+                binding, doc is None)
+            await verify()
+            if doc is None:
+                require(fresh, ERROR, 503)
+                key = await pair.hass.async_add_executor_job(_new_signing_key)
+                await verify()
+                await store.async_save({"claim": claim, "signing_key_der_b64": key})
+                await verify()
+                doc = await pair.hass.async_add_executor_job(_private_read, store.path)
+                await verify()
+            else:
+                require(not fresh, ERROR, 503)
+            from cryptography.exceptions import UnsupportedAlgorithm
+            try:
+                return _read_signing_key(doc, store, claim), store
+            except (TypeError, ValueError, KeyError, UnsupportedAlgorithm):
+                raise SurfacePushError(ERROR, 503) from None
+
+    def _wall_ms(self):
+        return int(self.service.wall() * 1000)
+
+    async def bootstrap(self, headers, *, bootstrap_proof=None):
+        """Exchange the genuine pairing proof only for this owning entry."""
+        from .central_api import async_ensure_install_token
+        from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN
+        from .native_pair_enrollment import _durable_pair
+        pair = self._pair(headers)
+        epoch = self._epoch
+        hass, entry = pair.hass, pair.entry
+        config = {**pair.data, **pair.options}
+        require(type(pair.coordinates[3]) is str and _ID.fullmatch(pair.coordinates[3])
+                and config.get(CONF_API_BASE_URL, DEFAULT_API_BASE_URL) == DEFAULT_API_BASE_URL, ERROR, 503)
+        if bootstrap_proof is not None:
+            require(type(bootstrap_proof) is str and re.fullmatch(r"djcboot_[A-Za-z0-9_-]{43}", bootstrap_proof),
+                    "invalid_request")
+        _, owner_current, committed_owner = self._owner(pair)
+        async def authorize():
+            self.custody.selected()
+            await _durable_pair(pair)
+            await committed_owner()
+            self.custody.selected()
+            require(epoch is self._epoch and owner_current(), ERROR, 403)
+
+        await authorize()
+        if not config.get(CONF_DJCONNECT_INSTALL_TOKEN):
+            require(bootstrap_proof is not None, "native_transport_bootstrap_proof_required", 428)
+            result = await async_ensure_install_token(hass, SimpleNamespace(entry=entry),
+                bootstrap_proof=bootstrap_proof, device_id=pair.device_id, client_type=pair.client_type,
+                authorize=authorize)
+            require(result.get("success") is True, ERROR, 502)
+            if result.get("created") is True:
+                # The configuration update changes the captured options. A
+                # subsequent request must prove the new loaded/durable pair.
+                return {"version": 1, "state": "pending"}
+        await self.custody.credential(pair)
+        await authorize()
+        return {"version": 1, "state": "ready"}
+
+    async def _context(self, pair, pair_key, environment, epoch, *, existing_only=False):
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        deadline = self.service.monotonic() + 120
+        wall_end = self._wall_ms() + 120_000
+        recipient, owner_current, committed_owner = self._owner(pair)
+        await committed_owner()
+        token, credential_id = await self.custody.credential(pair)
+        credential = self.custody.tasks.get(asyncio.current_task())
+        require(credential is not None and credential.pair is pair and credential.credential_id == credential_id
+                and credential.original[1] == token, ERROR, 403)
+
+        async def verify():
+            await committed_owner()
+            await self.custody.current(credential)
+            require(epoch is self._epoch and owner_current() and self.service.monotonic() < deadline
+                    and self._wall_ms() < wall_end, ERROR, 403)
+
+        key, store = await self._key(pair, credential, verify, existing_only=existing_only)
+        spki = key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+        install = credential.original[2]
+        pair_binding = _digest([DOMAIN, "pair", install, *pair_key])
+        original = {"version": 1, "operation_id": _digest([DOMAIN, "operation", credential_id, pair_binding]),
+                    "pairing_generation": pair_key[1], "pair_binding": pair_binding,
+                    "owner_binding": _digest(["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", install, recipient]),
+                    "device_binding": _digest(["DJC-INSTALLATION-PAIRED-TRANSPORT-DEVICE-V1", install,
+                                                pair.client_type, pair.device_id]),
+                    "core_key_thumbprint": hashlib.sha256(spki).hexdigest(),
+                    "client_type": pair.client_type, "apns_environment": environment}
+        path = os.fspath(store.path) + "." + pair_binding + ".original"
+        return _Attempt(epoch, original, credential, owner_current, key, spki, deadline, wall_end), path, verify
+
+    async def _prepare(self, pair, pair_key, environment, epoch):
+        attempt, path, verify = await self._context(pair, pair_key, environment, epoch)
+        executor = pair.hass.async_add_executor_job
+        previous = await executor(_read_original, path, attempt.original)
+        await verify()
+        if previous is None:
+            _, fresh = await executor(_claim, path, attempt.original)
+            require(fresh, "native_transport_original_conflict", 409)
+        else:
+            attempt.original = previous
+            status = await self._status(attempt)
+            await verify()
+            # Only API-owned terminal expiry permits a successor. Explicit
+            # absence permits the same original, without restoring an old C0.
+            if status["state"] == "expired":
+                successor = {**previous, "operation_id": str(uuid.uuid4())}
+                await executor(_replace_original, path, previous, successor)
+                attempt.original = successor
+            else:
+                require(status["state"] == "absent", "native_transport_original_conflict", 409)
+        await verify()
+        return attempt
+
+    def _owned(self, pair, operation_id, *, allow_retired=False):
+        attempt = self._attempts.get(self._pair_key(pair))
+        require(attempt is not None and attempt.credentials.pair.registration is pair.registration
+                and attempt.original["operation_id"] == operation_id
+                and (allow_retired or not attempt.retired), "native_transport_original_conflict", 409)
+        return attempt
+
+    async def _post(self, attempt, action, body):
+        from .native_installation_runtime import _loaded
+        record = attempt.credentials
+        original = record.original
+        retiring = action == "retire"
+        status_only = action == "status"
+        deadline = self.service.monotonic() + 10 if retiring or status_only else attempt.deadline
+
+        def guard():
+            self.custody.selected()
+            require(attempt.epoch is self._epoch and record.pair.current() and _loaded(record.pair.entry) == original
+                    and self.service.monotonic() < deadline and (retiring or attempt.owner_current())
+                    and (retiring or status_only or (not attempt.retired and self._wall_ms() < attempt.wall_end
+                        and (attempt.challenge is None or self._wall_ms() < attempt.challenge["expires_at_ms"]))),
+                    ERROR, 403)
+        require(not attempt.busy, "native_transport_original_conflict", 409)
+        attempt.busy = True
+        try:
+            guard()
+            await self.custody.current(record)
+            guard()
+            reply = await self.transport.post_paired_transport(action, body, original[1], guard=guard, deadline=deadline)
+            guard()
+            await self.custody.current(record)
+            guard()
+            require(reply.status == 200 and type(reply.body) is dict, ERROR, 502)
+            return reply.body
+        finally:
+            attempt.busy = False
+
+    async def challenge(self, headers, *, apns_environment):
+        require(apns_environment in ("sandbox", "production"), "invalid_request")
+        pair = self._pair(headers)
+        pair_key = self._pair_key(pair)
+        attempt = self._attempts.get(pair_key)
+        if attempt is not None and attempt.credentials.pair.registration is not pair.registration:
+            require(not attempt.credentials.pair.current(), "native_transport_original_conflict", 409)
+            self._attempts.pop(pair_key)
+            attempt = None
+        if attempt is not None:
+            require(attempt.original["apns_environment"] == apns_environment and not attempt.retired
+                    and not attempt.busy, "native_transport_original_conflict", 409)
+        if (attempt is None or attempt.register_digest is not None or self.service.monotonic() >= attempt.deadline
+                or self._wall_ms() >= attempt.wall_end
+                or (attempt.challenge is not None and self._wall_ms() >= attempt.challenge["expires_at_ms"])):
+            require(pair_key not in self._preparing
+                    and len(self._attempts) + len(self._preparing) < _MAX_ATTEMPTS, ERROR, 503)
+            marker, epoch = object(), self._epoch
+            self._preparing[pair_key] = marker
+            try:
+                try:
+                    attempt = await self._prepare(pair, pair_key, apns_environment, epoch)
+                except SurfacePushError:
+                    raise
+                except (OSError, ValueError, TypeError, KeyError):
+                    raise SurfacePushError(ERROR, 503) from None
+                self._attempts[pair_key] = attempt
+            finally:
+                if self._preparing.get(pair_key) is marker:
+                    self._preparing.pop(pair_key)
+        body = await self._post(attempt, "challenge", dict(attempt.original))
+        _closed(body, {"version", "audience", "operation_id", "ha_install_id", "install_credential_id",
+                       "challenge_id", "challenge_nonce", "expires_at_ms"}, ERROR, 502)
+        require(body["audience"] == AUDIENCE and body["operation_id"] == attempt.original["operation_id"]
+                and body["ha_install_id"] == attempt.credentials.original[2]
+                and body["install_credential_id"] == attempt.credentials.credential_id
+                and type(body["challenge_id"]) is str and _ID.fullmatch(body["challenge_id"])
+                and type(body["challenge_nonce"]) is str and re.fullmatch(r"[A-Za-z0-9_-]{43}", body["challenge_nonce"])
+                and safe_integer(body["expires_at_ms"], 1)
+                and self._wall_ms() < body["expires_at_ms"] <= self._wall_ms() + 120_000
+                and (attempt.challenge is None or attempt.challenge == body), ERROR, 502)
+        attempt.challenge = dict(body)
+        return {"version": 1, "challenge": dict(body), "original": dict(attempt.original)}
+
+    async def _status(self, attempt):
+        result = await self._post(attempt, "status", {"version": 1,
+            "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"]})
+        _closed(result, {"version", "state", "expires_at_ms"}, ERROR, 502)
+        state = result["state"]
+        require(state in ("absent", "pending", "registered", "stale", "expired", "retired")
+                and (result["expires_at_ms"] is None if state == "absent" else safe_integer(result["expires_at_ms"], 1)),
+                ERROR, 502)
+        return result
+
+    async def status(self, headers, *, operation_id, apns_environment):
+        require(type(operation_id) is str and _ID.fullmatch(operation_id)
+                and apns_environment in ("sandbox", "production"), "invalid_request")
+        pair = self._pair(headers)
+        attempt, path, verify = await self._context(pair, self._pair_key(pair), apns_environment,
+                                                    self._epoch, existing_only=True)
+        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original)
+        await verify()
+        require(original is not None, "native_transport_original_conflict", 409)
+        historical = original["operation_id"] != operation_id
+        attempt.original = {**original, "operation_id": operation_id}
+        result = await self._status(attempt)
+        # API authenticates both the current installation and the exact pair
+        # binding. Older operations only disclose an authoritative terminal.
+        require(not historical or result["state"] in ("expired", "retired"),
+                "native_transport_original_conflict", 409)
+        if not historical:
+            self._observe_ios_receipt(pair, attempt, result["state"], result["expires_at_ms"])
+        return result
+
+    async def direct_activity_evidence(self, pair, operation_id, environment):
+        return await self.registered_ios_evidence(pair, operation_id, environment)
+
+    async def registered_ios_evidence(self, pair, operation_id, environment):
+        """Check already recorded neutral evidence without enrolling or rotating a key."""
+        require(type(operation_id) is str and _ID.fullmatch(operation_id)
+                and environment in ("sandbox", "production"), ERROR, 403)
+        return await self._registered_ios(pair, operation_id, environment)
+
+    async def registered_ios_withdrawal_evidence(self, pair):
+        """Use the already registered realm and operation for this pair only."""
+        return await self._registered_ios(pair, None, None)
+
+    async def registered_ios_event_evidence(self, pair):
+        """Recover the current event recipient from the original authenticated pair."""
+        return await self._registered_ios(pair, None, None)
+
+    async def _registered_ios(self, pair, operation_id, environment):
+        require(pair.client_type == "ios", ERROR, 403)
+        attempt, path, verify = await self._context(pair, self._pair_key(pair), environment,
+                                                    self._epoch, existing_only=True)
+        original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original, operation_id is None)
+        await verify()
+        require(original is not None and (operation_id is None or original["operation_id"] == operation_id), ERROR, 403)
+        attempt.original = original
+        receipt = await self._status(attempt)
+        await verify()
+        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
+        return attempt, receipt["expires_at_ms"], verify
+
+    async def register(self, headers, *, operation_id, apple_proof):
+        require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
+        _closed(apple_proof, {"key_id_b64", "proof_b64"}, "invalid_request", 400)
+        _b64(apple_proof["key_id_b64"], 32, 32)
+        _b64(apple_proof["proof_b64"], 1, 10_000)
+        attempt = self._owned(self._pair(headers), operation_id)
+        require(attempt.challenge is not None and attempt.owner_current()
+                and self.service.monotonic() < attempt.deadline and self._wall_ms() < min(
+                    attempt.wall_end, attempt.challenge["expires_at_ms"]), "native_transport_original_conflict", 409)
+        digest = _digest(apple_proof)
+        require(attempt.register_digest in (None, digest), "native_transport_original_conflict", 409)
+        transcript = canonical([DOMAIN, "POST", PREFIX + "register", attempt.challenge, attempt.original]).encode("utf-8")
+        if attempt.signature is None:
+            attempt.signature = _sign(attempt.key, transcript)
+            attempt.register_digest = digest
+        body = await self._post(attempt, "register", {"version": 1, "operation_id": operation_id,
+            "core_public_key_spki_b64": base64.b64encode(attempt.spki).decode("ascii"),
+            "core_signature_b64url": attempt.signature, "apple_proof": dict(apple_proof)})
+        expected = {key: attempt.original[key] for key in ("version", "operation_id", "pairing_generation",
+            "core_key_thumbprint", "client_type", "apns_environment")}
+        expected.update(state="registered", audience=AUDIENCE, ha_install_id=attempt.credentials.original[2],
+            install_credential_id=attempt.credentials.credential_id, transcript_sha256=hashlib.sha256(transcript).hexdigest())
+        _closed(body, set(expected) | {"evidence_expires_at_ms"}, ERROR, 502)
+        require(all(body[key] == value for key, value in expected.items())
+                and safe_integer(body["evidence_expires_at_ms"], 1)
+                and self._wall_ms() < body["evidence_expires_at_ms"], ERROR, 502)
+        self._observe_ios_receipt(attempt.credentials.pair, attempt, "registered", body["evidence_expires_at_ms"])
+        return dict(body)
+
+    async def retire(self, headers, *, operation_id):
+        require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
+        attempt = self._owned(self._pair(headers), operation_id, allow_retired=True)
+        attempt.retired = True  # Never re-open locally on an ambiguous API result.
+        pair = attempt.credentials.pair
+        self._observe_ios_receipt(pair, attempt, "retired", None)
+        result = await self._post(attempt, "retire", {"version": 1, "operation_id": operation_id,
+                                                   "pair_binding": attempt.original["pair_binding"]})
+        _closed(result, {"version", "state"}, ERROR, 502)
+        require(result["state"] == "retired", ERROR, 502)
+        return result

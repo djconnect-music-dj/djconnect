@@ -76,6 +76,67 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, "/v1/push/native/key/retire", body,
             {"Authorization": "Bearer " + token}, guard=guard, deadline=deadline)
 
+    async def post_paired_transport(self, action, body, token, *, guard, deadline):
+        require(action in ("challenge", "register", "retire", "status"), _ERROR, 403)
+        path = _PREFIX + "transport/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_alert_consent(self, action, body, token, *, guard, deadline):
+        require(action in ("challenge", "apply", "status"), _ERROR, 403)
+        path = "/v1/push/native/installation/alerts/consent"
+        if action != "apply":
+            path += "/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_portable_moment(self, action, body, token, *, guard, deadline):
+        require(action in ("challenge", "dispatch"), _ERROR, 403)
+        path = "/v1/push/moments/outbound/ios/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_ordinary_ask_dj(self, action, body, token, *, guard, deadline):
+        from .native_ask_dj_producer import PREFIX
+        require(action in ("challenge", "dispatch", "status"), _ERROR, 403)
+        return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_activity_target(self, action, body, token, *, guard, deadline):
+        from .live_activity_target_wire import PREFIX
+        require(action in ("challenge", "confirm", "withdraw-first"), _ERROR, 403)
+        return await self._post(self.origin, PREFIX + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_activity_end(self, action, body, token, *, guard, deadline):
+        from .live_activity_target_wire import END_PATH
+        require(action in ("challenge", "end", "withdraw"), _ERROR, 403)
+        path = END_PATH if action == "end" else END_PATH + "/" + action
+        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_host_wake_witness(self, action, body, token, *, guard, deadline):
+        from .host_wake_ordinary_wire import OFFER_PATH, PREFIX, ROLE_PATH
+        paths = {"challenge": PREFIX + "challenge", "confirm": PREFIX + "confirm", "offer": OFFER_PATH,
+                 "role/challenge": ROLE_PATH + "challenge", "role/complete": ROLE_PATH + "complete",
+                 "origin/challenge": PREFIX + "origin/challenge", "origin/confirm": PREFIX + "origin/confirm",
+                 "withdraw": PREFIX + "withdraw"}
+        require(action in paths, _ERROR, 403)
+        return await self._post(self.origin, paths[action], body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_host_wake_target(self, action, body, token, *, guard, deadline):
+        from .host_wake_ordinary_wire import TARGET_PATH
+        require(action in ("policy", "challenge", "confirm"), _ERROR, 403)
+        return await self._post(self.origin, TARGET_PATH + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
+    async def post_host_wake_dispatch(self, action, body, token, *, guard, deadline):
+        from .host_wake_ordinary_wire import WAKE_PATH
+        require(action in ("challenge", "dispatch"), _ERROR, 403)
+        return await self._post(self.origin, WAKE_PATH + action, body, {"Authorization": "Bearer " + token},
+            guard=guard, deadline=deadline)
+
 
 class _InstallationPublisher:
     origin = DEFAULT_API_BASE_URL
@@ -369,4 +430,16 @@ def create_installation_service(hass):
     custody = InstallationCredentialCustody(service)
     service._installation = transport.custody = custody
     service.publisher = custody.publisher = _InstallationPublisher(custody, transport)
+    from .native_paired_transport import NativePairedTransport
+    from .native_alert_consent_proof import OrdinaryAlertConsentProofs
+    from .native_ask_dj_producer import OrdinaryAskDJProducer
+    from .native_live_activity_target import NativeLiveActivityTarget
+    from .host_wake_ordinary_role import OrdinaryHostWakeEnrollment
+    from .native_moment_producer import PortableAppMomentProducer
+    service._paired_transport = NativePairedTransport(custody)
+    service._ordinary_alert_consent = OrdinaryAlertConsentProofs(service._paired_transport)
+    service._ordinary_ask_dj = OrdinaryAskDJProducer(service._paired_transport)
+    service._live_activity_target = NativeLiveActivityTarget(service._paired_transport)
+    service._portable_moments = PortableAppMomentProducer(service._paired_transport)
+    service._ordinary_host_wake = OrdinaryHostWakeEnrollment(service._paired_transport)
     return service

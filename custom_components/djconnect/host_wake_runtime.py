@@ -4,6 +4,7 @@ Public callers select no owner, credential, private API identity or replacement
 deadline. Real native verification and registration remain actual API ACKs.
 """
 import asyncio
+from contextlib import nullcontext
 from copy import deepcopy
 from fractions import Fraction
 import hashlib
@@ -264,7 +265,10 @@ class _Exchange:
             "operation_id": operation_id, "generation": child._original["generation"],
             "revision": child._original["revision"], "event": "direct_rich_refresh"}
         claim = await self.begin("target_wake", sent, target_route=True)
-        status, value = await self.post("wake", sent, capability=child._credential)
+        broker = self.registry.service.host_wake_operator_consent
+        consent = nullcontext() if broker is None else broker.hold_dispatch(self.attempt, child, sent)
+        with consent:
+            status, value = await self.post("wake", sent, capability=child._credential)
         target.reply("wake", status, value, sent, child._original, child._private_purpose)
         require(status == 200 and value["state"] == "registered"
             and value["operation_state"] == "provider_accepted" and value["provider_status"] == 200,

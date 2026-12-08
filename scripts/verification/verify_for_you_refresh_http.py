@@ -12,7 +12,7 @@ sys.path[:0] = [str(ROOT), str(ROOT/'scripts/verification')]
 from verify_session_for_you_http import qualify as base_qualify  # noqa: E402
 
 
-async def qualify(hass, manager, history, request, client):
+async def qualify(hass, manager, history, request, client, *, pi_actions_request=None):
     examples = []
     async def after(hass, manager, history, request, state):
         from custom_components.djconnect import mood_music_steering as steering
@@ -104,7 +104,8 @@ async def qualify(hass, manager, history, request, client):
             examples.append({'language':locale, 'stage':'exact_mix_confirmed_once', 'body':played})
             cases[locale+'_original_speaker_then_exact_mix_once_and_duplicate_no_second_effect'] = 'PASS' 
         return cases
-    result = await base_qualify(hass, manager, history, request, client, after=after)
+    result = await base_qualify(hass, manager, history, request, client, after=after,
+                                pi_actions_request=pi_actions_request)
     result.update(qualification='ACTUAL_ISOLATED_HA_SETTINGS3_FOR_YOU_REFRESH',
                   refresh_examples=examples, harness_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     return result

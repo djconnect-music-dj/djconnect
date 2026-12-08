@@ -175,10 +175,10 @@ class MusicOriginActualHAProofTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
             (
-                root / 'examples/client_contracts/music_origin_v1/ha-dev-core-418-watch-session-20261201.json'
+                root / 'examples/client_contracts/music_origin_v1/ha-dev-core-4117-avatar-for-you-20261208.json'
             ).read_text()
         )
-        self.assertEqual(len(proof["source_pins"]), 374)
+        self.assertEqual(len(proof["source_pins"]), 388)
         for name, digest in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest, name)
         raw = proof["receipt"]

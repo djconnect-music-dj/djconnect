@@ -191,6 +191,15 @@ class NativePairEnrollment:
 
     def stop_retirement_delivery(self):
         self._registered_handoffs.invalidate()
+        paired_transport = getattr(self, "_paired_transport", None)
+        if paired_transport is not None:
+            paired_transport.invalidate()
+        live_activity_target = getattr(self, "_live_activity_target", None)
+        if live_activity_target is not None:
+            live_activity_target.close()
+        ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
+        if ordinary_host_wake is not None:
+            ordinary_host_wake.close()
         unsubscribe, self._retirement_unsubscribe = self._retirement_unsubscribe, None
         if unsubscribe is not None:
             unsubscribe()
@@ -360,10 +369,23 @@ class NativePairEnrollment:
         client_type = one_header(headers, "X-DJConnect-Client-Type")
         require(client_type == "ios", "native_live_activity_platform_unsupported", 403)
         pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
-        await _durable_pair(pair)
-        return await live_activity_consent(
-            pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
-        )
+        retained = False
+        try:
+            await _durable_pair(pair)
+            result = await live_activity_consent(
+                pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
+            )
+            if intent.get("enabled") is False:
+                ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
+                if ordinary_host_wake is not None:
+                    ordinary_host_wake.withdraw_pair_consent(pair, result, headers)
+                target = getattr(self, "_live_activity_target", None)
+                if target is not None:
+                    retained = target.withdraw_pair_consent(pair, result)
+            return result
+        finally:
+            if not retained:
+                pair.retire()
 
     async def consent(self, headers, *, enabled=None, operation_id=None, expected_revision=None,
                       contract_version=1, expected_epoch=None):
@@ -473,7 +495,20 @@ class NativePairEnrollment:
 
             consent = await read_widget_consent(pair)
             require(consent.enabled and consent_current(), "native_widget_consent_required", 403)
-            authority = await self.selection.capture(pair, channel="widgetkit")
+            from .native_installation_key_custody import InterruptedWidgetFirstKey
+            try:
+                authority = await self.selection.capture(pair, channel="widgetkit")
+            except InterruptedWidgetFirstKey:
+                from .native_widget_reenrollment import retire_unpublished_widget_epoch
+
+                def retirement_current():
+                    return (self.hass.data.get("djconnect", {}).get(KEY) is self
+                            and self.pending.get(device_id) is reservation and self.monotonic() < deadline
+                            and pair.current() and consent_current())
+
+                if retirement_current():
+                    await retire_unpublished_widget_epoch(pair, consent, retirement_current)
+                raise
             self.guard(pair, authority, deadline, consent_current)
             spki = authority.public_key_spki
             require(type(spki) is bytes and 1 <= len(spki) <= 160, "native_key_unavailable", 503)
@@ -558,7 +593,8 @@ class NativePairEnrollment:
         """Internal once-only custody handoff; no HTTP route or widget permission."""
         return await self._registered_handoffs.take(operation_id)
 
-    async def register(self, headers, *, device_id, client_type, operation_id, apple_proof):
+    async def register(self, headers, *, device_id, client_type, operation_id, apple_proof, apns_environment="sandbox"):
+        require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
         deadline, original = self.original(headers, device_id, client_type, operation_id, recoverable=False)
         _validate_attestation(apple_proof)
         reservation = (deadline, None)
@@ -585,7 +621,7 @@ class NativePairEnrollment:
                     from .native_widget_preparation import accept_registered_winner
                     from .transport_operations import OperationError
                     try:
-                        await accept_registered_winner(self, operation_id, headers)
+                        await accept_registered_winner(self, operation_id, headers, apns_environment=apns_environment)
                     except (SurfacePushError, OperationError):
                         # The actual first key is registered. A missing/unknown
                         # separate role never converts status into a new winner.

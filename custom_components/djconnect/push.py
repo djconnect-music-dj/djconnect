@@ -161,9 +161,11 @@ async def async_register(
     owner = _capture_registration_scope(hass, runtime, cleaned["device_id"], cleaned["client_type"])
     result = await _post_relay(hass, runtime, "/v1/push/register", cleaned)
     response_environment = _response_environment(cleaned.get("apns_environment"))
+    if owner is not None and not owner():
+        return {"success": False, "error": "push_registration_scope_changed"}
     new_id = _registration_id(result.get("id"))
     terminal = _revoked_categories(result.get("affected_categories"))
-    if (owner is not None and owner()
+    if (owner is not None
             and result.get("status") == 409 and result.get("error") == "push_registration_revoked"
             and result.get("state") == "revoked" and new_id and terminal
             and (not original_id or original_id == new_id)):
@@ -178,6 +180,8 @@ async def async_register(
     if "replaces_revoked_registration_id" in cleaned and result.get("success") and (
             not new_id or new_id == original_id):
         result = {"success": False, "error": "push_registration_replacement_unconfirmed"}
+    elif owner is not None and result.get("success") and not new_id:
+        result = {"success": False, "error": "push_registration_receipt_required"}
     if result.get("success"):
         _remember_status(
             runtime,
@@ -237,7 +241,10 @@ async def async_unregister(
         "apns_token": push_token,
     }
     _remember_registration_identity(runtime, payload)
+    owner = _capture_registration_scope(hass, runtime, device_id, client_type)
     result = await _post_relay(hass, runtime, "/v1/push/unregister", cleaned)
+    if owner is not None and not owner():
+        return {"success": False, "error": "push_registration_scope_changed"}
     response_environment = (
         _response_environment(payload.get("push_environment"))
         or _status_for(runtime, device_id, client_type).get("push_environment")
@@ -452,6 +459,9 @@ async def async_send_ask_dj_device_event(
     is_current: Callable[[], bool],
     client_message_id: Any = None,
     private_reply_expires_at: int | None = None,
+    paired_headers=None,
+    owner_profile_id: str | None = None,
+    committed_at_ms: int | None = None,
 ) -> None:
     """Notify only the paired device that requested this committed reply."""
     if not _device_id_matches_client_type(device_id, client_type):
@@ -474,6 +484,27 @@ async def async_send_ask_dj_device_event(
     if not is_current():
         _LOGGER.debug("DJConnect Ask DJ push skipped: client_type=%s reason=authority_changed", client_type)
         return
+    if client_type == CLIENT_TYPE_IOS and paired_headers is not None and owner_profile_id is not None:
+        from .native_pair_enrollment import KEY, NativePairEnrollment
+        from .surface_push_contract import SurfacePushError
+
+        service = getattr(hass, "data", {}).get(DOMAIN, {}).get(KEY)
+        if type(service) is NativePairEnrollment:
+            try:
+                claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device_id, "ask_dj")
+                if claimed:
+                    await service._ordinary_ask_dj.send_once(
+                        paired_headers, runtime, device_id=device_id, owner_profile_id=owner_profile_id,
+                        created_at_ms=committed_at_ms, history_revision=history_revision,
+                        needs_confirmation=needs_confirmation, client_message_id=correlation,
+                        private_reply_expires_at=private_reply_expires_at, is_current=is_current,
+                    )
+                    return
+            except (OSError, SurfacePushError):
+                _LOGGER.debug("DJConnect Ask DJ paired push did not finish")
+                return
+            if not is_current():
+                return
     decision = should_send_push(
         runtime, user_id=user_id, event_type=event, source_device_id=device_id,
         client_type=client_type, explicit_user_request=True,
@@ -788,13 +819,17 @@ def _registration_payload(
     # Watch Moment consent is owned by the separate signed preference operation.
     # Older native hosts omit categories and keep the Ask DJ default.
     requested = payload.get("categories")
-    if client_type in {"ios", "macos"} and "categories" in payload:
+    if "categories" in payload:
         if not isinstance(requested, list) or len(requested) > 2 or any(
             not isinstance(category, str) or category not in {"ask_dj", "dj_moments_v1"}
             for category in requested
         ):
             return {}
-        categories = list(dict.fromkeys(requested))
+        # A Watch can register its token with only Moments selected. Keep that
+        # token reachable without undoing an explicit Ask DJ opt-out.
+        categories = list(dict.fromkeys(
+            category for category in requested if client_type != "watchos" or category == "ask_dj"
+        ))
     if (payload.get("private_reply_readback") is True and isinstance(requested, list)
             and "ask_dj" in requested and "ask_dj" in categories):
         categories.append("ask_dj_private_reply_v1")

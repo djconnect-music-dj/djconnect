@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "status": "PASS",
+  "product_commit": "a9dd7b909807bf6c1a62a186a8f0b0f60eee8fd7",
+  "product_file_count": 380,
+  "product_manifest": "docs/verification/core-419-activitykit-terminal-withdrawal-product-manifest-20261204.json",
+  "product_manifest_sha256": "8e8aee3098dfa7b1d2ee356b3e8046398d196d504b43698cb5efe81a88f1f996",
+  "actual_ha_image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
+  "harness": "scripts/verification/verify_ordinary_activitykit_terminal_withdrawal_actual_ha.py",
+  "harness_sha256": "92cf676c80df4666af7c499c779cdd94d34e45547872c14a11e3644a97278bf3",
+  "helper_sha256": {
+    "scripts/verification/narrative_album_runtime_acceptance.py": "7424a6b278c89505458d26aa79009ca570949213e7ea464764ebecb483591ac9",
+    "scripts/verification/session_forecast_runtime_acceptance.py": "0ed846c8a654ecf66280ce684fb61fd19e309ebdf3d044c05bce7de1fea86dc2",
+    "scripts/verification/verify_direct_rich_http.py": "bfc1f0c7c5f59bede63a00be1dcadd5472f2ab78e07c65bd79f80f9d9d8c5815",
+    "scripts/verification/verify_session_conversation_history_http.py": "92644d0dcfb74f08c7c5f4405666c13e20f7d6d86062b4a676ae43f445640db2",
+    "scripts/verification/verify_source_origin_http.py": "d9d07e7b7a191daa6737ed7f7dde519e2bda2cf82d86a431292b08796523acfb"
+  },
+  "source_files_match_actual_receipts": true,
+  "network": "none",
+  "actual_ha_scenarios": {
+    "terminal": {
+      "harness_mode": "terminal",
+      "cases": [
+        "actual_paired_HA_HTTP_neutral_bootstrap_challenge_register",
+        "actual_locked_Activity_original_and_durable_consent",
+        "actual_distinct_Core_P256_proofs_original_token_rejection_and_once_confirm",
+        "actual_durable_session_end_releases_once_signed_content_free_terminal_dispatch"
+      ],
+      "ordinary_pairing": true,
+      "ha_credentials_issued": 0,
+      "raw_receipt_sha256": "1525babab20b7acd4ce22334cc5e095d72db1a0511596facde7882865fb8a90d",
+      "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+      "external_boundary": "modeled isolated API, APNs response and Apple SDK; no real provider or native device"
+    },
+    "withdraw": {
+      "harness_mode": "withdraw",
+      "cases": [
+        "actual_paired_HA_fresh_ordinary_transport_and_distinct_role_key",
+        "actual_durable_OFF_during_first_confirm_repeated_OFF_and_reenable",
+        "actual_two_distinct_negative_signatures_tombstone_only_old_ActivityKit_consent",
+        "actual_late_positive_API_reply_does_not_restore_retired_local_generation"
+      ],
+      "ordinary_pairing": true,
+      "ha_credentials_issued": 0,
+      "raw_receipt_sha256": "ec2d561908c7161e08a1bfe80106469f5302ad50a256bc7fe800198b39ddff17",
+      "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+      "external_boundary": "modeled isolated API and Apple SDK; no real provider or native device"
+    }
+  },
+  "native_apns_delivery": "NOT_RUN",
+  "preceding_cross_language_receipt": {
+    "path": "docs/verification/core-ordinary-activitykit-terminal-withdrawal-actual-ha-20261204.json",
+    "sha256": "78134e0a6359a93821ad9cfd4f49b08ec7f61ea1a003cd9c7a07dbc7155d9c48",
+    "qualified_core_product_commit": "f2adaf06b176af74ac9733c84d5b23ed681730a4",
+    "previously_checked_api_canonical_commit": "a53191ab237fe38081f25df307d9f9638f15a477",
+    "scope": "Historical cross-language check; no new API live acceptance claimed."
+  }
+}
