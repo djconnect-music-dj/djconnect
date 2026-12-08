@@ -11,7 +11,7 @@ import uuid
 from .direct_rich_runtime import KEY as RICH_KEY
 from .direct_rich_wire import HASH, digest, original_uuid
 from .host_wake_proxy_wire import decode_json
-from .live_activity_target_wire import ROLE, signing_transcripts, validate_original, validate_target
+from .live_activity_target_wire import ROLE, UPDATE_SCOPE, signing_transcripts, validate_original, validate_target
 from .native_live_activity_consent import live_activity_consent_generation
 from .native_paired_transport import _b64, _sign
 from .surface_push_contract import require
@@ -167,14 +167,21 @@ class NativeLiveActivityTarget:
             "invalid_request")
         target = {key: payload[key] for key in _TARGET}
         validate_target(target)
+        if "update_scope" in payload:
+            require(payload["update_scope"] == UPDATE_SCOPE, "invalid_request")
+            target["update_scope"] = UPDATE_SCOPE
         attributes = _attributes(payload["attributes_utf8_b64u"], payload["presentation_id"])
         pair = self.neutral._pair(headers)
         marker = None
         try:
+            require("update_scope" not in target or pair.client_type == "ios", ERROR, 403)
             scope = self.neutral._pair_key(pair)
             activity = (scope, payload["activity_id"])
             self.confirmed = {key: value for key, value in self.confirmed.items() if not value.retired}
             existing = int(activity in self.confirmed)
+            previous = self.confirmed.get(activity)
+            if previous is not None:
+                require(previous.original.get("update_scope") == target.get("update_scope"), ERROR, 409)
             require(len(self.confirmed) + len(self.pending) + len(self.preparing) - existing < _MAX_PENDING
                 and activity not in self.preparing
                 and not any(value.scope == scope and value.original["activity_id"] == payload["activity_id"]
@@ -263,6 +270,8 @@ class NativeLiveActivityTarget:
             await verify()
             expected = {key: original[key] for key in ("activity_id", "presentation_id",
                 "presentation_generation", "consent_generation", "apns_environment")}
+            if "update_scope" in original:
+                expected["update_scope"] = original["update_scope"]
             expected.update(version=1, state="registered", token_role=ROLE,
                 registration_operation_id=operation, expires_at_ms=original["original_activity_expires_at_ms"])
             require(reply.status == 200 and type(reply.body) is dict and type(reply.body.get("version")) is int
@@ -278,6 +287,13 @@ class NativeLiveActivityTarget:
             target.expiration = asyncio.get_running_loop().call_later(
                 float(purpose.mono_end - self.service.monotonic()), target.close)
             self.confirmed[activity] = target
+            if original.get("update_scope") == UPDATE_SCOPE:
+                from .native_live_activity_update import ExistingActivityUpdates
+                try:
+                    target.updates = ExistingActivityUpdates(target, activity, purpose, registered_ms=self.neutral._wall_ms())
+                except Exception:
+                    # Optional updates cannot invalidate a valid end registration.
+                    pass
             retained = True
             return expected
         finally:

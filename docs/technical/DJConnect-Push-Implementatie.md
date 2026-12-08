@@ -55,3 +55,25 @@ de openbare repo. Gebruik lokale verwijzingen naar afzonderlijk beoordeeld
 bewijs. De tool controleert volledigheid en samenhang, geen echtheid van een
 screenshot of handmatige waarneming. Een succesvolle fixture is geen
 geaccepteerde productmatrix.
+
+
+## Toegevoegde paden in Core 4.1.21
+
+- `GET /api/djconnect/v1/push/channel-status` leest alleen de actuele, geauthenticeerde
+  pairing en kanaalkeuzes. Een oudere Core biedt deze optionele readback niet.
+- Mac gebruikt voor Ask DJ en Moments een aparte, gekwalificeerde development-lane
+  met Mac-signing, sandbox en eigen providerroute. Onzekere uitkomst mag niet naar
+  een oude of mobiele route terugvallen. Productie-Mac wordt niet uit sandboxbewijs afgeleid.
+- Live Activities gebruiken na expliciete toestemming het afgeschermde
+  `neutral_existing_activity_v1`-pad voor een al lokaal gestarte Activity. Dat pad
+  verzendt alleen tijd-/revisiemetadata. Geen remote start, oude inhoud of nieuwe
+  bevoegdheid door een bestaande terminale registratie.
+
+
+## Onderhoud
+
+Core gebruikt één herkenning voor een opaque Ask DJ-antwoord-ID, één
+validatie voor providerstatus, en één strikt ActivityKit-receiptformat.
+Update en end behouden elk hun eigen autorisatie en terminale semantiek.
+De ongebruikte interne iOS-compatibiliteitswrapper is verwijderd; publiek
+gebruikte oude routes en fail-closed grenzen blijven staan.

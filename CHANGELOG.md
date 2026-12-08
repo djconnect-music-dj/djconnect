@@ -1,3 +1,10 @@
+## 4.1.21
+
+- Add bounded, authenticated push-channel diagnostics without treating provider acceptance as device delivery.
+- Add a distinct signed development Mac route for ordinary Ask DJ and Moments.
+- Add opt-in background freshness updates for locally started Live Activities, separate from terminal end.
+- Keep widget replay scoped to the original target and qualify the two-HA and Apple signing acceptance matrix.
+
 ## 4.1.20
 
 - Bound paired Raspberry Pi Broadcast snapshots and allow playlist and queue starts over WebSocket.

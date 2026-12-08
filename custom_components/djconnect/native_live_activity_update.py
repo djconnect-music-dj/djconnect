@@ -1,0 +1,228 @@
+"""One bounded neutral refresh lane for an explicitly opted-in local Activity."""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+import hashlib
+import logging
+import math
+import uuid
+
+from .direct_rich_wire import require, safe_integer
+from .live_activity_target_wire import UPDATE_SCOPE, activity_effect_receipt, update_request, update_signing_transcript
+from .native_live_activity_consent import live_activity_consent_generation
+from .native_paired_transport import _sign
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
+from .surface_push_events import ENDED
+
+_LOGGER = logging.getLogger(__name__)
+_ERROR = "native_live_activity_update_unavailable"
+_CHANGES = frozenset({"playback_changed", "track_changed"})
+
+
+@dataclass(frozen=True, repr=False)
+class _Update:
+    operation_id: str
+    observed_ms: int
+    semantic: tuple
+    revision: int
+    captured_ms: int
+    stale_ms: int
+    deadline_ms: int
+    deadline: float
+
+class _Superseded(Exception):
+    """The original semantic observation no longer owns this update."""
+
+
+class ExistingActivityUpdates:
+    """One subscriber and one pending latest semantic change per original target."""
+
+    def __init__(self, target, locator, purpose, *, registered_ms):
+        self.target, self.locator, self.purpose = target, locator, purpose
+        self.registered_ms = registered_ms
+        self.controller = target.controller
+        self.broadcast = target.broadcast
+        self.neutral = self.controller.neutral
+        self.epoch = self.neutral._epoch
+        self.last = self._playback()
+        self.pending = self.task = None
+        self.last_revision, self.last_second = 0, 0
+        self.closed = False
+        self.subscription = self.broadcast.register_subscription(self.changed)
+
+    def _playback(self):
+        playback = self.broadcast.state.playback
+        # The local equality comparison only suppresses repeat playback ticks.
+        # Neither the values nor their digest enter a request or receipt.
+        return (playback.state, playback.item_id, playback.target_name)
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        self.broadcast.unsubscribe(self.subscription)
+        task, self.task, self.pending = self.task, None, None
+        if task is not None and not task.done():
+            try:
+                current = asyncio.current_task()
+            except RuntimeError:
+                current = None
+            if task is not current:
+                task.cancel()
+        self.last = self.purpose = None
+
+    def changed(self, event):
+        if self.closed or event.get("session_id") != self.target.display["session_id"]:
+            return
+        kind = event.get("event_type")
+        if kind in ENDED:
+            self.close()
+            return
+        if kind not in _CHANGES:
+            return
+        try:
+            playback = self._playback()
+            if playback == self.last:
+                return
+            self.last = playback
+            next_update = self._capture(event.get("delivery_sequence"), playback)
+            if next_update is None:
+                return
+            self.pending = next_update
+            if self.task is None:
+                work = self._run()
+                try:
+                    self.task = self.target.pair.hass.async_create_task(work)
+                except BaseException:
+                    work.close()
+                    raise
+        except Exception:
+            self.close()
+
+    def _capture(self, revision, semantic):
+        target = self.target
+        observed = self.broadcast.passive_observation
+        mono, wall = self.controller.service.monotonic(), self.neutral._wall_ms()
+        if (type(observed) is not tuple or len(observed) != 3 or not safe_integer(revision, 1)
+                or revision <= self.last_revision or revision != self.broadcast.delivery_sequence
+                or observed[2] is not self.broadcast.state.playback
+                or not math.isfinite(observed[0]) or not math.isfinite(observed[1])
+                or not 0 <= mono - observed[0] < 120):
+            return None
+        observed_ms = int(observed[1] * 1000)
+        if (not self.registered_ms <= observed_ms <= wall
+                or observed_ms // 1000 <= self.last_second):
+            return None
+        stale_ms = min(observed_ms + 120_000, target.original["original_activity_expires_at_ms"])
+        deadline_ms = min(wall + 15_000, stale_ms)
+        deadline = min(mono + (deadline_ms - wall) / 1000, observed[0] + 120, target.clock_end)
+        if not (wall < deadline_ms and mono < deadline):
+            return None
+        return _Update(str(uuid.uuid4()), observed_ms, semantic, revision, wall, stale_ms, deadline_ms, deadline)
+
+    def _owned(self):
+        target = self.target
+        require(not self.closed and target.updates is self and self.neutral._epoch is self.epoch
+            and self.controller.confirmed.get(self.locator) is target
+            and target.original.get("update_scope") == UPDATE_SCOPE, _ERROR, 403)
+        target.current()
+
+    def _event_current(self, update):
+        return (self._playback() == update.semantic
+                and (self.pending is None or self.pending.revision <= update.revision))
+
+    def _guard(self, update):
+        target = self.target
+        self._owned()
+        if not self._event_current(update):
+            raise _Superseded
+        require(self.controller.service.monotonic() < update.deadline
+            and update.captured_ms <= self.neutral._wall_ms() < update.deadline_ms, _ERROR, 403)
+        purpose = self.controller._purpose(target.pair, target.display, update.operation_id)
+        require(purpose is self.purpose and purpose.context.broadcast is self.broadcast, _ERROR, 403)
+        return True
+
+    async def _run(self):
+        try:
+            while self.pending is not None:
+                self._owned()
+                # Broadcast callbacks can run inside the owner Session lock;
+                # no remote work (or purpose inspection) under that lock.
+                async with asyncio.timeout(max(0, self.pending.deadline - self.controller.service.monotonic())):
+                    async with self.target.manager._lock:
+                        update, self.pending = self.pending, None
+                if not self._event_current(update):
+                    continue
+                self.last_revision, self.last_second = update.revision, update.observed_ms // 1000
+                try:
+                    async with asyncio.timeout(max(0, update.deadline - self.controller.service.monotonic())):
+                        await self._send(update)
+                except _Superseded:
+                    # No update request was opened; process only the newer
+                    # original event, not the superseded operation.
+                    continue
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # Unknown or stale is never authority to replay a send. Keep the
+            # independent terminal target alive, but retire this updater.
+            self.close()
+        finally:
+            self.task = None
+
+    async def _send(self, update):
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+        target, neutral = self.target, self.neutral
+        pair, original = target.pair, target.original
+        deadline, wall_limit = update.deadline, update.deadline_ms
+
+        def guard():
+            self._guard(update)
+            require(self.controller.service.monotonic() < deadline and neutral._wall_ms() < wall_limit, _ERROR, 403)
+            return True
+
+        guard()
+        attempt, evidence_expires, pair_current = await neutral.direct_activity_evidence(
+            pair, original["transport_operation_id"], original["apns_environment"])
+        require(attempt.original["owner_binding"] == original["owner_binding_sha256"]
+            and attempt.original["device_binding"] == original["device_binding_sha256"], _ERROR, 403)
+
+        async def verify():
+            guard()
+            await pair_current()
+            require(neutral._wall_ms() < evidence_expires, _ERROR, 403)
+            await live_activity_consent_generation(pair, service_current=guard, expected=target.consent)
+
+        key, _ = await neutral._key(pair, attempt.credentials, verify, existing_only=True,
+            activity_pair_binding=attempt.original["pair_binding"])
+        spki = key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+        require(hashlib.sha256(spki).hexdigest() == original["role_core_key_thumbprint"], _ERROR, 403)
+        request = update_request(original, update.operation_id, captured_ms=update.captured_ms,
+            deadline_ms=update.deadline_ms, revision=update.revision, observed_ms=update.observed_ms,
+            stale_ms=update.stale_ms)
+        post = neutral.transport.post_activity_update
+        credential = attempt.credentials.original[1]
+        reply = await post("challenge", request, credential, guard=guard, deadline=deadline)
+        require(reply.status == 200 and type(reply.body) is dict, _ERROR, 503)
+        await verify()
+        transcript = update_signing_transcript(request, reply.body, now_ms=neutral._wall_ms())
+        wall_limit = reply.body["deadline_ms"]
+        require(wall_limit <= evidence_expires, _ERROR, 403)
+        deadline = min(deadline, self.controller.service.monotonic() + (wall_limit - neutral._wall_ms()) / 1000)
+        guard()
+        try:
+            result = await post("update", {"version": 1, "request": request,
+                "challenge_id": reply.body["challenge_id"], "role_core_signature_b64url": _sign(key, transcript)},
+                credential, guard=guard, deadline=deadline)
+            guard()
+            state, status = activity_effect_receipt(result, update.operation_id, _ERROR)
+        except (Exception, asyncio.CancelledError) as error:
+            log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, PushOutcome.UNKNOWN)
+            if isinstance(error, _Superseded):
+                require(False, _ERROR, 503)
+            raise
+        log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, state, status)
+        if state is not PushOutcome.PROVIDER_ACCEPTED:
+            self.close()

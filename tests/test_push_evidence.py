@@ -2,11 +2,18 @@
 import logging
 import unittest
 
-from custom_components.djconnect.push_evidence import (
+from tests.test_push import install_push_stubs
+
+install_push_stubs()
+
+from custom_components.djconnect.push_evidence import (  # noqa: E402
     PushChannel,
     PushOutcome,
     PushRoute,
+    ask_dj_correlation,
+    confirmed_push_outcome,
     log_push_evidence,
+    ordinary_alert_route,
 )
 
 
@@ -41,3 +48,17 @@ class PushEvidenceTests(unittest.TestCase):
         with self.assertNoLogs(logger, level="DEBUG"):
             log_push_evidence(logger, "not-a-public-value", PushRoute.WIDGET_SIGNAL, PushOutcome.UNKNOWN)
             log_push_evidence(logger, PushChannel.WIDGETKIT, "not-a-public-value", PushOutcome.UNKNOWN)
+
+
+    def test_only_bounded_locator_and_explicit_provider_status_survive(self):
+        correlation = "A0B1C2D3-0123-4567-89AB-CDEF01234567"
+        self.assertEqual(ask_dj_correlation(correlation), correlation.lower())
+        for invalid in ("text", correlation + "\n", "prefix" + correlation, None):
+            self.assertIsNone(ask_dj_correlation(invalid))
+        self.assertIs(confirmed_push_outcome("provider_accepted", 200), PushOutcome.PROVIDER_ACCEPTED)
+        self.assertIsNone(confirmed_push_outcome("provider_accepted", 200.0))
+        self.assertIsNone(confirmed_push_outcome("unknown", 200))
+        self.assertIsNone(confirmed_push_outcome("surface_visible", 200))
+        self.assertIs(ordinary_alert_route("ios"), PushRoute.ORDINARY_IOS)
+        self.assertIs(ordinary_alert_route("macos"), PushRoute.ORDINARY_MACOS)
+        self.assertIsNone(ordinary_alert_route("watchos"))

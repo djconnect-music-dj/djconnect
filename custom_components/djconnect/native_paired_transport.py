@@ -193,33 +193,44 @@ class NativePairedTransport:
                 and not self._retiring_original(key, recipient.operation_id))
 
     def registered_ios_recipient(self, runtime, device_id):
+        return self.registered_alert_recipient(runtime, device_id, "ios")
+
+    def registered_alert_recipient(self, runtime, device_id, client_type):
+        from .native_alert_platform import ordinary_alert_device_platform, ordinary_alert_realm
+
         self.custody.selected()
+        if ordinary_alert_device_platform(device_id) != client_type or client_type not in ("ios", "macos"):
+            return None
         recipients = self._registered_recipients
         for key, recipient in tuple(recipients.items()):
             if not self._recipient_current(key, recipient):
                 del recipients[key]
         matching = [recipient for recipient in recipients.values()
-                    if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id]
+                    if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id
+                    and recipient.pair.client_type == client_type
+                    and ordinary_alert_realm(client_type, recipient.apns_environment)]
         return matching[0] if len(matching) == 1 else None
 
-    async def restore_committed_ios_recipient(self, runtime, device_id):
+    async def restore_committed_alert_recipient(self, runtime, device_id, client_type):
         """Recover an existing event recipient without opening enrollment."""
-        from .direct_rich_pair import capture_committed_ios_pair
+        from .direct_rich_pair import capture_committed_alert_pair
         from .direct_rich_wire import RichError
-        recipient = self.registered_ios_recipient(runtime, device_id)
+        recipient = self.registered_alert_recipient(runtime, device_id, client_type)
         if recipient is not None and recipient.expires_at_ms > self._wall_ms() + _RENEWAL_LEAD_MS:
             return recipient
         try:
-            pair = capture_committed_ios_pair(self.service.hass, runtime, device_id)
+            pair = capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type)
         except RichError as error:
             raise SurfacePushError(error.code, error.status) from None
-        attempt, expires, verify = await self.registered_ios_event_evidence(pair)
+        attempt, expires, verify = await self.registered_alert_event_evidence(pair)
         await verify()
-        self._observe_ios_receipt(pair, attempt, "registered", expires, fresh_evidence=True)
-        return self.registered_ios_recipient(runtime, device_id)
+        self._observe_alert_receipt(pair, attempt, "registered", expires, fresh_evidence=True)
+        return self.registered_alert_recipient(runtime, device_id, client_type)
 
-    def _observe_ios_receipt(self, pair, attempt, state, expires_at_ms, *, fresh_evidence=False):
-        if pair.client_type != "ios" or not pair.current():
+    def _observe_alert_receipt(self, pair, attempt, state, expires_at_ms, *, fresh_evidence=False):
+        from .native_alert_platform import ordinary_alert_realm
+
+        if not ordinary_alert_realm(pair.client_type, attempt.original["apns_environment"]) or not pair.current():
             return
         key = self._pair_key(pair)
         recipients = self._registered_recipients
@@ -557,7 +568,7 @@ class NativePairedTransport:
         require(not historical or result["state"] in ("expired", "expired_unregistered", "retired"),
                 "native_transport_original_conflict", 409)
         if not historical:
-            self._observe_ios_receipt(pair, attempt, result["state"], result["expires_at_ms"])
+            self._observe_alert_receipt(pair, attempt, result["state"], result["expires_at_ms"])
         return result
 
     async def direct_activity_evidence(self, pair, operation_id, environment):
@@ -577,18 +588,38 @@ class NativePairedTransport:
         """Recover the current event recipient from the original authenticated pair."""
         return await self._registered_ios(pair, None, None)
 
+    async def registered_alert_evidence(self, pair, operation_id, environment):
+        from .native_alert_platform import ordinary_alert_realm
+
+        require(type(operation_id) is str and _ID.fullmatch(operation_id)
+                and ordinary_alert_realm(pair.client_type, environment), ERROR, 403)
+        return await self._registered_alert(pair, operation_id, environment)
+
+    async def registered_alert_event_evidence(self, pair):
+        return await self._registered_alert(pair, None, None)
+
     async def _registered_ios(self, pair, operation_id, environment):
         require(pair.client_type == "ios", ERROR, 403)
+        return await self._registered_alert(pair, operation_id, environment)
+
+    async def _registered_alert(self, pair, operation_id, environment):
+        from .native_alert_platform import ordinary_alert_realm
+
+        require(pair.client_type in ("ios", "macos") and (environment is None
+                or ordinary_alert_realm(pair.client_type, environment)), ERROR, 403)
         attempt, path, verify = await self._context(pair, self._pair_key(pair), environment,
                                                     self._epoch, existing_only=True)
         original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original, operation_id is None)
         await verify()
-        require(original is not None and (operation_id is None or original["operation_id"] == operation_id), ERROR, 403)
+        require(original is not None and original["client_type"] == pair.client_type
+                and ordinary_alert_realm(pair.client_type, original["apns_environment"])
+                and (operation_id is None or original["operation_id"] == operation_id), ERROR, 403)
         attempt.original = original
         receipt = await self._status(attempt)
         await verify()
-        receipt = await self._renew_ios_evidence(attempt, receipt, verify)
-        await verify()
+        if pair.client_type == "ios":
+            receipt = await self._renew_ios_evidence(attempt, receipt, verify)
+            await verify()
         require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms()
                 and not self._retiring_original(self._pair_key(pair), original["operation_id"]), ERROR, 403)
         return attempt, receipt["expires_at_ms"], verify
@@ -619,7 +650,7 @@ class NativePairedTransport:
         require(all(body[key] == value for key, value in expected.items())
                 and safe_integer(body["evidence_expires_at_ms"], 1)
                 and self._wall_ms() < body["evidence_expires_at_ms"], ERROR, 502)
-        self._observe_ios_receipt(attempt.credentials.pair, attempt, "registered", body["evidence_expires_at_ms"])
+        self._observe_alert_receipt(attempt.credentials.pair, attempt, "registered", body["evidence_expires_at_ms"])
         return dict(body)
 
     async def restore_evidence(self, headers, *, operation_id, apple_proof):
@@ -650,7 +681,7 @@ class NativePairedTransport:
         receipt = await self._renew_ios_evidence(attempt, receipt, verify)
         await verify()
         require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
-        self._observe_ios_receipt(pair, attempt, "registered", receipt["expires_at_ms"], fresh_evidence=True)
+        self._observe_alert_receipt(pair, attempt, "registered", receipt["expires_at_ms"], fresh_evidence=True)
         return {**result, "expires_at_ms": receipt["expires_at_ms"]}
 
     async def retire(self, headers, *, operation_id):
@@ -658,7 +689,7 @@ class NativePairedTransport:
         attempt = self._owned(self._pair(headers), operation_id, allow_retired=True)
         attempt.retired = True  # Never re-open locally on an ambiguous API result.
         pair = attempt.credentials.pair
-        self._observe_ios_receipt(pair, attempt, "retired", None)
+        self._observe_alert_receipt(pair, attempt, "retired", None)
         result = await self._post(attempt, "retire", {"version": 1, "operation_id": operation_id,
                                                    "pair_binding": attempt.original["pair_binding"]})
         _closed(result, {"version", "state"}, ERROR, 502)

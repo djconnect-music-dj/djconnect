@@ -99,6 +99,31 @@ class NativePairEnrollmentView(HomeAssistantView):
             return _failed(error)
 
 
+class PushChannelStatusView(HomeAssistantView):
+    requires_auth = False  # The handler checks the exact ordinary pair and its current owner.
+    url = API_BASE + "/push/channel-status"
+    name = "api:djconnect:push:channel-status"
+
+    def __init__(self, hass):
+        self.hass = hass
+
+    async def get(self, request):
+        from .push_channel_status import read_push_channel_status
+
+        try:
+            _request_headers(request, self.url)
+            require(not request.can_read_body, "invalid_request")
+            return _response(await read_push_channel_status(self.hass, request.headers))
+        except SurfacePushError as error:
+            if error.status in (400, 401):
+                return _failed(error)
+            # Never surface storage or pair internals on the diagnostic route.
+            status = 403 if error.status == 403 else 503
+            return _response({"error": "push_status_unavailable"}, status)
+        except Exception:
+            return _response({"error": "push_status_unavailable"}, 503)
+
+
 class NativeWidgetConsentView(HomeAssistantView):
     requires_auth = False  # The service authenticates the exact ordinary pair.
     url = API_BASE + "/push/native/consent/widgetkit"
@@ -226,7 +251,8 @@ class NativeLiveActivityTargetView(HomeAssistantView):
             require(type(controller) is NativeLiveActivityTarget, "native_live_activity_target_unavailable", 503)
             challenge = self.action == "challenge"
             payload = await _payload(request, limit=4096 if challenge else 16_384,
-                fields=CHALLENGE_FIELDS if challenge else CONFIRM_FIELDS)
+                fields=CHALLENGE_FIELDS if challenge else CONFIRM_FIELDS,
+                optional_fields={"update_scope"} if challenge else frozenset())
             return _response(await getattr(controller, self.action)(payload, request.headers))
         except Exception as error:
             return _failed(error)
@@ -249,7 +275,7 @@ class NativeAlertConsentView(HomeAssistantView):
             controller = getattr(service, "_ordinary_alert_consent", None)
             require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
             pair = controller.neutral._pair(request.headers)
-            require(pair.client_type == "ios" and pair.current(), "ordinary_alert_consent_unavailable", 403)
+            require(pair.client_type in ("ios", "macos") and pair.current(), "ordinary_alert_consent_unavailable", 403)
             return _response({"version": 1, "not_dispatched_readback": True})
         except Exception as error:
             return _failed(error)
@@ -378,6 +404,7 @@ def native_pair_enrollment_views(hass):
         *(NativePairEnrollmentView(hass, operation) for operation in ("bootstrap", "challenge", "register", "status")),
         NativeAlertConsentView(hass),
         NativeAlertConsentView(hass, readback=True),
+        PushChannelStatusView(hass),
         NativeWidgetConsentView(hass),
         NativeLiveActivityConsentView(hass),
         NativeLiveActivityReadinessView(hass),

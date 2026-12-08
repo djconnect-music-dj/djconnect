@@ -150,13 +150,19 @@ def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
 
 
 def capture_committed_ios_pair(hass, runtime, device_id):
-    """Resolve the recorded server-side pairing for an already committed event."""
+    """Keep the original mobile-only caller contract."""
+    return capture_committed_alert_pair(hass, runtime, device_id, "ios")
+
+
+def capture_committed_alert_pair(hass, runtime, device_id, client_type):
+    """Recover a committed original without manufacturing client headers."""
     entry = runtime.entry
     config = {**entry.data, **entry.options}
     domain = hass.data.get("djconnect", {})
     known = getattr(runtime, "device_token", None)
-    require(type(device_id) is str and DEVICE.fullmatch(device_id) is not None
-            and device_id.startswith("djconnect-ios-") and config.get("client_type") == "ios"
+    match = DEVICE.fullmatch(device_id) if type(device_id) is str else None
+    require(client_type in ("ios", "macos") and match is not None and match[1] == client_type
+            and config.get("client_type") == client_type
             and config.get("device_id") == device_id and runtime.pairing_device_id == device_id
             and type(known) is str and bool(known) and config.get("device_token") == known
             and domain.get(entry.entry_id) is runtime, "rich_unavailable", 503)
