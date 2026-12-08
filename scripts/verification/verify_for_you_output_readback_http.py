@@ -102,14 +102,14 @@ async def qualify(hass, manager, history, request, client):
                         repeated, duplicate_status = await choose(context, speakers['result_set'], output,
                                                                   prefix + '-output', locale)
                         assert duplicate_status == 409 and len(state['effects']) == 1
-                        snapshot, status = await request('GET', '/api/djconnect/v1/session/active')
-                        assert status == 200 and snapshot['for_you']['state'] == 'unavailable', snapshot
+                        snapshot, snapshot_status = await request('GET', '/api/djconnect/v1/session/active')
+                        assert snapshot_status == 200 and snapshot['for_you']['state'] == 'unavailable', snapshot
                         assert snapshot['for_you']['reason'] == 'first_play_output_changed', snapshot
                         assert 'continuation' not in snapshot['for_you'], snapshot
-                        reopened, status = await request('POST', '/api/djconnect/v1/ask_dj/message', {
+                        reopened, reopen_status = await request('POST', '/api/djconnect/v1/ask_dj/message', {
                             'for_you_action': 'open', 'language': locale, 'conversation_context': context,
                         })
-                        assert status == 200 and reopened['for_you']['actions_available'], reopened
+                        assert reopen_status == 200 and reopened['for_you']['actions_available'], reopened
                         assert reopened['for_you']['offer_id'] != offer['offer_id'], reopened
                         assert len(state['effects']) == 1
                         cases[locale + '_unconfirmed_output_no_mix_no_transfer_retry'] = 'PASS'

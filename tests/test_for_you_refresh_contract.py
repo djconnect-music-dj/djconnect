@@ -43,17 +43,18 @@ class ForYouRefreshContractTests(unittest.TestCase):
         for name, digest in record['source_pins'].items():
             self.assertEqual(hashlib.sha256((ROOT/name).read_bytes()).hexdigest(), digest, name)
         self.assertEqual(hashlib.sha256((ROOT/record['harness']).read_bytes()).hexdigest(), record['harness_sha256'])
-        self.assertEqual(len(record['cases']), 6)
+        self.assertEqual(len(record['cases']), 10)
         self.assertEqual(set(record['cases'].values()), {'PASS'})
         self.assertEqual((record['real_provider_calls'], record['real_model_calls']), (0, 0))
         self.assertEqual(record['installed_native_audible_apns'], 'NOT_RUN')
         for example in record['examples']:
             effects = example['synthetic_effects']
-            if example['case'] == 'confirmed':
+            if example['case'] in {'confirmed', 'delayed'}:
                 self.assertEqual(example['status'], 200)
                 self.assertEqual([effect['kind'] for effect in effects], ['output', 'play'])
                 self.assertTrue(example['body']['action_outcome']['readback_confirmed'])
             else:
+                self.assertEqual(example['case'], 'unconfirmed')
                 self.assertEqual(example['status'], 409)
                 self.assertEqual([effect['kind'] for effect in effects], ['output'])
                 self.assertEqual(example['body']['error'], 'first_play_output_changed')
