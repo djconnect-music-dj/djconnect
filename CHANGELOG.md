@@ -1,3 +1,7 @@
+## 4.1.19
+
+- Refresh Apple push device evidence for the existing iPhone or iPad pairing before delivery.
+
 ## 4.1.18
 
 - Allow Apple push enrollment to recover through the existing pairing when the relay confirms that an earlier attempt expired without registering.
