@@ -38,7 +38,7 @@ async def paired_actions_request(client, identity, headers, method, operation, p
         return response.get("result") or response.get("error"), response["status"]
 
 
-async def main():
+async def main(qualifier=qualify):
     with TemporaryDirectory(dir=LAB) as directory:
         server_ssl, client_ssl = tls(Path(directory))
         client_type = history_lab.TestClient
@@ -50,7 +50,7 @@ async def main():
         with patch.object(history_lab, "TestServer", TLSServer), patch.object(
             history_lab, "TestClient", partial(client_type, connector=TCPConnector(ssl=client_ssl))
         ):
-            await history_lab.main(qualification_extension=partial(qualify, pi_actions_request=paired_actions_request),
+            await history_lab.main(qualification_extension=partial(qualifier, pi_actions_request=paired_actions_request),
                                    extension_only=True)
 
 

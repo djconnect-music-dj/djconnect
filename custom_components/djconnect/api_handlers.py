@@ -384,7 +384,9 @@ async def async_handle_session_start_payload(
             raise PermissionError("session_result_withdrawn")
     from .transport_delivery import register_delivery_admission
     register_delivery_admission(delivery_guard)
-    if context.client_type in FOR_YOU_PAIRED_CLIENT_TYPES or _ha_service_runtime is not None:
+    if context.client_type in FOR_YOU_PAIRED_CLIENT_TYPES and data.get("for_you_manual") is True:
+        (active or session).broadcast.for_you_manual = True
+    elif context.client_type in FOR_YOU_PAIRED_CLIENT_TYPES or _ha_service_runtime is not None:
         from .mood_music_steering import prepare_for_you_once
         await prepare_for_you_once(hass, runtime, context, active or session,
                                   _history_manager(hass, runtime), delivery_guard)
@@ -1973,6 +1975,8 @@ class _AskDjMessageRequest:
 
     async def _exchange_response(self):
         try:
+            if "for_you_action" in self.payload:
+                return await self._open_for_you()
             choice = self.payload.get("choice_action")
             if isinstance(choice, dict) and choice.get("operation") == "dismiss":
                 from .ask_dj.service import _context
@@ -2019,6 +2023,52 @@ class _AskDjMessageRequest:
             return (_error_payload("history_storage_unavailable"), 503)
         except ValueError:
             return (_error_payload("session_context_changed"), 409)
+
+    async def _open_for_you(self):
+        from .ask_dj.service import _context
+        from .current_track_insight import session_scope
+        from .mood_music_steering import for_you_projection, open_for_you
+        from .transport_delivery import register_delivery_admission
+
+        if (self.payload["for_you_action"] != "open" or self.payload.get("text")
+                or self.payload.get("message") or self.voice_input
+                or self.payload.get("choice_action") is not None or self.action_request is not None):
+            raise self.error_type("invalid_request", 400)
+        if self.context.client_type not in FOR_YOU_PAIRED_CLIENT_TYPES:
+            raise self.error_type("unsupported_operation", 400)
+        manager = session_runtime_manager(self.hass)
+        profile_id = self.context.profile_id
+        active = manager.current_active(profile_id)
+        if active is None or _context(self.payload).get("session_id") != active.session_id:
+            raise self.error_type("session_context_changed", 409)
+        scope = session_scope(active)
+
+        def validate():
+            self.validate_immediate()
+            current = manager.current_active(profile_id)
+            if (current is None or current.broadcast is not active.broadcast
+                    or session_scope(current) != scope):
+                raise self.error_type("session_context_changed", 409)
+
+        validate()
+        await open_for_you(self.hass, self.bound_runtime, self.context, active,
+            _history_manager(self.hass, self.bound_runtime), validate)
+        validate()
+        offer = for_you_projection(self.hass, self.bound_runtime, profile_id, active,
+            client_device_id=self.context.device_id,
+            locale=_for_you_request_locale(self.payload, self.headers, active))
+
+        def validate_delivery():
+            validate()
+            current = for_you_projection(self.hass, self.bound_runtime, profile_id, active,
+                    client_device_id=self.context.device_id,
+                    locale=_for_you_request_locale(self.payload, self.headers, active))
+            fields = ("offer_id", "state", "actions_available", "reason")
+            if tuple((offer or {}).get(key) for key in fields) != tuple((current or {}).get(key) for key in fields):
+                raise self.error_type("choice_changed", 409)
+
+        register_delivery_admission(validate_delivery)
+        return {"success": True, "for_you": offer}, 200
 
     def _notify_committed_response(self, result, validate_current, *, private_reply_expires_at=None):
         if self._ha_service_runtime is not None or self._mood_transition is not None:
