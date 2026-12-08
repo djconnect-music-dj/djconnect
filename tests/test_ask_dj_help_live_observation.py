@@ -48,7 +48,7 @@ class HelpObservationTests(unittest.IsolatedAsyncioTestCase):
         root = Path(__file__).resolve().parents[1]
         receipts = root / 'examples/client_contracts/ask_dj_help_context_v1'
         original = json.loads((receipts / 'actual-ha-wire-live-impression-20261119-requested-moments-20261120.json').read_text())
-        fixture = json.loads((receipts / 'ha-dev-core-4113-widget-online-20261207-6c1d4a34.json').read_text())
+        fixture = json.loads((receipts / 'ha-dev-core-4117-avatar-for-you-20261208-6c1d4a34.json').read_text())
         self.assertEqual(fixture['status'], 'PASS')
         self.assertTrue(fixture['source_before_after_equal'])
         self.assertEqual(len(fixture['source_hashes']), 388)

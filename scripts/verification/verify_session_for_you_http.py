@@ -14,7 +14,7 @@ ROOT = Path(os.environ.get("DJC_SOURCE_ROOT", Path(__file__).resolve().parents[2
 sys.path[:0] = [str(ROOT), str(ROOT/"scripts/verification")]
 
 
-async def _pair_for_you_receivers(hass, client, storage):
+async def _pair_for_you_receivers(hass, client, storage, *, client_type="ios"):
     from homeassistant.config_entries import ConfigEntries, ConfigEntryState
 
     from custom_components.djconnect import DJConnectRuntime
@@ -28,7 +28,7 @@ async def _pair_for_you_receivers(hass, client, storage):
         ("peer", "111111111111", "profile-a", "234561"),
         ("other", "222222222222", "profile-other", "234562"),
     ):
-        identity = {"device_id": "djconnect-ios-" + suffix, "client_type": "ios"}
+        identity = {"device_id": f"djconnect-{client_type.replace('_', '-')}-{suffix}", "client_type": client_type}
         peer = entry("for-you-" + name, {
             **owner_entry.data, **identity, "profile_id": profile_id, "pair_code": code,
         })
@@ -39,7 +39,7 @@ async def _pair_for_you_receivers(hass, client, storage):
         runtime = DJConnectRuntime(peer, device_token="")
         runtime.device_status.update(identity)
         data[peer.entry_id] = runtime
-        await storage.async_upsert_device(identity["device_id"], "ios", linked_profile_id=profile_id)
+        await storage.async_upsert_device(identity["device_id"], client_type, linked_profile_id=profile_id)
         # The legacy pairing route uses the configuration slot selected by this fixture.
         data["runtime"] = runtime
         try:
@@ -56,7 +56,7 @@ async def _pair_for_you_receivers(hass, client, storage):
 
 
 async def qualify(hass, manager, history, request, client, *, after=None, backend_id="source-spotify",
-                  pair_receivers=False):
+                  pair_receivers=False, pi_actions_request=None):
     locale = os.environ.get("DJC_GOLDEN_LOCALE", "nl")
     if locale not in {"en", "nl"}:
         raise ValueError("unsupported_golden_locale")
@@ -67,14 +67,25 @@ async def qualify(hass, manager, history, request, client, *, after=None, backen
     from custom_components.djconnect.ask_dj.dialogue import current_turn
     from custom_components.djconnect.ask_dj_history import _request_hash
     storage = profile_storage(hass)
-    receivers = await _pair_for_you_receivers(hass, client, storage) if pair_receivers else {}
+    receivers = await _pair_for_you_receivers(hass, client, storage,
+        client_type="raspberry_pi" if pi_actions_request else "ios") if pair_receivers or pi_actions_request else {}
 
     async def receiver_request(name, method, path, payload=None):
         identity, headers = receivers[name]
+        operation = path.removeprefix("/api/djconnect/v1/")
+        if pi_actions_request and operation in ("session/active", "ask_dj/message", "profile/settings"):
+            return await pi_actions_request(client, identity, headers, method, operation, payload or {})
         data = {**identity, **(payload or {})}
         kwargs = {"params": data} if method == "GET" else {"json": data}
         response = await client.request(method, path, headers=headers, **kwargs)
         return await response.json(), response.status
+
+    owner_entry_id = "owner-entry"
+    if pi_actions_request:
+        owner_entry_id = "for-you-peer"
+
+        async def request(method, path, data=None):
+            return await receiver_request("peer", method, path, data)
 
     if backend_id != "source-spotify":
         from custom_components.djconnect.domain.backend import BackendProvider
@@ -95,7 +106,7 @@ async def qualify(hass, manager, history, request, client, *, after=None, backen
         "profile_id": "profile-a", "music_backend": backend_id,
         "spotify_client_id": "synthetic-first-play-provider"})
     hass.data["djconnect"]["source-entry"] = DJConnectRuntime(source_entry, device_token="")
-    owner_entry = hass.config_entries.async_get_entry("owner-entry")
+    owner_entry = hass.config_entries.async_get_entry(owner_entry_id)
     hass.config_entries.async_update_entry(owner_entry, data={**owner_entry.data,
         "profile_backend_entry_id": "source-entry", "music_backend": backend_id,
         "music_account_id": "source-account"})
@@ -103,7 +114,7 @@ async def qualify(hass, manager, history, request, client, *, after=None, backen
     from custom_components.djconnect.music_dna import MusicDNAManager
     dna_genres = ("neo soul", "r&b", "indie rock")
     dna_store = Store(hass, 1, "first_play_dna_synthetic_fixture")
-    owner_runtime = hass.data["djconnect"]["owner-entry"]
+    owner_runtime = hass.data["djconnect"][owner_entry_id]
     async def install_dna(*, enabled=True, genres=dna_genres, owner="profile-a"):
         # Original persisted data is explicitly synthetic owner consent/taste;
         # the actual MusicDNAManager and HA Store are not replaced by an adapter.
@@ -292,14 +303,17 @@ async def qualify(hass, manager, history, request, client, *, after=None, backen
         assert active['for_you']['offer_id'] == refreshed['result_set']['result_set_id'] != before_offer
         offer = active['for_you']
         cases['explicit_refresh_updates_same_card_without_playback'] = 'PASS'
-        if pair_receivers:
-            # The dedicated harness opts into two independently paired clients
-            # plus a paired client linked to a different Profile.
+        if receivers:
+            # The other pairing is valid and linked to its own Profile.
             other, status = await receiver_request('other', 'POST', '/api/djconnect/v1/ask_dj/message', {
                 'conversation_context': offer['conversation_context'],
                 'choice_action': {'operation': 'dismiss', 'result_set_id': offer['offer_id'],
                                   'action_id': ''}})
             assert status in {403, 409}, other
+            other, status = await receiver_request('other', 'GET', '/api/djconnect/v1/session/active')
+            assert status == 200 and other["session"] is None and other["for_you"] is None, other
+            cases['other_profile_cannot_read_or_dismiss_the_offer'] = 'PASS'
+        if pair_receivers:
             peer, status = await receiver_request('peer', 'GET', '/api/djconnect/v1/session/active')
             assert status == 200 and peer['for_you']['offer_id'] == offer['offer_id']
             assert peer['for_you']['visible']
@@ -338,8 +352,20 @@ async def qualify(hass, manager, history, request, client, *, after=None, backen
         cases["expired_choice_cannot_start_or_transfer_output"] = "PASS"
         if after is not None:
             cases.update(await after(hass, manager, history, request, state))
+        if pi_actions_request:
+            active = manager.current_active("profile-a")
+            await manager.async_end(owner_profile_id="profile-a", session_id=active.session_id)
+            await install_dna(enabled=False)
+            state["reads"].clear()
+            effects_before = list(state["effects"])
+            without_dna, status = await request("POST", "/api/djconnect/v1/session/start", {"mood": "groove"})
+            assert status == 201 and not without_dna["for_you"]["actions_available"], without_dna
+            assert not without_dna["for_you"]["options"] and "/search" not in state["reads"]
+            assert state["effects"] == effects_before
+            cases["pi_without_music_dna_consent_gets_no_choices_or_search"] = "PASS"
     return {"qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_STORE_FOR_YOU_SYNTHETIC_PROVIDER_ONLY",
         "language": locale, "cases": cases, "examples": examples, "real_provider_calls": 0, "model_provider_calls": 0,
+        **({"pi_actions_transport": "paired_wss"} if pi_actions_request else {}),
         "native_installed_acceptance": "NOT_RUN", "paid_dependency": False,
         "harness_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 

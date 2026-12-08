@@ -1,3 +1,19 @@
+## 4.1.17
+
+- Request uncompressed Live Activity relay responses so Core can verify background push enrollment and withdrawal through Cloudflare.
+
+## 4.1.16
+
+- Remove redundant playlist aliases from oversized Raspberry Pi WebSocket replies while preserving each playlist and the frame size limit.
+
+## 4.1.15
+
+- Recover WidgetKit setup after an interrupted first-key write. The affected widget can be enabled again using the existing device pairing.
+
+## 4.1.14
+
+- Keep the same Home Assistant installation identity from the first Apple pairing response through the committed pairing record and push enrollment.
+
 ## 4.1.13
 
 - Register WidgetKit and Watch Smart Stack through normal device pairing and load current session data with a revocable read credential.

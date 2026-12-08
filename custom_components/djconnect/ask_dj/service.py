@@ -748,8 +748,10 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 active.broadcast.first_play_continuation = None
         from ..request_auth import runtime_client_type
         from ..native_voice import active_for as native_voice_for
+        from ..mood_music_steering import FOR_YOU_PAIRED_CLIENT_TYPES, for_you_projection
         if (active is not None and active.session_id == turn.session_id and 'first_play' in result
-                and (runtime_client_type(runtime) in {'ios', 'macos'} or native_voice_for(hass, runtime) is not None)):
+                and (runtime_client_type(runtime) in FOR_YOU_PAIRED_CLIENT_TYPES
+                     or native_voice_for(hass, runtime) is not None)):
             if (result['first_play'].get('state') != 'genres'
                     and not active.broadcast.first_play_dismissed_offer_id):
                 active.broadcast.first_play_continuation = {
@@ -760,7 +762,6 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 active.broadcast.first_play_continuation['mood_revision'] = active.mood_revision
                 active.broadcast.first_play_continuation['conversation_context'] = {
                     'session_id':active.session_id, 'thread_id':thread}
-            from ..mood_music_steering import for_you_projection
             result['for_you'] = for_you_projection(hass, runtime, profile_id, active,
                 client_device_id=turn.client_device_id)
         catalogue_caption = result.pop("_catalogue_history_caption", None)

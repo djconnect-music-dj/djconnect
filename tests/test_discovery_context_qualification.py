@@ -11,7 +11,7 @@ class DiscoveryContextQualificationTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         p = json.loads(
             (
-                root / 'examples/client_contracts/discovery_context_v1/ha-dev-core-4113-widget-online-20261207-d097706b.json'
+                root / 'examples/client_contracts/discovery_context_v1/ha-dev-core-4117-avatar-for-you-20261208-d097706b.json'
             ).read_text()
         )
         r = p["receipt"]

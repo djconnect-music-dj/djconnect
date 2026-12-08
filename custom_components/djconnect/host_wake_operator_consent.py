@@ -185,7 +185,8 @@ class OperatorConsentBroker:
                 trust_env=False, auto_decompress=False) as session:
             self._owned_installation(attempt)
             async with session.post(self.intake_origin + wire.INTAKE_PATH, data=raw,
-                    headers={"Content-Type": "application/json", wire.RESPONSE_SIGNATURE: signature},
+                    headers={"Content-Type": "application/json", "Accept-Encoding": "identity",
+                             wire.RESPONSE_SIGNATURE: signature},
                     allow_redirects=False, timeout=aiohttp.ClientTimeout(total=min(attempt.check(), 5))) as reply:
                 self._owned_installation(attempt)
                 require(reply.status == 202 and one_header(reply.headers, "Content-Type").lower() in

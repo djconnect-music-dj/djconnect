@@ -16,6 +16,9 @@ from copy import deepcopy
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .ask_dj.dialogue import DialogueError, current_turn, valid_uri
+from .const import CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_RASPBERRY_PI
+
+FOR_YOU_PAIRED_CLIENT_TYPES = frozenset((CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_RASPBERRY_PI))
 
 COPY = {
     "en": {"request":"Suggest music for my new session mood", "now":"Start now",
@@ -1362,7 +1365,7 @@ def for_you_projection(hass, runtime, profile_id, active, *, client_device_id=""
 
 
 async def prepare_for_you_once(hass, runtime, context, active, history_manager, validate_immediate):
-    """Only an accepted start or confirmed Mood commit may call this writer."""
+    """Prepare once for the current authorized producer and Session scope."""
     from .current_track_insight import session_scope
     from .session_runtime import session_runtime_manager
     captured_scope = session_scope(active)
@@ -1389,16 +1392,52 @@ async def prepare_for_you_once(hass, runtime, context, active, history_manager, 
     await asyncio.shield(active.broadcast.first_play_preparation)
 
 
+async def open_for_you(hass, runtime, context, active, history_manager, validate_immediate):
+    """Explicitly replace an idle offer while retaining any unresolved operation."""
+    broadcast = active.broadcast
+    broadcast.for_you_manual = True
+    thread = history_manager.dialogue.owners.get("profile:" + context.profile_id, {}).get("for-you-" + active.session_id)
+    if thread is not None and thread.inflight:
+        return
+    pending = broadcast.first_play_pending
+    if broadcast.first_play_state not in {"ready", "confirmed"} or (
+        pending is not None and broadcast.first_play_state != "confirmed"
+        and (pending.selection_pending or pending.output_attempted or pending.play_attempted
+             or (pending.chosen_action is not None and not pending.withdrawn
+                 and pending.clock() < pending.deadline and time.time() < pending.wall_deadline))
+    ):
+        return
+    running = broadcast.first_play_preparation
+    if running is not None and not running.done():
+        await asyncio.shield(running)
+        return
+    if pending is not None:
+        pending.withdrawn = True
+    old = (broadcast.first_play_offer or {}).get("_admission")
+    if type(old) is FirstPlayAdmission:
+        old.withdrawn = True
+    broadcast.first_play_state = "ready"
+    broadcast.first_play_dismissed_offer_id = ""
+    broadcast.first_play_pending = None
+    broadcast.first_play_continuation = None
+    broadcast.first_play_refresh = None
+    broadcast.first_play_offer = None
+    broadcast.first_play_preparation = None
+    await prepare_for_you_once(hass, runtime, context, active, history_manager, validate_immediate)
+
+
 def schedule_for_you_refresh(hass, runtime, context, previous, history_manager, validate_immediate):
     """One bounded preparation per confirmed Mood revision; never called from reads."""
     from .current_track_insight import session_scope
     from .session_runtime import session_runtime_manager
     manager = session_runtime_manager(hass)
     active = manager.current_active(context.profile_id)
-    if (context.client_type not in {'ios', 'macos'} or previous is None or active is None
+    if (context.client_type not in FOR_YOU_PAIRED_CLIENT_TYPES or previous is None or active is None
             or active.session_id != previous.session_id or active.mood_revision == previous.mood_revision):
         return None
     broadcast = active.broadcast
+    if broadcast.for_you_manual:
+        return None
     prior = broadcast.first_play_refresh
     if prior is not None and prior['mood_revision'] == active.mood_revision:
         return prior

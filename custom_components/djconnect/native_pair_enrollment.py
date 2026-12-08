@@ -495,7 +495,20 @@ class NativePairEnrollment:
 
             consent = await read_widget_consent(pair)
             require(consent.enabled and consent_current(), "native_widget_consent_required", 403)
-            authority = await self.selection.capture(pair, channel="widgetkit")
+            from .native_installation_key_custody import InterruptedWidgetFirstKey
+            try:
+                authority = await self.selection.capture(pair, channel="widgetkit")
+            except InterruptedWidgetFirstKey:
+                from .native_widget_reenrollment import retire_unpublished_widget_epoch
+
+                def retirement_current():
+                    return (self.hass.data.get("djconnect", {}).get(KEY) is self
+                            and self.pending.get(device_id) is reservation and self.monotonic() < deadline
+                            and pair.current() and consent_current())
+
+                if retirement_current():
+                    await retire_unpublished_widget_epoch(pair, consent, retirement_current)
+                raise
             self.guard(pair, authority, deadline, consent_current)
             spki = authority.public_key_spki
             require(type(spki) is bytes and 1 <= len(spki) <= 160, "native_key_unavailable", 503)

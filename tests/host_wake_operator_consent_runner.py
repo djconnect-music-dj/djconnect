@@ -227,6 +227,7 @@ class OperatorConsentTests(fixture.HostWakeChildRuntimeTests):
                 factory.assertFalse(allow_redirects)
                 factory.assertLessEqual(timeout.total, 5)
                 factory.assertNotIn("Authorization", headers)
+                factory.assertEqual(headers["Accept-Encoding"], "identity")
                 signature = base64.urlsafe_b64decode(headers[wire.RESPONSE_SIGNATURE] + "==")
                 der = encode_dss_signature(int.from_bytes(signature[:32], "big"),
                     int.from_bytes(signature[32:], "big"))

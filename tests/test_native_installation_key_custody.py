@@ -9,14 +9,16 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+import uuid
 
 from tests import test_native_pair_enrollment as pair_fixture
 from tests.test_profile_storage import ProfilePlatformStorage
 from custom_components.djconnect import profile_observation as observation
-from custom_components.djconnect.direct_rich_pair import capture_pair
+from custom_components.djconnect.direct_rich_pair import capture_pair, capture_widget_pair
 from custom_components.djconnect.domain.storage import STORE_KEY, STORE_VERSION
 from custom_components.djconnect.native_pair_enrollment import NativePairEnrollment
 from custom_components.djconnect import native_installation_key_custody as custody
+from custom_components.djconnect.native_widget_consent_epoch import WidgetEpochRetired
 from custom_components.djconnect.surface_push_contract import SurfacePushError
 
 
@@ -122,6 +124,69 @@ class NativeInstallationCustodyTests(pair_fixture.NativePairEnrollmentTests):
         with patch.object(custody, "_generate", side_effect=AssertionError("No retry crypto")):
             with self.assertRaises(SurfacePushError):
                 await self.service.selection.capture(self.pair, channel="widgetkit")
+
+    async def test_unpublished_widget_epoch_recovers_only_after_a_fresh_opt_in(self):
+        selected = await self.prepare_custodian()
+        self.registration.retire()
+        await self.settle()
+        with self.assertRaises(WidgetEpochRetired) as terminal:
+            await self.service.consent(self.headers, contract_version=2)
+
+        async def opt_in(epoch):
+            consent = await self.service.consent(self.headers, contract_version=2, enabled=True,
+                expected_revision=0, expected_epoch=epoch, operation_id=str(uuid.uuid4()))
+            pair = capture_widget_pair(self.hass, self.headers,
+                device_id=self.runtime.pairing_device_id, client_type="ios")
+            await self.save_install({**self.service.install_binding(pair),
+                                     "install_token": "djci_synthetic", "credential_id": "credential"})
+            return consent
+
+        await opt_in(terminal.exception.epoch)
+        interrupted = self.runtime.surface_pair_registration
+        entry_data, entry_options = self.entry.data, self.entry.options
+        with patch.object(custody, "_generate", side_effect=OSError("interrupted key write")):
+            self.assertEqual(await self.post("challenge"),
+                             (503, {"error": "native_installation_key_unavailable"}))
+        claim = Path(self.key_store.path + ".claim")
+        original_claim = claim.read_bytes()
+        self.assertFalse(Path(self.key_store.path).exists())
+        self.assertFalse(interrupted.retired)
+
+        with patch.object(custody, "_generate", side_effect=AssertionError("No replacement for the old epoch")):
+            self.assertEqual(await self.post("challenge"),
+                             (503, {"error": "native_installation_key_unavailable"}))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(claim.read_bytes(), original_claim)
+        self.assertTrue(interrupted.retired)
+        self.assertIsNone(await interrupted.journal.read_recorded(interrupted.binding, self.entry.entry_id))
+        self.assertIs(self.entry.data, entry_data)
+        self.assertIs(self.entry.options, entry_options)
+
+        with self.assertRaises(WidgetEpochRetired) as retired:
+            await self.service.consent(self.headers, contract_version=2)
+        self.assertNotEqual(retired.exception.epoch, terminal.exception.epoch)
+        renewed = await opt_in(retired.exception.epoch)
+        self.assertEqual((renewed["enabled"], renewed["revision"]), (True, 1))
+        self.assertTrue(self.runtime.surface_pair_registration.widget_only)
+        self.assertNotEqual(self.runtime.surface_pair_registration.binding, interrupted.binding)
+
+        new_store = PrivateStore(Path(self.temp.name) / "new-epoch", "synthetic-new-epoch")
+        with patch.object(custody, "_store", return_value=new_store):
+            status, _ = await self.post("challenge")
+        self.assertEqual(status, 200)
+        self.assertIs(self.service.selection, selected)
+        published = self.runtime.surface_pair_registration
+        Path(new_store.path).unlink()  # Simulate later loss after publication.
+        now = self.service.monotonic() + 121
+        self.service.monotonic = lambda: now
+        with patch.object(custody, "_store", return_value=new_store), \
+                patch.object(custody, "_generate", side_effect=AssertionError("No replacement after publication")):
+            self.assertEqual(await self.post("challenge"),
+                             (503, {"error": "native_installation_key_unavailable"}))
+        self.assertEqual(self.calls, ["challenge"])
+        self.assertFalse(published.retired)
+        self.assertEqual(await self.service.consent(self.headers, contract_version=2),
+                         {key: value for key, value in renewed.items() if key != "operation_id"})
 
     async def test_malformed_private_state_never_regenerates(self):
         selected = await self.prepare_custodian()

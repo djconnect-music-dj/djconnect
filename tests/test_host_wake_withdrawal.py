@@ -89,6 +89,7 @@ class HostWakeWithdrawalTests(fixture.HostWakeChildStoreTests):
         url, values = session.calls[0]
         self.assertEqual(url, "https://synthetic.invalid" + wire.PREFIX + "issuer/withdraw")
         self.assertEqual(json.loads(values["data"]), expected)
+        self.assertEqual(values["headers"]["Accept-Encoding"], "identity")
         self.assertNotIn("X-DJConnect-Host-Wake-Capability", values["headers"])
         self.assertNotIn("X-DJConnect-Device-ID", values["headers"])
         self.assertFalse(values["allow_redirects"])

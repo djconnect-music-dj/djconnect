@@ -42,6 +42,11 @@ async def main():
     hass = HomeAssistant(str(config))
     hass.state = CoreState.running
     hass.config.internal_url = 'http://127.0.0.1:8123'
+    frame.async_setup(hass)
+    loader.async_setup(hass)
+    await ConfigEntryStore(hass).async_save({'entries': []})
+    hass.config_entries = ConfigEntries(hass, {})
+    await hass.config_entries.async_initialize()
     device_registry.async_setup(hass)
     await device_registry.async_load(hass, load_empty=True)
     await entity_registry.async_load(hass, load_empty=True)
@@ -51,12 +56,7 @@ async def main():
     await hass.http.async_initialize(cors_origins=[], use_x_forwarded_for=False,
         login_threshold=-1, is_ban_enabled=False, use_x_frame_options=True)
     hass.config.components.add('http')
-    frame.async_setup(hass)
-    loader.async_setup(hass)
     assert await async_setup(hass, {})
-    await ConfigEntryStore(hass).async_save({'entries': []})
-    hass.config_entries = ConfigEntries(hass, {})
-    await hass.config_entries.async_initialize()
     persistence = await async_initialize_persistence(hass)
     flows = []
     setup_fail = False
@@ -75,8 +75,7 @@ async def main():
         if profile_held is not None:
             profile_held[0].set()
             await profile_held[1].wait()
-        return flow.async_create_entry(title='Synthetic native pairing flow', data={
-            **flow._pairing, 'ha_install_id': 'synthetic-ha-install'})
+        return flow.async_create_entry(title='Synthetic native pairing flow', data=dict(flow._pairing))
 
     async def isolated_setup(manager, entry_id):
         entry = manager.async_get_entry(entry_id)
@@ -139,13 +138,16 @@ async def main():
             one = await post(code, 'djconnect-ios-ABCDEF123456')
             two = await post(code, 'djconnect-ios-ABCDEF123456')
             assert one['device_token'] == two['device_token']
+            assert one['ha_install_id'] == two['ha_install_id']
             result = await finish(first)
             entry = result['result']
             assert entry is hass.config_entries.async_get_entry(entry.entry_id)
             assert entry.state == ConfigEntryState.LOADED
+            assert entry.data['ha_install_id'] == one['ha_install_id']
             await settle()
             record = hass.data[DOMAIN][entry.entry_id].surface_pair_registration
             assert record is not None and record.phase == 'recorded' and not record.retired
+            assert record.coordinates[3] == one['ha_install_id']
             assert await count() == 1
             cases.append('actual_native_created_hook_and_duplicate_POST_record_once')
 

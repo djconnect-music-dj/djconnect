@@ -326,6 +326,45 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(compact["result"]["operation_receipt"]["result_available"])
         self.assertNotIn("text", compact["result"])
 
+    async def test_oversized_pi_playlists_keep_all_rows_and_distinct_metadata(self):
+        from custom_components.djconnect.http import _with_playlist_aliases
+        from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
+        from custom_components.djconnect.spotify_backend import _normalize_playlist
+
+        playlists = [
+            _normalize_playlist({
+                "uri": f"spotify:playlist:{index:022d}",
+                "name": f"Afspeellijst {index % 10}",
+                "owner": {"display_name": "Testgebruiker"},
+                "images": [{"url": f"https://example.org/album-art/{index:064d}"}],
+            }) for index in range(100)
+        ]
+        playlists[0]["subtitle"] = "Distinct subtitle"
+        frame = {"id": 1, "connection_id": "pi-connection", "type": "result", "success": True, "status": 200}
+        small = {**frame, "result": _with_playlist_aliases({"playlists": playlists[:5]})}
+        self.assertEqual(bounded_frame(small, pi_playlist_read=True), bounded_frame(small))
+
+        full = {**frame, "result": _with_playlist_aliases({"playlists": playlists, "data": {"more": False}})}
+        original = json.dumps(full)
+        self.assertEqual(json.loads(bounded_frame(full))["error"]["code"], "projection_too_large")
+        wire = bounded_frame(full, pi_playlist_read=True)
+        self.assertLessEqual(len(wire.encode()), FRAME_LIMIT)
+        self.assertEqual(json.dumps(full), original)
+        response = json.loads(wire)
+        self.assertEqual(response["status"], 200)
+        result = response["result"]
+        self.assertEqual(result["count"], 100)
+        self.assertEqual(result["data"], {"more": False})
+        self.assertNotIn("items", result)
+        self.assertEqual(result["playlists"][0]["subtitle"], "Distinct subtitle")
+        self.assertNotIn("title", result["playlists"][0])
+        for field in ("id", "name", "uri", "owner", "image_url"):
+            self.assertEqual([row[field] for row in result["playlists"]], [row[field] for row in playlists])
+
+        full["result"]["other_metadata"] = "é" * FRAME_LIMIT
+        refused = json.loads(bounded_frame(full, pi_playlist_read=True))
+        self.assertEqual(refused["error"]["code"], "projection_too_large")
+
     async def test_oversized_watch_session_retains_consistent_live_view(self):
         from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
 

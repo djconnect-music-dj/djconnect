@@ -96,7 +96,8 @@ class HostWakeApiChannel:
             require(type(scope) is dict and scope.keys() == SCOPE_HEADERS.keys())
             require(all(type(value) is str and IDENTIFIER.fullmatch(value) for value in scope.values()))
         origin, bearer, _install = self.original
-        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + bearer}
+        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + bearer,
+                   "Accept-Encoding": "identity"}
         if scope is not None:
             headers.update({header: scope[key] for key, header in SCOPE_HEADERS.items()})
         if is_target:
