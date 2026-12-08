@@ -417,7 +417,7 @@ class NativePairedTransport:
                 and (allow_retired or not attempt.retired), "native_transport_original_conflict", 409)
         return attempt
 
-    async def _post(self, attempt, action, body):
+    async def _post(self, attempt, action, body, *, confirmed_expiry=False):
         from .native_installation_runtime import _loaded
         record = attempt.credentials
         original = record.original
@@ -438,7 +438,9 @@ class NativePairedTransport:
             guard()
             await self.custody.current(record)
             guard()
-            reply = await self.transport.post_paired_transport(action, body, original[1], guard=guard, deadline=deadline)
+            options = {"confirmed_expiry": True} if status_only and confirmed_expiry else {}
+            reply = await self.transport.post_paired_transport(action, body, original[1],
+                guard=guard, deadline=deadline, **options)
             guard()
             await self.custody.current(record)
             guard()
@@ -491,17 +493,21 @@ class NativePairedTransport:
         attempt.challenge = dict(body)
         return {"version": 1, "challenge": dict(body), "original": dict(attempt.original)}
 
-    async def _status(self, attempt):
+    async def _status(self, attempt, *, confirmed_expiry=False):
         result = await self._post(attempt, "status", {"version": 1,
-            "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"]})
+            "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"]},
+            confirmed_expiry=confirmed_expiry)
         _closed(result, {"version", "state", "expires_at_ms"}, ERROR, 502)
         state = result["state"]
-        require(state in ("absent", "pending", "registered", "stale", "expired", "retired")
+        allowed_states = ("absent", "pending", "registered", "stale", "expired", "retired")
+        if confirmed_expiry:
+            allowed_states += ("expired_unregistered",)
+        require(state in allowed_states
                 and (result["expires_at_ms"] is None if state == "absent" else safe_integer(result["expires_at_ms"], 1)),
                 ERROR, 502)
         return result
 
-    async def status(self, headers, *, operation_id, apns_environment):
+    async def status(self, headers, *, operation_id, apns_environment, confirmed_expiry=False):
         require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and apns_environment in ("sandbox", "production"), "invalid_request")
         pair = self._pair(headers)
@@ -512,10 +518,10 @@ class NativePairedTransport:
         require(original is not None, "native_transport_original_conflict", 409)
         historical = original["operation_id"] != operation_id
         attempt.original = {**original, "operation_id": operation_id}
-        result = await self._status(attempt)
+        result = await self._status(attempt, confirmed_expiry=confirmed_expiry)
         # API authenticates both the current installation and the exact pair
         # binding. Older operations only disclose an authoritative terminal.
-        require(not historical or result["state"] in ("expired", "retired"),
+        require(not historical or result["state"] in ("expired", "expired_unregistered", "retired"),
                 "native_transport_original_conflict", 409)
         if not historical:
             self._observe_ios_receipt(pair, attempt, result["state"], result["expires_at_ms"])
