@@ -327,6 +327,8 @@ class NativePairedTransportView(HomeAssistantView):
             optional = {"bootstrap_proof"} if self.action == "bootstrap" else frozenset()
             payload = await _payload(request, limit=16_384 if self.action == "register" else 1024,
                 fields=fields, optional_fields=optional, version_key="version")
+            if self.action == "status" and request.headers.get("X-DJConnect-Paired-Transport-Status") == "2":
+                return _response(await controller.status(request.headers, **payload, confirmed_expiry=True))
             return _response(await getattr(controller, self.action)(request.headers, **payload))
         except Exception as error:
             return _failed(error)

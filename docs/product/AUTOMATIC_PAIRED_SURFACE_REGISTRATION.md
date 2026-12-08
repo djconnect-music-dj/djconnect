@@ -133,10 +133,19 @@ in-flight clock from the private key or historical claim.
 The candidate status operation takes
 `{version:1,operation_id,apns_environment}` and reads the exact current
 original with the same own installation credential. For an older operation
-under the same verified binding, Core returns only API-confirmed `expired` or
-`retired`. Only authenticated `expired` for a never-confirmed attempt permits
-replacing the local operation while retaining the same pair, Profile, signed
-environment and Core key. The successor requires a fresh Apple key.
+under the same verified binding, Core returns only API-confirmed terminal
+status. Apple may request `X-DJConnect-Paired-Transport-Status: 2` on this
+read. Core forwards the request to the API. The API returns
+`expired_unregistered` only when the exact original challenge has elapsed and
+the original has no registration receipt. The response retains the original
+challenge expiry and the version 1 body shape.
+
+With this explicit state and matching expiry, Apple can recover even when it
+staged an App Attest submission before the reply was lost. Apple preserves
+the predecessor journal and requires a fresh Apple key. Replacement remains
+bound to the same pair, Profile, signed environment and Core key, and is
+blocked by any locally established key or receipt. A legacy `expired` reply
+still permits replacement only before a submission was staged.
 Authenticated `absent` for the current original allows retry of that exact
 original from a fresh challenge. An established key with elapsed evidence
 returns `stale` and remains the only key for that real pair. Pending, registered,
