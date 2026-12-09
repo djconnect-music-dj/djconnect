@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.22-40590-iphone-watch-moment-protected-install",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.22",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Install only the unaltered signed 4.1.22 build 40590 pair retained by the exact earlier protected run, on the release owner’s paired iPhone and Watch for device testing. Verify both independently. No re-sign, activation of native Watch Moments, Home Assistant or relay changes, other devices, or public release.",
+    "authority_record": "The release owner previously requested private device installation. The exact Apple source and Core #1955 authorized receipt creation only. Protected run 48344461943 attempt 1 signed the exact candidate and its uploaded qualification seal, retained signed receipt and local archive were independently verified. This separate install authorization only takes effect after the normal required approval and protected Core main merge; no old approval or signed pair may be substituted."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "28fa90179932de7d632efd736da49c528c0940c3",
+      "version": "4.1.22",
+      "build_number": "40590"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "github_repository_id": 1444773078,
+      "artifact_id": "856076167",
+      "github_release_asset_id": 856076167,
+      "artifact_sha256": "8f5b6951069df29e2fd856ecb1e3536a32fe126059d965bdf1019c9000f7ed22",
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "iphone"
+    ],
+    "watch_moment_paired_install_v1": {
+      "qualification_run_id": "48344461943",
+      "qualification_run_attempt": "1",
+      "qualification_seal_artifact_id": "16305032124",
+      "qualification_seal_sha256": "b86379519040328d6aa9cc64c23fc125d7985aa680c5dba9e63ddedd8ad7c0e8"
+    }
+  }
+}
