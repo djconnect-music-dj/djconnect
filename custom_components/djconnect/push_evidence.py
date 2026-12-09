@@ -14,6 +14,7 @@ class PushChannel(StrEnum):
 class PushRoute(StrEnum):
     ORDINARY_IOS = "ordinary_ios"
     ORDINARY_MACOS = "ordinary_macos"
+    WATCH_MOMENT_OWNED = "watch_moment_owned"
     ACTIVITYKIT_END = "activitykit_end"
     ACTIVITYKIT_UPDATE = "activitykit_update"
     WIDGET_SIGNAL = "widget_signal"

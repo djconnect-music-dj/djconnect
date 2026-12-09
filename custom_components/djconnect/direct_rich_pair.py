@@ -106,6 +106,11 @@ def capture_widget_pair(hass, headers, *, device_id, client_type):
     return _capture_pair(hass, headers, device_id=device_id, client_type=client_type, allow_watch=True)
 
 
+def capture_watch_moment_pair(hass, headers, *, device_id):
+    """Authenticate only the original native Watch bearer/PairJournal identity."""
+    return _capture_pair(hass, headers, device_id=device_id, client_type="watchos", allow_watch=True)
+
+
 def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
     """Lookup only, before the caller's first await. No positive policy result.
 
@@ -167,6 +172,23 @@ def capture_committed_alert_pair(hass, runtime, device_id, client_type):
             and type(known) is str and bool(known) and config.get("device_token") == known
             and domain.get(entry.entry_id) is runtime, "rich_unavailable", 503)
     return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=False)
+
+
+def capture_committed_watch_moment_pair(hass, runtime, device_id):
+    """Use only the original Watch PairJournal, not a Widget grant or iPhone pair."""
+    from .client_retirement import is_retired_entry
+
+    entry = runtime.entry
+    domain = hass.data.get("djconnect", {})
+    known = getattr(runtime, "device_token", None)
+    config = {**entry.data, **entry.options}
+    require(entry.disabled_by is None and entry.state.value == "loaded" and not is_retired_entry(entry)
+            and type(device_id) is str and _WATCH_DEVICE.fullmatch(device_id) is not None
+            and config.get("client_type") == "watchos"
+            and config.get("device_id") == device_id and runtime.pairing_device_id == device_id
+            and type(known) is str and bool(known) and config.get("device_token") == known
+            and domain.get(entry.entry_id) is runtime, "rich_unavailable", 503)
+    return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=True)
 
 
 def _capture_recorded_pair(hass, domain, runtime, entry, *, allow_watch):

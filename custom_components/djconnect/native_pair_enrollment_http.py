@@ -350,7 +350,8 @@ class NativePairedTransportView(HomeAssistantView):
                 "register": {"operation_id", "apple_proof"}, "restore-evidence": {"operation_id", "apple_proof"},
                 "status": {"operation_id", "apns_environment"}, "retire": {"operation_id"},
             }[self.action]
-            optional = {"bootstrap_proof"} if self.action == "bootstrap" else frozenset()
+            optional = {"bootstrap_proof"} if self.action == "bootstrap" else (
+                {"attestation_profile"} if self.action in ("challenge", "status") else frozenset())
             payload = await _payload(request, limit=16_384 if self.action in ("register", "restore-evidence") else 1024,
                 fields=fields, optional_fields=optional, version_key="version")
             if self.action == "status" and request.headers.get("X-DJConnect-Paired-Transport-Status") == "2":
