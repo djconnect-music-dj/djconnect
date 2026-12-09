@@ -8,8 +8,8 @@
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "effect": "Create signed-host WidgetKit and ordinary Mac push signing evidence for the exact existing private 4.1.21 build 40589 on the release owner's Mac mini only. No installation, MacBook, Watch, iOS, Home Assistant or relay changes, push activation, or public release.",
-    "authority_record": "The release owner requested exact build 40589 on the Mac mini and asked to test Moments only after that installation. This approval is limited to signing receipts. The exact unsigned package from Apple CI 48327816984 and runner 48329880387 has a separate private Mac mini asset and independently matches its SHA-256 digest. The new Mac mini-only Apple route and this manifest both require normal protected-main approval before dispatch. A distinct install approval is required after fresh receipt readback."
+    "effect": "Install exact private DJConnect 4.1.21 / 40589 on the release owner's Mac mini only, using the approved development signature and exact immutable asset, followed by installation verification. No MacBook, Watch, iOS, Home Assistant or relay changes, broad push activation, or public release.",
+    "authority_record": "The release owner approved installing build 40589 on the Mac mini and explicitly prioritized Apple #641. Protected receipt-only run 48354623007 attempt 1 succeeded. Independently verified native WidgetKit artifact 16311010371 and ordinary Mac alert artifact 16311070410: same signed Mac bundle build 40589, sandbox APNs, required Mac App Attest protection, exact private unsigned asset 856192273 and approved source 545deabe. This single-target install authorization takes effect only after normal protected Core main merge; no other device or service is authorized."
   },
   "repositories": [
     {
@@ -32,11 +32,11 @@
     }
   ],
   "deployment_constraints": {
-    "dispatch_now": [],
-    "signing_receipt_only": [
+    "dispatch_now": [
       "macmini"
     ],
-    "macmini_action": "signed_host_receipt_only",
+    "signing_receipt_only": [],
+    "macmini_action": "deploy",
     "watch_action": "none"
   }
 }
