@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.22-40590-iphone-watch-moment-attest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.22",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Create only the protected paired iPhone and Watch signed-host receipt and seal for exact Apple 4.1.22 build 40590. No device installation, push activation, environment change or public app release is authorized by this manifest.",
+    "authority_record": "The release owner approved the private paired iPhone and Watch rollout and the exact Apple #640 source change on 9 December 2026. Exact main CI 48337644676 and unsigned package workflow 48340415377 attempt 1 passed. The private archive was downloaded independently and matched its SHA-256 digest. The same Apple-issued Watch development CMS and public certificate already approved for the device were revalidated for this build; no older approval, signed receipt, or sealed pair is reused. This exact binding is effective only after the separate required approval, Owner Authorization and protected Core main merge; a PR never authorizes dispatch."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "28fa90179932de7d632efd736da49c528c0940c3",
+      "version": "4.1.22",
+      "build_number": "40590"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "github_repository_id": 1444773078,
+      "artifact_id": "856076167",
+      "github_release_asset_id": 856076167,
+      "artifact_sha256": "8f5b6951069df29e2fd856ecb1e3536a32fe126059d965bdf1019c9000f7ed22",
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "iphone"
+    ],
+    "watch_moment_first_key_v1": {
+      "role": "watch_moment_alert",
+      "operation": "signed_host_receipt_only",
+      "target_device": "iphone",
+      "paired_watch_validation": "required",
+      "bundle_id": "dev.djconnect.ios.watch",
+      "team_id": "ZEML4LPXH4",
+      "signed_build": "40590",
+      "apns_environment": "sandbox",
+      "app_attest_environment": "development",
+      "selected_watch_profile_sha256": "6e88db38da72dde256faba2691c0254ef8f68726edbf68d6ca19ef328204cfb2",
+      "selected_watch_signing_leaf_sha1": "9ae3c26d564cdc66671f3aeb5e9e9c7f2d0080aa"
+    }
+  }
+}
