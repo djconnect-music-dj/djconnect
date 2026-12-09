@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.0-api-worker-20f342d",
-  "generated_at": "2026-12-08T14:29:34Z",
+  "manifest_id": "release-4.1.0-api-worker-ec90afbb",
+  "generated_at": "2026-12-09T14:34:57Z",
   "platform_version": "4.1",
   "release_version": "4.1.0",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "This is the proposed production binding for Core PR #1947. It takes effect only after Owner Authorization on the exact final Core PR head, its protected merge to Core main, and normal protected API dispatch; this branch is not production authorization. API PR #355 passed its own exact-head Owner Authorization (run 48071431607) before protected merge.",
-    "approved_statement": "On the protected rollout, deploy only the exact 20f342d Worker release artifact and apply only its checked, additive D1 migrations 0037_ordinary_macos_alert_distributions.sql and 0038_ordinary_activity_updates.sql. Preserve the verified f49965c Worker version and its immutable release artifact for rollback; do not reverse the additive D1 migrations as part of a Worker rollback."
+    "authority_record": "The reviewed exact source and artifact become deployable only after this Core selector receives exact-head Owner Authorization and merges through protected main. Relay PR #356 received exact-head Owner Authorization in Core run 48320095448. This branch is not production authority.",
+    "approved_statement": "Deploy only the exact ec90afbb shared Worker release artifact and its one verified additive protected-Watch registration migration 0039_protected_watch_registration_writes.sql. Keep the previous Worker version and immutable rollback artifact. This authorizes no native Watch activation, key change, new route or unrelated database operation."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "20f342d30eb8f3baa96470596dd4119b10ce505f",
-      "tree": "97cc2ddf551c337f809759a28554711e78bd3d50",
+      "source_sha": "ec90afbb6efb771b22de71117a4d3e80407b2c31",
+      "tree": "48e89de4ef92d089aa2cfb9da2a00950dc08d751",
       "version": "4.1.0",
-      "validate_run": "48071503463",
-      "artifact_run": "48072021919",
-      "release_evidence_run": "48072022859"
+      "validate_run": "48320465800",
+      "artifact_run": "48321285539",
+      "release_evidence_run": "48321286144"
     }
   ],
   "required_targets": [
@@ -33,33 +33,31 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "16173161911",
-      "artifact_sha256": "9dd74831cd6a7bf3e692caecee74d865b4b546bd5a3e48098299688f0453288e"
+      "artifact_id": "16294397826",
+      "artifact_sha256": "04c2cb64803e8359a27597f8a80c3796706238fee7cd0e3b1fd730c917088b8c"
     }
   ],
   "live_baseline": {
     "version": "4.1.0",
-    "source_sha": "f49965c3c590a77c8bd88112bfcf891e022620bb",
-    "cloudflare_version_prefix": "546f7c2a",
+    "source_sha": "20f342d30eb8f3baa96470596dd4119b10ce505f",
+    "cloudflare_version_prefix": "8110965e",
     "health_check": "PASS",
-    "deployment_identity_source": "Cloudflare version and migration ledger verified in read-only production readiness run 48073467077; public health confirmed the exact SHA. Previous Worker 546f7c2a-0574-4840-ba91-7ab2d46010fa and exact release artifact are retained for rollback.",
-    "rollback_artifact_id": "16162461525",
-    "rollback_artifact_sha256": "b5d5bec36f742749e9c8febcaf76f743fd82ca871633a01ee89e02cd0732039b",
-    "cloudflare_version_id": "546f7c2a-0574-4840-ba91-7ab2d46010fa",
+    "deployment_identity_source": "Read-only production readiness run 48324876275 verified the exact public health source, live Worker version and 38 applied D1 migrations. The previous Worker and its exact artifact remain available for Worker-only rollback.",
+    "rollback_artifact_id": "16173161911",
+    "rollback_artifact_sha256": "9dd74831cd6a7bf3e692caecee74d865b4b546bd5a3e48098299688f0453288e",
+    "cloudflare_version_id": "8110965e-faa4-4db8-bc73-045ebf344ea9",
     "prior_manifest": {
-      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_f49965c3.json",
-      "sha256": "2817ba01e4191981e678fc96a32a69b888c3d88915222bcf97707ee89811fba7"
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_20f342d3.json",
+      "sha256": "494edcd5dffaf34b494c7971450d24361699c3956d08466b5df489d024c36b88"
     }
   },
-  "next_authorized_action": "After exact-head Core Owner Authorization and protected merge, dispatch only the bound artifact from the normal production API workflow. Re-read the live baseline and D1 ledger; HALT on any change to the authorized pending names or hashes. Verify the resulting ledger and exact Worker source with independent production smoke before proceeding with the Apple device phase.",
+  "next_authorized_action": "After exact-head Core Owner Authorization and protected merge, dispatch only the bound normal production API workflow. Re-read the live baseline and D1 ledger; halt on any difference from the authorized migration name and hash. Verify the resulting ledger and exact Worker source via independent production smoke. Native Watch activation is a separate qualification.",
   "migration_boundary": {
     "preflight_pending": [
-      "0037_ordinary_macos_alert_distributions.sql",
-      "0038_ordinary_activity_updates.sql"
+      "0039_protected_watch_registration_writes.sql"
     ],
     "pending_sha256": {
-      "0037_ordinary_macos_alert_distributions.sql": "063120ef2475f6e1349d0c839e5e45ebc97819e9738f9db2436baf99cf04cc6e",
-      "0038_ordinary_activity_updates.sql": "e36f0f5c45fc6a812686291599b0f7873431d0acdd7a50e001f4d10b2d0c27c7"
+      "0039_protected_watch_registration_writes.sql": "a844e251afbbdd9fb4af36c785578b677518868265f354ab145de66b7827ff4f"
     }
   }
 }
