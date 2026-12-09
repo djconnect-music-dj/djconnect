@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.21-40589-mac-mini",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.21",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "effect": "Create signed-host WidgetKit and ordinary Mac push signing evidence for the exact existing private 4.1.21 build 40589 on the release owner's Mac mini only. No installation, MacBook, Watch, iOS, Home Assistant or relay changes, push activation, or public release.",
+    "authority_record": "The release owner requested exact build 40589 on the Mac mini and asked to test Moments only after that installation. This approval is limited to signing receipts. The exact unsigned package from Apple CI 48327816984 and runner 48329880387 has a separate private Mac mini asset and independently matches its SHA-256 digest. The new Mac mini-only Apple route and this manifest both require normal protected-main approval before dispatch. A distinct install approval is required after fresh receipt readback."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "545deabe87b5f4714ac77fa3209c4d38ef6c0957",
+      "version": "4.1.21",
+      "build_number": "40589"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "github_repository_id": 1444773078,
+      "artifact_id": "856192273",
+      "github_release_asset_id": 856192273,
+      "artifact_sha256": "d8394a2a6f353e37b215a7cf87b8de86e72185aa8de128dd40e43ad041e3663e",
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "macmini"
+    ],
+    "macmini_action": "signed_host_receipt_only",
+    "watch_action": "none"
+  }
+}
