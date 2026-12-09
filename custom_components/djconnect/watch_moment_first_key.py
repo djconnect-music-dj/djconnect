@@ -171,10 +171,11 @@ class WatchMomentNativeAuthority(ABC):
 class WatchMomentFirstKeyBridge:
     """Bind the unmounted views to current PairJournal, consent and trusted API."""
 
-    def __init__(self, hass, owner, authority):
+    def __init__(self, hass, owner, authority, *, prepare=None):
         self.hass = hass
         self.owner = owner
         self.authority = authority
+        self.prepare = prepare
 
     def _admission(self, pair, captured):
         if (captured is None or not pair.current()
@@ -190,6 +191,8 @@ class WatchMomentFirstKeyBridge:
         return current
 
     async def run(self, action, pair, request):
+        if self.prepare:
+            await self.prepare(pair)
         captured = _scope(pair)
         admission = self._admission(pair, captured)
         require(admission is not None, _UNAVAILABLE, 403)

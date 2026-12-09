@@ -11,7 +11,7 @@ import uuid
 from .direct_rich_runtime import KEY as RICH_KEY
 from .direct_rich_wire import HASH, digest, original_uuid
 from .host_wake_proxy_wire import decode_json
-from .live_activity_target_wire import ROLE, UPDATE_SCOPE, signing_transcripts, validate_original, validate_target
+from .live_activity_target_wire import ROLE, UPDATE_SCOPES, signing_transcripts, validate_original, validate_target
 from .native_live_activity_consent import live_activity_consent_generation
 from .native_paired_transport import _b64, _sign
 from .surface_push_contract import require
@@ -168,8 +168,8 @@ class NativeLiveActivityTarget:
         target = {key: payload[key] for key in _TARGET}
         validate_target(target)
         if "update_scope" in payload:
-            require(payload["update_scope"] == UPDATE_SCOPE, "invalid_request")
-            target["update_scope"] = UPDATE_SCOPE
+            require(payload["update_scope"] in UPDATE_SCOPES, "invalid_request")
+            target["update_scope"] = payload["update_scope"]
         attributes = _attributes(payload["attributes_utf8_b64u"], payload["presentation_id"])
         pair = self.neutral._pair(headers)
         marker = None
@@ -287,7 +287,7 @@ class NativeLiveActivityTarget:
             target.expiration = asyncio.get_running_loop().call_later(
                 float(purpose.mono_end - self.service.monotonic()), target.close)
             self.confirmed[activity] = target
-            if original.get("update_scope") == UPDATE_SCOPE:
+            if original.get("update_scope") in UPDATE_SCOPES:
                 from .native_live_activity_update import ExistingActivityUpdates
                 try:
                     target.updates = ExistingActivityUpdates(target, activity, purpose, registered_ms=self.neutral._wall_ms())

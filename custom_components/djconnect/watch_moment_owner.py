@@ -247,11 +247,12 @@ class WatchPreferenceConflict(PermissionError):
 class WatchMomentOwner:
     """Keep revocation/uncertainty out of the ordinary mobile or Widget lanes."""
 
-    def __init__(self, hass, authority: WatchMomentAuthority):
+    def __init__(self, hass, authority: WatchMomentAuthority, *, prepare=None):
         if not isinstance(authority, WatchMomentAuthority):
             raise TypeError("qualified Watch Moments authority required")
         self.hass = hass
         self.authority = authority
+        self.prepare = prepare
         self._preference_fences = {}
         self._inflight_dispatch = {}
 
@@ -445,6 +446,8 @@ class WatchMomentOwner:
         except (RichError, AttributeError):
             return PushOutcome.WITHHELD, None
         try:
+            if self.prepare:
+                await self.prepare(pair)
             captured = _scope(pair)
             evidence = self._evidence(pair, captured)
             if (self._readiness(evidence) != ("eligible", None)

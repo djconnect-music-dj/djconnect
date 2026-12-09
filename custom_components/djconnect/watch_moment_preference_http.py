@@ -32,9 +32,10 @@ class WatchMomentPreferenceView(HomeAssistantView):
     url = _PATH
     name = "api:djconnect:watch-moment-preference"
 
-    def __init__(self, hass, owner):
+    def __init__(self, hass, owner, *, prepare=None):
         self.hass = hass
         self.owner = owner
+        self.prepare = prepare
 
     async def get(self, request):
         return await self._execute(request, write=False)
@@ -56,6 +57,8 @@ class WatchMomentPreferenceView(HomeAssistantView):
                 require(body["scope"] == ROLE and type(operation) is str and _OPERATION.fullmatch(operation)
                         and safe_integer(expected) and expected < 9_007_199_254_740_991 and type(enabled) is bool,
                         "invalid_request")
+                if enabled and self.prepare:
+                    await self.prepare(pair)
                 # No signed network read/async resolution before the local
                 # OFF fence. The owner stages it even if private API is down.
                 intent = self.owner.begin_preference(
@@ -69,6 +72,8 @@ class WatchMomentPreferenceView(HomeAssistantView):
                     return _response({"error": _UNKNOWN}, 503)
             else:
                 require(not request.can_read_body, "invalid_request")
+            if self.prepare:
+                await self.prepare(pair)
             receipt = await self.owner.read_preference(pair)
             if receipt is None:
                 return _response({"error": _UNKNOWN if started else _UNAVAILABLE}, 503)

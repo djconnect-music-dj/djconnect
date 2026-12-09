@@ -10,7 +10,7 @@ from unittest.mock import patch
 from tests.test_surface_issuer_owner import capture
 from custom_components.djconnect.host_wake_target_wire import CORRELATION_HEADER
 from custom_components.djconnect.native_installation_runtime import InstallationHTTPS
-from custom_components.djconnect.surface_issuer_transport import FirstKeyHTTPS, IssuerHTTPS
+from custom_components.djconnect.surface_issuer_transport import ACTIVITY_CHALLENGE_DEFERRED, FirstKeyHTTPS, IssuerHTTPS
 from custom_components.djconnect.surface_issuer_wire import PREFIX
 from custom_components.djconnect.surface_push_contract import SurfacePushError
 
@@ -219,6 +219,31 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
             before = len(self.calls)
             with self.subTest(code=code), self.assertRaisesRegex(SurfacePushError, 'surface_issuer_outcome_unknown'):
                 await self.send()
+            self.assertEqual(len(self.calls), before + 1)
+
+    async def test_only_exact_effect_free_activity_challenge_can_report_backpressure(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        self.raw = b"private upstream body cannot appear in errors"
+        for status in (429, 502, 503, 504, 403, 404, 307):
+            for action in ("challenge", "update"):
+                self.status = status
+                expected = (ACTIVITY_CHALLENGE_DEFERRED if action == "challenge" and status in (429, 502, 503, 504)
+                            else "surface_issuer_outcome_unknown")
+                before = len(self.calls)
+                with self.subTest(status=status, action=action), self.assertRaisesRegex(SurfacePushError, expected):
+                    await transport.post_activity_update(action, {}, "djci_example", guard=self.guard, deadline=110.0)
+                self.assertEqual(len(self.calls), before + 1)
+        self.assertEqual(self.reads, 0)
+
+    async def test_activity_challenge_connection_loss_never_reclassifies_dispatch(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        async def offline():
+            raise OSError("private upstream address")
+        self.on_read = offline
+        for action, expected in (("challenge", ACTIVITY_CHALLENGE_DEFERRED), ("update", "surface_issuer_outcome_unknown")):
+            before = len(self.calls)
+            with self.subTest(action=action), self.assertRaisesRegex(SurfacePushError, expected):
+                await transport.post_activity_update(action, {}, "djci_example", guard=self.guard, deadline=110.0)
             self.assertEqual(len(self.calls), before + 1)
 
     async def test_overlarge_or_duplicate_or_nonutf8_response_cannot_become_ack(self):

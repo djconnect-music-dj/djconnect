@@ -1,4 +1,4 @@
-"""One bounded neutral refresh lane for an explicitly opted-in local Activity."""
+"""Scoped refresh of one explicitly opted-in, existing local Activity."""
 from __future__ import annotations
 
 import asyncio
@@ -7,12 +7,25 @@ import hashlib
 import logging
 import math
 import uuid
+from datetime import datetime
 
 from .direct_rich_wire import require, safe_integer
-from .live_activity_target_wire import UPDATE_SCOPE, activity_effect_receipt, update_request, update_signing_transcript
+from .live_activity_target_wire import (
+    PLAYBACK_UPDATE_SCOPE,
+    UPDATE_SCOPE,
+    UPDATE_SCOPES,
+    activity_effect_receipt,
+    playback_update_request,
+    playback_update_signing_transcript,
+    update_request,
+    update_signing_transcript,
+    validate_playback_update,
+)
 from .native_live_activity_consent import live_activity_consent_generation
 from .native_paired_transport import _sign
 from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
+from .surface_issuer_transport import ACTIVITY_CHALLENGE_DEFERRED
+from .surface_push_contract import SurfacePushError
 from .surface_push_events import ENDED
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,9 +43,17 @@ class _Update:
     stale_ms: int
     deadline_ms: int
     deadline: float
+    playback: dict | None = None
+
+_CHALLENGE_COOLDOWN_SECONDS = 15
+
 
 class _Superseded(Exception):
     """The original semantic observation no longer owns this update."""
+
+
+class _ChallengeDeferred(Exception):
+    """The challenge did not establish dispatch authority; no send was attempted."""
 
 
 class ExistingActivityUpdates:
@@ -45,9 +66,12 @@ class ExistingActivityUpdates:
         self.broadcast = target.broadcast
         self.neutral = self.controller.neutral
         self.epoch = self.neutral._epoch
-        self.last = self._playback()
+        self.update_scope = target.original.get("update_scope")
+        self.last = self._playback() if self.update_scope == UPDATE_SCOPE else None
+        self.last_playback_sample = None
         self.pending = self.task = None
         self.last_revision, self.last_second = 0, 0
+        self.challenge_after = 0
         self.closed = False
         self.subscription = self.broadcast.register_subscription(self.changed)
 
@@ -55,7 +79,10 @@ class ExistingActivityUpdates:
         playback = self.broadcast.state.playback
         # The local equality comparison only suppresses repeat playback ticks.
         # Neither the values nor their digest enter a request or receipt.
-        return (playback.state, playback.item_id, playback.target_name)
+        identity = (playback.state, playback.item_id, playback.target_name)
+        if self.update_scope == PLAYBACK_UPDATE_SCOPE:
+            return (*identity, playback.title, playback.artist, playback.duration_ms)
+        return identity
 
     def close(self):
         if self.closed:
@@ -70,7 +97,7 @@ class ExistingActivityUpdates:
                 current = None
             if task is not current:
                 task.cancel()
-        self.last = self.purpose = None
+        self.last = self.last_playback_sample = self.purpose = None
 
     def changed(self, event):
         if self.closed or event.get("session_id") != self.target.display["session_id"]:
@@ -83,12 +110,18 @@ class ExistingActivityUpdates:
             return
         try:
             playback = self._playback()
-            if playback == self.last:
+            if playback == self.last and self.update_scope == UPDATE_SCOPE:
                 return
-            self.last = playback
+            if self.update_scope == UPDATE_SCOPE:
+                self.last = playback
             next_update = self._capture(event.get("delivery_sequence"), playback)
             if next_update is None:
                 return
+            if self.update_scope == PLAYBACK_UPDATE_SCOPE:
+                if playback == self.last and not self._position_discontinuity(next_update):
+                    return
+                self.last = playback
+                self.last_playback_sample = next_update
             self.pending = next_update
             if self.task is None:
                 work = self._run()
@@ -100,11 +133,35 @@ class ExistingActivityUpdates:
         except Exception:
             self.close()
 
+    def _position_discontinuity(self, update):
+        previous = self.last_playback_sample
+        if previous is None:
+            return True
+        value = previous.playback
+        elapsed = update.observed_ms - previous.observed_ms if value["is_playing"] else 0
+        expected = min(value["duration_ms"], value["position_ms"] + elapsed)
+        return abs(expected - update.playback["position_ms"]) >= 5_000
+
+    def _admitted_playback(self, mono):
+        from .passive_session import _music, _progress
+        music, _ = _music(self.broadcast, mono)
+        if music is None or (progress := _progress(self.broadcast, mono)) is None:
+            return None, None
+        try:
+            allowed = validate_playback_update({
+                "item_id": music["item_id"], "title": music["track"], "artist": music["artist"],
+                "position_ms": progress["position_ms"], "duration_ms": progress["duration_ms"],
+                "is_playing": progress["playback_state"] == "playing",
+            })
+        except (ValueError, UnicodeError):
+            return None, None
+        return allowed, int(datetime.fromisoformat(progress["expires_at"]).timestamp() * 1000)
+
     def _capture(self, revision, semantic):
         target = self.target
         observed = self.broadcast.passive_observation
         mono, wall = self.controller.service.monotonic(), self.neutral._wall_ms()
-        if (type(observed) is not tuple or len(observed) != 3 or not safe_integer(revision, 1)
+        if (mono < self.challenge_after or type(observed) is not tuple or len(observed) != 3 or not safe_integer(revision, 1)
                 or revision <= self.last_revision or revision != self.broadcast.delivery_sequence
                 or observed[2] is not self.broadcast.state.playback
                 or not math.isfinite(observed[0]) or not math.isfinite(observed[1])
@@ -115,17 +172,24 @@ class ExistingActivityUpdates:
                 or observed_ms // 1000 <= self.last_second):
             return None
         stale_ms = min(observed_ms + 120_000, target.original["original_activity_expires_at_ms"])
+        playback = None
+        if self.update_scope == PLAYBACK_UPDATE_SCOPE:
+            playback, original_expiry = self._admitted_playback(mono)
+            if playback is None:
+                return None
+            stale_ms = min(stale_ms, original_expiry)
         deadline_ms = min(wall + 15_000, stale_ms)
         deadline = min(mono + (deadline_ms - wall) / 1000, observed[0] + 120, target.clock_end)
         if not (wall < deadline_ms and mono < deadline):
             return None
-        return _Update(str(uuid.uuid4()), observed_ms, semantic, revision, wall, stale_ms, deadline_ms, deadline)
+        return _Update(str(uuid.uuid4()), observed_ms, semantic, revision, wall, stale_ms, deadline_ms, deadline, playback)
 
     def _owned(self):
         target = self.target
         require(not self.closed and target.updates is self and self.neutral._epoch is self.epoch
             and self.controller.confirmed.get(self.locator) is target
-            and target.original.get("update_scope") == UPDATE_SCOPE, _ERROR, 403)
+            and self.update_scope in UPDATE_SCOPES
+            and target.original.get("update_scope") == self.update_scope, _ERROR, 403)
         target.current()
 
     def _event_current(self, update):
@@ -162,6 +226,13 @@ class ExistingActivityUpdates:
                     # No update request was opened; process only the newer
                     # original event, not the superseded operation.
                     continue
+                except _ChallengeDeferred:
+                    # No dispatch was attempted; drop the original and wait
+                    # for a distinct broadcast observation after backpressure.
+                    self.pending = None
+                    self.challenge_after = self.controller.service.monotonic() + _CHALLENGE_COOLDOWN_SECONDS
+                    log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE,
+                                      PushOutcome.WITHHELD)
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -199,15 +270,27 @@ class ExistingActivityUpdates:
             activity_pair_binding=attempt.original["pair_binding"])
         spki = key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
         require(hashlib.sha256(spki).hexdigest() == original["role_core_key_thumbprint"], _ERROR, 403)
-        request = update_request(original, update.operation_id, captured_ms=update.captured_ms,
-            deadline_ms=update.deadline_ms, revision=update.revision, observed_ms=update.observed_ms,
-            stale_ms=update.stale_ms)
-        post = neutral.transport.post_activity_update
+        times = dict(captured_ms=update.captured_ms, deadline_ms=update.deadline_ms,
+            revision=update.revision, observed_ms=update.observed_ms, stale_ms=update.stale_ms)
+        if self.update_scope == PLAYBACK_UPDATE_SCOPE:
+            request = playback_update_request(original, update.operation_id, **times, playback=update.playback)
+            transcript_for = playback_update_signing_transcript
+            post = neutral.transport.post_activity_playback_update
+        else:
+            request = update_request(original, update.operation_id, **times)
+            transcript_for = update_signing_transcript
+            post = neutral.transport.post_activity_update
         credential = attempt.credentials.original[1]
-        reply = await post("challenge", request, credential, guard=guard, deadline=deadline)
+        try:
+            reply = await post("challenge", request, credential, guard=guard, deadline=deadline)
+        except SurfacePushError as error:
+            if error.code == ACTIVITY_CHALLENGE_DEFERRED:
+                guard()
+                raise _ChallengeDeferred from None
+            raise
         require(reply.status == 200 and type(reply.body) is dict, _ERROR, 503)
         await verify()
-        transcript = update_signing_transcript(request, reply.body, now_ms=neutral._wall_ms())
+        transcript = transcript_for(request, reply.body, now_ms=neutral._wall_ms())
         wall_limit = reply.body["deadline_ms"]
         require(wall_limit <= evidence_expires, _ERROR, 403)
         deadline = min(deadline, self.controller.service.monotonic() + (wall_limit - neutral._wall_ms()) / 1000)
