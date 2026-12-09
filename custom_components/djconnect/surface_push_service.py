@@ -21,6 +21,57 @@ from .transport_operations import OperationJournal
 MAX_TASKS = 8
 
 
+def _online_retained_widget_frame(original, entry_id, active_session, current, fallback,
+                                  project, locked_display):
+    """Select only this device's explicit v4 grant, retaining its original identity.
+
+    Ordinary online registration can exist before v4 is approved. Once observed,
+    loss of this exact grant is terminal for retained content on this registration.
+    Without that grant the online schema-2 projection serves only playback. No artwork
+    or ordinary application bearer is added to the online extension response.
+    """
+    broadcast = original.broadcast
+    key = (entry_id, "widget")
+    selected = None
+    withdrawn = False
+
+    def playback_only():
+        from .passive_session import digest, status
+
+        base = fallback()
+        if base.get("contribution") is None:
+            return base
+        result = {**base, "contribution": None,
+                  "contribution_status": status("surface_consent_required", "suppressed")}
+        result["revision"] = digest({k: v for k, v in result.items() if k not in {"as_of", "revision"}})
+        return result
+
+    def frame():
+        nonlocal selected, withdrawn
+        latest = active_session()
+        require(current() and latest is not None and latest.broadcast is broadcast
+                and latest.session_id == original.session_id, "surface_read_withdrawn", 403)
+        if withdrawn:
+            return playback_only()
+        grant = broadcast.passive_grants.get(key)
+        valid = (grant is not None and grant.entry_id == entry_id and grant.surface == "widget"
+                 and grant.projection_version == 4 and (locked_display or not grant.locked_display)
+                 and grant.authority())
+        if selected is not None and (grant is not selected or not valid):
+            withdrawn = True
+            return playback_only()
+        if not valid:
+            return playback_only()
+        selected = grant
+        result = project(latest, grant, registry=None)
+        require(current(), "surface_read_withdrawn", 403)
+        if broadcast.passive_grants.get(key) is not grant or not grant.authority():
+            withdrawn = True
+            return playback_only()
+        return {**result, "artwork": []}
+
+    return frame
+
 class SurfacePushService:
     def __init__(self, hass, manager, persistence):
         self.hass, self.manager = hass, manager
@@ -164,7 +215,7 @@ class SurfacePushService:
                 return self.registry.retained_projection(row)
             except SurfacePushError:
                 row.retained_read = None
-        return row.admission.projection()
+        return row.current_projection()
 
     def _context_runtime(self, payload, headers):
         from .request_auth import resolve_runtime, authorize_runtime_device_request
@@ -257,9 +308,13 @@ class SurfacePushService:
                 result["artwork"] = []
             require(current(),"surface_read_withdrawn",403)
             return result
+        online_widget_projection = None if watch else _online_retained_widget_frame(
+            active, entry.entry_id, lambda: self.manager.current_active(profile.profile_id),
+            current, frame, projection, metadata.get("locked_display") is True)
         result = SurfaceAdmission(authority.owner,authority.device,authority.binding,
             active.session_id,current,frame,purpose=purpose,runtime=runtime,broadcast=active.broadcast,
-            active_session=lambda: self.manager.current_active(profile.profile_id))
+            active_session=lambda: self.manager.current_active(profile.profile_id),
+            online_widget_projection=online_widget_projection)
         result.validate()
         return result
 
