@@ -32,6 +32,24 @@ ERROR = "native_transport_unavailable"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _MAX_ATTEMPTS = 64
 _RENEWAL_LEAD_MS = 30_000
+MACOS_ATTESTATION_PROFILE = "macos_sandbox_apns_production_app_attest_v1"
+_OMITTED = object()
+
+
+def _require_profile(client_type, apns_environment, profile):
+    """Select an expected policy, never trust a client assertion of Apple evidence."""
+    if client_type == "macos":
+        require(apns_environment == "sandbox" and profile == MACOS_ATTESTATION_PROFILE, ERROR, 403)
+    else:
+        require(client_type == "ios" and profile is _OMITTED, "invalid_request")
+
+
+def _profile_fields(original):
+    return {"attestation_profile": original["attestation_profile"]} if "attestation_profile" in original else {}
+
+
+def _registration_transcript(challenge, original):
+    return canonical([DOMAIN, "POST", PREFIX + "register", challenge, original]).encode("utf-8")
 
 
 def _digest(value):
@@ -161,6 +179,7 @@ class _RegisteredRecipient:
     apns_environment: str
     expires_at_ms: int
     deadline: float
+    attestation_profile: str | None = None
 
 
 class NativePairedTransport:
@@ -208,7 +227,9 @@ class NativePairedTransport:
         matching = [recipient for recipient in recipients.values()
                     if recipient.pair.runtime is runtime and recipient.pair.device_id == device_id
                     and recipient.pair.client_type == client_type
-                    and ordinary_alert_realm(client_type, recipient.apns_environment)]
+                    and ordinary_alert_realm(client_type, recipient.apns_environment)
+                    and recipient.attestation_profile == (
+                        MACOS_ATTESTATION_PROFILE if client_type == "macos" else None)]
         return matching[0] if len(matching) == 1 else None
 
     async def restore_committed_alert_recipient(self, runtime, device_id, client_type):
@@ -230,8 +251,10 @@ class NativePairedTransport:
     def _observe_alert_receipt(self, pair, attempt, state, expires_at_ms, *, fresh_evidence=False):
         from .native_alert_platform import ordinary_alert_realm
 
+        profile = attempt.original.get("attestation_profile", _OMITTED)
         if not ordinary_alert_realm(pair.client_type, attempt.original["apns_environment"]) or not pair.current():
             return
+        _require_profile(pair.client_type, attempt.original["apns_environment"], profile)
         key = self._pair_key(pair)
         recipients = self._registered_recipients
         existing = recipients.get(key)
@@ -248,7 +271,8 @@ class NativePairedTransport:
                 return
         remaining = (expires_at_ms - self._wall_ms()) / 1000
         candidate = _RegisteredRecipient(pair, operation, attempt.original["apns_environment"],
-                                         expires_at_ms, self.service.monotonic() + remaining)
+                                         expires_at_ms, self.service.monotonic() + remaining,
+                                         None if profile is _OMITTED else profile)
         if not self._recipient_current(key, candidate):
             return
         for other_key, recipient in tuple(recipients.items()):
@@ -391,7 +415,11 @@ class NativePairedTransport:
         key, store = await self._key(pair, credential, verify, existing_only=existing_only)
         spki = key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
         install = credential.original[2]
-        pair_binding = _digest([DOMAIN, "pair", install, *pair_key])
+        # A previous Mac original has no evidence for the split realm. Keep its
+        # exact journal bytes but give the new policy its own binding/operation.
+        profile = MACOS_ATTESTATION_PROFILE if pair.client_type == "macos" else None
+        profile_identity = [profile] if profile is not None else []
+        pair_binding = _digest([DOMAIN, "pair", install, *pair_key, *profile_identity])
         original = {"version": 1, "operation_id": _digest([DOMAIN, "operation", credential_id, pair_binding]),
                     "pairing_generation": pair_key[1], "pair_binding": pair_binding,
                     "owner_binding": _digest(["DJC-INSTALLATION-PAIRED-TRANSPORT-OWNER-V1", install, recipient]),
@@ -399,6 +427,8 @@ class NativePairedTransport:
                                                 pair.client_type, pair.device_id]),
                     "core_key_thumbprint": hashlib.sha256(spki).hexdigest(),
                     "client_type": pair.client_type, "apns_environment": environment}
+        if profile is not None:
+            original["attestation_profile"] = profile
         path = os.fspath(store.path) + "." + pair_binding + ".original"
         return _Attempt(epoch, original, credential, owner_current, key, spki, deadline, wall_end), path, verify
 
@@ -468,9 +498,10 @@ class NativePairedTransport:
         finally:
             attempt.busy = False
 
-    async def challenge(self, headers, *, apns_environment):
+    async def challenge(self, headers, *, apns_environment, attestation_profile=_OMITTED):
         require(apns_environment in ("sandbox", "production"), "invalid_request")
         pair = self._pair(headers)
+        _require_profile(pair.client_type, apns_environment, attestation_profile)
         pair_key = self._pair_key(pair)
         attempt = self._attempts.get(pair_key)
         if attempt is not None and attempt.credentials.pair.registration is not pair.registration:
@@ -478,8 +509,9 @@ class NativePairedTransport:
             self._attempts.pop(pair_key)
             attempt = None
         if attempt is not None:
-            require(attempt.original["apns_environment"] == apns_environment and not attempt.retired
-                    and not attempt.busy, "native_transport_original_conflict", 409)
+            require(attempt.original["apns_environment"] == apns_environment
+                    and attempt.original.get("attestation_profile", _OMITTED) == attestation_profile
+                    and not attempt.retired and not attempt.busy, "native_transport_original_conflict", 409)
         if (attempt is None or attempt.register_digest is not None or self.service.monotonic() >= attempt.deadline
                 or self._wall_ms() >= attempt.wall_end
                 or (attempt.challenge is not None and self._wall_ms() >= attempt.challenge["expires_at_ms"])):
@@ -499,9 +531,11 @@ class NativePairedTransport:
                 if self._preparing.get(pair_key) is marker:
                     self._preparing.pop(pair_key)
         body = await self._post(attempt, "challenge", dict(attempt.original))
+        profile = _profile_fields(attempt.original)
         _closed(body, {"version", "audience", "operation_id", "ha_install_id", "install_credential_id",
-                       "challenge_id", "challenge_nonce", "expires_at_ms"}, ERROR, 502)
-        require(body["audience"] == AUDIENCE and body["operation_id"] == attempt.original["operation_id"]
+                       "challenge_id", "challenge_nonce", "expires_at_ms", *profile}, ERROR, 502)
+        require(all(body[key] == value for key, value in profile.items())
+                and body["audience"] == AUDIENCE and body["operation_id"] == attempt.original["operation_id"]
                 and body["ha_install_id"] == attempt.credentials.original[2]
                 and body["install_credential_id"] == attempt.credentials.credential_id
                 and type(body["challenge_id"]) is str and _ID.fullmatch(body["challenge_id"])
@@ -513,10 +547,12 @@ class NativePairedTransport:
         return {"version": 1, "challenge": dict(body), "original": dict(attempt.original)}
 
     async def _status(self, attempt, *, confirmed_expiry=False):
+        profile = _profile_fields(attempt.original)
         result = await self._post(attempt, "status", {"version": 1,
-            "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"]},
-            confirmed_expiry=confirmed_expiry)
-        _closed(result, {"version", "state", "expires_at_ms"}, ERROR, 502)
+            "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"],
+            **profile}, confirmed_expiry=confirmed_expiry)
+        _closed(result, {"version", "state", "expires_at_ms", *profile}, ERROR, 502)
+        require(all(result[key] == value for key, value in profile.items()), ERROR, 502)
         state = result["state"]
         allowed_states = ("absent", "pending", "registered", "stale", "expired", "retired")
         if confirmed_expiry:
@@ -526,7 +562,7 @@ class NativePairedTransport:
                 ERROR, 502)
         return result
 
-    async def _renew_ios_evidence(self, attempt, receipt, verify):
+    async def _renew_evidence(self, attempt, receipt, verify):
         """Renew the same owner's verification without changing keys or grants."""
         expires = receipt["expires_at_ms"]
         if receipt["state"] not in ("registered", "stale") or expires > self._wall_ms() + _RENEWAL_LEAD_MS:
@@ -551,10 +587,12 @@ class NativePairedTransport:
                 and renewed["expires_at_ms"] >= expires, ERROR, 502)
         return renewed
 
-    async def status(self, headers, *, operation_id, apns_environment, confirmed_expiry=False):
+    async def status(self, headers, *, operation_id, apns_environment, confirmed_expiry=False,
+                     attestation_profile=_OMITTED):
         require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and apns_environment in ("sandbox", "production"), "invalid_request")
         pair = self._pair(headers)
+        _require_profile(pair.client_type, apns_environment, attestation_profile)
         attempt, path, verify = await self._context(pair, self._pair_key(pair), apns_environment,
                                                     self._epoch, existing_only=True)
         original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original)
@@ -588,12 +626,12 @@ class NativePairedTransport:
         """Recover the current event recipient from the original authenticated pair."""
         return await self._registered_ios(pair, None, None)
 
-    async def registered_alert_evidence(self, pair, operation_id, environment):
+    async def registered_alert_evidence(self, pair, operation_id, environment, *, permit_renewal=True):
         from .native_alert_platform import ordinary_alert_realm
 
         require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and ordinary_alert_realm(pair.client_type, environment), ERROR, 403)
-        return await self._registered_alert(pair, operation_id, environment)
+        return await self._registered_alert(pair, operation_id, environment, permit_renewal=permit_renewal)
 
     async def registered_alert_event_evidence(self, pair):
         return await self._registered_alert(pair, None, None)
@@ -602,7 +640,7 @@ class NativePairedTransport:
         require(pair.client_type == "ios", ERROR, 403)
         return await self._registered_alert(pair, operation_id, environment)
 
-    async def _registered_alert(self, pair, operation_id, environment):
+    async def _registered_alert(self, pair, operation_id, environment, *, permit_renewal=True):
         from .native_alert_platform import ordinary_alert_realm
 
         require(pair.client_type in ("ios", "macos") and (environment is None
@@ -617,8 +655,12 @@ class NativePairedTransport:
         attempt.original = original
         receipt = await self._status(attempt)
         await verify()
-        if pair.client_type == "ios":
-            receipt = await self._renew_ios_evidence(attempt, receipt, verify)
+        # Exact profiled Mac pairs can refresh the original API-held proof
+        # under the same signed operation, never via an Apple key replacement.
+        # API revalidates the live protected install grant as well as Apple
+        # evidence and returns no renewal authority when either is unavailable.
+        if permit_renewal:
+            receipt = await self._renew_evidence(attempt, receipt, verify)
             await verify()
         require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms()
                 and not self._retiring_original(self._pair_key(pair), original["operation_id"]), ERROR, 403)
@@ -629,13 +671,16 @@ class NativePairedTransport:
         _closed(apple_proof, {"key_id_b64", "proof_b64"}, "invalid_request", 400)
         _b64(apple_proof["key_id_b64"], 32, 32)
         _b64(apple_proof["proof_b64"], 1, 10_000)
-        attempt = self._owned(self._pair(headers), operation_id)
+        pair = self._pair(headers)
+        attempt = self._owned(pair, operation_id)
+        _require_profile(pair.client_type, attempt.original["apns_environment"],
+                         attempt.original.get("attestation_profile", _OMITTED))
         require(attempt.challenge is not None and attempt.owner_current()
                 and self.service.monotonic() < attempt.deadline and self._wall_ms() < min(
                     attempt.wall_end, attempt.challenge["expires_at_ms"]), "native_transport_original_conflict", 409)
         digest = _digest(apple_proof)
         require(attempt.register_digest in (None, digest), "native_transport_original_conflict", 409)
-        transcript = canonical([DOMAIN, "POST", PREFIX + "register", attempt.challenge, attempt.original]).encode("utf-8")
+        transcript = _registration_transcript(attempt.challenge, attempt.original)
         if attempt.signature is None:
             attempt.signature = _sign(attempt.key, transcript)
             attempt.register_digest = digest
@@ -645,7 +690,8 @@ class NativePairedTransport:
         expected = {key: attempt.original[key] for key in ("version", "operation_id", "pairing_generation",
             "core_key_thumbprint", "client_type", "apns_environment")}
         expected.update(state="registered", audience=AUDIENCE, ha_install_id=attempt.credentials.original[2],
-            install_credential_id=attempt.credentials.credential_id, transcript_sha256=hashlib.sha256(transcript).hexdigest())
+            install_credential_id=attempt.credentials.credential_id, transcript_sha256=hashlib.sha256(transcript).hexdigest(),
+            **_profile_fields(attempt.original))
         _closed(body, set(expected) | {"evidence_expires_at_ms"}, ERROR, 502)
         require(all(body[key] == value for key, value in expected.items())
                 and safe_integer(body["evidence_expires_at_ms"], 1)
@@ -678,7 +724,7 @@ class NativePairedTransport:
         require(result["state"] == "retained", ERROR, 502)
         receipt = await self._status(attempt)
         await verify()
-        receipt = await self._renew_ios_evidence(attempt, receipt, verify)
+        receipt = await self._renew_evidence(attempt, receipt, verify)
         await verify()
         require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
         self._observe_alert_receipt(pair, attempt, "registered", receipt["expires_at_ms"], fresh_evidence=True)

@@ -12,6 +12,7 @@ from .native_live_activity_consent import _current_choice as read_live_activity_
 from .native_pair_enrollment import _durable_pair
 from .native_widget_consent import read_widget_consent_in_transaction
 from .surface_push_contract import SurfacePushError, require
+from .watch_moment_owner import WATCH_MOMENT_OWNER, WatchMomentOwner
 
 _PLATFORMS = {
     "ask_dj": frozenset({"ios", "macos"}),
@@ -52,10 +53,12 @@ def _missing_choice(choice, consent, evidence):
     return "unknown", evidence
 
 
-def _channels(client, widget, activity):
+def _channels(client, widget, activity, watch_moments=None):
     result = []
     for channel, platforms in _PLATFORMS.items():
-        if client not in platforms:
+        if channel == "moments" and client == "watchos" and watch_moments is not None:
+            state, missing = watch_moments
+        elif client not in platforms:
             state, missing = "unsupported", "native_platform"
         elif channel in ("ask_dj", "moments"):
             # A staged choice or cached APNs registration is not the current
@@ -98,6 +101,8 @@ async def read_push_channel_status(hass, headers):
 
         widget, activity = await pair.persistence.async_in_transaction(read)
         require(_current_owner(pair) == owner, "push_status_unavailable", 403)
-        return {"contract_version": 1, "channels": _channels(client, widget, activity)}
+        watch = pair.domain.get(WATCH_MOMENT_OWNER)
+        watch_moments = watch.read_status(pair) if client == "watchos" and type(watch) is WatchMomentOwner else None
+        return {"contract_version": 1, "channels": _channels(client, widget, activity, watch_moments)}
     finally:
         pair.retire()  # Scrub only this ephemeral request capture, never the paired registration.

@@ -39,6 +39,7 @@ class SurfaceAdmission:
     runtime: object = field(default=None, repr=False)
     broadcast: object = field(default=None, repr=False)
     active_session: Callable[[], object] | None = field(default=None, repr=False)
+    online_widget_projection: Callable[[], dict] | None = field(default=None, repr=False)
 
     def is_current(self):
         try:
@@ -75,6 +76,11 @@ class SurfaceRegistration:
     retire_callback: object = field(default=None, repr=False)
     retained_read: RetainedWidgetRead | None = field(default=None, repr=False)
     online_widget: bool = False
+
+    def current_projection(self):
+        if self.online_widget and self.admission.online_widget_projection is not None:
+            return self.admission.online_widget_projection()
+        return self.admission.projection()
 
     def coordinate(self):
         return {
@@ -420,7 +426,7 @@ class SurfacePushRegistry:
             "surface_read_withdrawn",
             403,
         )
-        frame = row.admission.projection()
+        frame = row.current_projection()
         require(row.live(self.journal.now_ms()), "surface_read_withdrawn", 403)
         return {
             "success": True,

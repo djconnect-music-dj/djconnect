@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import json
 import logging
 import re
 import time
@@ -160,6 +162,9 @@ async def async_register(
         if binding is not None:
             cleaned["moment_owner_hash"] = binding
     owner = _capture_registration_scope(hass, runtime, cleaned["device_id"], cleaned["client_type"])
+    watch_profile = (_watch_ask_dj_profile(hass, cleaned["device_id"])
+                     if owner is not None and cleaned["client_type"] == CLIENT_TYPE_WATCHOS
+                     and "ask_dj" in cleaned["categories"] else None)
     result = await _post_relay(hass, runtime, "/v1/push/register", cleaned)
     response_environment = _response_environment(cleaned.get("apns_environment"))
     if owner is not None and not owner():
@@ -193,6 +198,13 @@ async def async_register(
             error=None,
             registration_id=new_id if new_id else _UNCHANGED_RECEIPT,
         )
+        if new_id and watch_profile is not None and _watch_ask_dj_profile(hass, cleaned["device_id"]) == watch_profile:
+            tag = _watch_ask_dj_receipt_tag(
+                runtime, cleaned["ha_install_id"], cleaned["device_id"], new_id,
+                cleaned["ha_user_hash"], watch_profile,
+            )
+            if tag is not None:
+                _status_for(runtime, cleaned["device_id"], cleaned["client_type"])["watch_ask_dj_owner_tag"] = tag
     else:
         error = _clean_text(result.get("error"), 120) or None
         _remember_status(
@@ -279,12 +291,11 @@ async def async_status(
     client_type: str | None,
 ) -> dict[str, Any]:
     """Return local relay capability/status without storing APNs tokens in HA."""
-    del user_id
     _remember_client_activity(runtime, device_id, client_type)
     status = _status_for(runtime, device_id, client_type)
     supported = _push_supported(runtime, client_type)
     if supported:
-        await _refresh_registration_status(hass, runtime, device_id, client_type, status)
+        await _refresh_registration_status(hass, runtime, device_id, client_type, status, user_id=user_id)
         status = _status_for(runtime, device_id, client_type)
     cached_registration = bool(status.get("push_registered"))
     error = _clean_text(status.get("last_push_error"), 120) or None
@@ -305,6 +316,8 @@ async def async_status(
         "push_environment": status.get("push_environment"),
         "last_push_error": error,
         **(_registration_status_fields(status) if supported else {}),
+        **({"watch_ask_dj_owner_ready": supported and cached_registration
+            and _current_watch_ask_dj_readiness(runtime, user_id)} if client_type == CLIENT_TYPE_WATCHOS else {}),
     }
 
 
@@ -361,7 +374,51 @@ def _capture_registration_scope(hass, runtime, device_id, client_type):
     return current
 
 
-async def _refresh_registration_status(hass, runtime, device_id, client_type, status):
+def _watch_ask_dj_profile(hass, device_id):
+    """Snapshot only the current bound Watch/Profile incarnation."""
+    from .domain.device.models import DevicePairingState
+    from .domain.errors import ResolverError
+    from .domain.storage import STORE_KEY
+
+    store = getattr(hass, "data", {}).get(DOMAIN, {}).get(STORE_KEY)
+    if store is None:
+        return None
+    device = store.household.devices.get(device_id)
+    if (device is None or device.client_type != CLIENT_TYPE_WATCHOS
+            or device.pairing_state != DevicePairingState.PAIRED
+            or not re.fullmatch(r"[a-f0-9]{32}", device.binding_generation or "")):
+        return None
+    try:
+        profile = store.resolver().resolve_bound_device(device_id)
+    except ResolverError:
+        return None
+    if profile.profile_id != device.linked_profile_id:
+        return None
+    return store, store.authority_revision, device.binding_generation, profile.profile_id
+
+
+def _watch_ask_dj_receipt_tag(runtime, install_id, device_id, receipt_id, actor_hash, profile_scope):
+    """Opaque local proof against reusing an anonymous actor across pair generations."""
+    token = getattr(runtime, "device_token", None)
+    if type(token) is not str or not token or len(token) > 4096:
+        return None
+    _, _, generation, profile_id = profile_scope
+    payload = json.dumps([
+        "DJC-LOCAL-WATCH-ASK-DJ-RECEIPT-V1",
+        install_id, device_id, receipt_id, actor_hash, generation, profile_id,
+    ], separators=(",", ":"), ensure_ascii=True)
+    return hmac.digest(token.encode(), payload.encode(), "sha256").hex()
+
+
+def _current_watch_ask_dj_readiness(runtime, user_id):
+    evidence = getattr(runtime, "watch_ask_dj_readiness", None)
+    if evidence is None:
+        return False
+    current, actor_hash, expires = evidence
+    return time.monotonic() < expires and actor_hash == _hash_value(user_id) and current()
+
+
+async def _refresh_registration_status(hass, runtime, device_id, client_type, status, *, user_id=None):
     registration_id = _registration_id(status.get("registration_id"))
     owner = _capture_registration_scope(hass, runtime, device_id, client_type)
     if owner is None or not registration_id:
@@ -372,13 +429,31 @@ async def _refresh_registration_status(hass, runtime, device_id, client_type, st
     if previous and previous[0] == registration_id and now - previous[1] < _REGISTRATION_STATUS_INTERVAL_SECONDS:
         return
     runtime.push_registration_probe = (registration_id, now)
+    coordinates = {"ha_install_id": install_id, "device_id": device_id,
+                   "client_type": client_type, "registration_id": registration_id}
+    watch = client_type == CLIENT_TYPE_WATCHOS
+    if watch:
+        runtime.watch_ask_dj_readiness = None
+    profile_scope = _watch_ask_dj_profile(hass, device_id) if watch else None
+    actor_hash = _hash_value(user_id) if profile_scope is not None else None
+    if profile_scope is not None:
+        stored_tag = status.get("watch_ask_dj_owner_tag")
+        candidate = _watch_ask_dj_receipt_tag(runtime, install_id, device_id, registration_id, actor_hash, profile_scope)
+        if candidate is None or type(stored_tag) is not str or not hmac.compare_digest(stored_tag, candidate):
+            actor_hash = None
+    proof_request = (coordinates | {"ask_dj_v1": {"expected_ha_user_hash": actor_hash}}
+                     if actor_hash is not None else coordinates)
     try:
         result = await async_central_post(
-            hass, runtime, "/v1/push/registration/status",
-            {"ha_install_id": install_id, "device_id": device_id,
-             "client_type": client_type, "registration_id": registration_id},
-            timeout=4, retry=False,
+            hass, runtime, "/v1/push/registration/status", proof_request, timeout=4, retry=False,
         )
+        if actor_hash is not None and not result.get("success") and result.get("error") == "unsafe_payload" and owner():
+            # A pre-v1 Relay can still report revoked registrations. Its
+            # four-field response can never establish current Ask DJ proof.
+            result = await async_central_post(
+                hass, runtime, "/v1/push/registration/status", coordinates, timeout=4, retry=False,
+            )
+            result.pop("ask_dj_v1", None)
     except DJConnectCentralApiError:
         return
     if not owner():
@@ -390,6 +465,15 @@ async def _refresh_registration_status(hass, runtime, device_id, client_type, st
         status["push_registered"] = True
         status["last_push_error"] = None
         _persist_push_status(hass, runtime)
+        readiness = result.get("ask_dj_v1")
+        if (actor_hash is not None and type(readiness) is dict and readiness.keys() == {"current"}
+                and readiness["current"] is True and _watch_ask_dj_profile(hass, device_id) == profile_scope):
+            registration_current = _capture_registration_scope(hass, runtime, device_id, client_type)
+            if registration_current is not None:
+                def current():
+                    return registration_current() and _watch_ask_dj_profile(hass, device_id) == profile_scope
+
+                runtime.watch_ask_dj_readiness = (current, actor_hash, now + _REGISTRATION_STATUS_INTERVAL_SECONDS)
     elif result.get("state") == "revoked":
         revoked = _revoked_categories(result.get("affected_categories"))
         if revoked:
@@ -511,6 +595,11 @@ async def async_send_ask_dj_device_event(
                 return
             if not is_current():
                 return
+        if client_type == CLIENT_TYPE_MACOS:
+            # Missing/expired native authority is not a request to try the
+            # old relay (including after a pair or consent proof is pruned).
+            log_push_evidence(_LOGGER, PushChannel.ASK_DJ, ordinary_alert_route(client_type), PushOutcome.WITHHELD)
+            return
     decision = should_send_push(
         runtime, user_id=user_id, event_type=event, source_device_id=device_id,
         client_type=client_type, explicit_user_request=True,
@@ -928,6 +1017,9 @@ def stored_push_status(item):
     receipt = _registration_id(item.get("registration_id"))
     if receipt:
         result["registration_id"] = receipt
+        tag = item.get("watch_ask_dj_owner_tag")
+        if type(tag) is str and re.fullmatch(r"[a-f0-9]{64}", tag):
+            result["watch_ask_dj_owner_tag"] = tag
         revoked = _revoked_categories(item.get("revoked_categories"))
         if revoked:
             result["revoked_categories"] = revoked

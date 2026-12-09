@@ -283,7 +283,11 @@ class OrdinaryAlertConsentProofs:
         profile = app_moment_recipient_binding(hass, runtime, device, client_type)
         require(profile is not None, _ERROR, 403)
         pair_key = neutral._pair_key(pair)
-        evidence, pair_expires_at_ms, verify = await neutral.registered_alert_evidence(pair, transport_operation, environment)
+        # Recover an uncertain Mac consent response without opening a fresh
+        # transport renewal. The existing iOS time/receipt behavior is kept.
+        recovery = {"permit_renewal": False} if client_type == "macos" else {}
+        evidence, pair_expires_at_ms, verify = await neutral.registered_alert_evidence(
+            pair, transport_operation, environment, **recovery)
         credential = evidence.credentials.original
         expected = {"ha_install_id": credential[2], "install_credential_id": evidence.credentials.credential_id,
                     "device_id": device, "client_type": client_type, "profile_binding": profile,

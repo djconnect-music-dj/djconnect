@@ -115,6 +115,65 @@ def _outcome(receipt, receiver, intent) -> PreferenceOutcome:
     return "unknown"
 
 
+@dataclass(frozen=True)
+class WatchPreferenceReceipt:
+    """Only the stable owner's confirmed choice; not native push evidence."""
+
+    revision: int
+    operation: str | None
+    enabled: bool
+    sealed: bool
+
+
+def _read_receipt(receipt, receiver):
+    if (type(receipt) is not dict or set(receipt) != _RECEIPT or receipt["incarnation"] != receiver.incarnation
+            or not _counter(receipt["revision"]) or type(receipt["enabled"]) is not int
+            or receipt["enabled"] not in (0, 1) or type(receipt["sealed"]) is not int
+            or receipt["sealed"] not in (0, 1) or receipt["enabled"] == receipt["sealed"] == 1):
+        return None
+    revision, operation = receipt["revision"], receipt["operation"]
+    if revision == 0:
+        if operation is not None or receipt["enabled"] or receipt["sealed"]:
+            return None
+    elif type(operation) is not str or _IDENTIFIER.fullmatch(operation) is None:
+        return None
+    return WatchPreferenceReceipt(revision, operation, bool(receipt["enabled"]), bool(receipt["sealed"]))
+
+
+async def read_watch_preference(
+    receiver: EnrolledWatchReceiver, *, require_current, sign_frame, post_signed, wall=time.time,
+) -> WatchPreferenceReceipt | None:
+    """Use one real signed preference-read with no retries or learned admission."""
+    operation, expiry = uuid4().hex, int(wall()) + 25
+    _validate_binding(receiver, operation, expiry)
+
+    def guard():
+        if require_current(receiver) is not None:
+            raise PermissionError("watch_preference_authority_unavailable")
+        remaining = expiry - wall()
+        if not 0 < remaining <= 30:
+            raise TimeoutError
+        return remaining
+
+    body, frame = _frame({
+        "audience": receiver.audience, "action": "preference-read", "installation": receiver.installation,
+        "receiver": receiver.receiver, "epoch": receiver.epoch, "key_fingerprint": receiver.key_fingerprint,
+        "expiry": expiry, "operation": operation, "incarnation": receiver.incarnation,
+    })
+    try:
+        async with asyncio.timeout(guard()):
+            raw = await sign_frame(frame)
+            guard()
+            if type(raw) is not bytes or len(raw) != 64:
+                return None
+            signature = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+            reply = await post_signed(body, signature)
+            guard()
+            return _read_receipt(reply, receiver)
+    except OSError:
+        return None
+
+
 async def update_watch_preference(
     receiver: EnrolledWatchReceiver, intent: WatchPreferenceIntent, *,
     require_current, sign_frame, post_signed, wall=time.time,

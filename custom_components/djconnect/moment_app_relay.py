@@ -17,9 +17,10 @@ from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INST
 from .domain.storage import STORE_KEY
 from .native_pair_enrollment import KEY, NativePairEnrollment
 from .push import app_moment_recipient_binding
-from .push_evidence import PushChannel, PushOutcome, log_push_evidence, ordinary_alert_route
+from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence, ordinary_alert_route
 from .request_auth import runtime_matches_device
 from .surface_push_contract import SurfacePushError
+from .watch_moment_owner import WATCH_MOMENT_OWNER, WatchMomentOwner
 
 _MAX_ACTIVE = 32
 _LOGGER = logging.getLogger(__name__)
@@ -75,32 +76,63 @@ class AppMomentRelay:
         self.hass = hass
         self.pending = {}
         self._ordinary_pending = set()
+        self._watch_pending = set()
 
     def publish(self, publication, verify_original):
         domain = self.hass.data.get(DOMAIN, {})
         authority = domain.get("app_moment_producer_authority")
         service = domain.get(KEY)
         storage = domain.get(STORE_KEY)
-        if storage is None or (authority is None and type(service) is not NativePairEnrollment):
+        watch = domain.get(WATCH_MOMENT_OWNER)
+        mobile = authority is not None or type(service) is NativePairEnrollment
+        if storage is None or (not mobile and type(watch) is not WatchMomentOwner):
             return
         for device in storage.household.devices.values():
-            if len(self.pending) + len(self._ordinary_pending) >= _MAX_ACTIVE:
+            mobile_full = len(self.pending) + len(self._ordinary_pending) >= _MAX_ACTIVE
+            watch_available = type(watch) is WatchMomentOwner and len(self._watch_pending) < _MAX_ACTIVE
+            if mobile_full and not watch_available:
                 return
-            if device.linked_profile_id != publication.owner_profile_id or device.client_type not in ("ios", "macos"):
+            if device.linked_profile_id != publication.owner_profile_id:
+                continue
+            if device.client_type == "watchos":
+                if not watch_available:
+                    continue
+            elif mobile_full or not mobile or device.client_type not in ("ios", "macos"):
                 continue
             runtimes = [runtime for entry_id, runtime in domain.items()
                         if getattr(getattr(runtime, "entry", None), "entry_id", None) == entry_id
                         and runtime_matches_device(runtime, device.device_id)]
             if len(runtimes) == 1:
                 runtime = runtimes[0]
-                if type(service) is NativePairEnrollment:
+                if device.client_type == "watchos":
+                    work = (publication.event_id, device.device_id)
+                    if work not in self._watch_pending:
+                        self._watch_pending.add(work)
+                        self.hass.async_create_task(
+                            self._choose_watch_sender(work, watch, runtime, device.device_id, publication, verify_original))
+                elif type(service) is NativePairEnrollment:
                     work = (publication.event_id, device.device_id)
                     if work not in self._ordinary_pending:
                         self._ordinary_pending.add(work)
                         self.hass.async_create_task(
                             self._choose_alert_sender(work, publication, verify_original, authority, runtime, device, service))
-                elif authority is not None:
+                elif authority is not None and device.client_type == "ios":
                     self._enqueue(publication, verify_original, authority, runtime, device)
+
+    async def _choose_watch_sender(self, work, watch, runtime, device, publication, verify_original):
+        def current():
+            domain = self.hass.data.get(DOMAIN, {})
+            return domain.get("app_moment_relay") is self and domain.get(WATCH_MOMENT_OWNER) is watch
+
+        async def verify():
+            return current() and await verify_original() is True and current()
+
+        try:
+            if current():
+                result, provider_status = await watch.send_once(runtime, device, publication, verify)
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.WATCH_MOMENT_OWNED, result, provider_status)
+        finally:
+            self._watch_pending.discard(work)
 
     async def _choose_alert_sender(self, work, publication, verify_original, authority, runtime, device, service):
         client_type = device.client_type
@@ -126,8 +158,11 @@ class AppMomentRelay:
                 )
                 log_push_evidence(_LOGGER, PushChannel.MOMENTS, route,
                                   receipt["state"], receipt["provider_status"])
-            elif authority is not None:
+            elif client_type == "ios" and authority is not None:
                 self._enqueue(publication, verify_original, authority, runtime, device)
+            elif client_type == "macos":
+                # Never turn an absent/expired native claim into a legacy send.
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, route, PushOutcome.WITHHELD)
         except (SurfacePushError, OSError):
             # A claimed event never re-enters the older sender after uncertainty.
             log_push_evidence(_LOGGER, PushChannel.MOMENTS, route,

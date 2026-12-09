@@ -21,6 +21,8 @@ from custom_components.djconnect.surface_push_wire import canonical
 
 TOKEN = "djci_" + "A" * 43  # Synthetic ordinary credential, never an actual token.
 PROOF = "djcboot_" + "B" * 43
+MAC_PROFILE = "macos_sandbox_apns_production_app_attest_v1"
+MAC_PROFILE_FIELDS = {"attestation_profile": MAC_PROFILE}
 
 
 class ConfiguredHass(fixture.HassFixture):
@@ -152,6 +154,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         normal_api = transport._post
         original = challenge = None
         preceding = {}
+        profile = MAC_PROFILE_FIELDS if client_type == "macos" else {}
         self.paired_status_state = "pending"
 
         async def api(origin, path, body, headers, *, guard, deadline):
@@ -168,6 +171,10 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             guard()
             calls.append((path, body))
             if path == paired.PREFIX + "challenge":
+                self.assertEqual(set(body), {"version", "operation_id", "pairing_generation", "pair_binding",
+                    "owner_binding", "device_binding", "core_key_thumbprint", "client_type", "apns_environment", *profile})
+                for field, value in profile.items():
+                    self.assertEqual(body[field], value)
                 if original is None or self.paired_status_state == "expired":
                     if original is not None:
                         preceding[original["operation_id"]] = (original["pair_binding"], challenge["expires_at_ms"])
@@ -176,11 +183,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                     challenge = {"version": 1, "audience": paired.AUDIENCE, "operation_id": body["operation_id"],
                         "ha_install_id": "synthetic-ha", "install_credential_id": "ordinary-credential",
                         "challenge_id": "synthetic-challenge", "challenge_nonce": "A" * 43,
-                        "expires_at_ms": int(self.service.wall() * 1000) + 60_000}
+                        "expires_at_ms": int(self.service.wall() * 1000) + 60_000, **profile}
                 self.assertEqual(body, original)
                 return pair_fixture.SimpleNamespace(status=200, body=challenge)
             if path == paired.PREFIX + "status":
-                self.assertEqual(body["pair_binding"], original["pair_binding"])
+                self.assertEqual(body, {"version": 1, "operation_id": body["operation_id"],
+                                        "pair_binding": original["pair_binding"], **profile})
                 requested = body["operation_id"]
                 if requested == original["operation_id"]:
                     state, expires = self.paired_status_state, challenge["expires_at_ms"]
@@ -195,12 +203,14 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 if confirmed_expiry and state == "expired":
                     state = "expired_unregistered"
                 return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
-                    "state": state, "expires_at_ms": expires})
+                    "state": state, "expires_at_ms": expires, **profile})
             if path == paired.PREFIX + "retire":
                 self.assertEqual(body, {"version": 1, "operation_id": original["operation_id"],
                                         "pair_binding": original["pair_binding"]})
                 return pair_fixture.SimpleNamespace(status=200, body={"version": 1, "state": "retired"})
             self.assertEqual(path, paired.PREFIX + "register")
+            self.assertEqual(set(body), {"version", "operation_id", "core_public_key_spki_b64",
+                                        "core_signature_b64url", "apple_proof"})
             from cryptography.hazmat.primitives import hashes
             from cryptography.hazmat.primitives.asymmetric import ec
             from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -217,7 +227,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 "core_key_thumbprint", "client_type", "apns_environment")}
             result.update(state="registered", audience=paired.AUDIENCE, ha_install_id="synthetic-ha",
                 install_credential_id="ordinary-credential", transcript_sha256=hashlib.sha256(transcript).hexdigest(),
-                evidence_expires_at_ms=challenge["expires_at_ms"] + 60_000)
+                evidence_expires_at_ms=challenge["expires_at_ms"] + 60_000, **profile)
             self.paired_status_state = "registered"
             guard()
             return pair_fixture.SimpleNamespace(status=200, body=result)
@@ -303,7 +313,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         now = time.time_ns() // 1_000_000
         publication = WatchMomentPublication("synthetic-owner", "session-original", "moment-original",
                                              "event-original", now, now + 60_000, "nl")
-        prepare = await neutral.challenge(self.headers, apns_environment=apns_environment)
+        profile = MAC_PROFILE_FIELDS if client_type == "macos" else {}
+        prepare = await neutral.challenge(self.headers, apns_environment=apns_environment, **profile)
         operation = prepare["original"]["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
         await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
@@ -454,6 +465,169 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(result["state"], "provider_accepted")
         self.assertEqual([action for action, _ in calls], ["challenge", "dispatch"])
         self.assertEqual(calls[0][1]["apns_environment"], "sandbox")
+
+    def test_mac_profile_uses_shared_apple_and_api_registration_transcript(self):
+        from custom_components.djconnect.native_paired_transport import _registration_transcript
+
+        challenge = {"version": 1, "audience": "djconnect-installation-paired-transport",
+                     "operation_id": "fixture-operation", "ha_install_id": "fixture-ha",
+                     "install_credential_id": "fixture-credential", "challenge_id": "fixture-challenge",
+                     "challenge_nonce": "A" * 43, "expires_at_ms": 1798000060000, **MAC_PROFILE_FIELDS}
+        original = {"version": 1, "operation_id": "fixture-operation", "pairing_generation": "fixture-pair",
+                    "pair_binding": "a" * 64, "owner_binding": "b" * 64, "device_binding": "c" * 64,
+                    "core_key_thumbprint": "d" * 64, "client_type": "macos", "apns_environment": "sandbox",
+                    **MAC_PROFILE_FIELDS}
+        self.assertEqual(hashlib.sha256(_registration_transcript(challenge, original)).hexdigest(),
+                         "12c5e8968ac2604dc9ced6094445fc5fdb35b8c6533786db892579de657e8f37")
+
+        # Legacy mobile omits the field altogether in both signed objects,
+        # without an empty, guessed or null replacement.
+        del challenge["attestation_profile"], original["attestation_profile"]
+        original["client_type"] = "ios"
+        self.assertEqual(hashlib.sha256(_registration_transcript(challenge, original)).hexdigest(),
+                         "413046b247e0d6f384b8600de3faa2fcfea76a47457696e299c5e1b2c6b0711b")
+
+    async def test_mac_attestation_profile_is_exact_and_mobile_shape_is_unchanged(self):
+        neutral, calls = await self.paired_transport_fixture()
+        for client, environment, fields in [
+            ("ios", "sandbox", MAC_PROFILE_FIELDS), ("ios", "production", {"attestation_profile": None}),
+            ("macos", "sandbox", {}), ("macos", "sandbox", {"attestation_profile": None}),
+            ("macos", "sandbox", {"attestation_profile": "another_profile"}),
+            ("macos", "production", MAC_PROFILE_FIELDS),
+        ]:
+            with self.subTest(client=client, environment=environment, fields=fields):
+                pair = pair_fixture.SimpleNamespace(client_type=client)
+                with (patch.object(neutral, "_pair", return_value=pair),
+                      patch.object(neutral, "_context", new_callable=AsyncMock) as context):
+                    with self.assertRaises(SurfacePushError):
+                        await neutral.challenge(self.headers, apns_environment=environment, **fields)
+                    with self.assertRaises(SurfacePushError):
+                        await neutral.status(self.headers, operation_id="valid-op", apns_environment=environment, **fields)
+                    context.assert_not_awaited()
+        self.assertEqual(calls, [])
+
+    async def test_mac_attestation_profile_is_signed_persisted_and_used_after_restart(self):
+        from custom_components.djconnect import native_paired_transport as paired
+        from custom_components.djconnect.native_pair_enrollment_http import NativePairedTransportView
+
+        neutral, calls = await self.paired_transport_fixture(client_type="macos")
+
+        async def post(action, *, expected=200, **payload):
+            view = NativePairedTransportView(self.hass, action)
+            raw = canonical({"version": 1, **payload}).encode()
+            response = await view.post(pair_fixture.SimpleNamespace(
+                raw_path=view.url, content=pair_fixture.Body(raw), content_length=len(raw),
+                headers=type(self.headers)({**self.headers, "Content-Type": "application/json"})))
+            self.assertEqual(response.status, expected)
+            return json.loads(response.body)
+
+        await post("challenge", expected=403, apns_environment="sandbox")
+        self.assertEqual(calls, [])
+        prepare = await post("challenge", apns_environment="sandbox", **MAC_PROFILE_FIELDS)
+        original = prepare["original"]
+        self.assertEqual(prepare["challenge"]["attestation_profile"], MAC_PROFILE)
+        self.assertEqual(original["attestation_profile"], MAC_PROFILE)
+        pair = neutral._pair(self.headers)
+        _, path, _ = await neutral._context(pair, neutral._pair_key(pair), "sandbox", neutral._epoch, existing_only=True)
+        self.assertEqual(json.loads(Path(path).read_bytes())["binding"], original)
+        legacy_binding = paired._digest([paired.DOMAIN, "pair", "synthetic-ha", *neutral._pair_key(pair)])
+        self.assertNotEqual(original["pair_binding"], legacy_binding)
+        self.assertNotIn(legacy_binding, path)
+        operation = original["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        await post("register", expected=400, operation_id=operation, apple_proof=proof, **MAC_PROFILE_FIELDS)
+        receipt = await post("register", operation_id=operation, apple_proof=proof)
+        self.assertEqual(receipt["attestation_profile"], MAC_PROFILE)
+        self.assertEqual(receipt["apns_environment"], "sandbox")
+        neutral.invalidate()
+        await post("status", expected=403, operation_id=operation, apns_environment="sandbox")
+        observed = await post("status", operation_id=operation, apns_environment="sandbox", **MAC_PROFILE_FIELDS)
+        self.assertEqual(observed["attestation_profile"], MAC_PROFILE)
+        recipient = neutral.registered_alert_recipient(self.runtime, self.runtime.pairing_device_id, "macos")
+        self.assertEqual((recipient.operation_id, recipient.apns_environment, recipient.attestation_profile),
+                         (operation, "sandbox", MAC_PROFILE))
+        self.assertEqual([route.removeprefix(paired.PREFIX) for route, _ in calls],
+                         ["challenge", "register", "status"])
+
+    async def test_mac_wrong_echo_or_expired_profile_does_not_authorize_sends(self):
+        from custom_components.djconnect import native_paired_transport as paired
+
+        neutral, calls = await self.paired_transport_fixture(client_type="macos")
+        api = neutral.transport._post
+        tamper = "challenge"
+
+        async def wrong_echo(*args, **kwargs):
+            result = await api(*args, **kwargs)
+            if args[1] == paired.PREFIX + tamper:
+                result.body = {**result.body, "attestation_profile": "wrong-profile"}
+            return result
+
+        neutral.transport._post = wrong_echo
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="sandbox", **MAC_PROFILE_FIELDS)
+        tamper = "register"
+        prepare = await neutral.challenge(self.headers, apns_environment="sandbox", **MAC_PROFILE_FIELDS)
+        operation = prepare["original"]["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        with self.assertRaises(SurfacePushError):
+            await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
+        device = self.runtime.pairing_device_id
+        self.assertIsNone(neutral.registered_alert_recipient(self.runtime, device, "macos"))
+        tamper = "status"
+        with self.assertRaises(SurfacePushError):
+            await neutral.restore_committed_alert_recipient(self.runtime, device, "macos")
+        tamper = ""
+        self.paired_status_state = "expired"
+        with self.assertRaises(SurfacePushError):
+            await neutral.restore_committed_alert_recipient(self.runtime, device, "macos")
+        self.assertIsNone(neutral.registered_alert_recipient(self.runtime, device, "macos"))
+        self.assertEqual([route.removeprefix(paired.PREFIX) for route, _ in calls],
+                         ["challenge", "challenge", "register", "status", "status"])
+
+    async def test_mac_missing_or_corrupt_native_claim_does_not_enter_legacy(self):
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+        from custom_components.djconnect.push import async_send_ask_dj_device_event
+        from custom_components.djconnect.session_runtime import WatchMomentPublication
+
+        await self.production(client_type="macos")
+        relay = AppMomentRelay(self.hass)
+        self.domain["app_moment_relay"] = relay
+        self.domain["app_moment_producer_authority"] = object()
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "route-claim", "synthetic-route-claim")
+        proofs._store = lambda: store
+        tasks = []
+        self.hass.async_create_task = lambda item: tasks.append(asyncio.create_task(item))
+        now = time.time_ns() // 1_000_000
+        publication = WatchMomentPublication("synthetic-owner", "synthetic-session", "synthetic-moment",
+                                             "synthetic-event", now, now + 60_000, "nl")
+        async def current():
+            return True
+
+        with (patch("custom_components.djconnect.push.should_send_push", return_value={"send": True}),
+              patch("custom_components.djconnect.push.async_central_post", new_callable=AsyncMock) as legacy,
+              patch.object(relay, "_enqueue", side_effect=AssertionError("Mac may never choose legacy")),
+              patch.object(self.service._ordinary_ask_dj, "send_once", new_callable=AsyncMock) as ask,
+              patch.object(self.service._portable_moments, "send_once", new_callable=AsyncMock) as moment):
+            for stored in (None, {"corrupt": 1}):
+                if stored is not None:
+                    await store.async_save(stored)
+                await async_send_ask_dj_device_event(
+                    self.hass, self.runtime, user_id="synthetic-user", device_id=self.runtime.pairing_device_id,
+                    client_type="macos", history_revision=1, needs_confirmation=False, is_current=lambda: True,
+                    paired_headers=self.headers, owner_profile_id="synthetic-owner", committed_at_ms=now,
+                )
+                relay.publish(publication, current)
+                self.assertEqual(len(tasks), 1)
+                await asyncio.gather(*tasks)
+                tasks.clear()
+            del self.domain[KEY]
+            relay.publish(publication, current)
+            self.assertEqual(tasks, [])
+            legacy.assert_not_awaited()
+            ask.assert_not_awaited()
+            moment.assert_not_awaited()
+        self.assertEqual(self.production_calls, [])
 
     async def test_mac_ask_dj_binds_real_sandbox_pair_and_recovers_only_the_same_path(self):
         neutral, calls = await self.ordinary_ask_dj_fixture(
@@ -1153,14 +1327,24 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             ("challenge", "register", "status", "status")])
 
     async def test_dispatch_refreshes_stale_apple_status_with_the_same_core_key_after_restart(self):
+        await self._prove_exact_transport_renewal("ios")
+
+    async def test_mac_dispatch_refreshes_only_the_original_profile_after_restart(self):
+        await self._prove_exact_transport_renewal("macos")
+
+    async def test_mac_revoked_install_grant_does_not_restore_or_replace_registration(self):
+        await self._prove_exact_transport_renewal("macos", revoke=True)
+
+    async def _prove_exact_transport_renewal(self, client_type, *, revoke=False):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
         from cryptography.hazmat.primitives.serialization import load_der_public_key
 
         from custom_components.djconnect import native_paired_transport as paired
-        emitter, calls = await self.paired_transport_fixture()
-        start = await emitter.challenge(self.headers, apns_environment="sandbox")
+        emitter, calls = await self.paired_transport_fixture(client_type=client_type)
+        profile = MAC_PROFILE_FIELDS if client_type == "macos" else {}
+        start = await emitter.challenge(self.headers, apns_environment="sandbox", **profile)
         original = start["original"]
         operation = original["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
@@ -1188,24 +1372,45 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 key = load_der_public_key(base64.b64decode(register["core_public_key_spki_b64"]))
                 key.verify(encode_dss_signature(int.from_bytes(signature[:32]),
                     int.from_bytes(signature[32:])), transcript, ec.ECDSA(hashes.SHA256()))
+                if revoke:
+                    return pair_fixture.SimpleNamespace(status=403, body={"error": "installation_proof_revoked"})
                 renewed = True
                 raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            self.assertEqual(body, {"version": 1, "operation_id": operation, "pair_binding": original["pair_binding"],
+                                    **profile})
             return pair_fixture.SimpleNamespace(status=200, body={"version": 1,
                 "state": "registered" if renewed else "stale",
-                "expires_at_ms": renewed_expiry if renewed else initial_expiry})
+                "expires_at_ms": renewed_expiry if renewed else initial_expiry, **profile})
 
         self.service.transport._post = api
         restarted = paired.NativePairedTransport(self.service._installation)
-        readback = await restarted.status(self.headers, operation_id=operation, apns_environment="sandbox")
+        readback = await restarted.status(self.headers, operation_id=operation, apns_environment="sandbox", **profile)
         self.assertEqual(readback["state"], "stale")
         self.assertFalse(renewed)
+        if client_type == "macos":
+            # The status-only path cannot cause renewal after uncertain consent.
+            consent = self.alert_intent(original) | {"apns_environment": "sandbox"}
+            with self.assertRaises(SurfacePushError):
+                await self.service._ordinary_alert_consent.status(self.headers, {"version": 1,
+                    "operation_id": consent["operation_id"], "transport_operation_id": operation,
+                    "apns_environment": "sandbox"})
+            self.assertFalse(renewed)
+            self.assertEqual(calls[-1][0], paired.PREFIX + "status")
         with patch.object(paired, "_new_signing_key", side_effect=AssertionError("Must retain the original key")):
             pair = restarted._pair(self.headers)
-            attempt, expires, _ = await restarted.registered_ios_event_evidence(pair)
-        self.assertEqual(attempt.original, original)
-        self.assertEqual(expires, renewed_expiry)
+            evidence = (restarted.registered_ios_event_evidence if client_type == "ios"
+                        else restarted.registered_alert_event_evidence)
+            if revoke:
+                with self.assertRaises(SurfacePushError):
+                    await evidence(pair)
+                self.assertIsNone(restarted.registered_alert_recipient(self.runtime, pair.device_id, client_type))
+            else:
+                attempt, expires, _ = await evidence(pair)
+                self.assertEqual(attempt.original, original)
+                self.assertEqual(expires, renewed_expiry)
+        read_only = ["status"] if client_type == "macos" else []
         self.assertEqual([path.removeprefix(paired.PREFIX) for path, _ in calls],
-                         ["challenge", "register", "status", "status", "renew", "status"])
+                         ["challenge", "register", "status", *read_only, "status", "renew", "status"])
 
     async def test_old_apple_build_proof_restores_only_the_existing_paired_transport(self):
         from custom_components.djconnect import native_paired_transport as paired
