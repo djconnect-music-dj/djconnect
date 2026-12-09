@@ -1,0 +1,77 @@
+{
+  "kind": "platform_release_operational_manifest",
+  "schema_version": 1,
+  "manifest_id": "release-apple-internal-4.1.21-40589-iphone-ipad-mini-macbook",
+  "platform_version": "4.1",
+  "release_version": "4.1.21",
+  "release_profile": "INTERNAL_RELEASE",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "This selector becomes effective only after protected review and merge. The verified 4.1.21/40589 archives belong to the private internal release and the exact successful Apple main and packaging runs. Do not treat this proposal as action authorization before merge.",
+    "approved_statement": "Permit protected signing receipts for iPhone, iPad mini and MacBook, then installation only on the iPad mini and MacBook after verified exact signing and target preflight. This selector is receipt-only for iPhone. No Watch or Mac mini install, no public distribution, and no eligibility assertion for an iPhone-only replacement."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "545deabe87b5f4714ac77fa3209c4d38ef6c0957",
+      "version": "4.1.21",
+      "build_number": "40589"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "signing": "local_developer_provisioning_required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 855884058,
+      "artifact_id": "855884058",
+      "artifact_sha256": "3f817ea6d143685bc33c94dcd67f272573efe2dcbafe7d2c440928a6a363d35a",
+      "paired_watch_validation": "disabled"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "signing": "local_developer_provisioning_required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 855884057,
+      "artifact_id": "855884057",
+      "artifact_sha256": "3f817ea6d143685bc33c94dcd67f272573efe2dcbafe7d2c440928a6a363d35a"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "macbook",
+      "signing": "local_developer_provisioning_required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 855884062,
+      "artifact_id": "855884062",
+      "artifact_sha256": "d8394a2a6f353e37b215a7cf87b8de86e72185aa8de128dd40e43ad041e3663e",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "private_release_evidence": {
+    "main_ci_run": "48327816984",
+    "packaging_attempt": "1",
+    "packaging_run": "48329880387",
+    "readback_evidence_artifact_id": null,
+    "release_id": 475368787,
+    "release_tag": "apple-internal-4.1.21-40589",
+    "packaging_evidence_artifact_id": "16297408914"
+  },
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad-mini",
+      "macbook"
+    ],
+    "signing_receipt_only": [
+      "iphone",
+      "ipad-mini",
+      "macbook"
+    ],
+    "watch_action": "none",
+    "macmini_action": "none",
+    "standalone_iphone_watch_compatibility": null,
+    "standalone_iphone_watch_evidence_sha256": null
+  }
+}
