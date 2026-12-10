@@ -9,9 +9,9 @@ import unittest
 class SessionPrivateCatalogueQualificationTests(unittest.TestCase):
     def test_actual_original_session_wire_omits_partial_history_objects(self):
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root / 'examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4122-horizon-mac-widget-20261210-e5f5356d.json').read_text())
+        proof = json.loads((root / 'examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4122-session-flow-requalified-20261210-e5f5356d.json').read_text())
         self.assertTrue(proof["source_before_after_equal"])
-        self.assertEqual(len(proof["source_pins"]), 403)
+        self.assertEqual(len(proof["source_pins"]), 405)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), expected, name)
         receipt = proof["receipt"]

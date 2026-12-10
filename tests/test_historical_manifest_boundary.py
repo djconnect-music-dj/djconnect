@@ -35,12 +35,9 @@ class HistoricalManifestBoundaryTests(unittest.TestCase):
 
     def test_non_manifest_source_mismatch_remains_a_failure(self):
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root / "examples/client_contracts/ask_dj_help_context_v1/actual-ha-wire-bulletin-diagnostics-current-live-impression-20261119.json").read_text())
-        manifest = "custom_components/djconnect/manifest.json"
-        deferred = {manifest, "custom_components/djconnect/artist_photo.py",
-                    "custom_components/djconnect/ask_dj/public_research.py",
-                    "custom_components/djconnect/const.py", "custom_components/djconnect/session_facts.py"}
-        candidate = next(name for name in proof["source_hashes"] if name not in deferred)
+        proof = json.loads((root / help_observation_tests.CURRENT_HELP_RECEIPT).read_text())
+        candidate = "custom_components/djconnect/ask_dj/mood_help.py"
+        self.assertIn(candidate, proof["source_hashes"])
         target = root / candidate
         original = Path.read_bytes
 
@@ -48,12 +45,16 @@ class HistoricalManifestBoundaryTests(unittest.TestCase):
             data = original(path)
             return data + b"\nsynthetic mismatch" if path == target else data
 
-        case = help_observation_tests.HelpObservationTests(
-            "test_original_actual_ha_wire_binds_all_current_products_without_native_claim"
-        )
+        def case():
+            return help_observation_tests.HelpObservationTests(
+                "test_original_actual_ha_wire_binds_all_current_products_without_native_claim"
+            )
+        baseline = unittest.TestResult()
+        case().run(baseline)
+        self.assertTrue(baseline.wasSuccessful(), [*baseline.failures, *baseline.errors])
         result = unittest.TestResult()
         with patch.object(Path, "read_bytes", altered):
-            case.run(result)
+            case().run(result)
         self.assertEqual(len(result.failures), 1)
         self.assertFalse(result.errors)
         self.assertIn(candidate, result.failures[0][1])

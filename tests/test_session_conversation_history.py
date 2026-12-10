@@ -438,8 +438,10 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         body = json.loads(response.text)
         self.assertTrue(body["capabilities"]["session_conversation_history"])
         self.assertTrue(body["capabilities"]["session_flow_text_search"])
+        self.assertIs(body["capabilities"]["session_history_before"], True)
         self.assertEqual(body["contract_versions"]["session_conversation_history"], 1)
         self.assertEqual(body["contract_versions"]["session_flow_text_search"], 1)
+        self.assertEqual(body["contract_versions"]["session_history_before"], 1)
         self.assertEqual(body["contract_versions"]["session_history_entries"], 2)
 
     async def history_version_fixture(self):
@@ -463,6 +465,45 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(page['entries'][2]['archive_basis'],'owner_metadata_narration_v1')
         self.assertNotIn('MUST_NOT_ESCAPE',json.dumps(page))
         return hass, headers, request, page
+
+    async def test_paired_http_reverse_window_uses_path_owner_revision_and_opaque_cursor(self):
+        import json
+
+        hass, headers, params, _ = await self.history_version_fixture()
+        sid = params.pop("session_id")
+        view = self.http.DJConnectSessionHistoryDetailView(hass)
+
+        async def get(**query):
+            response = await view.get(types.SimpleNamespace(
+                app={"hass": hass}, query={**params, "history_contract_version": "2", **query},
+                headers=headers, context=None,
+            ), sid)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            return json.loads(response.text), response.status
+
+        tail, status = await get(window="tail", limit="1")
+        self.assertEqual(status, 200, tail)
+        scope = {"window": "before", "limit": "2", "anchor_entry_id": tail["entries"][0]["entry_id"],
+                 "revision": tail["revision"]}
+        revision_before = (await self.repo.async_session_record(sid))["revision"]
+        legacy, status = await get(**scope, history_contract_version="1")
+        self.assertEqual((status, legacy["error"]), (400, "invalid_history_window"))
+        first, status = await get(**scope, session_id="untrusted-query-session")
+        self.assertEqual(status, 200, first)
+        self.assertEqual(first["session"]["session_id"], sid)
+        self.assertEqual((first["schema_version"], first["history_contract_version"]), (2, 2))
+        self.assertTrue(first["has_earlier"])
+        self.assertIsNone(first["next_cursor"])
+        self.assertEqual(first["anchor_entry_id"], scope["anchor_entry_id"])
+        second, status = await get(**scope, cursor=first["previous_cursor"])
+        self.assertEqual(status, 200, second)
+        self.assertLess(second["scanned_order_max"], first["scanned_order_min"])
+        self.assertNotIn("_before_anchor", second)
+        wrong, status = await get(**scope, profile_id="profile-other")
+        self.assertEqual(status, 403, wrong)
+        stale, status = await get(**(scope | {"revision": "stale"}), cursor=first["previous_cursor"])
+        self.assertEqual((status, stale["error"]), (409, "invalid_history_cursor"))
+        self.assertEqual((await self.repo.async_session_record(sid))["revision"], revision_before)
 
     async def test_paired_version_two_preserves_all_bases_receipts_and_queries_without_writes(self):
         hass, headers, request, raw = await self.history_version_fixture()

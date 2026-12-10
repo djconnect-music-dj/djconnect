@@ -614,6 +614,37 @@ FIRST_PLAY_COPY = {
            "Elige un género para iniciar tu mezcla DJConnect con canciones de Spotify.", "Se ha solicitado la mezcla.",
            "Ahora no puedo preparar una mezcla. No se ha iniciado nada."),
 }
+# Use authored delivery on an observed playback outcome, not a second model
+# turn or a claim that a dispatch alone started playback.
+_FIRST_PLAY_CONFIRMED = {
+    "en": ("I’ve started your mix for you.", "And we’re off: I’ve started your mix.",
+           "Your mix is on. I’ve handed over to the music.", "There’s your mix! I’ve put it on for you."),
+    "nl": ("Ik heb je mix voor je aangezet.", "En daar gaan we: ik heb je mix aangezet.",
+           "Je mix staat aan. Ik geef het over aan de muziek.", "Daar is je mix! Ik heb ’m voor je aangezet."),
+    "de": ("Ich habe deinen Mix für dich gestartet.", "Und los geht’s: Ich habe deinen Mix gestartet.",
+           "Dein Mix läuft. Ich überlasse der Musik das Wort.", "Da ist dein Mix! Ich habe ihn für dich gestartet."),
+    "fr": ("J’ai lancé ton mix pour toi.", "C’est parti : j’ai lancé ton mix.",
+           "Ton mix est lancé. Je laisse la place à la musique.", "Voilà ton mix ! Je l’ai lancé pour toi."),
+    "es": ("He puesto tu mezcla para ti.", "Ya estamos en marcha: he puesto tu mezcla.",
+           "Tu mezcla está sonando. Le dejo el turno a la música.", "¡Aquí va tu mezcla! La he puesto para ti."),
+}
+_FIRST_PLAY_MOOD_CLOSE = {
+    "en": ("Take your time.", "Let it flow.", "Keep it moving.", "Let’s get moving!"),
+    "nl": ("Neem de tijd.", "Laat ’m lekker lopen.", "Lekker door.", "Laat de voeten maar meedoen!"),
+    "de": ("Lass dir Zeit.", "Lass es fließen.", "Bleib in Bewegung.", "Lass die Füße mitmachen!"),
+    "fr": ("Prends ton temps.", "Laisse-toi porter.", "On garde le rythme.", "À toi de bouger !"),
+    "es": ("Tómate tu tiempo.", "Deja que fluya.", "Sigue el ritmo.", "¡A mover los pies!"),
+}
+
+
+def _confirmed_first_play_copy(locale, persona, mood):
+    locale = locale if locale in _FIRST_PLAY_CONFIRMED else "en"
+    personas = ("home_dj", "radio_dj", "club_dj", "festival_dj")
+    moods = ("chill", "groove", "energy", "party")
+    line = _FIRST_PLAY_CONFIRMED[locale][personas.index(persona) if persona in personas else 0]
+    return line + (" " + _FIRST_PLAY_MOOD_CLOSE[locale][moods.index(mood)] if mood in moods else "")
+
+
 FIRST_PLAY_DNA_UNAVAILABLE = {
     "en": "This mix needs three genres from your Music DNA. You can also choose a playlist.",
     "nl": "Voor deze mix zijn drie genres uit je Music DNA nodig. Je kunt ook een playlist kiezen.",
@@ -1038,8 +1069,10 @@ async def _for_you_dispatch(hass, runtime, admission, action, turn):
     if confirmed:
         admission.active.broadcast.first_play_state = "confirmed"
         await _record_for_you_confirmation(runtime, admission)
-    return {**_first_play_reply(admission, FIRST_PLAY_COPY[admission.locale][4],
-                               state="confirmed" if confirmed else "uncertain"),
+    text = (_confirmed_first_play_copy(admission.locale, admission.active.dj_persona.value,
+                                      admission.active.selected_mood)
+            if confirmed else FIRST_PLAY_COPY[admission.locale][4])
+    return {**_first_play_reply(admission, text, state="confirmed" if confirmed else "uncertain"),
         "success": result.get("success") is not False, "selected_action_id": action["action_id"],
         "playback": playback, "action_outcome": {"state": "dispatched" if admission.play_dispatched else "uncertain",
                 "readback_confirmed": confirmed, "retry_automatically": False}}

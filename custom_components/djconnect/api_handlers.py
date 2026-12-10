@@ -216,6 +216,7 @@ async def async_handle_session_history_payload(
         if isinstance(limit, str) and limit.isascii() and limit.isdigit():
             limit = int(limit)
         cursor = data.get("cursor", "")
+        window_anchor = None
         if operation == "list":
             result = await query.async_session_page(
                 context.profile_id,
@@ -224,7 +225,17 @@ async def async_handle_session_history_payload(
                 include_active=data.get("include_active") in {True, "true", "1"},
             )
         elif operation == "timeline":
-            if data.get("window"):
+            if data.get("window") in {"before", "after"}:
+                if entry_version != 2:
+                    raise HistoryQueryError("invalid_history_window")
+                from .historical_projection_before import async_timeline_anchored
+
+                result, window_anchor = await async_timeline_anchored(
+                    query, context.profile_id, str(data.get("session_id") or ""),
+                    anchor_entry_id=data.get("anchor_entry_id", ""),
+                    revision=data.get("revision", ""), window=data["window"], limit=limit, cursor=cursor,
+                )
+            elif data.get("window"):
                 if cursor:
                     raise HistoryQueryError("invalid_history_cursor")
                 result = await query.async_timeline_window(
@@ -274,6 +285,10 @@ async def async_handle_session_history_payload(
             return _error_payload("history_unavailable"), 403
         if not current.privacy_policy.allow_personal_read or not resolve_profile_privacy_policy(current.profile, {}).allow_personal_read:
             return _error_payload("history_not_allowed"), 403
+        if window_anchor is not None and (await query._session(
+            context.profile_id, str(data.get("session_id") or "")
+        ))["revision"] != result["revision"]:
+            raise HistoryQueryError("invalid_history_cursor")
         def delivery_guard():
             _conversation_profile_fence(hass, runtime, identity_payload(data), headers or {}, context)
             # Nothing yields between the original-source/deadline fence and JSON
@@ -286,7 +301,8 @@ async def async_handle_session_history_payload(
             if any(not session_retained({**s, "history_enabled": True}, retention_days=retention_days) for s in sessions):
                 raise HistoryQueryError("invalid_history_cursor")
             query._validate_entry_deadlines(result.get("entries", []) + result.get("matches", [])
-                                           + ([result["entry"]] if "entry" in result else []))
+                                           + ([result["entry"]] if "entry" in result else [])
+                                           + ([window_anchor] if window_anchor is not None else []))
         delivery_guard()
         from .transport_delivery import register_delivery_admission
         register_delivery_admission(delivery_guard)
