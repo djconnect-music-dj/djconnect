@@ -179,6 +179,18 @@ class FirstPlayTests(IsolatedAsyncioTestCase):
                     self.assertEqual(self.effects, [])
                     self.assertEqual(self.reservations, [])
 
+    async def test_confirmed_mix_copy_keeps_all_personas_moods_and_languages_distinct(self):
+        personas = ("home_dj", "radio_dj", "club_dj", "festival_dj")
+        moods = ("chill", "groove", "energy", "party")
+        for locale in self.steering.FIRST_PLAY_COPY:
+            with self.subTest(locale=locale):
+                rendered = {self.steering._confirmed_first_play_copy(locale, persona, mood)
+                            for persona in personas for mood in moods}
+                self.assertEqual(len(rendered), 16)
+                self.assertTrue(all(20 < len(line) < 130 for line in rendered))
+        self.assertEqual(self.steering._confirmed_first_play_copy("nl", "home_dj", "chill"),
+                         "Ik heb je mix voor je aangezet. Neem de tijd.")
+
     async def test_genre_tap_is_single_exact_ordered_play_without_more_play_now(self):
         offered = await self.offer()
         exact = offered["result_set"]["items"][1]["uris"]
@@ -186,6 +198,11 @@ class FirstPlayTests(IsolatedAsyncioTestCase):
         self.assertEqual(self.effects, [("play_uris", exact, True)])
         self.assertEqual(len(self.reservations), 1)
         self.assertTrue(result["action_outcome"]["readback_confirmed"])
+        receipt = self.steering._confirmed_first_play_copy(
+            self.active.locale, self.active.dj_persona.value, self.active.selected_mood)
+        self.assertEqual(result["text"], receipt)
+        self.assertEqual(result["dj_text"], receipt)
+        self.assertFalse(result["is_generated_text"])
         self.assertFalse(result["playback_actions"])
         self.assertEqual(self.active.broadcast.first_play_state, "confirmed")
         self.assertFalse(self.active.broadcast.first_play_observed)
@@ -401,6 +418,7 @@ class FirstPlayTests(IsolatedAsyncioTestCase):
         with patch.object(self.use_cases, "run_music_command", lost):
             result = await self.choose()
         self.assertEqual(result["action_outcome"]["state"], "uncertain")
+        self.assertEqual(result["text"], self.steering.FIRST_PLAY_UNCERTAIN[self.active.locale])
         self.assertEqual(len(self.effects), 1)
         self.assertFalse(result["playback_actions"])
         self.new_turn("new-cta-after-lost-ack")
@@ -571,9 +589,9 @@ class FirstPlayWireEvidenceTests(IsolatedAsyncioTestCase):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         fixture = json.loads((root/'examples/client_contracts/session_first_play_v2/actual-ha-wire.json').read_text())
-        current = json.loads((root / 'examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-mac-widget-20261210-930e45a2.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/session_for_you_v1/isolated-ha-core-backlog-20261210.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
-        self.assertEqual(len(current['source_pins']), 403)
+        self.assertEqual(len(current['source_pins']), 405)
         self.assertEqual(hashlib.sha256((root / current['harness']).read_bytes()).hexdigest(), current['harness_sha256'])
         extension = current['receipt']['extension']
         self.assertEqual(extension['model_provider_calls'], 0)

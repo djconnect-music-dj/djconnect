@@ -180,10 +180,18 @@ class _AskDjRequestAttempt:
 
     async def _direct_request_response(self):
         from ..guest_conversation import current_guest
+        from .mood_help import answer as mood_help
         from .music_definitions import answer as music_definition
 
         if self.action_request is None and current_guest.get() is None:
             language = self.turn.style.get("language") if self.turn is not None else self.payload.get("language")
+            if explanation := mood_help(self.text, language or _response_language(self.runtime, self.payload)):
+                return _core_answer(
+                    explanation, action="none",
+                    intent={"category": "informational", "intent": "ask_music_info"},
+                    images=[], links=[], sources=[], items=[], playback_actions=[],
+                    knowledge_basis="core_session_mood_v1",
+                )
             if definition := music_definition(self.text, language):
                 pending = self.turn.pending_at_start if self.turn is not None else None
                 if isinstance(pending, dict) and pending.get("type") == "mood_direction":

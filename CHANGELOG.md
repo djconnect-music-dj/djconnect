@@ -5,6 +5,9 @@ Candidate only. This entry does not indicate a published release or installed up
 - Keep Horizon's current track, direction and aim coherent while playback and the optional queue preview update.
 - Add protected native Watch transport and assembly code. It stays closed without verified project custody; no device delivery is claimed.
 - Prevent the isolated verification lab from selecting the live Home Assistant config volume after its move.
+- Let compatible clients scroll older and newer entries in the active Session Flow without changing screens.
+- Answer supported Ask DJ mood questions using the built-in DJConnect descriptions.
+- Confirm a For You mix only after the selected speaker reports playback.
 
 ## 4.1.21
 
