@@ -1,3 +1,11 @@
+## 4.1.22
+
+Candidate only. This entry does not indicate a published release or installed update.
+
+- Keep Horizon's current track, direction and aim coherent while playback and the optional queue preview update.
+- Add protected native Watch transport and assembly code. It stays closed without verified project custody; no device delivery is claimed.
+- Prevent the isolated verification lab from selecting the live Home Assistant config volume after its move.
+
 ## 4.1.21
 
 - Add bounded, authenticated push-channel diagnostics without treating provider acceptance as device delivery.
