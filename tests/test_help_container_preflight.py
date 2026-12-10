@@ -111,6 +111,8 @@ class HelpContainerPreflightTest(unittest.TestCase):
         self.assertIn('custom_components/djconnect/direct_rich_context.py', products)
         self.assertIn('custom_components/djconnect/host_wake_management.py', products)
         self.assertIn('custom_components/djconnect/host_wake_withdrawal.py', products)
+        self.assertIn('custom_components/djconnect/watch_moment_runtime.py', products)
+        self.assertIn('custom_components/djconnect/watch_moment_relay_runtime.py', products)
         output = SimpleNamespace(returncode=0, stdout=json.dumps(valid(expected)).encode())
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -124,7 +126,7 @@ class HelpContainerPreflightTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'preflight_source_or_owner_invalid'):
                     preflight.run(source, directory/'equal-count-tamper')
                 execute.assert_not_called()
-            for size in (308, 310, 331, 342, 343, 344, 346, 348, 356):
+            for size in (308, 310, 331, 342, 343, 344, 346, 348, 356, 398):
                 with patch.object(preflight, 'product_hashes', return_value={str(i): 'a' * 64 for i in range(size)}), \
                      patch.object(preflight.subprocess, 'run') as execute:
                     with self.assertRaisesRegex(ValueError, 'preflight_source_or_owner_invalid'):

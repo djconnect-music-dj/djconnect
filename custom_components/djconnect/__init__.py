@@ -1860,6 +1860,7 @@ def register_http_views(hass: HomeAssistant) -> None:
         from .host_wake_operator_consent import OperatorConsentView, OperatorDispatchConsentView
         from .moment_app_proof_http import AppMomentProofView
         from .native_pair_enrollment_http import native_pair_enrollment_views
+        from .watch_moment_runtime import StockWatchMomentRuntime
         from .installation_management import InstallationManagementPrepareView
         from .hybrid_transport import HybridActionsView, HybridContextView, HybridOperationView, HybridOperationStatusView, HybridRecoveryView, HybridReadView
         from .display_transport import transition_views
@@ -1871,6 +1872,7 @@ def register_http_views(hass: HomeAssistant) -> None:
 
         from .music_canvas_http import CanvasView, CanvasAssetView
         from .ai_costs_http import AiCostsView
+        watch_moments = StockWatchMomentRuntime(hass)
         for view in [
             CanvasView(hass), CanvasAssetView(hass),
             HelpContextView(hass), AiCostsView(hass),
@@ -1881,6 +1883,7 @@ def register_http_views(hass: HomeAssistant) -> None:
             OperatorConsentView(hass), OperatorDispatchConsentView(hass),
             AppMomentProofView(hass),
             *native_pair_enrollment_views(hass),
+            *watch_moments.views,
             *rich_views(hass),
             *transition_views(hass), *participation_views(hass), DisplayLiveView(hass), DisplayShellView(hass),
             *cast_display_views(hass),
@@ -1961,6 +1964,7 @@ def register_http_views(hass: HomeAssistant) -> None:
             DJConnectSpotifyCallbackView(hass),
         ]:
             hass.http.register_view(view)
+        watch_moments.bind_after_mount()
         hass.data[DOMAIN]["http_registered"] = True
 
         _LOGGER.info(

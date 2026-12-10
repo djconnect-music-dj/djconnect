@@ -593,7 +593,12 @@ class NativePairEnrollment:
         """Internal once-only custody handoff; no HTTP route or widget permission."""
         return await self._registered_handoffs.take(operation_id)
 
-    async def register(self, headers, *, device_id, client_type, operation_id, apple_proof, apns_environment="sandbox"):
+    async def register(self, headers, *, device_id, client_type, operation_id, apple_proof, apns_environment="sandbox",
+                       project_release_build=None):
+        if project_release_build is not None:
+            from .native_widget_project_role import validate_locator
+            validate_locator(client_type, apns_environment, project_release_build)
+            require(self._installation is not None, "native_project_widget_role_unavailable", 503)
         require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
         deadline, original = self.original(headers, device_id, client_type, operation_id, recoverable=False)
         _validate_attestation(apple_proof)
@@ -621,11 +626,18 @@ class NativePairEnrollment:
                     from .native_widget_preparation import accept_registered_winner
                     from .transport_operations import OperationError
                     try:
-                        await accept_registered_winner(self, operation_id, headers, apns_environment=apns_environment)
+                        await accept_registered_winner(self, operation_id, headers, apns_environment=apns_environment,
+                            **({"project_release_build": project_release_build} if project_release_build is not None else {}))
                     except (SurfacePushError, OperationError):
-                        # The actual first key is registered. A missing/unknown
-                        # separate role never converts status into a new winner.
-                        pass
+                        # A genuine first key is not a role. Never report a
+                        # requested Mac project role as ready on this fallback.
+                        if project_release_build is not None:
+                            raise
+                if project_release_build is not None:
+                    from .native_widget_project_role import COORDINATES
+                    return {"contract_version": 1, "first_key_receipt": receipt,
+                            "project_widget_role": {**COORDINATES, "project_release_build": project_release_build,
+                                                   "publication_operation_id": operation_id}}
                 return receipt
             except (asyncio.CancelledError, SurfacePushError) as error:
                 if isinstance(error, asyncio.CancelledError) or error.status == 502:

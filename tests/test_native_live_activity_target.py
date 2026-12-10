@@ -16,7 +16,8 @@ from custom_components.djconnect import direct_rich_runtime as rich, native_pair
 from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, canonical, digest
 from custom_components.djconnect.domain.storage import STORE_KEY, STORE_VERSION, household_to_storage
 from custom_components.djconnect.live_activity_target_wire import (
-    END_PATH, PREFIX, UPDATE_PATH, UPDATE_SCOPE, end_signing_transcript, first_target_withdrawal_transcripts,
+    END_PATH, PREFIX, PLAYBACK_UPDATE_PATH, PLAYBACK_UPDATE_SCOPE, UPDATE_PATH, UPDATE_SCOPE,
+    end_signing_transcript, first_target_withdrawal_transcripts, playback_update_signing_transcript,
     signing_transcripts, update_signing_transcript, withdrawal_signing_transcript,
 )
 from custom_components.djconnect.native_installation_runtime import create_installation_service
@@ -24,6 +25,10 @@ from custom_components.djconnect.native_pair_enrollment import KEY
 from custom_components.djconnect.native_pair_enrollment_http import (
     NativeLiveActivityReadinessView, NativeLiveActivityTargetView, NativePairedTransportView,
 )
+
+
+from custom_components.djconnect.surface_issuer_transport import ACTIVITY_CHALLENGE_DEFERRED
+from custom_components.djconnect.surface_push_contract import SurfacePushError
 
 
 class TargetTests(fixture.ReadinessTests):
@@ -167,10 +172,11 @@ class TargetTests(fixture.ReadinessTests):
             self.withdrawn_generation = source["consent_generation"]
             result = {"version": 1, "state": "withdrawn", "consent_generation": self.withdrawn_generation}
             self.withdrawal_signal.set()
-        elif path == UPDATE_PATH + "/challenge":
+        elif path in (UPDATE_PATH + "/challenge", PLAYBACK_UPDATE_PATH + "/challenge"):
             source = self.registered_original
-            self.assertEqual(source["update_scope"], UPDATE_SCOPE)
-            self.assertEqual(body["event"], "update")
+            private = path == PLAYBACK_UPDATE_PATH + "/challenge"
+            self.assertEqual(source["update_scope"], PLAYBACK_UPDATE_SCOPE if private else UPDATE_SCOPE)
+            self.assertEqual(body["event"], "playback_update" if private else "update")
             self.assertEqual(body["registration_operation_id"], source["operation_id"])
             self.assertEqual(body["activity_id"], source["activity_id"])
             self.assertEqual(body["consent_generation"], source["consent_generation"])
@@ -178,7 +184,7 @@ class TargetTests(fixture.ReadinessTests):
             self.assertEqual(set(body), {"version", "event", "operation_id", "registration_operation_id",
                 "transport_operation_id", "activity_id", "session_binding_sha256", "consent_generation",
                 "original_authorize_request_sha256", "issued_at_ms", "expires_at_ms", "revision",
-                "source_observed_at_ms", "source_expires_at_ms"})
+                "source_observed_at_ms", "source_expires_at_ms"} | ({"playback"} if private else set()))
             self.update_request = dict(body)
             self.update_challenge = result = {"version": 1, "challenge_id": str(uuid.uuid4()),
                 "nonce_b64url": "B" * 42 + "A", "request_sha256": digest(body),
@@ -186,11 +192,12 @@ class TargetTests(fixture.ReadinessTests):
             self.update_challenge_entered.set()
             if self.hold_update_challenge:
                 await self.update_challenge_release.wait()
-        elif path == UPDATE_PATH:
+        elif path in (UPDATE_PATH, PLAYBACK_UPDATE_PATH):
             self.assertEqual(body["request"], self.update_request)
             self.assertEqual(body["challenge_id"], self.update_challenge["challenge_id"])
+            transcript = playback_update_signing_transcript if path == PLAYBACK_UPDATE_PATH else update_signing_transcript
             self.verify_signature(self.role_spki, body["role_core_signature_b64url"],
-                update_signing_transcript(self.update_request, self.update_challenge, now_ms=now))
+                transcript(self.update_request, self.update_challenge, now_ms=now))
             self.update_signal.set()
             if self.update_unknown:
                 return SimpleNamespace(status=202, body={"version": 1, "state": "unknown"})
@@ -325,6 +332,49 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
 
+    async def test_private_playback_data_is_routed_only_with_exact_explicit_scope(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        controller = self.neutral.service._live_activity_target
+        updates = next(iter(controller.confirmed.values())).updates
+        # The foreground/runtime item being visible does not make it qualified.
+        await self.observe_update(position_ms=5)
+        self.assertNotIn(PLAYBACK_UPDATE_PATH + "/challenge", self.api_calls)
+        uri = "spotify:track:" + "A" * 22
+        await self.observe_update(position_ms=12345, item=uri)
+        await asyncio.wait_for(self.update_signal.wait(), 2)
+        if updates.task is not None:
+            await updates.task
+        self.assertEqual(self.update_request["playback"], {
+            "item_id": hashlib.sha256(uri.encode()).hexdigest()[:24],
+            "title": "never send this private title", "artist": "never send this private artist",
+            "position_ms": 12345, "duration_ms": 180_000, "is_playing": True,
+        })
+        self.assertNotIn("do not send output name", repr(self.update_request))
+        self.assertNotIn(UPDATE_PATH, self.api_calls)
+        registration = self.registered_original["operation_id"]
+        upgraded = await self.request_target("challenge", self.request | {"update_scope": UPDATE_SCOPE,
+            "expected_registration_operation_id": registration})
+        self.assertEqual(upgraded.status, 409)  # Only a new exact native Activity can select another scope.
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertTrue(updates.closed)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+
+    async def test_private_playback_is_cancelled_at_off_before_egress(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        self.hold_update_challenge = True
+        await self.observe_update(position_ms=15, item="spotify:track:" + "B" * 22)
+        await asyncio.wait_for(self.update_challenge_entered.wait(), 2)
+        await self.neutral.service.live_activity_consent(self.headers,
+            enabled=False, expected_revision=1, operation_id=str(uuid.uuid4()))
+        await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+        self.update_challenge_release.set()
+        self.assertNotIn(PLAYBACK_UPDATE_PATH, self.api_calls)
+
     async def test_legacy_or_unconfirmed_opt_in_never_arms_update(self):
         await self.direct_fixture()
         await self.accept_terminal_target()
@@ -378,6 +428,49 @@ class TargetTests(fixture.ReadinessTests):
         self.assertEqual(self.update_request["source_observed_at_ms"], observed_ms)
         self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
         updates.close()
+
+    async def test_transient_pre_dispatch_challenge_drops_original_but_accepts_later_new_observation(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        withheld = []
+
+        async def transient_once(origin, path, body, headers, *, guard, deadline):
+            if path == UPDATE_PATH + "/challenge" and not withheld:
+                guard()
+                self.api_calls.append(path)
+                withheld.append(body)
+                raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, 503)
+            return await self.upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        self.transport._post = transient_once
+        with self.assertLogs("custom_components.djconnect.native_live_activity_update", level="DEBUG") as evidence:
+            await self.observe_update(item="first-original")
+            await asyncio.wait_for(updates.task, 2)
+        self.assertIn("state=withheld provider_status=None", evidence.output[0])
+        self.assertFalse(updates.closed)
+        self.assertIsNone(updates.task)
+        self.assertIn(UPDATE_PATH + "/challenge", self.api_calls)
+        self.assertNotIn(UPDATE_PATH, self.api_calls)
+        self.assertGreater(updates.challenge_after, updates.controller.service.monotonic() + 14)
+        # A newer genuine event still cannot bypass relay backpressure.
+        await self.observe_update(item="old-observation-during-cooldown")
+        self.assertIsNone(updates.task)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH + "/challenge"), 1)
+        # Move the suspended clock boundary in the fixture; no timer or replay
+        # can run merely because time advances.
+        with patch.object(updates, "challenge_after", 0):
+            await asyncio.sleep(1.02)
+            self.assertIsNone(updates.task)
+            await self.observe_update(item="distinct-new-observation")
+            await asyncio.wait_for(self.update_signal.wait(), 2)
+            if updates.task is not None:
+                await updates.task
+        self.assertEqual(self.api_calls.count(UPDATE_PATH + "/challenge"), 2)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        self.assertGreater(self.update_request["revision"], withheld[0]["revision"])
+        self.assertNotEqual(self.update_request["operation_id"], withheld[0]["operation_id"])
+        self.assertEqual(self.update_request["registration_operation_id"], withheld[0]["registration_operation_id"])
+        self.assertEqual(self.update_request["consent_generation"], withheld[0]["consent_generation"])
 
     async def test_terminal_capture_cancels_pending_update_before_terminal_commit(self):
         await self.direct_fixture()

@@ -1,0 +1,748 @@
+{
+  "candidate": "4853afac25a60fd9d069ac935794facf7391a948",
+  "scope": "Actual HA SDK with declared synthetic provider/model/Apple inputs; native clock, targets, provider and physical devices NOT qualified.",
+  "source_before_after_equal": true,
+  "product_files": 403,
+  "matrix_path": "docs/verification/ha-dev-core-4122-horizon-mac-widget-actual-ha-matrix-20261210.json",
+  "matrix_sha256": "b97e0bf81253f617d54143000ceba387cdf06dde5a3e27099f214d010a0124b3",
+  "execution_count": 57,
+  "predecessor": {
+    "path": "docs/verification/ha-dev-core-4122-horizon-watch-actual-ha-matrix-20261210.json",
+    "sha256": "eabbcce30844bb8daeed21942167b193dcebe2c5517e7f47172fe02a1048a910"
+  },
+  "bindings": [
+    {
+      "predecessor": "examples/client_contracts/artist_collections_v1/ha-dev-core-4122-horizon-watch-20261210-aa49e678.json",
+      "predecessor_sha256": "e9db75b58a6a25d29637d00e2a37ab814602378e13f579d1f66d151b788a771a",
+      "current": "examples/client_contracts/artist_collections_v1/ha-dev-core-4122-horizon-mac-widget-20261210-aa49e678.json",
+      "current_sha256": "d306bfc3aa0780d9ad2c157b242a495fde40b4e5c2c458b968e85cadb0453df6",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_artist_collections_http.py",
+          "harness_sha256": "d0e3bbf5aaa5a900dacd9db571b145c78501dadf1a86e115ebd6002e5ab3d89b",
+          "raw_receipt_sha256": "f3de70ed893eb1e753a04fa21e34de94b4d06bc4a65a2677ab009d8af12bce5f",
+          "run_log_sha256": "e8201e09832de9bdd3dc7b2bc301a519cc1ca8b86de1c8d094b70f806527019a",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/ask_dj_help_context_v1/ha-dev-core-4122-horizon-watch-20261210-6c1d4a34.json",
+      "predecessor_sha256": "65457d38b28ddda67de9fdf0f8657913e5d7ec2f90b19874cb8673abadf44439",
+      "current": "examples/client_contracts/ask_dj_help_context_v1/ha-dev-core-4122-horizon-mac-widget-20261210-6c1d4a34.json",
+      "current_sha256": "3a92e7d84d593803ecbc3830a0a28cc74168c4ea1fdc9d87ad308516c13de670",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_help_live_context_http.py",
+          "harness_sha256": "3691408b723c30f14f4873287197ff6ad0ebe85f6b9ea2a89d715d01cbbc6d4e",
+          "raw_receipt_sha256": "648317befd7a49bae3fd01929d494994af4ab3857c23e609be926503671b31b9",
+          "run_log_sha256": "25fcf8b26507a0aea979b13557d2201a5b66e0743a358d022d6c7316cfc5bac9",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/ask_dj_question_continuity_v1/ha-dev-core-4122-horizon-watch-20261210-efc4221d.json",
+      "predecessor_sha256": "107261a9bb5637c1a030f33fbd28e0c7cbe889774aed842b93cb2469da83220e",
+      "current": "examples/client_contracts/ask_dj_question_continuity_v1/ha-dev-core-4122-horizon-mac-widget-20261210-efc4221d.json",
+      "current_sha256": "c5c6890717a228ac943873a69be3fb036300c0210d988a371a1a8ace37be613c",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_question_continuity_http.py",
+          "harness_sha256": "5de25ab2f836bb3753f0abb699d0003d4c491327c2e0fd2640d64325a3a8adfd",
+          "raw_receipt_sha256": "e6ec1170be076dc84a485ff4364d0ab7ad1a78f23e168f27045223c84cf7f65c",
+          "run_log_sha256": "5db7619d6b8dfbfee01880e5ce063e94b8ba3dc86f2005f3317fc927e160882b",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ha-dev-core-4122-horizon-watch-20261210-7c51686a.json",
+      "predecessor_sha256": "82e4b6a684753b76b9beb85b717064e5ae0853f33c1a52db632c258107938026",
+      "current": "examples/client_contracts/ask_dj_recent_list_presentation_v1/ha-dev-core-4122-horizon-mac-widget-20261210-7c51686a.json",
+      "current_sha256": "9f2fbce8a55bfb7062de7cd33a0a14dbd102eab0b606543a515fbdf71c80cbae",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_recent_list_presentation_http.py",
+          "harness_sha256": "94d617ffeb43cd9e926cfb04554ab089a67a86102894306d7b6c526282eb78cb",
+          "raw_receipt_sha256": "7f3451ffa75cff0b5ef852aa9dccf77c304f5dc6a06f2924730da84309cd28a4",
+          "run_log_sha256": "e897314711038f41af3544ed42c1e59303f10585f16a633414cea0f68b678528",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/ask_dj_recording_production_v1/ha-dev-core-4122-horizon-watch-20261210-f6f8c4d8.json",
+      "predecessor_sha256": "c2101484958f6b551daa7214392c1ce4e97abd84379acf6604fab11e45aa8f09",
+      "current": "examples/client_contracts/ask_dj_recording_production_v1/ha-dev-core-4122-horizon-mac-widget-20261210-f6f8c4d8.json",
+      "current_sha256": "732e69245221c0b4832f689cd2eaf8602889f46e5a3b5e137f5dc9adafd814e0",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_recording_production_http.py",
+          "harness_sha256": "6f8381730395e0f58589acbbda1c9c67fe2d79ce58a0d9988a9d0d9d5534da6d",
+          "raw_receipt_sha256": "bc8d744688866d200068f3de9b4ded5369ad08efc7420edc656d14628ad4fc09",
+          "run_log_sha256": "45909dd218a68032c7f028a1e127ede9f5505096e86ca3ceb5437dc59ee74e35",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/band_members_story_v1/ha-dev-core-4122-horizon-watch-20261210-d8b24b29.json",
+      "predecessor_sha256": "72717cce4f90b3ee1d267fca7978d3f0f466ee7320aec353cd322036b8540597",
+      "current": "examples/client_contracts/band_members_story_v1/ha-dev-core-4122-horizon-mac-widget-20261210-d8b24b29.json",
+      "current_sha256": "1bc99c604cac40e362f5040a957fdd0092d9df1039f8d1aba97b04dc4d54c245",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_band_story_photo_http.py",
+          "harness_sha256": "a3b313c7e2778d00e0e7775f13b187e34afb8eda42e92dd87af704b38675a053",
+          "raw_receipt_sha256": "9e15bfb2f863d6792bd5cab42e07a0e369bd31e35abbe954649a0ba38c430d11",
+          "run_log_sha256": "3e894b02dcc6915077a9ea09ceee2b19b5d96e46706be80fc2557e69269bd21e",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/bulletin_manual_speech_v1/ha-dev-core-4122-horizon-watch-20261210-279bd2dc.json",
+      "predecessor_sha256": "c7a8f667d805aa5d0ec4ff87b5d44893ed09b52bf9dc3255527e2ebd16051a75",
+      "current": "examples/client_contracts/bulletin_manual_speech_v1/ha-dev-core-4122-horizon-mac-widget-20261210-279bd2dc.json",
+      "current_sha256": "357c78ef7314e85f4188ba4f12a81d3bb3100d6ec6f80aa0c7b07bcad8fd924f",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_bulletin_manual_speech_http.py",
+          "harness_sha256": "715e37f42d43d96f9282874283e582365d2769856110b0f6035009326cf19998",
+          "raw_receipt_sha256": "ce01ffbf5815e8fa5d220af6af26a61dc548dbb7c35ba2d3975a483970b6540c",
+          "run_log_sha256": "8b7c03f21f48543b912ca45dd3a9c5b37ef30452bcb71c2c7024b90fca7c6180",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/current_metadata_history_v1/ha-dev-core-4122-horizon-watch-20261210-98b259cd.json",
+      "predecessor_sha256": "4104952041e3d51e764ec77801ea4f04acba6c0ca47ec436e4cfa3978b1124ca",
+      "current": "examples/client_contracts/current_metadata_history_v1/ha-dev-core-4122-horizon-mac-widget-20261210-98b259cd.json",
+      "current_sha256": "7817c4c0b582618e3d74b5503468948ea3983e41d7c95a179587629b8e692949",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_current_metadata_history_http.py",
+          "harness_sha256": "a5293884f7e82e7ded4ee21f9af674b420093da4ca67eda7eec6649a56c473f0",
+          "raw_receipt_sha256": "21ca9ef496546f1b669723559b2673a4929871d0db859d4b08b55f5b8630ed15",
+          "run_log_sha256": "7f1d2ef9dd222677dd4e8cea459319b532748dce0666298e1eb8d5899a82bcea",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/direct_rich_v1/ha-dev-core-4122-horizon-watch-20261210-16605d51.json",
+      "predecessor_sha256": "9fe6611d5df2a29ba1698ac321536a55e8882c235498f0604daa10827efe53a4",
+      "current": "examples/client_contracts/direct_rich_v1/ha-dev-core-4122-horizon-mac-widget-20261210-16605d51.json",
+      "current_sha256": "301237385c806042b9c328d9472cd58a5e3abef2bc241d13dd8ba934bf76a30a",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_host_wake_runtime_actual_ha.py",
+          "harness_sha256": "c1c5798dc446ae344d4f626e573deac43e3f82d5e16592716a498b88f16a6a54",
+          "raw_receipt_sha256": "84f3f9181763c697f5d4b17e31b7b22305a9e1c15bc2b0fbf25b996e5a050fc0",
+          "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/direct_rich_v1/ha-dev-core-4122-horizon-watch-20261210-262c786e.json",
+      "predecessor_sha256": "03f4f3b7c0f6b717212dc6e3b8d0a2f4d3457d9b36a516dc93d899f04d288a40",
+      "current": "examples/client_contracts/direct_rich_v1/ha-dev-core-4122-horizon-mac-widget-20261210-262c786e.json",
+      "current_sha256": "b6197ce834be4f29f46c0799a018725cc38a72e4b5487c00cb2f135ad4fa9f56",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_host_wake_management_actual_ha.py",
+          "harness_sha256": "197e83db0c93857c3b2bfc19dc1a25e6a6cb6c7ea88a31107cbeceeea7c1b403",
+          "raw_receipt_sha256": "a3bddceb0fb8f6c272b8afb068318f7a36357b93263e39f0b57d35ab50ab8441",
+          "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/discovery_context_v1/ha-dev-core-4122-horizon-watch-20261210-d097706b.json",
+      "predecessor_sha256": "f45b38a24ec0436fff3da5dd5f12dcc4a6e1b34afbfc1517b8a64cfa9f792c00",
+      "current": "examples/client_contracts/discovery_context_v1/ha-dev-core-4122-horizon-mac-widget-20261210-d097706b.json",
+      "current_sha256": "a9c3150320e883881da6d312df81ced39abc066ba740d5395ae79c2dd4418437",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_discovery_play_http.py",
+          "harness_sha256": "87f2c09d40b0bf7e207ae16b7a8fd710874ae3c90ea6b9bd6e04933c724b580f",
+          "raw_receipt_sha256": "27205eb2fd54cfb5f1f9a02cfe23cbb0b635861d12f8b8a819f037fbf4ab0bee",
+          "run_log_sha256": "e88bfd84e05133e8f50f4f5de8dc7a4ae977d120d060384e678528b7f5ae876b",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/dj_bulletin_v1/ha-dev-core-4122-horizon-watch-20261210-8661943f.json",
+      "predecessor_sha256": "ad1b68a99d30b3b45c361828ce7ca4602b8fbc36ec34d177afdd5241a82e246d",
+      "current": "examples/client_contracts/dj_bulletin_v1/ha-dev-core-4122-horizon-mac-widget-20261210-8661943f.json",
+      "current_sha256": "e6bf7f9d6c4580b0d46bc229d4275256eb1cb8897b8bd1539fb1b3ba21217377",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_private_bulletin_http.py",
+          "harness_sha256": "c25dfabe663f0956595b781352148b243fb3a3733430400a41a88a279dcfc2c7",
+          "raw_receipt_sha256": "37995ee93296b222a414cc8b44898da52625bfee22ef6766ead9032d5e53546f",
+          "run_log_sha256": "7f09626286e7edb24f851c90952e203055a7c5acd7453a8a2ddb4306bdad97ca",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/for_you_late_confirmation_v1/ha-dev-core-4122-horizon-watch-20261210-8b5dc650.json",
+      "predecessor_sha256": "c059f77402f8d8fe5957723b3949ef6c3e7d5345035ab352589a880e44be2c59",
+      "current": "examples/client_contracts/for_you_late_confirmation_v1/ha-dev-core-4122-horizon-mac-widget-20261210-8b5dc650.json",
+      "current_sha256": "7f070495ee8434a45df8e0e199af063442a8f0040e757bdb844d26880acbc2a2",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_for_you_late_confirmation_http.py",
+          "harness_sha256": "4f422f6d0dce72ce6ea097a2765774aba41bc5c4ba0edff964370f0bf0c30d43",
+          "raw_receipt_sha256": "580ffd80a4217f309135b455e742a1cb823c43e02411b6154febc79f18c4afb1",
+          "run_log_sha256": "d588af124b9505deb1f448e6c72fac0eda65933d8343cff06c47500982cc0bd7",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4122-horizon-watch-20261210-d262f072.json",
+      "predecessor_sha256": "58b0ff2376cfb954ba286995d22255231f6c710370b61a9076855daa1b0669b8",
+      "current": "examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4122-horizon-mac-widget-20261210-d262f072.json",
+      "current_sha256": "89d3507333138f9e908196966968b199966fd021f1875341f5ee9ca529326ff0",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_for_you_dna_snapshot_http.py",
+          "harness_sha256": "dd4966e49fb00980a03a609bff65158df4208b4465d02eded69e20d2bfa06b35",
+          "raw_receipt_sha256": "a53a68343eef0689774ee09fd1a7b49325e438defc6e6a3e439cfae4ebbf268d",
+          "run_log_sha256": "c9197a297c54d9458dffbc40e67493d535bb3a76870e216d4f482dec91db84f1",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/ha_native_voice_v1/ha-dev-core-4122-horizon-watch-20261210.json",
+      "predecessor_sha256": "ef1227a68db83929db64b40d2bd1960a7b5e8010da017f685bd810b807d0927f",
+      "current": "examples/client_contracts/ha_native_voice_v1/ha-dev-core-4122-horizon-mac-widget-20261210.json",
+      "current_sha256": "458d0187a408afcd9ef6e79613294ceabff7c03c7a7996fab7b16efc245eec63",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_native_voice_actual_ha.py",
+          "harness_sha256": "9056365ada2f3c4a3bb2623ac38fbadd4e19cf9ca0dca24fe16e84a7e0ad6272",
+          "raw_receipt_sha256": "c8a24c9a1e49e11f8f3462454796b37ff359abb6281c9e82144ea80973afc53b",
+          "run_log_sha256": "20a66b1dd4483872c605297e66b06617ee3f03f499bd3af313c10a5f3686bc0c",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        },
+        {
+          "harness": "scripts/verification/verify_native_voice_for_you_actual_ha.py",
+          "harness_sha256": "c75b0bdbee215771646a1f178324fc76b5c4c0a399d31d519a0062c4d2ec349e",
+          "raw_receipt_sha256": "8e4b96ee6dc63c9baa9cd2e1c5c019bb15d92b50505a035bfd40d710d325cab2",
+          "run_log_sha256": "ea8b7a80e4899a7adf80fe744b2f3dc488722be4de39f932393a122ae97322a8",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/installation_custody_once_v1/ha-dev-core-4122-horizon-watch-20261210-90957e06.json",
+      "predecessor_sha256": "f2ae42f5ec69cc520e761e42a2833f1134ddef5d487adf42d382d3b73794b1d1",
+      "current": "examples/client_contracts/installation_custody_once_v1/ha-dev-core-4122-horizon-mac-widget-20261210-90957e06.json",
+      "current_sha256": "3582d4dcb36d57e62d3d9f8b85f2a884db69285baa62d3f84d203d24d743c518",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_installation_custody_once_ha.py",
+          "harness_sha256": "764b6815d6b20fe2476439e3c9d8e53797b6ea1af1662c1e101de91fdea432d1",
+          "raw_receipt_sha256": "46bfead39d38372337e13b033b6541bfb03e02eaa14d0ef5424f143ee58d03d7",
+          "run_log_sha256": "11d236b9b64c40bdc15bfcbe2af696bcf8d08da0d5f8001009b403d0f7f9bcbf",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/installation_management_preparation_v1/ha-dev-core-4122-horizon-watch-20261210-0c47be5d.json",
+      "predecessor_sha256": "4a54ece8a7756e018954234fa8f17ed777ddfb002ad117ab35af36625a1cb684",
+      "current": "examples/client_contracts/installation_management_preparation_v1/ha-dev-core-4122-horizon-mac-widget-20261210-0c47be5d.json",
+      "current_sha256": "aa3d280b2da4cfc389e702f00c9c800b0ea78e0135ae435d7a855468c4e6a947",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_installation_management_ha.py",
+          "harness_sha256": "8df270f8df4b9a5bb09bd5601de583c90ab0ed5112a65f3bd37498c7ab7e36c5",
+          "raw_receipt_sha256": "ed6959c91b5079f8a802e10a33c1d483090cb4ab0f635c9650bce45d0fc4385c",
+          "run_log_sha256": "c4523569049b05111093d0df868b08ec54bce72720a17380653dc9885769a181",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/installation_once_metadata_v1/ha-dev-core-4122-horizon-watch-20261210-d7ff76da.json",
+      "predecessor_sha256": "1563410329ac255914c5aa55f6a6c6c7699ae4e4b300158c179a09e369d7c31d",
+      "current": "examples/client_contracts/installation_once_metadata_v1/ha-dev-core-4122-horizon-mac-widget-20261210-d7ff76da.json",
+      "current_sha256": "5e3267f6b08e058a33337c0ee20a1b5981b537a101578b745840ade5a1757403",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_installation_once_journal_ha.py",
+          "harness_sha256": "7876a3890664fd48095dbf028965253e00a737ffe652a2a1560a2855ee7f1423",
+          "raw_receipt_sha256": "40b4475723bd9b04a0fa6221ec72ac48802257cb78c6d4d79c59b6900d6ca895",
+          "run_log_sha256": "11d236b9b64c40bdc15bfcbe2af696bcf8d08da0d5f8001009b403d0f7f9bcbf",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/installation_principal_data_v1/ha-dev-core-4122-horizon-watch-20261210-64ab9cf1.json",
+      "predecessor_sha256": "8132d77b76bf993a836257b6542a3f41d4909f07a8362ba2a4ca4fb8ca6340e6",
+      "current": "examples/client_contracts/installation_principal_data_v1/ha-dev-core-4122-horizon-mac-widget-20261210-64ab9cf1.json",
+      "current_sha256": "3aa336f54dfcb63167802ca6bdea74ea5f254b6f7d31e355590a53e0bd6f51b9",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_installation_principal_data_ha.py",
+          "harness_sha256": "01bb57a41d2c3debc7dc8e6ac4252077f626fd8c4a330656dc7a104af19d3b48",
+          "raw_receipt_sha256": "8abc1390e53c308d02032ed9b957ab19d3c6c1d013970f5ae4f9a626766c5999",
+          "run_log_sha256": "11d236b9b64c40bdc15bfcbe2af696bcf8d08da0d5f8001009b403d0f7f9bcbf",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/live_impression_v1/ha-dev-core-4122-horizon-watch-actual-ha-20261210.json",
+      "predecessor_sha256": "60900083599d3c8b2f047a3c4992352541298c62f59e311cec4b13463271b4dd",
+      "current": "examples/client_contracts/live_impression_v1/ha-dev-core-4122-horizon-mac-widget-actual-ha-20261210.json",
+      "current_sha256": "d2bce7a21f122985a29d022a49581bb087721daf57e8b202255f37a6194da97f",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_live_impression_http.py",
+          "harness_sha256": "2937977a48b28cb5d3f8adc485c4ded1039464b4a793955ef10f8b82db0249e9",
+          "raw_receipt_sha256": "d6f6a7487e53066f46fcc6c3a948327299f8c3dbb1c5a2384b3268332bec7f43",
+          "run_log_sha256": "3e894b02dcc6915077a9ea09ceee2b19b5d96e46706be80fc2557e69269bd21e",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/music_announcement_v1/ha-dev-core-4122-horizon-watch-20261210-cccb64fe.json",
+      "predecessor_sha256": "836c245fd4c91ed1a2e7d3242a62bfedea429d20cd9b5a421d927861709e04aa",
+      "current": "examples/client_contracts/music_announcement_v1/ha-dev-core-4122-horizon-mac-widget-20261210-cccb64fe.json",
+      "current_sha256": "eef784f980f7900bd4a9de0cb498412cd1857edf4592e59fc4c0656300b0c791",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_music_announcement_http.py",
+          "harness_sha256": "93e9ba3009412c08fb35cf8f7f1bd5d43854f93342a7d9f4b6ac9fd28bf8e2eb",
+          "raw_receipt_sha256": "b76b982a89d2d64f1c9678c87c62643d408969f83b73dc0f1ea7a36c53b77995",
+          "run_log_sha256": "b7c51d0ca3e7a23c699e68e0572648e3dd3a2779d340cc0f1547ff23e3dc6a5e",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/music_canvas_v1/ha-dev-core-4122-horizon-watch-20261210-actual-ha.json",
+      "predecessor_sha256": "1a90f178035ecfb20ac88fb6b2a3fb9c993471d8fa8a8500fb0fad04c4eac824",
+      "current": "examples/client_contracts/music_canvas_v1/ha-dev-core-4122-horizon-mac-widget-20261210-actual-ha.json",
+      "current_sha256": "d53b0b2813c8b47c162b2547fa7e768df17a325160087fcc7c485e44878d7700",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_music_canvas_http.py",
+          "harness_sha256": "722361682dcf9341e6464746c2f23a8d0e90722f4ff7519353e6bce4a57eaf93",
+          "raw_receipt_sha256": "800eb0ceac0b0b45bfdad8c409a85b742b0b558906298ef38e596d315bc0cfe5",
+          "run_log_sha256": "9b4a9c3926968bf65aedeb5b46aba5a789449cfd51c539b5d36a0fadbda4b528",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/music_dna_artwork_v1/ha-dev-core-4122-horizon-watch-20261210-65c5ead3.json",
+      "predecessor_sha256": "418871391784dbf3837c53975c6f2fb99e523c8ac416ee0db10c5374e3fd0939",
+      "current": "examples/client_contracts/music_dna_artwork_v1/ha-dev-core-4122-horizon-mac-widget-20261210-65c5ead3.json",
+      "current_sha256": "a1044a9d499d2866f2d9cae01d0d4a947ad62f4cb9b028a9852dbc2653606c6c",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_discovery_artwork_http.py",
+          "harness_sha256": "b8498a652d3ba411ae310b1ffbc2a6426a3a3e2c6d6a6c471e88177616bba8cc",
+          "raw_receipt_sha256": "9510e584ff4f07b6c8799c3355962db4983752ba4efa77fd1d0bf191d39dced9",
+          "run_log_sha256": "2b8911f94e9846c2bd045ef7599a849756ec1834f6694a624c5ec90b627c8b18",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/music_origin_v1/ha-dev-core-4122-horizon-watch-20261210.json",
+      "predecessor_sha256": "bdf2cc157fc46c2fc30a6440def5e62a45eedfd660f5091734f8396db15b27f5",
+      "current": "examples/client_contracts/music_origin_v1/ha-dev-core-4122-horizon-mac-widget-20261210.json",
+      "current_sha256": "eddf24526995de5beb9a4284e7cf2110658dac70416c568269e297cd2dec289d",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_music_origin_http.py",
+          "harness_sha256": "d52aed7ea24fc5ebd876caa7e48bd3828346fa81cf9703a01323e673e053ab70",
+          "raw_receipt_sha256": "4eb5c2812b12a0955709d309b9d0158b1449d422a10c2c75af84bdf715219000",
+          "run_log_sha256": "5027d3ee68b0bdb67597141bac3e332c36a31277478d98735ea70cb59e2f9f17",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/passive_field_expiry_v1/ha-dev-core-4122-horizon-watch-20261210-6ba8b7cf.json",
+      "predecessor_sha256": "bfaac054c5073aaaf721869bb7a97527ceb06b8a3d78499d1bfaa84b5a4d7807",
+      "current": "examples/client_contracts/passive_field_expiry_v1/ha-dev-core-4122-horizon-mac-widget-20261210-6ba8b7cf.json",
+      "current_sha256": "ec11703cfaff6d98d7b7b7850731b69ad1936cd04da27c0008cdb38e09140978",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_passive_field_expiry_http.py",
+          "harness_sha256": "52be88c51b899800f0a8b4d9cd45008720e27d379f807ae3178a9cb5a94967cf",
+          "raw_receipt_sha256": "4c8a6751fd4371b46cdf6adfac7f5b451e5b7306c82c227724ba5f234516e096",
+          "run_log_sha256": "1b1d0f5c17dc2c405a00c42ac346fd819411b9e7be65256e6694bf8d5d587265",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/passive_observation_sequence_v1/ha-dev-core-4122-horizon-watch-20261210-17960ce6.json",
+      "predecessor_sha256": "7289f9a89007369eea6caa29cb6778ffded623b9d8de71eea964c0eb950cb7a9",
+      "current": "examples/client_contracts/passive_observation_sequence_v1/ha-dev-core-4122-horizon-mac-widget-20261210-17960ce6.json",
+      "current_sha256": "93f3a438b8130dcc49c9da97c14203697a8cd6def5d11d28ca7cd26a49be3916",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_passive_observation_http.py",
+          "harness_sha256": "89a31758fb00a768ca0812e182fdfb4428f70567d99a43a8b7711aa3539990ff",
+          "raw_receipt_sha256": "3a1be230c116b6c2d436e05665e41adf6fa21499afd508d5fe702ba5ede0e9c1",
+          "run_log_sha256": "315c74871790da0ee3e56789826c3fa40176e80a45f16e9b772ae8004bca288f",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/passive_progress_v3/ha-dev-core-4122-horizon-watch-20261210-b0749363.json",
+      "predecessor_sha256": "9c14efda77cfbf88825743881da9726fae666a7902fa70206ea4481087452731",
+      "current": "examples/client_contracts/passive_progress_v3/ha-dev-core-4122-horizon-mac-widget-20261210-b0749363.json",
+      "current_sha256": "8c90346cab78e64f43ea1c2a2ab448e11b9dc3067886ade053bb20348478d898",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_passive_progress_http.py",
+          "harness_sha256": "a1f7619e8743ddb1d57f8375b10fd7bee8cf9a7302d1d46a2543158a4e066d73",
+          "raw_receipt_sha256": "0b536daf3f056aa788c471408352b226af07f2f49da35a7c769883f24db9c5bc",
+          "run_log_sha256": "51833f2e5b6a9d98b87020bfd89dd2c244578b63692b8c9153c7d2991ea73f65",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/passive_retained_v1/ha-dev-core-4122-horizon-watch-20261210-bdf4b770.json",
+      "predecessor_sha256": "2b1b3da14f6f21f2ac947e194065ae004843c4e50f3eae5c3f58fb33e939a17a",
+      "current": "examples/client_contracts/passive_retained_v1/ha-dev-core-4122-horizon-mac-widget-20261210-bdf4b770.json",
+      "current_sha256": "bfd641a2ce35dcc9a878a76101d4515104d069eea92b3e840773400f1974c732",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_passive_retained_http.py",
+          "harness_sha256": "455ebeab5ad06df3ce7f1b879b612ceb2d4a33a514e955ce72d647e25f9f0916",
+          "raw_receipt_sha256": "1959e89944d2cffff2a3a9546ab48455deb8c0d91fe6cc5831b8972900da3864",
+          "run_log_sha256": "ea8a2ca4d99fc6f705973f16ec79d4fcceae0747f5d558e8dc55552082e1c934",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/passive_surface_registration_v1/ha-dev-core-4122-horizon-watch-20261210-9fdac8f1.json",
+      "predecessor_sha256": "0461144194d0a8ea14ae858cfdb7a9b80e53a89036a113e40784546b745c15ae",
+      "current": "examples/client_contracts/passive_surface_registration_v1/ha-dev-core-4122-horizon-mac-widget-20261210-9fdac8f1.json",
+      "current_sha256": "f965a007053fd22cb694f42362b6c2ce2570e475c9220f57aa23b798f0fa5c5e",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_passive_surface_registration_http.py",
+          "harness_sha256": "7890f0088e418f62095618cfae89f68d8a1c4682139d9ee44a2eff752b8d9202",
+          "raw_receipt_sha256": "c173ecfac447d9bab5575ed34469ecd259306acbe15d1d3d40097b845db060e9",
+          "run_log_sha256": "1b0b27a1874c06ae8e07a8bcd5ec4f1e73db60da6fd7e7c1b98b911626bad87f",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-4122-horizon-watch-20261210-ef5df2b2.json",
+      "predecessor_sha256": "cfaf4bb7ab82d9852778b02c09e8d1a742d9af489d5b6f84a03d202e9d5625bf",
+      "current": "examples/client_contracts/personal_dj_artist_story_v1/ha-dev-core-4122-horizon-mac-widget-20261210-ef5df2b2.json",
+      "current_sha256": "929991a72808d8d5233b8ab580ecf5034f809eb1da5bfa6304f1c530d3086a76",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_persona_story_integration_http.py",
+          "harness_sha256": "d917a1e5972141ff02afca382ec0722e5c28397722ba95c779f4deeb2c72e598",
+          "raw_receipt_sha256": "0ae900e8805e0f0aaaa32ad8b48f4000e6e0e6d61d1b4f80bb54efe5e7778d89",
+          "run_log_sha256": "68a7dbca6e2628f7344c447b4987dc7b13525bba857fe49249b5431a3333133c",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/profile_spotify_reconnect_v1/ha-dev-core-4122-horizon-watch-20261210-0464d3ed.json",
+      "predecessor_sha256": "4b1fd11af8bff583ed1376b1e86c23b09bef06b614ac6a06e3c28cd68ebfd22a",
+      "current": "examples/client_contracts/profile_spotify_reconnect_v1/ha-dev-core-4122-horizon-mac-widget-20261210-0464d3ed.json",
+      "current_sha256": "085acd0d8f4812394c43772b8cfe417bca23450c6320f7eb7b279e74b9636065",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_profile_spotify_reconnect_http.py",
+          "harness_sha256": "e352ec366654b36135e2118824fc47229a5b03ff172545e09b083bf88832397c",
+          "raw_receipt_sha256": "f1d3d6f14ebe122285345226ab6f80832fd3f39b8bf717f4b04d5b2c8e8b183e",
+          "run_log_sha256": "6f9a02305906c82053c357e89cc6f06e0cae0b0a09f28015b59ab5a2c2668d5e",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        },
+        {
+          "harness": "scripts/verification/verify_profile_spotify_discovery_http.py",
+          "harness_sha256": "c2c0e05b8380d034c4e19c5686498ca7bf7363fe0a5a809511f6a86d3d23dca7",
+          "raw_receipt_sha256": "c6a47a7c27baf3cd7d71230a2d81a0545f269119eba7fd69bb04ef22604d38c4",
+          "run_log_sha256": "954dc97181c354252e81321efaf956fb1840364442f527f5e02a0dc8662b510b",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/requested_moments_v1/ha-dev-core-4122-horizon-watch-paired-moments-20261210.json",
+      "predecessor_sha256": "163ce5953444af180eb741721b257fc8691380ae819684978370d69fa86e2a3e",
+      "current": "examples/client_contracts/requested_moments_v1/ha-dev-core-4122-horizon-mac-widget-paired-moments-20261210.json",
+      "current_sha256": "1841e8e09323933759226c70de13c8f5033387cba4fd48cdf4e72b951d37e5f7",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_requested_moments_http.py",
+          "harness_sha256": "35983094a175ddfefdb330fd0758afa141d40d52ede2f2b8a8973d306814ecd1",
+          "raw_receipt_sha256": "4a5a0c288915221de3ff68dc611dc0b6c25525bc28d21de31ae773624bb11561",
+          "run_log_sha256": "aa87a9d00e9dfdadbace0cf075ccd697d4b306f733ef98ca88ff846621ef077d",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        },
+        {
+          "harness": "scripts/verification/verify_requested_moments_http.py",
+          "harness_sha256": "35983094a175ddfefdb330fd0758afa141d40d52ede2f2b8a8973d306814ecd1",
+          "raw_receipt_sha256": "ab153e263cb4b83aad0e675f6b4d385c42fbaa3ece6e7a7e99734192595f38ba",
+          "run_log_sha256": "6c3566aab2e390828cb15bc8863abf68ce9683974cfd5e018da220b5db73404c",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        },
+        {
+          "harness": "scripts/verification/verify_hybrid_transport_http.py",
+          "harness_sha256": "9cfb66fb5080d637761ab255c65293778262a83480de595fdb9c3872e2de67fb",
+          "raw_receipt_sha256": "d60cdcbc092891905b365ac84fa79661db3fba5cd0cd7c047a7a8cb2d5ab9b7d",
+          "run_log_sha256": "f317b64318996503c9dfc891022d5d73700f73bf86811e50796521d261644ffb",
+          "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_conversation_history/ha-dev-core-4122-horizon-watch-20261210-04cf842e.json",
+      "predecessor_sha256": "afb9796767ca316eb5a5d7ffb4d8007e08a8f8f36dc8db613decb8afa6b99626",
+      "current": "examples/client_contracts/session_conversation_history/ha-dev-core-4122-horizon-mac-widget-20261210-04cf842e.json",
+      "current_sha256": "8be82e94175fad5a4aa15d0e6e078588b3fc187e9a6972066865cc1ee45e8483",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_archive_deletion_http.py",
+          "harness_sha256": "5d36f90bac1d6412a29aeea055d57053cddba991ba39e58b3753092ff99b75f7",
+          "raw_receipt_sha256": "96828dc16fba5ce05225926c1a8b4a5f43de4fa747524d4035544a00d3f839a9",
+          "run_log_sha256": "2be7f6b3f522c15f5cb266fc7ef26bf7288ea228c051c893a0bbcc51b482a7f5",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_conversation_history/ha-dev-core-4122-horizon-watch-20261210-8831a0c3.json",
+      "predecessor_sha256": "6d3a2de84df0b382599d3b13455d706ef118155ecb59e7a1e852a79d61945603",
+      "current": "examples/client_contracts/session_conversation_history/ha-dev-core-4122-horizon-mac-widget-20261210-8831a0c3.json",
+      "current_sha256": "4ee18e5916df57ceff58860e31c3b51f31d959e9586bd717aae2fb0edb63b68f",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_content_deletion_http.py",
+          "harness_sha256": "f9aa3c3b4e85fded40e1f63f6b0b02d413764e63ce9eb654025f2b266b9ae16b",
+          "raw_receipt_sha256": "8ce4bde9f0c7bbf5be66e05be1f1a970d429138891ad24bbdcf8546b536af341",
+          "run_log_sha256": "68a7dbca6e2628f7344c447b4987dc7b13525bba857fe49249b5431a3333133c",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-watch-20261210-930e45a2.json",
+      "predecessor_sha256": "b7c6b444dd76090a1b29245b8b185e1585609d1f622e95ca72e342544b9e4b6f",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-mac-widget-20261210-930e45a2.json",
+      "current_sha256": "c6071a6dba22063c50ffa2124ed3589ad42f54e9ac5e5bd89e9b3aa1bf06723e",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_session_for_you_http.py",
+          "harness_sha256": "02117e8218f638ff435016b2e891cbe3fd9f4d2aeb23699d847b9d6b381a0c91",
+          "raw_receipt_sha256": "a2c7a1460d5054153dc4c74396dfea77bad3a5626c353e878dd4149726a6bcb6",
+          "run_log_sha256": "c19ad336d4faa37e7da0dd5ec00166d6ae04b7390e000e066ccbd69c26341e7a",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-watch-20261210-c8527e8f.json",
+      "predecessor_sha256": "604b040ae948fcd86c92b7448d91a0e3deba0defb9c5686ee86214ccbd85b6c5",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-mac-widget-20261210-c8527e8f.json",
+      "current_sha256": "14aaec9ff475261d0445950becaeeca4d86fae36faa085bf7fe6858f4b13e2aa",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_for_you_output_readback_http.py",
+          "harness_sha256": "13db1b7c2c5c4a1e272e11c9866dbb1048ed58fc0aa0f6ecd982297094d88e00",
+          "raw_receipt_sha256": "4e2c3efb04a9b18bea1f1946fdffafb604175128dc19fdc816f7c629d813ff20",
+          "run_log_sha256": "dc4ee3c2efdcc35f3a9ddfe3dad4996577c4781ba527230e4a03a4495a207590",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-watch-20261210-cc896eb3.json",
+      "predecessor_sha256": "34a46d9a6e6485391808082166ede959885a3ede766fbcf73008c36a92247709",
+      "current": "examples/client_contracts/session_for_you_v1/ha-dev-core-4122-horizon-mac-widget-20261210-cc896eb3.json",
+      "current_sha256": "dc84e1bd5550abbfad2f42b3499236db713a3a46da0e3a4e0fa890743fdf034c",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_for_you_refresh_http.py",
+          "harness_sha256": "276b51d32587dd5854a96b9eae863c7f5e1405db9d34f376ecb91e70271d887f",
+          "raw_receipt_sha256": "c1c493b1c3fbd51aa77eb6cc0659d8df2669d9ee169bc6009b358653c8b4e9e1",
+          "run_log_sha256": "890df0d8eee016de0e1b9ec2ef7221c2eee6f704f923c86761b3a6d98969f3ac",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_forecast_v1/ha-dev-core-4122-horizon-watch-20261210-9c140be1.json",
+      "predecessor_sha256": "bd84affd90375a0b5ea85b4fe1ceadb18bb447584331925eef778f762fca85d8",
+      "current": "examples/client_contracts/session_forecast_v1/ha-dev-core-4122-horizon-mac-widget-20261210-9c140be1.json",
+      "current_sha256": "7eab180774e4ce5b23dea55f18865bd4ecca7d416d6206b3aa4f89902b467a55",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_horizon_queue_lease_actual_ha.py",
+          "harness_sha256": "c9a1b14127e68f410df8ca5673424cf1f48c2be3b77d6b848b111fc6889dbf5b",
+          "raw_receipt_sha256": "8e8fab166186be1a302beed6bafe53d2fe12d830c3ee30b6cfa1ff5b0bca23d2",
+          "run_log_sha256": "1a165dd878f57153de453babfcbafc6a0c43a636c7861bba3ff3024a41f7514a",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4122-horizon-watch-20261210-e5f5356d.json",
+      "predecessor_sha256": "f35e26a4eac81896b1fc4c1a4ed3c8dce0ac813e9f486000e0d81990b022bf94",
+      "current": "examples/client_contracts/session_private_catalogue_v1/ha-dev-core-4122-horizon-mac-widget-20261210-e5f5356d.json",
+      "current_sha256": "a9862d84a460c7b3bc67ae204b9377119b59d69da51f523e92216bd032254868",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_session_private_catalogue_http.py",
+          "harness_sha256": "753f6b898488274b2980b00bd0d97d8135d36d1266bdec4f1de0e0fb1ade4688",
+          "raw_receipt_sha256": "02213a87a840168cdc75717a36ccb5605006d99ccece8a03818e99e28b341947",
+          "run_log_sha256": "f8f1a3e37f29c2c00017f48b70123a7bcb2ee2516bdad71cb63c4aa1bc00c35b",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/settings_confirmation_v1/ha-dev-core-4122-horizon-watch-20261210-fc590876.json",
+      "predecessor_sha256": "829dfa85024e15ae38368944a0527dbfa45a6217b0a9f467c511e39cc3e5b317",
+      "current": "examples/client_contracts/settings_confirmation_v1/ha-dev-core-4122-horizon-mac-widget-20261210-fc590876.json",
+      "current_sha256": "112ea986a4942b32efb22dbeeb03e106924165da8053603543dc8153079aad7b",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_settings_confirmation_http.py",
+          "harness_sha256": "b0443d10afa301a87e2154c75f6c7be232ff8a42978e75a2760df49bae33b6e6",
+          "raw_receipt_sha256": "ffcabe46af972f9c82168b24fa01d18df12ea0b9ac2c5e3a528ea90842c4bacf",
+          "run_log_sha256": "412a3510e55b68bc6e78e2c90b79ad4ea048d6a6d86d18aa0e6db2cced4c2297",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/source_origin_v1/ha-dev-core-4122-horizon-watch-20261210-0f1af7c7.json",
+      "predecessor_sha256": "89e60c100936f5597337ddbe8f9c35a6459a1b5d13671cf46c1b1da19f61b3b6",
+      "current": "examples/client_contracts/source_origin_v1/ha-dev-core-4122-horizon-mac-widget-20261210-0f1af7c7.json",
+      "current_sha256": "978ae9d9ad8a0b9594da6fa8a4be094ba97d7eea9ab99cb04676fce3c3d6d885",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_source_origin_http.py",
+          "harness_sha256": "d9d07e7b7a191daa6737ed7f7dde519e2bda2cf82d86a431292b08796523acfb",
+          "raw_receipt_sha256": "0f2beed65c668c587e07d6004e5f4c44dbe6274cde5231682d6e039430af66a4",
+          "run_log_sha256": "11d236b9b64c40bdc15bfcbe2af696bcf8d08da0d5f8001009b403d0f7f9bcbf",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4122-horizon-watch-20261210-cdcb1b5b.json",
+      "predecessor_sha256": "f82df650f858935769db28218c3563d3d488e2df100f6e404fcabbfc816c23c1",
+      "current": "examples/client_contracts/spotify_scope_evidence_v1/ha-dev-core-4122-horizon-mac-widget-20261210-cdcb1b5b.json",
+      "current_sha256": "3e0952d84e7901d7800be01bc780b5932f6daf7b1bf551836e1010fcbb36c5e8",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_spotify_scope_evidence_http.py",
+          "harness_sha256": "f596843683cfc17f3efadd6fa3067fc91cd5e05bf79d89a9ccfc3bf4bab19c95",
+          "raw_receipt_sha256": "f03e2705d50bb141c2fe61f27b2e63b9803a99fcafdea18785dc34d14ff09c0a",
+          "run_log_sha256": "277592f7e7aed32a9cc3b04c63e12ba1265d9227f13a5dfc9729cd96c75d6631",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/spotify_volume_v1/ha-dev-core-4122-horizon-watch-20261210-8da8bb8d.json",
+      "predecessor_sha256": "56d5b4dafbeed7f2f564e07788a3bd1370868705e19c1a143999eb7012302a42",
+      "current": "examples/client_contracts/spotify_volume_v1/ha-dev-core-4122-horizon-mac-widget-20261210-8da8bb8d.json",
+      "current_sha256": "cb45801bd714cb0961dbeb931f8fd67eec7f9e32db782be3917069360c6920d0",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_spotify_volume_action_http.py",
+          "harness_sha256": "130d0b8e18626c60929da516e24923e5e612d813ef0f0156509414702f041fc7",
+          "raw_receipt_sha256": "6ffc62bab0d90a1b574c01cdb2c685dc0ca691d2a6cfca6fa1caba803d8f809f",
+          "run_log_sha256": "80043855961e2826cb7261d8fdde51d832bcc62a0acd6a6ddb8358c833805a86",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/surface_push_v1/ha-dev-core-4122-horizon-watch-20261210-c3a825b4.json",
+      "predecessor_sha256": "18e69185aa3dda082b1ed1dbc3db20ad6917f2d0f9b341979ffb495d68a6e550",
+      "current": "examples/client_contracts/surface_push_v1/ha-dev-core-4122-horizon-mac-widget-20261210-c3a825b4.json",
+      "current_sha256": "e79991525911fcee438ae6897545547e02dd386d1c2471105e357eb716ee7dbc",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_surface_widget_adoption_v3.py",
+          "harness_sha256": "304502846d817893c7d1486ed67db56070393e5c7c3846569e177de1c1a79a1d",
+          "raw_receipt_sha256": "434a5eba6fde8906cfc8879d3204dc67a24190d09b93ba33dadbea43168ae13d",
+          "run_log_sha256": "9ae3aa60973e13da805f8c79b620d26f8b6ee4eb975118925d55ef24341ceb88",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/track_insight/ha-dev-core-4122-horizon-watch-20261210-22a66460.json",
+      "predecessor_sha256": "3146d3639a5de6fcc45964857e01ef885ee2b336a83b6e14939e797dbc3cbdb2",
+      "current": "examples/client_contracts/track_insight/ha-dev-core-4122-horizon-mac-widget-20261210-22a66460.json",
+      "current_sha256": "7df9aeba95abf21e760f1d4d3dfcff5dfb2b7291581a2b299901df335783487d",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_current_track_insight_http.py",
+          "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
+          "raw_receipt_sha256": "34cc47976751c1970913f4255a634378adfbde03498913ae048c4b663319d02c",
+          "run_log_sha256": "33f10d6c0912b9e18638e0b15d65a486ce29d01eff115f08b574de546a8cf21e",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/vibescape_visual_director_v1/ha-dev-core-4122-horizon-watch-20261210-23245091.json",
+      "predecessor_sha256": "487a0f5ef089ea9ba17d8e7803838f23d83c3ea0709c67df552af3724d034df8",
+      "current": "examples/client_contracts/vibescape_visual_director_v1/ha-dev-core-4122-horizon-mac-widget-20261210-23245091.json",
+      "current_sha256": "e030866560e23788ad6b7a1629bf68a4ea534b390c7b17c237fa0a69c4c2e6b6",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_vibescape_http.py",
+          "harness_sha256": "4664d05119c4c948e539a035f22d7df285e32840e8556152f20668a7a6cb8474",
+          "raw_receipt_sha256": "3a86b8b18736e32a665afa89b757fc98260da76c406ebe376dbe1b1090da3dc4",
+          "run_log_sha256": "ea5a47f549f20d64ade66c80345190271842e300724a6be5feab6d9b377f2bb6",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    },
+    {
+      "predecessor": "examples/client_contracts/passive_progress_v3/ha-dev-core-4122-horizon-watch-20261210-actual-wire.json",
+      "predecessor_sha256": "4fd4ff71571ad48f84ff420099e594de3b42d5e67fd9632e59a13442d1dcf730",
+      "current": "examples/client_contracts/passive_progress_v3/ha-dev-core-4122-horizon-mac-widget-20261210-actual-wire.json",
+      "current_sha256": "4ffe2e338fd34a2d3cd7fe9003c7e6fd7368926b3d2811f4cc6a9f5c8a80116b",
+      "executions": [
+        {
+          "harness": "scripts/verification/verify_passive_progress_http.py",
+          "harness_sha256": "a1f7619e8743ddb1d57f8375b10fd7bee8cf9a7302d1d46a2543158a4e066d73",
+          "raw_receipt_sha256": "0b536daf3f056aa788c471408352b226af07f2f49da35a7c769883f24db9c5bc",
+          "run_log_sha256": "51833f2e5b6a9d98b87020bfd89dd2c244578b63692b8c9153c7d2991ea73f65",
+          "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4"
+        }
+      ]
+    }
+  ]
+}

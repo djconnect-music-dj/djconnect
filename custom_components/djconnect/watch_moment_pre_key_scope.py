@@ -150,11 +150,12 @@ class WatchMomentPreKeyScopeView(HomeAssistantView):
     url = _PATH
     name = "api:djconnect:watch-moment-pre-key-scope"
 
-    def __init__(self, bridge, source, pin, public_key):
+    def __init__(self, bridge, source, pin, public_key, *, select_pin=None):
         self.bridge = bridge
         self.source = source
         self.pin = pin
         self.public_key = public_key
+        self.select_pin = select_pin
 
     async def post(self, request):
         pair = None
@@ -167,18 +168,23 @@ class WatchMomentPreKeyScopeView(HomeAssistantView):
             require(body["scope"] == ROLE and _nonce(body["nonce"]) and safe_integer(revision, 1)
                     and _match(_LIFECYCLE_ID, operation), "invalid_request")
             start = _now_ms()
+            if self.bridge.prepare:
+                await self.bridge.prepare(pair)
             captured = _scope(pair)
             admission = self.bridge._admission(pair, captured)
-            require(type(admission) is WatchMomentNativeAdmission
+            pin = self.select_pin(admission.scope) if self.select_pin and admission is not None else self.pin
+            public = pin.public_key() if self.select_pin and pin else self.public_key
+            require(type(pin) is WatchMomentPreKeyPin and public is not None
+                    and type(admission) is WatchMomentNativeAdmission
                     and (admission.preference_revision, admission.preference_operation) == (revision, operation)
-                    and type(captured) is tuple and captured[0].installation == self.pin.installation
-                    and admission.receiver.key_fingerprint != self.pin.public_key_sha256, _UNAVAILABLE, 403)
+                    and type(captured) is tuple and captured[0].installation == pin.installation
+                    and admission.receiver.key_fingerprint != pin.public_key_sha256, _UNAVAILABLE, 403)
 
             def guard():
                 # This re-captures the independently owned consent, not the
                 # Watch's comparison fields, and matches the entire snapshot.
-                require(self.bridge._admission(pair, captured) == admission and _now_ms() < self.pin.expires_at_ms
-                        and self.source.issuer_is_current(self.pin, admission) is True, _UNAVAILABLE, 403)
+                require(self.bridge._admission(pair, captured) == admission and _now_ms() < pin.expires_at_ms
+                        and self.source.issuer_is_current(pin, admission) is True, _UNAVAILABLE, 403)
 
             async with asyncio.timeout(8):
                 guard()
@@ -188,7 +194,7 @@ class WatchMomentPreKeyScopeView(HomeAssistantView):
                 guard()
                 await _durable_pair(pair)
                 guard()
-                projection = _verified_projection(seal, pin=self.pin, public=self.public_key, admission=admission,
+                projection = _verified_projection(seal, pin=pin, public=public, admission=admission,
                                                   nonce=body["nonce"], start=start, now=_now_ms())
                 require(projection is not None, _UNAVAILABLE, 403)
                 return _response(projection)

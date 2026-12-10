@@ -117,7 +117,7 @@ class NativeWidgetPreparation:
                 self.surface.withdraw_widget_adoption(record.handle)
 
 
-async def accept_registered_winner(native, operation_id, headers, *, apns_environment="sandbox"):
+async def accept_registered_winner(native, operation_id, headers, *, apns_environment="sandbox", project_release_build=None):
     """Called only by the original successful register continuation, never status."""
     from .surface_push_service import SurfacePushService
     surface = native.hass.data.get("djconnect", {}).get("surface_push_service")
@@ -127,8 +127,10 @@ async def accept_registered_winner(native, operation_id, headers, *, apns_enviro
         pool = NativeWidgetPreparation(surface, native)
         surface._native_widget_preparation = pool
     require(type(pool) is NativeWidgetPreparation and pool.native is native, _ERROR, 503)
-    owner = await CoreWidgetIssuerOwner.enrol(native, operation_id, headers, apns_environment=apns_environment)
+    owner = await CoreWidgetIssuerOwner.enrol(native, operation_id, headers, apns_environment=apns_environment,
+        **({"project_release_build": project_release_build} if project_release_build is not None else {}))
     pool.admit(owner)
+    return owner
 
 
 def accept_reauthorized_winner(native, owner):

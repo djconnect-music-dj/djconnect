@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import re
+import unicodedata
 
 from .direct_rich_wire import HASH, IDENTIFIER, canonical, digest, domain, original_uuid, require, safe_integer
 
@@ -13,6 +14,11 @@ END_PATH = "/v1/push/live-activity/ordinary/dispatch"
 ROLE = "live_activity_update"
 UPDATE_PATH = "/v1/push/live-activity/ordinary/update"
 UPDATE_SCOPE = "neutral_existing_activity_v1"
+PLAYBACK_UPDATE_PATH = "/v1/push/live-activity/ordinary/playback-update"
+PLAYBACK_UPDATE_SCOPE = "private_existing_activity_playback_v1"
+UPDATE_SCOPES = (UPDATE_SCOPE, PLAYBACK_UPDATE_SCOPE)
+_PLAYBACK_FIELDS = {"item_id", "title", "artist", "position_ms", "duration_ms", "is_playing"}
+
 _ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-TARGET-V1"
 _FIRST_ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-FIRST-ROLE-POSSESSION-V1"
 _FIRST_WITHDRAW_ROLE = "DJC-ORDINARY-ACTIVITY-FIRST-TARGET-WITHDRAW-ROLE-V1"
@@ -50,7 +56,7 @@ def validate_target(target):
 def validate_original(original, now_ms):
     require(type(original) is dict and _ORIGINAL_FIELDS <= original.keys() <= _ORIGINAL_FIELDS | {"update_scope"})
     if "update_scope" in original:
-        require(original["update_scope"] == UPDATE_SCOPE)
+        require(original["update_scope"] in UPDATE_SCOPES)
     domain(original)
     validate_target(original)
     require(type(original["version"]) is int and original["version"] == 1 and original["token_role"] == ROLE)
@@ -113,23 +119,64 @@ def end_signing_transcript(original, operation_id, challenge, *, captured_ms, de
 
 def update_request(original, operation_id, *, captured_ms, deadline_ms, revision, observed_ms, stale_ms):
     """Only clock metadata for an explicitly opted-in, existing target."""
-    require(original.get("update_scope") == UPDATE_SCOPE and safe_integer(revision, 1)
+    require(original.get("update_scope") == UPDATE_SCOPE)
+    return _update_request(original, operation_id, captured_ms=captured_ms, deadline_ms=deadline_ms,
+        revision=revision, observed_ms=observed_ms, stale_ms=stale_ms, event="update")
+
+
+def validate_playback_update(playback):
+    """Closed private media payload; sender never exports a URL or cover bytes."""
+    require(type(playback) is dict and playback.keys() == _PLAYBACK_FIELDS)
+    item, title, artist = (playback[key] for key in ("item_id", "title", "artist"))
+    require(type(item) is str and re.fullmatch(r"[a-f0-9]{24}", item))
+    for value in (title, artist):
+        require(type(value) is str and value and value.strip() == value
+            and not any(unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for char in value)
+            and len(value.encode("utf-8")) <= 256)
+    pos, length = (playback[key] for key in ("position_ms", "duration_ms"))
+    require(safe_integer(pos) and safe_integer(length, 1)
+        and pos <= length <= 86_400_000 and type(playback["is_playing"]) is bool)
+    return dict(playback)
+
+
+def playback_update_request(original, operation_id, *, captured_ms, deadline_ms, revision, observed_ms, stale_ms, playback):
+    require(original.get("update_scope") == PLAYBACK_UPDATE_SCOPE)
+    return _update_request(original, operation_id, captured_ms=captured_ms, deadline_ms=deadline_ms,
+        revision=revision, observed_ms=observed_ms, stale_ms=stale_ms, event="playback_update") | {
+        "playback": validate_playback_update(playback),
+    }
+
+
+def _update_request(original, operation_id, *, captured_ms, deadline_ms, revision, observed_ms, stale_ms, event):
+    require(safe_integer(revision, 1)
         and all(safe_integer(value, 1) for value in (observed_ms, captured_ms, deadline_ms, stale_ms))
         and original["issued_at_ms"] <= observed_ms <= captured_ms < deadline_ms <= stale_ms
         <= min(observed_ms + 120_000, original["original_activity_expires_at_ms"]))
     return end_request(original, operation_id, captured_ms=captured_ms, deadline_ms=deadline_ms) | {
-        "event": "update", "revision": revision, "source_observed_at_ms": observed_ms,
+        "event": event, "revision": revision, "source_observed_at_ms": observed_ms,
         "source_expires_at_ms": stale_ms,
     }
 
 
 def update_signing_transcript(request, challenge, *, now_ms):
     """Sign the exact pre-captured request in the separate update domain."""
-    require(type(request) is dict and request.keys() == _UPDATE_FIELDS and request["event"] == "update"
+    return _update_transcript(request, challenge, now_ms=now_ms, event="update",
+        fields=_UPDATE_FIELDS, label="DJC-ORDINARY-ACTIVITY-UPDATE-V1", path=UPDATE_PATH)
+
+
+def playback_update_signing_transcript(request, challenge, *, now_ms):
+    require(type(request) is dict and "playback" in request)
+    validate_playback_update(request["playback"])
+    return _update_transcript(request, challenge, now_ms=now_ms, event="playback_update",
+        fields=_UPDATE_FIELDS | {"playback"}, label="DJC-ORDINARY-ACTIVITY-PLAYBACK-UPDATE-V1", path=PLAYBACK_UPDATE_PATH)
+
+
+def _update_transcript(request, challenge, *, now_ms, event, fields, label, path):
+    require(type(request) is dict and request.keys() == fields and request["event"] == event
         and safe_integer(now_ms) and request["issued_at_ms"] <= now_ms < request["expires_at_ms"])
     _validate_challenge(challenge, _END_CHALLENGE_FIELDS, now_ms, request["expires_at_ms"])
     require(challenge["request_sha256"] == digest(request))
-    return canonical(["DJC-ORDINARY-ACTIVITY-UPDATE-V1", "POST", UPDATE_PATH, challenge, request])
+    return canonical([label, "POST", path, challenge, request])
 
 
 def first_target_withdrawal_transcripts(original, challenge, *, now_ms, paired_evidence_expires_ms):

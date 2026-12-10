@@ -14,6 +14,7 @@ import time
 
 from .host_wake_ordinary_wire import TARGET_PATH as ORDINARY_HOST_WAKE_TARGET_PATH
 from .host_wake_target_wire import CORRELATION_HEADER as HOST_WAKE_CORRELATION_HEADER
+from .live_activity_target_wire import PLAYBACK_UPDATE_PATH, UPDATE_PATH
 from .surface_issuer_owner import DNS_HOST, IssuerOwnerCapture
 from .surface_issuer_wire import PREFIX, signing_bytes
 from .surface_push_contract import SurfacePushError, require
@@ -59,6 +60,9 @@ _FIRST_KEY_PREFIX = "/v1/push/native/key/"
 _FIRST_KEY_REGISTER = _FIRST_KEY_PREFIX + "register"
 _DEFAULT_REQUEST_LIMIT = 16_384
 _FIRST_KEY_REGISTER_LIMIT = 32_768
+ACTIVITY_CHALLENGE_DEFERRED = "activity_update_challenge_temporarily_unavailable"
+_ACTIVITY_CHALLENGE_BACKPRESSURE = frozenset({429, 502, 503, 504})
+_ACTIVITY_CHALLENGE_PATHS = frozenset({UPDATE_PATH + "/challenge", PLAYBACK_UPDATE_PATH + "/challenge"})
 
 
 class IssuerHTTPS(IssuerTransport):
@@ -105,6 +109,11 @@ class IssuerHTTPS(IssuerTransport):
                                 'Accept-Encoding': 'identity', **auth_headers},
                             allow_redirects=False, proxy=None, auth=None) as response:
                         guard()
+                        if (path in _ACTIVITY_CHALLENGE_PATHS and type(response.status) is int
+                                and response.status in _ACTIVITY_CHALLENGE_BACKPRESSURE):
+                            # This exact endpoint cannot submit an APNs effect. Don't
+                            # read upstream prose or generalize to a dispatch route.
+                            raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, response.status)
                         require(type(response.status) is int and response.status in (200, 202),
                             'surface_issuer_outcome_unknown', 502)
                         encodings = response.headers.getall('Content-Encoding', [])
@@ -137,7 +146,12 @@ class IssuerHTTPS(IssuerTransport):
             raise
         except SurfacePushError:
             raise
-        except Exception:
+        except Exception as error:
+            if path in _ACTIVITY_CHALLENGE_PATHS and (
+                    isinstance(error, (TimeoutError, OSError))
+                    or isinstance(error, getattr(aiohttp, "ClientConnectionError", ()))):
+                guard()
+                raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, 503) from None
             # Upstream content, signatures, nonces and URLs never escape as errors.
             raise SurfacePushError('surface_issuer_outcome_unknown', 502) from None
 

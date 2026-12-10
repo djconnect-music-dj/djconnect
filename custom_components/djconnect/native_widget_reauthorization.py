@@ -67,6 +67,8 @@ class _Record:
     wall: object
     monotonic: object
     guard: object = None
+    project_role: object = None
+    current_publication: str | None = None
     winner: object = None
     owner: object = None
     attempted: bool = False
@@ -116,7 +118,7 @@ class NativeWidgetReauthorization:
         from .native_pair_retirement import NativePairRetirementJournal
         from .hybrid_service import PairedAuthority
         from .reply_artwork import source_admission
-        from .native_widget_issuer import _jwk, _hash, _operation, widget_target
+        from .native_widget_issuer import _jwk, _hash, _operation, original_widget_bindings, widget_target
         from .surface_issuer_wire import DOMAIN, public_key_thumbprint
         from .surface_issuer_owner import IssuerOwnerCapture
         from .surface_issuer_responses import ExpectedIssuerReply
@@ -125,6 +127,12 @@ class NativeWidgetReauthorization:
         pair = self._caller(payload, headers)
         apns_environment = payload.get("apns_environment", "sandbox")
         require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
+        has_project = "project_release_build" in payload or "current_publication_operation_id" in payload
+        if has_project:
+            from .native_widget_project_role import validate_locator, validate_publication
+            require("project_release_build" in payload and "current_publication_operation_id" in payload, _ERROR, 400)
+            validate_locator(pair.client_type, apns_environment, payload["project_release_build"])
+            validate_publication(payload["current_publication_operation_id"])
         operation, request = payload["operation_id"], canonical(payload)
         if operation in self.operations:
             record = self._original(payload, headers)
@@ -184,8 +192,34 @@ class NativeWidgetReauthorization:
             require(paired.runtime is pair.runtime, _ERROR, 403)
             source, source_current = source_admission(service.hass, paired.runtime, paired.context.profile_id)
             require(source and callable(source_current), _ERROR, 403)
+            mac_role, current_publication = None, None
+            if has_project:
+                from .native_widget_project_role import read_selection
+                current_publication = payload["current_publication_operation_id"]
+                transport_before, selection_before = service.transport, service.selection
+
+                def initial_guard():
+                    self._selected()
+                    require(service.wall is wall and service.monotonic is monotonic
+                            and service.transport is transport_before and service.selection is selection_before
+                            and self.operations.get(operation, False) is None and authority.sign is signer,
+                            _ERROR, 403)
+                    service.guard(pair, authority, mono + 120, consent_current)
+                    paired.validate_now()
+                    require(source_current() and source_admission(service.hass, paired.runtime,
+                            paired.context.profile_id)[0] == source, _ERROR, 403)
+
+                async def sign_role(statement):
+                    initial_guard()
+                    require(await read_widget_consent(pair) == consent, _ERROR, 403)
+                    initial_guard()
+                    return base64.urlsafe_b64encode(signer(statement)).decode().rstrip("=")
+
+                mac_role = await read_selection(service, token, receipt, current_publication,
+                    payload["project_release_build"], sign_role, guard=initial_guard, deadline=mono + 120, linked=True)
             expiry = min(now + 28_800_000,
-                receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"])
+                receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"],
+                mac_role.grant_expires_at_ms if mac_role is not None else float("inf"))
             require(now < expiry, _ERROR, 403)
             key = _jwk(spki)
             thumbprint = public_key_thumbprint(key)
@@ -194,8 +228,15 @@ class NativeWidgetReauthorization:
                 "external_content_allowed": False, "original_grant_expires_at_ms": expiry,
                 "max_operations": 10000, "max_events": 1000, "max_challenges": 100}
             delegation_id, enrol_operation = str(uuid.uuid4()), _operation(now)
-            grant = _hash([_DOMAIN, "grant", paired.binding, consent.revision, operation])
-            source_binding = _hash([_DOMAIN, "source", source])
+            if mac_role is not None:
+                # The read is bound to the exact latest durable Relay role
+                # publication, not a client assertion or a fresh grant formula.
+                require(mac_role.prior_bindings == original_widget_bindings(
+                    paired.binding, receipt["registry_generation"], source), _ERROR, 403)
+                grant, source_binding = mac_role.prior_bindings
+            else:
+                grant = _hash([_DOMAIN, "grant", paired.binding, consent.revision, operation])
+                source_binding = _hash([_DOMAIN, "source", source])
             scope = _hash([DOMAIN, "delegation", delegation_id, 1, receipt["api_installation_id"],
                 paired.device, paired.owner, grant, source_binding, paired.binding, thumbprint, policy])
             expected = ExpectedIssuerReply(delegation_id, enrol_operation, thumbprint, scope, expiry, now, mono)
@@ -213,7 +254,7 @@ class NativeWidgetReauthorization:
             credential = (hashlib.sha256(token.encode("ascii")).digest(), credential_id)
             record = _Record(self, operation, request, pair, authority, consent_current, spki, credential,
                 b"", "", {}, bindings, receipt, delegation, capture, paired, dict(source), source_current,
-                deadline, signer, wall, monotonic)
+                deadline, signer, wall, monotonic, project_role=mac_role, current_publication=current_publication)
             last_clock = [now, mono]
             def check_current():
                 require(service.wall is wall and service.monotonic is monotonic, _ERROR, 403)
@@ -249,6 +290,12 @@ class NativeWidgetReauthorization:
                 await service.original_credential(record)
                 guard()
             await recheck()
+            def effect_guard():
+                guard()
+                if mac_role is not None:
+                    mac_role.current()
+
+            effect_guard()
             publication = {"contract_version": 1, "operation_id": operation, **bindings,
                 "install_credential_id": credential_id, "request_expires_at_ms": now + 120_000}
             def current():
@@ -261,18 +308,21 @@ class NativeWidgetReauthorization:
                 {**publication, "api_audience": service.api_audience, "event_id": operation},
                 consent, publisher.origin, current)
             await recheck()
+            effect_guard()
             await publisher.publish("operation", {**publication, "consent_revision": consent.revision},
-                guard=guard, deadline=record.deadline)
+                guard=effect_guard, deadline=record.deadline)
             await recheck()
-            statement = canonical([_DOMAIN, "POST", _PREFIX + "challenge", receipt, operation, delegation]).encode()
-            guard()
+            statement = canonical([_DOMAIN, "POST", _PREFIX + "challenge", receipt, operation, delegation,
+                *(mac_role.suffix(rotation=True) if mac_role is not None else [])]).encode()
+            effect_guard()
             signature = base64.urlsafe_b64encode(signer(statement)).decode().rstrip("=")
-            guard()
+            effect_guard()
             record.statement, record.digest = statement, hashlib.sha256(statement).hexdigest()
             reply = await transport._post(transport.origin, _PREFIX + "challenge",
                 {"contract_version": 1, "first_key_receipt": receipt,
-                 "publication_operation_id": operation, "delegation": delegation, "signature": signature},
-                {"Authorization": "Bearer " + token}, guard=guard, deadline=record.deadline)
+                 "publication_operation_id": operation, "delegation": delegation, "signature": signature,
+                 **(mac_role.fields(rotation=True) if mac_role is not None else {})},
+                {"Authorization": "Bearer " + token}, guard=effect_guard, deadline=record.deadline)
             await recheck()
             challenge = reply.body
             require(reply.status == 200 and type(challenge) is dict and set(challenge) == {
@@ -305,7 +355,8 @@ class NativeWidgetReauthorization:
         # Round-trip copies prevent a renderer mutating retained signing inputs.
         import json
         transcript = canonical([_DOMAIN, "POST", _PREFIX + "register", record.challenge,
-            record.receipt, record.delegation]).encode()
+            record.receipt, record.delegation,
+            *(record.project_role.suffix(rotation=True) if record.project_role is not None else [])]).encode()
         return json.loads(canonical({"contract_version": 1, "api_audience": "djc-native-push/1",
             "operation_id": record.operation, "challenge": record.challenge,
             "first_key_receipt": record.receipt, "delegation": record.delegation,
@@ -327,11 +378,34 @@ class NativeWidgetReauthorization:
             service = self.service
             token = await service.original_credential(record)
             record.guard()
+            new_selection = None
+            if record.project_role is not None:
+                from .native_widget_project_role import read_selection
+
+                async def sign_role(statement):
+                    record.guard()
+                    return base64.urlsafe_b64encode(record.signer(statement)).decode().rstrip("=")
+
+                new_selection = await read_selection(service, token, record.receipt,
+                    record.current_publication, record.project_role.build, sign_role,
+                    guard=record.guard, deadline=record.deadline, linked=True)
+                require(new_selection.descriptor_sha256 == record.project_role.descriptor_sha256
+                        and new_selection.prior_bindings == record.project_role.prior_bindings
+                        and record.capture.expected.original_grant_expires_ms <= new_selection.grant_expires_at_ms,
+                        _ERROR, 403)
+
+            def effect_guard():
+                record.guard()
+                if new_selection is not None:
+                    new_selection.current()
+
+            effect_guard()
             reply = await service.transport._post(service.transport.origin, _PREFIX + "register",
                 {"contract_version": 1, "challenge": record.challenge, "first_key_receipt": record.receipt,
-                 "delegation": record.delegation, "apple_proof": dict(proof)},
-                {"Authorization": "Bearer " + token}, guard=record.guard, deadline=record.deadline)
-            record.guard()
+                 "delegation": record.delegation, "apple_proof": dict(proof),
+                 **(new_selection.fields(rotation=True) if new_selection is not None else {})},
+                {"Authorization": "Bearer " + token}, guard=effect_guard, deadline=record.deadline)
+            effect_guard()
             expected = record.capture.expected
             ack = {"contract_version": 1, "success": True, "state": "enrolled", "replayed": False,
                 "delegation_id": expected.delegation_id, "delegation_revision": 1,
@@ -366,7 +440,9 @@ class NativeWidgetReauthorization:
         self._selected()
         require(record.owner is not None and not record.failed, _ERROR, 409)
         record.owner._live()
-        return {"contract_version": 1, "operation_id": record.operation, "state": "ready"}
+        return {"contract_version": 1, "operation_id": record.operation, "state": "ready",
+                **({"project_widget_role": record.project_role.wire(record.operation)}
+                   if record.project_role is not None else {})}
 
     async def status(self, payload, headers):
         return self._ready(self._original(payload, headers))

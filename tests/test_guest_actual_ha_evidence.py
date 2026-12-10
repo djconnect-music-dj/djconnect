@@ -13,10 +13,10 @@ def sha(path):
 
 class SharedGuestActualHAEvidenceTests(unittest.TestCase):
     def test_full_current_manifest_and_all_executed_adapters_are_bound(self):
-        proof = json.loads((ROOT/'docs/verification/ha-dev-core-integrated-shared-qualification-20261209.json').read_text())
+        proof = json.loads((ROOT/'docs/verification/ha-dev-core-4122-horizon-mac-widget-shared-qualification-20261210.json').read_text())
         actual = {str(p.relative_to(ROOT)):sha(p) for p in (ROOT/'custom_components/djconnect').rglob('*')
                   if p.is_file() and '__pycache__' not in p.parts and p.suffix != '.pyc'}
-        self.assertEqual(len(actual), 398)
+        self.assertEqual(len(actual), 403)
         self.assertEqual(proof['source_pins'], actual)
         self.assertIs(proof['source_before_after_equal'], True)
         matrix_path = ROOT/proof['matrix_path']
