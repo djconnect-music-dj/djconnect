@@ -4740,16 +4740,24 @@ class DJSessionBroadcastEngine:
         )
         self._publish(BroadcastEventType.PLANNER_UPDATED, {"planner": self.as_dict()["planner"]})
 
-    def update_playback(self, playback: RendererSafePlaybackProjection) -> bool:
+    def update_playback(self, playback: RendererSafePlaybackProjection, *, observed_active=None) -> bool:
         """Publish one replacement projection only when its safe content changes."""
         if self.state.playback.same_content(playback):
+            if observed_active is not None:
+                self.update_forecast(observed_active)
             return False
         old = self.state.playback
         if (playback.state != "playing" or old.item_id != playback.item_id
                 or old.target_name != playback.target_name):
             self.invalidate_current_delivery()
         self.state = DJBroadcastState(**{**self.state.__dict__, "playback": playback})
+        # An accepted playback replacement and the forecast of that same
+        # context are one observation. Do not emit a mixed-owner frame or a
+        # temporary missing forecast between the two commits.
+        forecast_changed = observed_active is not None and self.update_forecast(observed_active, publish=False)
         self._publish(BroadcastEventType.PLAYBACK_CHANGED, {"playback": self.as_dict()["playback"]})
+        if forecast_changed:
+            self._publish(BroadcastEventType.FORECAST_CHANGED, {"session_forecast": self.forecast.as_dict()})
         return True
 
     def update_playback_progress(self, playback: RendererSafePlaybackProjection) -> bool:
@@ -5036,10 +5044,10 @@ class DJSessionBroadcastEngine:
             "recovery_cursor": self.owner_recovery_cursor(),
         }
 
-    def update_forecast(self, active) -> None:
+    def update_forecast(self, active, *, publish=True) -> bool:
         """Called only on qualified input commits, never on snapshot/read."""
         if self.state.runtime_state is not SessionRuntimeState.ACTIVE:
-            return
+            return False
         semantic = active.planner.forecast_semantics(playback=self.state.playback,
             direction=active.session_direction, mood=active.selected_mood,
             presence=active.selected_presence, allowed_intents=active.allowed_capability_intents)
@@ -5048,8 +5056,11 @@ class DJSessionBroadcastEngine:
             if queue:
                 semantic['queue_preview'] = queue
         imagery = self.forecast_artwork.public(self.state.playback.item_id) if semantic["has_current"] else ()
-        if self.forecast.update(semantic, locale=active.locale, persona=active.dj_persona.value, imagery=imagery, current_item_id=self.state.playback.item_id):
+        changed = self.forecast.update(semantic, locale=active.locale, persona=active.dj_persona.value,
+                                       imagery=imagery, current_item_id=self.state.playback.item_id)
+        if publish and changed:
             self._publish(BroadcastEventType.FORECAST_CHANGED, {"session_forecast": self.forecast.as_dict()})
+        return changed
 
     def as_dict(self, *, include_owner_only: bool = True, forecast_locale: str | None = None) -> dict[str, Any]:
         """Expose canonical Broadcast State, optionally presenting Forecast locally."""
@@ -8125,7 +8136,8 @@ class _PlaybackObservationAttempt:
         self.active.broadcast.passive_observation_serial += 1
         self.active.broadcast.passive_observation = (time.monotonic(), time.time(), self.projection)
         self.active.broadcast.passive_state_observed = self.active.broadcast.passive_observation[:2]
-        self.changed = self.active.broadcast.update_playback(self.projection)
+        self.active.broadcast.forecast.accept_observation()
+        self.changed = self.active.broadcast.update_playback(self.projection, observed_active=self.active)
         if (self.old_playback.state, self.old_playback.item_id, self.old_playback.target_name) != (
                 self.projection.state, self.projection.item_id, self.projection.target_name):
             manager._notify_canvas_playback_change(self.owner_profile_id, self.projection)
@@ -8137,8 +8149,6 @@ class _PlaybackObservationAttempt:
                 BroadcastEventType.PLAYBACK_CHANGED,
                 {"playback": self.active.broadcast.as_dict()["playback"]},
             )
-        self.active.broadcast.forecast.accept_observation()
-        self.active.broadcast.update_forecast(self.active)
         manager._replace_playback_progress_clock(
             self.owner_profile_id, self.projection, self.session_id
         )

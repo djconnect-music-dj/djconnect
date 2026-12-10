@@ -53,6 +53,34 @@ class Phase09LLocalHALabTests(unittest.TestCase):
         self.assertEqual(GateState.FAIL, gate.state)
         self.assertFalse(gate.metadata["checks"]["production_volume"]["ok"])
 
+    def test_lab_rejects_migrated_live_named_volume_even_with_verification_label(self) -> None:
+        live = "djconnect-homeassistant-config-shared-data"
+        for fields in (
+            {"Name": live, "Source": f"/var/lib/docker/volumes/{live}/_data"},
+            {"Name": live},
+            {"Source": f"/var/lib/docker/volumes/{live}/_data"},
+        ):
+            with self.subTest(fields=fields):
+                inspect = _inspect_payload(self.root)
+                inspect["Mounts"].append({"Type": "volume", "Destination": "/config", **fields})
+                fake = _fake_with_inspect(inspect)
+                gate = HALocalVerificationLab(self.root, fake, _lab_config(self.root)).qualify()
+                self.assertEqual(GateState.FAIL, gate.state)
+                self.assertFalse(gate.metadata["checks"]["production_volume"]["ok"])
+
+    def test_lab_accepts_distinct_config_volume_and_exact_name_outside_config(self) -> None:
+        live = "djconnect-homeassistant-config-shared-data"
+        inspect = _inspect_payload(self.root)
+        inspect["Mounts"].extend([
+            {"Type": "volume", "Destination": "/config", "Name": f"{live}-fixture",
+             "Source": f"/var/lib/docker/volumes/{live}-fixture/_data"},
+            {"Type": "volume", "Destination": "/lab", "Name": live,
+             "Source": f"/var/lib/docker/volumes/{live}/_data"},
+        ])
+        fake = _fake_with_inspect(inspect)
+        gate = HALocalVerificationLab(self.root, fake, _lab_config(self.root)).qualify()
+        self.assertTrue(gate.metadata["checks"]["production_volume"]["ok"])
+
     def test_lab_accepts_labelled_source_mount_as_safe_before_live_auth(self) -> None:
         fake = _fake_lab_runtime(self.root)
 

@@ -1194,6 +1194,11 @@ def _has_production_mount(runtime: HADockerRuntime) -> bool:
         source = str(mount.get("Source") or "").lower()
         if "/docker/homeassistant" in source or source.endswith("/homeassistant/config"):
             return True
+        live_volume = "djconnect-homeassistant-config-shared-data"
+        if mount.get("Destination") == "/config" and (
+            mount.get("Name") == live_volume or source.endswith(f"/volumes/{live_volume}/_data")
+        ):
+            return True
     return False
 
 

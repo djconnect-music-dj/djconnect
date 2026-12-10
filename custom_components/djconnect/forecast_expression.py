@@ -374,6 +374,6 @@ def realize(semantic: dict, locale: str, persona: str) -> tuple[str, list[dict]]
         text = realize_queue(queue['items'], language, persona)
     if forms or code == 'quiet':
         sections.append({'id': 'guidance', 'title': c['titles'][1], 'claim_type': 'intention', 'text': text})
-    if not queue and semantic.get('aim') in ('chill', 'groove', 'energy', 'party'):
+    if semantic.get('aim') in ('chill', 'groove', 'energy', 'party'):
         sections.append({'id': 'aim', 'title': c['titles'][2], 'claim_type': 'conditional_target', 'text': c[semantic['aim']]})
     return text, sections

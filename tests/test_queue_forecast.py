@@ -157,9 +157,56 @@ class QueueProjectionTests(unittest.TestCase):
                     self.assertEqual(budget, active.presence_ledger.__dict__)
                     self.assertEqual(moments, active.moment_engine.moments)
                     with patch.object(forecast, 'clock', return_value=now+21):
-                        self.assertEqual(forecast.as_dict()['state'], 'expired')
-                        self.assertEqual(forecast.as_dict()['summary'], '')
+                        fallback = forecast.as_dict()
+                        self.assertEqual(fallback['state'], 'ready')
+                        self.assertNotIn('Real 0', fallback['summary'])
+                        self.assertEqual([s['id'] for s in fallback['sections']], ['current','guidance','aim'])
+                        self.assertEqual(fallback['sections'][-1], actual['sections'][-1])
+                        self.assertGreater(fallback['revision'], actual['revision'])
                 self.assertEqual(len(set(texts)), 4)
+        asyncio.run(scenario())
+
+    def test_same_track_queue_expiry_and_refresh_do_not_blink_or_renew_base(self):
+        async def scenario():
+            manager, active = await self.start()
+            f = active.broadcast.forecast
+            t = [200.0]
+            epoch = int(time.time())
+            f.clock = lambda: t[0]
+            f.wall_clock = lambda: epoch + t[0] - 200
+            sid = active.session_id
+            context = dict(owner_profile_id='owner',session_id=sid,media_identity='spotify:track:'+'A'*22)
+            await manager.async_update_playback_projection(**context,state='playing',title='Confirmed track',
+                artist='Confirmed artist', album='Confirmed edition')
+            async def add_queue(title):
+                await manager.async_update_forecast_queue(**context,target_name='',authority=lambda:True,
+                    preview={'deadline':t[0]+15,'wall_deadline':f.wall_clock()+15,
+                             'items':[{'title':title,'artist':'Artist','genres':[]}]})
+            events = []
+            await manager.async_subscribe(owner_profile_id='owner',session_id=sid,callback=events.append)
+            for title in ('Optional one','Optional two'):
+                await add_queue(title)
+                with_queue = f.as_dict()
+                self.assertIn(title, with_queue['summary'])
+                self.assertEqual([s['id'] for s in with_queue['sections']], ['current','guidance','aim'])
+                seq = active.broadcast.delivery_sequence
+                t[0] += 16
+                fetched = await manager.async_forecast_snapshot(owner_profile_id='owner',session_id=sid)
+                self.assertEqual(fetched, active.broadcast.as_dict()['session_forecast'])
+                self.assertEqual(fetched['state'], 'ready')
+                self.assertEqual([s['id'] for s in fetched['sections']], ['current','guidance','aim'])
+                self.assertNotIn(title, repr(fetched))
+                self.assertEqual(fetched['issued_at'],with_queue['issued_at'])
+                self.assertEqual(datetime.fromisoformat(fetched['valid_until']).timestamp(), epoch+120)
+                self.assertEqual(active.broadcast.delivery_sequence,seq)
+                await manager.async_advance_playback_progress(owner_profile_id='owner',session_id=sid)
+                self.assertEqual(events[-1]['payload']['session_forecast'],fetched)
+            t[0] = 321
+            no_plan = await manager.async_forecast_snapshot(owner_profile_id='owner',session_id=sid)
+            self.assertEqual(no_plan['state'],'expired')
+            self.assertEqual(no_plan['sections'],[])
+            self.assertIsNone(await manager.async_forecast_snapshot(owner_profile_id='not-owner',session_id=sid))
+            self.assertIsNone(await manager.async_forecast_snapshot(owner_profile_id='owner',session_id='replaced-session'))
         asyncio.run(scenario())
 
     def test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open(self):

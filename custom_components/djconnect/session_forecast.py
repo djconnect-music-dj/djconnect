@@ -51,6 +51,8 @@ class ForecastProjection:
     _semantic: dict[str, Any] = field(default_factory=dict, repr=False)
     _persona: str = field(default='home_dj', repr=False)
     _locale: str = field(default='en', repr=False)
+    _base_deadline: float = field(default=0, repr=False)
+    _base_valid_until: str = field(default='', repr=False)
     _queue: dict = field(default_factory=dict, repr=False)
     _queue_item_id: str = field(default='', repr=False)
     _queue_authority: Any = field(default=lambda: False, repr=False)
@@ -89,21 +91,25 @@ class ForecastProjection:
         if not force and signature == self.signature and not self.expired and not was_withdrawn and (self.observation_deadline <= self.deadline or now - self.refreshed_at < REFRESH_INTERVAL_SECONDS):
             return False
         summary, sections = realize(semantic, locale, persona)
+        # A pure snapshot can expose both the optional-queue downgrade and
+        # terminal projection before a progress tick; never reuse their revisions.
+        self.revision += 3 if self._semantic.get('queue_preview') else 1
         self._semantic = copy.deepcopy(semantic)
         self._persona = persona
         self._locale = locale
-        self.revision += 1
         self.signature = signature
         self.context_item_id = current_item_id if semantic.get("has_current") else ""
         self.refreshed_at = now
-        self.deadline = min(now + FRESHNESS_SECONDS, self.observation_deadline)
+        self._base_deadline = min(now + FRESHNESS_SECONDS, self.observation_deadline)
+        self.deadline = self._base_deadline
         if semantic.get('queue_preview'):
             self.deadline = min(self.deadline, semantic['queue_preview']['deadline'])
         self.expired = False
         wall = self.wall_clock()
+        self._base_valid_until = timestamp(min(wall + FRESHNESS_SECONDS, self.observation_wall_deadline))
         self.value = {'contract_version': VERSION, 'session_id': self.session_id,
                       'revision': self.revision, 'state': 'ready' if sections else 'limited',
-                      'issued_at': timestamp(wall), 'valid_until': timestamp(min(wall + FRESHNESS_SECONDS, self.observation_wall_deadline)),
+                      'issued_at': timestamp(wall), 'valid_until': self._base_valid_until,
                       'nominal_window_seconds': 900,
                       'supported_window_seconds': 900 if semantic.get('supported') else 0,
                       'current_anchor': {'item_id': self.context_item_id, 'source_url': semantic.get('source_url', '')} if self.context_item_id else None,
@@ -120,25 +126,32 @@ class ForecastProjection:
                                              'state': 'empty', 'nominal_window_seconds': 900,
                                              'supported_window_seconds': 0, 'summary': '',
                                              'sections': [], 'imagery': [], 'current_anchor': None})
-        denied = not self.authority()
-        if self._semantic.get('queue_preview') and not self._queue_authority():
-            denied = True
-        if self.withdrawn or denied or (self.value and (self.expired or self.clock() >= self.deadline
-                or (self._semantic.get('queue_preview') and self.wall_clock() >= self._semantic['queue_preview']['wall_deadline']))):
+        queue = self._semantic.get('queue_preview')
+        denied = not self.authority() or (queue and not self._queue_authority())
+        queue_expired = bool(queue and self._optional_queue_expired(queue))
+        deadline = self._base_deadline if queue else self.deadline
+        if self.withdrawn or denied or (self.value and (self.expired or self.clock() >= deadline
+                or (queue and not _valid_wall_deadline(self._base_valid_until, self.wall_clock())))):
+            # A prior pure downgrade read may already have consumed revision+1.
+            if queue:
+                result['revision'] += 2
             result.update(state='withdrawn' if self.withdrawn or denied else 'expired', summary='',
                           supported_window_seconds=0, sections=[], imagery=[], current_anchor=None)
         else:
-            if self._semantic and (locale is not None or not include_queue):
-                # Re-render the original accepted meanings only. Reads never
-                # consult the Planner, mutate the stored language or renew time.
+            if self._semantic and (locale is not None or not include_queue or queue_expired):
+                # Re-render only the original accepted meanings, never replan.
                 semantic = dict(self._semantic)
-                if not include_queue:
+                if not include_queue or queue_expired:
                     semantic.pop('queue_preview', None)
                 result['summary'], result['sections'] = realize(semantic, locale or self._locale, self._persona)
-            # Never send a reference after its earlier asset deadline.
+            if queue_expired:
+                result.update(revision=self.revision + 1, valid_until=self._base_valid_until)
             result['imagery'] = [a for a in result['imagery']
                                  if _valid_wall_deadline(a.get('expires_at'), self.wall_clock())]
         return result
+
+    def _optional_queue_expired(self, queue) -> bool:
+        return self.clock() >= self.deadline or self.wall_clock() >= queue['wall_deadline']
 
     def shared_text(self, playback, *, locale: str, persona: str, mood: str, include_queue: bool = False) -> dict | None:
         """Realize the current, authored forecast from display-safe inputs only."""
@@ -187,23 +200,35 @@ class ForecastProjection:
         queue = self._semantic.get('queue_preview')
         if (not self.authority() or (queue and not self._queue_authority())) and not self.withdrawn:
             return self.withdraw()
-        if (not self.value or self.expired or self.withdrawn
-                or (self.clock() < self.deadline and (not queue or self.wall_clock() < queue['wall_deadline']))):
+        if not self.value or self.expired or self.withdrawn:
             return False
-        self.expired = True
-        self._semantic = {}
+        deadline = self._base_deadline if queue else self.deadline
+        if self.clock() >= deadline or (queue and not _valid_wall_deadline(self._base_valid_until, self.wall_clock())):
+            self.expired = True
+            self._semantic = {}
+            self._queue = {}
+            self.revision += 2 if queue else 1
+            self.value['revision'] = self.revision
+            return True
+        if not queue or not self._optional_queue_expired(queue):
+            return False
+        # Commit exactly the same safe fallback a concurrent pure read may
+        # have observed. The existing tick will publish it; no extra polling.
+        self.value = self.as_dict()
+        self.revision = self.value['revision']
+        self._semantic.pop('queue_preview')
         self._queue = {}
-        self.revision += 1
-        self.value['revision'] = self.revision
+        self.deadline = self._base_deadline
         return True
 
     def withdraw(self) -> bool:
         if self.withdrawn:
             return False
         self.withdrawn = True
+        next_revision = self.revision + (2 if self._semantic.get('queue_preview') else 1)
         self._semantic = {}
         self._queue = {}
-        self.revision += 1
+        self.revision = next_revision
         self.value = {**self.as_dict(), 'revision': self.revision}
         return True
 

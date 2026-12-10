@@ -255,14 +255,19 @@ class SessionForecastTests(unittest.TestCase):
             await manager.async_update_playback_projection(owner_profile_id='owner',session_id=active.session_id,
                 state='playing',media_identity='spotify:track:'+'B'*22,title='New title',artist='New artist')
             playback_event = next(e for e in events if e['event_type']=='playback_changed')
-            self.assertNotIn('session_forecast',playback_event['payload'])
+            frame = playback_event['payload']
+            self.assertEqual(frame['session_forecast']['current_anchor']['item_id'], frame['playback']['item_id'])
+            self.assertIn('New title',frame['session_forecast']['sections'][0]['text'])
             fresh = active.broadcast.as_dict()
             self.assertEqual(fresh['session_forecast']['current_anchor']['item_id'], fresh['playback']['item_id'])
             self.assertIn('New title',fresh['session_forecast']['sections'][0]['text'])
             events.clear()
             await manager.async_update_playback_projection(owner_profile_id='owner',session_id=active.session_id,
                 state='paused',media_identity='spotify:track:'+'B'*22,title='New title',artist='New artist')
-            self.assertNotIn('session_forecast',events[0]['payload'])
+            paused = next(e['payload'] for e in events if e['event_type']=='playback_changed')
+            self.assertEqual(paused['session_forecast']['state'], 'limited')
+            self.assertEqual(paused['session_forecast']['sections'], [])
+            self.assertIsNone(paused['session_forecast']['current_anchor'])
             # A historical playback frame cannot acquire the live current anchor.
             old = {'playback':{'state':'playing','item_id':'past-track'}}
             self.assertNotIn('session_forecast',active.broadcast._safe_delivery_payload(old, historical=True))
