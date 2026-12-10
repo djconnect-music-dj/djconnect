@@ -173,9 +173,9 @@ class OriginalDnaHTTPContractTests(IsolatedAsyncioTestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        wire = json.loads((root / 'examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4122-horizon-watch-20261210-d262f072.json').read_text())
+        wire = json.loads((root / 'examples/client_contracts/for_you_original_dna_v1/ha-dev-core-4122-horizon-mac-widget-20261210-d262f072.json').read_text())
         self.assertTrue(wire['source_before_after_equal'])
-        self.assertEqual(len(wire['source_pins']), 402)
+        self.assertEqual(len(wire['source_pins']), 403)
         for name, expected in {**wire['source_pins'], **wire['harness_pins']}.items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), expected, name)
         receipt = wire['receipt']
