@@ -63,9 +63,9 @@ class HelpContainerPreflightTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             products = {f'synthetic-{i}': 'a' * 64 for i in range(preflight.PRODUCT_FILE_COUNT)}
-            manifest = root / preflight.PRODUCT_MANIFEST
+            manifest = root / preflight.PRODUCT_QUALIFICATION_MATRIX
             manifest.parent.mkdir(parents=True)
-            manifest.write_text(json.dumps(products))
+            manifest.write_text(json.dumps({'source_pins': products}))
             result = SimpleNamespace(returncode=0, stdout=json.dumps(valid({})).encode())
             with patch.object(preflight, 'product_hashes', return_value=products), \
                  patch.object(preflight, 'profile_source_hashes', return_value={}), \
@@ -82,7 +82,7 @@ class HelpContainerPreflightTest(unittest.TestCase):
         products = preflight.product_hashes(source)
         expected = preflight.profile_source_hashes(source)
         self.assertEqual(len(products), preflight.PRODUCT_FILE_COUNT)
-        self.assertEqual(products, json.loads((source / preflight.PRODUCT_MANIFEST).read_text()))
+        self.assertEqual(products, json.loads((source / preflight.PRODUCT_QUALIFICATION_MATRIX).read_text())['source_pins'])
         for module in ('live_impression','live_impression_research','live_impression_media',
                        'requested_moments','requested_moment_inventory','requested_moment_proof'):
             self.assertIn(f'custom_components/djconnect/{module}.py',products)
@@ -126,7 +126,7 @@ class HelpContainerPreflightTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'preflight_source_or_owner_invalid'):
                     preflight.run(source, directory/'equal-count-tamper')
                 execute.assert_not_called()
-            for size in (308, 310, 331, 342, 343, 344, 346, 348, 356, 398):
+            for size in (308, 310, 331, 342, 343, 344, 346, 348, 356, 398, 403):
                 with patch.object(preflight, 'product_hashes', return_value={str(i): 'a' * 64 for i in range(size)}), \
                      patch.object(preflight.subprocess, 'run') as execute:
                     with self.assertRaisesRegex(ValueError, 'preflight_source_or_owner_invalid'):

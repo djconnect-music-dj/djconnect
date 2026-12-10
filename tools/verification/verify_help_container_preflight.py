@@ -17,8 +17,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 # Exact source snapshot for the cost-free setup probe only. This does not
 # replace release manifests or qualify a packaged/deployed artifact.
-PRODUCT_MANIFEST = 'docs/verification/core-watch-activity-horizon-mac-widget-runtime-source-only-product-manifest.json'
-PRODUCT_FILE_COUNT = 403
+PRODUCT_QUALIFICATION_MATRIX = 'docs/verification/ha-dev-core-4122-flow-askdj-for-you-actual-ha-matrix-20261210.json'
+PRODUCT_FILE_COUNT = 405
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
     IMAGE, container_absent, product_hashes, profile_source_hashes as historical_profile_source_hashes, write_json,
@@ -112,7 +112,7 @@ def run(source: Path, directory: Path):
     lab = directory / 'private-synthetic-lab'
     lab.mkdir(mode=0o700)
     before = product_hashes(source)
-    manifest = json.loads((source / PRODUCT_MANIFEST).read_text())
+    manifest = json.loads((source / PRODUCT_QUALIFICATION_MATRIX).read_text(), object_pairs_hook=unique)['source_pins']
     if len(before) != PRODUCT_FILE_COUNT or before != manifest or lab.stat().st_uid != os.getuid():
         raise ValueError('preflight_source_or_owner_invalid')
     expected = profile_source_hashes(source)
