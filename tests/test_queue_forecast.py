@@ -211,16 +211,18 @@ class QueueProjectionTests(unittest.TestCase):
 
     def test_actual_ha_receipt_pins_current_source_and_declares_visible_acceptance_open(self):
         root = Path(__file__).resolve().parents[1]
-        fixture = json.loads((root/'examples/client_contracts/session_forecast_v1/ha-dev-core-integrated-20261209-9c140be1.json').read_text())
+        fixture = json.loads((root/'examples/client_contracts/session_forecast_v1/ha-dev-core-4122-horizon-watch-20261210-9c140be1.json').read_text())
         import hashlib
         self.assertEqual(fixture['state'], 'PASS')
         self.assertEqual(len(fixture['cases']), 20)
         self.assertEqual(fixture['duplicate_queue'], {'HTTP': 200, 'visible_count': 1})
         self.assertEqual({r['locale'] for r in fixture['cases']}, {'en','nl','de','fr','es'})
+        self.assertTrue(all(r['section_ids'] == ['current', 'guidance', 'aim'] for r in fixture['cases']))
+        self.assertTrue(all(r['optional_expiry_keeps_aim'] for r in fixture['cases']))
         self.assertTrue(all(r['late_queue_discarded'] for r in fixture['stale_results']))
         self.assertFalse(fixture['HA_dev_writes'])
         self.assertEqual(fixture['native_acceptance'], 'NOT_RUN')
-        self.assertEqual(len(fixture['source_sha256']), 398)
+        self.assertEqual(len(fixture['source_sha256']), 402)
         for path, sha in fixture['source_sha256'].items():
             self.assertEqual(hashlib.sha256((root/path).read_bytes()).hexdigest(), sha, path)
 
