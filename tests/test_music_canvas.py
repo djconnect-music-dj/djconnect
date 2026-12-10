@@ -189,9 +189,9 @@ class CanvasSwitchBotRotationTests(unittest.IsolatedAsyncioTestCase):
                             await delivery
                 payloads = [call.kwargs["json"] for call in request.call_args_list]
                 self.assertEqual([p["command"] if p else None for p in payloads], commands)
-                for call in request.call_args_list:
-                    self.assertTrue(call.args[1].startswith("https://api.switch-bot.com/"))
-                    self.assertFalse(call.kwargs["allow_redirects"])
+                for request_call in request.call_args_list:
+                    self.assertTrue(request_call.args[1].startswith("https://api.switch-bot.com/"))
+                    self.assertFalse(request_call.kwargs["allow_redirects"])
                 self.assertEqual(signer.call_count, len(commands))
                 self.assertTrue(all(p["parameter"] == "oldest" for p in payloads
                                     if p and p["command"] == "deleteImage"))
@@ -289,9 +289,9 @@ class CanvasMoodRefreshTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(deliveries_ready.is_set())
                 self.assertTrue(generations_ready.is_set())
                 self.assertEqual(image_provider.await_count, 2)
-                for call in image_provider.await_args_list:
-                    self.assertIn("expressive, richly layered", call.args[1])
-                    self.assertIn("Still Playing", call.args[1])
+                for image_call in image_provider.await_args_list:
+                    self.assertIn("expressive, richly layered", image_call.args[1])
+                    self.assertIn("Still Playing", image_call.args[1])
 
                 for device in state["devices"].values():
                     device["presentation"] = ["central", "off", False]
