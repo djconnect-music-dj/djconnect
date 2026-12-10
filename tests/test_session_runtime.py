@@ -1663,6 +1663,111 @@ class SessionRuntimeManagerTest(unittest.TestCase):
             owner_profile_id="profile-progress", session_id=created.session_id,
         )))
 
+    def test_playback_events_scope_and_replay_without_projecting_a_full_snapshot(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="incremental-playback"))
+        broadcast = active.broadcast
+        owner_events, receiver_events = [], []
+        broadcast.register_subscription(owner_events.append)
+        self.assertIsNotNone(broadcast.subscribe_with_broadcast_token(
+            broadcast.broadcast_token, receiver_events.append,
+        ))
+        cursor = broadcast.owner_recovery_cursor()
+        observed = self.runtime.RendererSafePlaybackProjection.from_observation(
+            state="playing", media_identity="spotify:track:" + "A" * 22,
+            title="Track", target_name="Garage", volume_percent=50,
+            duration_ms=180000, position_ms=0,
+        )
+        progressed = self.runtime.RendererSafePlaybackProjection.from_observation(
+            state="playing", media_identity="spotify:track:" + "A" * 22,
+            title="Track", target_name="Garage", volume_percent=50,
+            duration_ms=180000, position_ms=1000,
+        )
+        # The full serializer walks all Flow rows, Moments and Presentations.
+        # Neither incremental event needs it; exercising both subscriptions and
+        # replay ensures this is not just the no-consumer path.
+        with patch.object(self.runtime.DJBroadcastState, "as_dict",
+                          side_effect=AssertionError("unexpected full snapshot")):
+            self.assertTrue(broadcast.update_playback(observed))
+            self.assertTrue(broadcast.update_playback_progress(progressed))
+            self.assertFalse(broadcast.update_playback_progress(progressed))
+            recovered = broadcast.recover_owner(cursor)
+
+        self.assertEqual(recovered["recovery"], "replayed")
+        for index, event_type in enumerate(("playback_changed", "playback_progress")):
+            owner, receiver, replay = (events[index] for events in
+                                       (owner_events, receiver_events, recovered["events"]))
+            for event in (owner, receiver, replay):
+                self.assertEqual(event["event_type"], event_type)
+                self.assertEqual(event["delivery_sequence"], owner["delivery_sequence"])
+                self.assertEqual(event["payload"]["playback"],
+                                 (observed, progressed)[index].as_dict())
+                self.assertNotIn("volume_percent", event["payload"]["playback"])
+                self.assertNotIn("dj_moments", event["payload"])
+                self.assertNotIn("presentations", event["payload"])
+            self.assertIn("passive_surface", owner["payload"])
+            self.assertIn("session_speech", owner["payload"])
+            self.assertNotIn("passive_surface", receiver["payload"])
+            self.assertNotIn("session_speech", receiver["payload"])
+            self.assertNotIn("session_forecast", replay["payload"])
+        self.assertEqual(len(owner_events), 2)
+        self.assertEqual(len(receiver_events), 2)
+        self.assertEqual(len(recovered["events"]), 2)
+
+    def test_playback_progress_preserves_pending_deletion_fence(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="pending-playback"))
+        broadcast = active.broadcast
+        updates = []
+        broadcast.register_subscription(updates.append)
+        before = broadcast.delivery_sequence
+        broadcast.content_pending = True
+        playback = self.runtime.RendererSafePlaybackProjection.from_observation(
+            state="playing", media_identity="track", duration_ms=1000, position_ms=0,
+        )
+        with self.assertRaisesRegex(PermissionError, "content_delete_outcome_unknown"):
+            broadcast.update_playback_progress(playback)
+        self.assertEqual(broadcast.delivery_sequence, before)
+        self.assertEqual(updates, [])
+
+    def test_incremental_redaction_only_scans_frames_that_copy_contributions(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="incremental-redaction"))
+        broadcast = active.broadcast
+        playback = {"playback": {"state": "playing"}}
+        with patch.object(broadcast, "native_delivery", wraps=broadcast.native_delivery) as native:
+            for owner in (True, False):
+                event = broadcast._safe_delivery_payload(playback, include_owner_only=owner)
+                native.assert_called_once_with(include_owner_only=owner)
+                self.assertEqual(event["native_delivery"]["admissions"], [])
+                self.assertEqual(event["playback"], playback["playback"])
+                self.assertEqual("session_speech" in event, owner)
+                native.reset_mock()
+
+        # Each copy-bearing shape still independently triggers the owner
+        # redaction pass (including receiver paths and historical frames).
+        broadcast.deleted_moment_ids.add("deleted")
+        moment = {"moment_id": "deleted"}
+        presentation = {"source_moment_id": "deleted"}
+        frames = (
+            ({"dj_moment": moment}, "dj_moment", None),
+            ({"dj_moments": [moment]}, "dj_moments", []),
+            ({"presentation": presentation}, "presentation", None),
+            ({"presentations": [presentation]}, "presentations", []),
+            ({"session_flow": {"items": [moment]}}, "session_flow", {"items": []}),
+        )
+        for owner in (True, False):
+            for source, field, expected in frames:
+                with self.subTest(owner=owner, field=field):
+                    with patch.object(broadcast, "native_delivery", wraps=broadcast.native_delivery) as native:
+                        event = broadcast._safe_delivery_payload(
+                            source, include_owner_only=owner, historical=True,
+                        )
+                    self.assertEqual(native.call_count, 2)
+                    self.assertEqual(event.get(field), expected)
+                    self.assertNotEqual(source.get(field), expected)
+                    self.assertNotIn("session_forecast", event)
+
     def test_progress_clock_is_bounded_and_disposed_with_runtime(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
         created = asyncio.run(manager.async_start(owner_profile_id="profile-progress-end"))

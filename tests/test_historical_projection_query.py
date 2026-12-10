@@ -29,6 +29,41 @@ from custom_components.djconnect.persistence.sessions import (  # noqa: E402
 )
 
 
+class HistorySearchHighlightsTest(unittest.TestCase):
+    def test_ascii_uses_exact_utf16_offsets_and_normalizes_the_query(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        self.assertEqual(text_highlights("xSS xss", "ß"), [
+            {"start_utf16": 1, "length_utf16": 2},
+            {"start_utf16": 5, "length_utf16": 2},
+        ])
+        self.assertEqual(text_highlights("A\nABAB", "Ａｂ"), [
+            {"start_utf16": 2, "length_utf16": 2},
+            {"start_utf16": 4, "length_utf16": 2},
+        ])
+        self.assertEqual(text_highlights("aaaaa", "AA"), [
+            {"start_utf16": 0, "length_utf16": 2},
+            {"start_utf16": 2, "length_utf16": 2},
+        ])
+        self.assertEqual(text_highlights("ASCII only", "Café"), [])
+        self.assertEqual(text_highlights("ASCII only", ""), [])
+        self.assertEqual(text_highlights("", "a"), [])
+        marks = text_highlights("a " * 120, "A")
+        self.assertEqual(len(marks), 100)
+        self.assertEqual(marks[-1], {"start_utf16": 198, "length_utf16": 1})
+
+    def test_non_ascii_preserves_cluster_offsets_and_deduplication(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        self.assertEqual(text_highlights("🎵 Cafe\u0301", "ＣＡＦÉ"), [
+            {"start_utf16": 3, "length_utf16": 5},
+        ])
+        self.assertEqual(text_highlights("Straße", "s"), [
+            {"start_utf16": 0, "length_utf16": 1},
+            {"start_utf16": 4, "length_utf16": 1},
+        ])
+
+
 class HistoricalProjectionQueryServiceTest(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()

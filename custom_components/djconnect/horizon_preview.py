@@ -41,17 +41,18 @@ def project(broadcast, *, locale=None):
             or not 0 <= playback.position_ms < playback.duration_ms
             or not forecast.authority()):
         return None
-    queue = forecast.queue_context(playback.item_id)
+    head = forecast.queue_head(playback.item_id)
+    if head is None:
+        return None
+    title, artist, queue_wall_deadline = head
     upcoming = dict(playback.up_next)
-    first = queue.get('items', [{}])[0] if queue else {}
     source_url = upcoming.get('source_url', '')
-    if (not queue or upcoming.get('current_item_id') != playback.item_id
+    if (upcoming.get('current_item_id') != playback.item_id
             or re.fullmatch(r'https://open\.spotify\.com/track/[A-Za-z0-9]{22}', source_url) is None
-            or not all(upcoming.get(key) and upcoming.get(key) == first.get(key)
-                       for key in ('title', 'artist'))):
+            or upcoming.get('title') != title or upcoming.get('artist') != artist):
         return None
     try:
-        expiry = min(datetime.fromisoformat(upcoming['expires_at']).timestamp(), queue['wall_deadline'])
+        expiry = min(datetime.fromisoformat(upcoming['expires_at']).timestamp(), queue_wall_deadline)
         if expiry <= forecast.wall_clock():
             return None
     except (KeyError, TypeError, ValueError, OverflowError):

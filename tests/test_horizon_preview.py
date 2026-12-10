@@ -3,6 +3,7 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime
 import unittest
+from unittest.mock import patch
 
 from tests import test_session_forecast as fixtures
 
@@ -101,6 +102,31 @@ class HorizonPreviewTests(unittest.TestCase):
             _, active = await self.prepared()
             self.wall = 1800000020
             self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
+        asyncio.run(scenario())
+
+    def test_owner_preview_reads_only_an_immutable_queue_head(self):
+        async def scenario():
+            _, active = await self.prepared()
+            forecast = active.broadcast.forecast
+            item = active.broadcast.state.playback.item_id
+            original = active.broadcast.as_dict()['horizon_moment']
+            self.queue['items'].extend({
+                'title': f'Later title {i}', 'artist': f'Later artist {i}', 'genres': ['ambient'],
+            } for i in range(4))
+            forecast.accept_queue(self.queue, item, lambda: self.source_live)
+            first = self.queue['items'][0]
+            self.assertEqual(forecast.queue_head(item), (first['title'], first['artist'], 1800000020))
+            context = forecast.queue_context(item)
+            context['items'][0]['title'] = 'Changed mutable copy'
+            first['artist'] = 'Changed source after acceptance'
+            with patch.object(forecast, 'queue_context', side_effect=AssertionError('copied entire queue')):
+                self.assertEqual(active.broadcast.as_dict()['horizon_moment'], original)
+                self.assertIsNone(forecast.queue_head('wrong-recording'))
+                self.source_live = False
+                self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
+                self.source_live = True
+                self.now = 121
+                self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
         asyncio.run(scenario())
 
     def test_history_shared_and_old_playback_frames_cannot_gain_owner_preview(self):

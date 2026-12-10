@@ -64,13 +64,25 @@ class ForecastProjection:
         self._queue_item_id = item_id
         self._queue_authority = authority
 
-    def queue_context(self, item_id):
+    def _current_queue(self, item_id: str) -> dict[str, Any] | None:
         from .queue_forecast import valid_preview
         if (item_id != self._queue_item_id or not self._queue_authority()
                 or not valid_preview(self._queue, self.clock())
                 or self._queue['wall_deadline'] <= self.wall_clock()):
-            return {}
-        return copy.deepcopy(self._queue)
+            return None
+        return self._queue
+
+    def queue_context(self, item_id):
+        queue = self._current_queue(item_id)
+        return copy.deepcopy(queue) if queue is not None else {}
+
+    def queue_head(self, item_id: str) -> tuple[str, str, float] | None:
+        """Return the preview's immutable facts, not a copy of the full queue."""
+        queue = self._current_queue(item_id)
+        if queue is None:
+            return None
+        first = queue['items'][0]
+        return first['title'], first['artist'], queue['wall_deadline']
 
     def accept_observation(self) -> None:
         """Only an accepted provider observation renews current-context authority."""
