@@ -41,6 +41,12 @@ def _hash(value):
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
+def original_widget_bindings(binding, registry_generation, source):
+    """Stable anchor for the initial admitted role, across qualified builds."""
+    return (_hash([_ROLE_DOMAIN, "grant", binding, registry_generation]),
+            _hash([_ROLE_DOMAIN, "source", source]))
+
+
 def _operation(now):
     # UUIDv7 operation identity, not a bearer, owner, key or grant witness.
     return str(uuid.UUID(int=(now << 80) | (7 << 76) | (secrets.randbits(12) << 64)
@@ -105,7 +111,7 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
         raise TypeError("Widget issuer owners cannot be copied")
 
     @classmethod
-    async def enrol(cls, service, operation_id, headers, *, apns_environment="sandbox"):
+    async def enrol(cls, service, operation_id, headers, *, apns_environment="sandbox", project_release_build=None):
         """Internal original-winner port; no endpoint imports a role or key."""
         from .native_enrollment_handoff import _current
         from .native_installation_runtime import InstallationHTTPS
@@ -130,10 +136,31 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
             await witness.validate()
             now, mono = int(service.wall() * 1000), service.monotonic()
             receipt = dict(witness.receipt)
+
+            def guard():
+                _current(witness)
+                authority.validate_now()
+                require(source_current() and source_admission(service.hass, authority.runtime,
+                    authority.context.profile_id)[0] == source, _ERROR, 403)
+                _current(witness)
+
+            mac_role = None
+            if project_release_build is not None:
+                from .native_widget_project_role import read_selection, validate_locator
+                validate_locator(identity["client_type"], apns_environment, project_release_build)
+                mac_role = await read_selection(service, token, receipt, operation_id, project_release_build,
+                    witness.sign, guard=guard, deadline=first_state.deadline)
+
+            def effect_guard():
+                guard()
+                if mac_role is not None:
+                    mac_role.current()
+
             # Keep the original verified server-key bounds. Never sign8h first
             # and silently clamp an already signed policy/scope afterward.
             expiry = min(now + 28_800_000,
-                receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"])
+                receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"],
+                mac_role.grant_expires_at_ms if mac_role is not None else float("inf"))
             require(now < expiry, _ERROR, 403)
             key = _jwk(witness.public_key_spki)
             thumbprint = public_key_thumbprint(key)
@@ -146,8 +173,7 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
                 "max_operations": 10000, "max_events": 1000, "max_challenges": 100}
             delegation_id = str(uuid.uuid4())
             binding, device, owner = authority.binding, authority.device, authority.owner
-            grant = _hash([_ROLE_DOMAIN, "grant", binding, receipt["registry_generation"]])
-            source_binding = _hash([_ROLE_DOMAIN, "source", source])
+            grant, source_binding = original_widget_bindings(binding, receipt["registry_generation"], source)
             scope = _hash([DOMAIN, "delegation", delegation_id, 1,
                 receipt["api_installation_id"], device, owner, grant, source_binding,
                 binding, thumbprint, policy])
@@ -164,21 +190,17 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
                 "install_id": capture.install_id, "binding_id": binding, "device_binding": device,
                 "owner_binding": owner, "grant_binding": grant, "source_binding": source_binding,
                 "public_key": key, "policy": policy}
-            statement = canonical([_ROLE_DOMAIN, "POST", _ENROL, receipt, delegation]).encode()
+            statement = canonical([_ROLE_DOMAIN, "POST", _ENROL, receipt, delegation,
+                *(mac_role.suffix() if mac_role is not None else [])]).encode()
+            effect_guard()
             signature = await witness.sign(statement)
-            # Original checks surround EVERY await and precede the real effect.
-            def guard():
-                _current(witness)
-                authority.validate_now()
-                require(source_current() and source_admission(service.hass, authority.runtime,
-                    authority.context.profile_id)[0] == source, _ERROR, 403)
-                _current(witness)
-            guard()
+            effect_guard()
             reply = await service.transport._post(capture.origin, _ENROL,
                 {"contract_version": 1, "first_key_receipt": receipt,
-                 "delegation": delegation, "signature": signature},
-                {"Authorization": "Bearer " + token}, guard=guard, deadline=first_state.deadline)
-            guard()
+                 "delegation": delegation, "signature": signature,
+                 **(mac_role.fields() if mac_role is not None else {})},
+                {"Authorization": "Bearer " + token}, guard=effect_guard, deadline=first_state.deadline)
+            effect_guard()
             ack = {"contract_version": 1, "success": True, "state": "enrolled", "replayed": False,
                 "delegation_id": delegation_id, "delegation_revision": 1,
                 "key_thumbprint": thumbprint, "scope_digest": scope, "expires_at_ms": expiry,
