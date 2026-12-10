@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.22-40590-performance-ipad-mini-mac-mini",
+  "platform_version": "4.1",
+  "release_version": "4.1.22",
+  "release_profile": "INTERNAL_RELEASE",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "Effective only after protected review and merge of this exact selector.",
+    "approved_statement": "Deploy the exact signed performance build only to the iPad mini and Mac mini. No iPhone, Watch or MacBook installation or public distribution."
+  },
+  "deployment_constraints": {
+    "dispatch_now": [
+      "ipad-mini",
+      "macmini"
+    ],
+    "signing_receipt_only": [],
+    "watch_action": "none",
+    "macmini_action": "deploy"
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "cb2073fbc665534323c3835ae778d132acd74adc",
+      "version": "4.1.22",
+      "build_number": "40590"
+    }
+  ],
+  "private_release_evidence": {
+    "main_ci_run": "48651371016",
+    "packaging_run": "48658216530",
+    "packaging_attempt": "1",
+    "packaging_evidence_artifact_id": "16462099434",
+    "readback_evidence_artifact_id": null,
+    "release_id": 477435227,
+    "release_tag": "apple-internal-4.1.22-40590-performance-cb2073fb"
+  },
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "ipad-mini",
+      "signing": "local_developer_provisioning_required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 862721958,
+      "artifact_id": "862721958",
+      "artifact_sha256": "94eeef8f319af54941822cb767acdaf3e5aa0d843954b10bc0a0d198babde143"
+    },
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "signing": "local_developer_provisioning_required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 862721964,
+      "artifact_id": "862721964",
+      "artifact_sha256": "06a6b42409d6db4ef115b62c0db5e73d9ecd7f604fabd563d52555d47b044f4f",
+      "paired_watch_validation": "disabled"
+    }
+  ]
+}
