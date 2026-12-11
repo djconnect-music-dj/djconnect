@@ -338,6 +338,20 @@
   },
   "options": {
     "step": {
+      "music_canvas_switchbot": {
+        "title": "SwitchBot-Bilderrahmen einrichten",
+        "description": "Wähle einen bereits in SwitchBot Cloud hinzugefügten AI Art Frame. Gib die Pixelmaße und die Ausrichtung an.",
+        "data": {
+          "device_id": "SwitchBot-Bilderrahmen",
+          "width": "Breite in Pixeln",
+          "height": "Höhe in Pixeln",
+          "orientation": "Ausrichtung",
+          "replace_oldest": "Bei vollem Album das älteste Bild löschen"
+        },
+        "data_description": {
+          "replace_oldest": "Standardmäßig ausgeschaltet. Bei vollem Album kann das älteste nicht angezeigte Bild dauerhaft gelöscht werden, auch ein eigenes."
+        }
+      },
       "music_canvas_samsung": {
         "title": "Samsung mit Music Canvas koppeln",
         "description": "Wähle den Samsung-Fernseher, der bereits in Home Assistant eingerichtet ist, und aktiviere den Kunstmodus. Gib bei Bedarf die Bildschirmgröße und Ausrichtung ein.",
@@ -489,6 +503,8 @@
       }
     },
     "error": {
+      "canvas_ha_switchbot_setup_busy": "Music Canvas verarbeitet gerade diesen Bilderrahmen oder eine andere Änderung der Einstellungen. Warte auf den Abschluss und versuche es dann erneut.",
+      "canvas_switchbot_setup_failed": "Die Einrichtung konnte nicht bestätigt werden. Prüfe Bilderrahmen, Pixelmaße und Ausrichtung.",
       "canvas_samsung_setup_failed": "Die Kopplung konnte nicht bestätigt werden. Prüfe den Kunstmodus und die Bildschirmangaben des ausgewählten Fernsehers.",
       "repair_pairing_failed": "Erneutes Koppeln ist fehlgeschlagen. Prüfe, ob das DJConnect-Gerät erreichbar ist und einen Kopplungscode anzeigt.",
       "central_api_url_invalid": "Gib eine vollständige HTTPS-DJConnect-API-URL ein.",
@@ -514,6 +530,9 @@
       "guest_participation_unavailable": "Die Live-Freigabe, der Wunsch oder die Berechtigung hat sich geändert. Öffne die Einstellungen erneut."
     },
     "abort": {
+      "canvas_switchbot_admin_required": "Melde dich zur Einrichtung des SwitchBot-Bilderrahmens als Home-Assistant-Administrator an.",
+      "canvas_switchbot_no_devices": "Füge den AI Art Frame zuerst zu SwitchBot Cloud in Home Assistant hinzu.",
+      "canvas_switchbot_setup_complete": "Der SwitchBot-Bilderrahmen kann jetzt in Music Canvas ausgewählt werden.",
       "canvas_samsung_admin_required": "Melde dich als Administrator in Home Assistant an, um einen Bildschirm mit Music Canvas zu koppeln.",
       "canvas_samsung_no_devices": "Füge den Fernseher über die Samsung Smart TV-Integration hinzu und kehre zurück, sobald er verfügbar ist.",
       "canvas_samsung_setup_complete": "Der Samsung-Fernseher kann nun in Music Canvas ausgewählt werden.",
@@ -1902,6 +1921,9 @@
   "exceptions": {
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Dieser SwitchBot-Rahmen ist in Music Canvas nicht verfügbar."
+    },
+    "canvas_ha_switchbot_setup_busy": {
+      "message": "Music Canvas verarbeitet gerade diesen Bilderrahmen oder eine andere Änderung der Einstellungen. Warte auf den Abschluss und versuche es dann erneut."
     },
     "canvas_ha_switchbot_setup_incomplete": {
       "message": "Die Einrichtung konnte nicht bestätigt werden. Prüfe den Rahmen und die eingegebenen Maße."

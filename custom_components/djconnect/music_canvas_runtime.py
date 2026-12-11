@@ -86,12 +86,12 @@ class CanvasEffects:
             self.changed.notify_all()
 
     @asynccontextmanager
-    async def for_target(self, target, *, wait=True):
+    async def for_target(self, target, *, wait=True, busy_reason=None):
         async with self.changed:
             def available():
                 return not self.exclusive and not self.waiting_exclusive and target not in self.targets
 
-            need(wait or available(), "canvas_preview_unavailable", 404)
+            need(wait or available(), busy_reason or "canvas_preview_unavailable", 409 if busy_reason else 404)
             await self.changed.wait_for(available)
             self.targets.add(target)
         try:
@@ -326,11 +326,17 @@ class CanvasRuntime:
             result["state"] = "unknown"
         return result
 
-    async def manage(self, kind, owner, binding, data, authorize):
+    async def manage(self, kind, owner, binding, data, authorize, *, switchbot_metadata_only=False):
         """Reserve durably before a physical effect; unknown is never replayed."""
         key = digest([owner, binding, data["operation_id"]])
         fingerprint = digest([kind, data])
-        async with self.effect_lock:
+        target = data["target_id"]
+        # The native SwitchBot form changes this frame's metadata only. It
+        # must not wait behind an unrelated TV network effect.
+        guard = self.effect_lock.for_target(
+            target, wait=False, busy_reason="canvas_ha_switchbot_setup_busy"
+        ) if switchbot_metadata_only else self.effect_lock
+        async with guard:
             def reserve(state):
                 state["operations"] = {k: v for k, v in state["operations"].items() if v["expires"] > time.time()}
                 prior = state["operations"].get(key)
@@ -340,6 +346,9 @@ class CanvasRuntime:
                 need(len(state["operations"]) < 256, "canvas_receipts_full", 503)
                 device = state["devices"].get(data["target_id"])
                 need(device is not None, "canvas_target_unavailable", 404)
+                if switchbot_metadata_only:
+                    need(kind == "setup" and device["adapter"] == "switchbot"
+                         and not data.get("recover_pending_upload"), "canvas_target_unavailable", 404)
                 need(not device.get("forgetting") or (
                     kind == "forget" and data["allow_remaining_art"]), "canvas_target_forgetting", 409)
                 if kind == "forget":
@@ -354,7 +363,6 @@ class CanvasRuntime:
                 return receipt
             self.management_operations.add(key)
             try:
-                target = data["target_id"]
                 self.revoke(target)
                 outcome = {"state": "confirmed", "operation_id": data["operation_id"]}
                 updates = {}
@@ -438,7 +446,8 @@ class CanvasRuntime:
                     state["operations"][key]["result"] = outcome
                     return outcome
                 result = await self.repository.mutate(commit, authorize)
-                await self.cleanup_assets()
+                if not switchbot_metadata_only:
+                    await self.cleanup_assets()
                 return result
             finally:
                 self.management_operations.discard(key)

@@ -10,6 +10,7 @@ from typing import Any
 LABELS = {
     "en": {
         "music_canvas_samsung": "Pair Samsung with Music Canvas",
+        "music_canvas_switchbot": "Set up a SwitchBot frame",
         "canvas_landscape": "Landscape",
         "canvas_portrait": "Portrait",
         "guest_participation": "Shared DJ participation",
@@ -47,6 +48,7 @@ LABELS = {
     },
     "nl": {
         "music_canvas_samsung": "Samsung koppelen aan Music Canvas",
+        "music_canvas_switchbot": "SwitchBot-fotolijst instellen",
         "canvas_landscape": "Liggend",
         "canvas_portrait": "Staand",
         "guest_participation": "Samen meedoen met de DJ",
@@ -84,6 +86,7 @@ LABELS = {
     },
     "de": {
         "music_canvas_samsung": "Samsung mit Music Canvas koppeln",
+        "music_canvas_switchbot": "SwitchBot-Bilderrahmen einrichten",
         "canvas_landscape": "Querformat",
         "canvas_portrait": "Hochformat",
         "guest_participation": "Gemeinsam am DJ teilnehmen",
@@ -121,6 +124,7 @@ LABELS = {
     },
     "fr": {
         "music_canvas_samsung": "Associer Samsung à Music Canvas",
+        "music_canvas_switchbot": "Configurer le cadre SwitchBot",
         "canvas_landscape": "Paysage",
         "canvas_portrait": "Portrait",
         "guest_participation": "Participer ensemble au DJ",
@@ -158,6 +162,7 @@ LABELS = {
     },
     "es": {
         "music_canvas_samsung": "Vincular Samsung con Music Canvas",
+        "music_canvas_switchbot": "Configurar el marco SwitchBot",
         "canvas_landscape": "Horizontal",
         "canvas_portrait": "Vertical",
         "guest_participation": "Participación compartida con el DJ",

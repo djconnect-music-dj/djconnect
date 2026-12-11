@@ -338,6 +338,20 @@
   },
   "options": {
     "step": {
+      "music_canvas_switchbot": {
+        "title": "SwitchBot-fotolijst instellen",
+        "description": "Kies een AI Art Frame die al in SwitchBot Cloud staat. Vul de afmetingen in pixels en de oriëntatie in.",
+        "data": {
+          "device_id": "SwitchBot-fotolijst",
+          "width": "Breedte in pixels",
+          "height": "Hoogte in pixels",
+          "orientation": "Oriëntatie",
+          "replace_oldest": "Oudste foto verwijderen als het album vol is"
+        },
+        "data_description": {
+          "replace_oldest": "Staat standaard uit. Als het album vol is, kan de oudste niet-getoonde afbeelding definitief worden verwijderd. Dat kan ook een eigen foto zijn."
+        }
+      },
       "music_canvas_samsung": {
         "title": "Samsung koppelen aan Music Canvas",
         "description": "Kies de Samsung-tv die al aan Home Assistant is toegevoegd en zet hem in Art Mode. Vul breedte, hoogte en oriëntatie in als die nog niet bekend zijn.",
@@ -489,6 +503,8 @@
       }
     },
     "error": {
+      "canvas_ha_switchbot_setup_busy": "Music Canvas is bezig met deze fotolijst of een andere wijziging van de instellingen. Wacht tot die klaar is en probeer het opnieuw.",
+      "canvas_switchbot_setup_failed": "Het instellen is niet bevestigd. Controleer de gekozen fotolijst, pixelafmetingen en oriëntatie.",
       "canvas_samsung_setup_failed": "De koppeling kon niet worden bevestigd. Controleer of de gekozen Samsung in Art Mode staat en of de schermgegevens volledig zijn.",
       "repair_pairing_failed": "Opnieuw koppelen is mislukt. Controleer of het DJConnect apparaat bereikbaar is en een koppelcode toont.",
       "central_api_url_invalid": "Vul een volledige HTTPS DJConnect API URL in.",
@@ -514,6 +530,9 @@
       "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw."
     },
     "abort": {
+      "canvas_switchbot_admin_required": "Meld je als Home Assistant-beheerder aan om de SwitchBot-fotolijst in te stellen.",
+      "canvas_switchbot_no_devices": "Voeg de AI Art Frame eerst toe aan SwitchBot Cloud in Home Assistant.",
+      "canvas_switchbot_setup_complete": "Je kunt de SwitchBot-fotolijst nu kiezen in Music Canvas.",
       "canvas_samsung_admin_required": "Meld je als beheerder aan bij Home Assistant om een Music Canvas-scherm te koppelen.",
       "canvas_samsung_no_devices": "Voeg de tv toe met de Samsung Smart TV-integratie en kom terug zodra die beschikbaar is.",
       "canvas_samsung_setup_complete": "De Samsung kan nu worden geselecteerd in Music Canvas.",
@@ -1902,6 +1921,9 @@
   "exceptions": {
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Deze SwitchBot-fotolijst is niet beschikbaar in Music Canvas."
+    },
+    "canvas_ha_switchbot_setup_busy": {
+      "message": "Music Canvas is bezig met deze fotolijst of een andere wijziging van de instellingen. Wacht tot die klaar is en probeer het opnieuw."
     },
     "canvas_ha_switchbot_setup_incomplete": {
       "message": "De schermconfiguratie kon niet worden bevestigd. Controleer de fotolijst en de ingevoerde afmetingen."

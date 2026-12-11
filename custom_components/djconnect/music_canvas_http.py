@@ -324,7 +324,7 @@ def register_switchbot_setup(hass):
             result = await runtime.manage("setup", owner, digest([owner, device_id]), {
                 "operation_id": str(uuid4()), "target_id": target["id"], "screen": missing,
                 **({"switchbot_replace_oldest": replace_oldest} if changed else {}),
-            }, authorize)
+            }, authorize, switchbot_metadata_only=True)
             need(result["state"] == "confirmed", "canvas_ha_switchbot_setup_incomplete", 409)
         except PermissionError:
             raise ServiceValidationError(translation_domain="djconnect",
@@ -332,7 +332,8 @@ def register_switchbot_setup(hass):
         except CanvasError as error:
             if error.code == "unauthorized":
                 key = "canvas_admin_required"
-            elif error.code in {"canvas_admin_required", "canvas_unavailable", "canvas_ha_switchbot_target_unavailable"}:
+            elif error.code in {"canvas_admin_required", "canvas_unavailable", "canvas_ha_switchbot_target_unavailable",
+                                "canvas_ha_switchbot_setup_busy"}:
                 key = error.code
             else:
                 key = "canvas_ha_switchbot_setup_incomplete"
