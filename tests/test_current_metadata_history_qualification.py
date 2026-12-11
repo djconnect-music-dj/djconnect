@@ -11,11 +11,11 @@ class CurrentMetadataHistoryQualificationTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
             (
-                root / 'examples/client_contracts/current_metadata_history_v1/core-4123-owner-recovery-20261211-98b259cd.json'
+                root / 'examples/client_contracts/current_metadata_history_v1/core-4124-panel-removal-20261211-98b259cd.json'
             ).read_text()
         )
         self.assertTrue(proof["source_before_after_equal"])
-        self.assertEqual(len(proof["source_pins"]), 410)
+        self.assertEqual(len(proof["source_pins"]), 405)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), expected, name)
         receipt = proof["receipt"]

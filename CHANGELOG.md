@@ -1,9 +1,6 @@
-## 4.1.23
+## 4.1.24
 
-Candidate only. This entry does not indicate a published release or installed update.
-
-- Add a Home Assistant owner-only Spotify recovery flow for an existing DEFAULT profile whose provider entry was lost. It requires fresh Spotify authorization and explicit confirmation of the verified account before activating only the recovered provider.
-- Keep recovery separate from device pairing, private session storage and push delivery. Recovering Spotify does not by itself restore client access or recreate lost state.
+- Remove the standalone Spotify recovery panel and its dedicated setup option. Normal DJConnect profile setup and Spotify reauthorization stay available.
 
 ## 4.1.22
 

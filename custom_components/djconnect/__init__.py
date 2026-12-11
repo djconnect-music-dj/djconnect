@@ -112,6 +112,7 @@ from .http import (
     DJConnectPushBootstrapView,
     DJConnectPushRegisterView,
     DJConnectPushUnregisterView,
+    DJConnectSpotifyCallbackView,
     DJConnectStatusView,
     DJConnectSessionStartView,
     DJConnectSessionMoodView,
@@ -1960,11 +1961,9 @@ def register_http_views(hass: HomeAssistant) -> None:
             DJConnectTtsView(hass),
             DJConnectImageProxyView(hass),
             DJConnectVoiceDebugView(hass),
+            DJConnectSpotifyCallbackView(hass),
         ]:
             hass.http.register_view(view)
-        from .http import register_spotify_callback_view
-
-        register_spotify_callback_view(hass)
         watch_moments.bind_after_mount()
         hass.data[DOMAIN]["http_registered"] = True
 
@@ -1997,37 +1996,15 @@ def register_http_views(hass: HomeAssistant) -> None:
     async_register_websocket_api(hass)
 
 
-async def _async_normal_integration_setup(hass: HomeAssistant) -> None:
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .moment_app_producer_runtime import select_app_moment_producer_authority
+    from .profile_observation import bootstrap_from_integration_setup
     from .native_widget_runtime import select_from_runtime
 
+    bootstrap_from_integration_setup(hass)
     await select_from_runtime(hass)
     await select_app_moment_producer_authority(hass)
     register_http_views(hass)
-
-
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    from .profile_observation import bootstrap_from_integration_setup
-    from .recovered_spotify_bootstrap import DEFERRED, async_bootstrap_recovery_state, recovery_only
-
-    bootstrap_from_integration_setup(hass)
-    if recovery_only(hass):
-        hass.data.setdefault(DOMAIN, {})[DEFERRED] = True
-        try:
-            await async_bootstrap_recovery_state(hass)
-        except Exception:  # noqa: BLE001
-            _LOGGER.error("DJConnect Spotify owner recovery bootstrap refused")
-            return False
-        return True
-    from .recovered_spotify_provider import marked
-
-    entries = getattr(getattr(hass,"config_entries",None),"async_entries",lambda _:[])(DOMAIN)
-    if any(marked(entry) for entry in entries):
-        try:
-            await async_bootstrap_recovery_state(hass)
-        except Exception:  # noqa: BLE001
-            _LOGGER.error("DJConnect recovered Spotify provider remains unavailable")
-    await _async_normal_integration_setup(hass)
     return True
 
 
@@ -3326,18 +3303,6 @@ async def _music_dna_enabled_for_daily_push(
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    from .recovered_spotify_provider import async_setup_provider, marked
-
-    if marked(entry):
-        from .recovered_spotify_provider import ROLE
-
-        if entry.data.get(ROLE) == "pending":
-            return True  # Native saved reservation, no client, provider or jobs are started.
-        return await async_setup_provider(hass, entry)
-    from .recovered_spotify_bootstrap import DEFERRED
-    if hass.data.get(DOMAIN, {}).get(DEFERRED):
-        await _async_normal_integration_setup(hass)
-        hass.data[DOMAIN].pop(DEFERRED, None)
     from .profile_observation import invalidate
     invalidate(hass)
     hass.data.setdefault(DOMAIN, {})
@@ -3491,11 +3456,6 @@ def _schedule_retired_provider_reconciliation(hass: HomeAssistant) -> None:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Permanent provider removal withdraws its captured historical source binding."""
-    from .recovered_spotify_provider import async_unload_provider, marked
-
-    if marked(entry):
-        await async_unload_provider(hass, entry)
-        return
     from .session_history_maintenance import async_maintain_session_history
     from .client_retirement import is_retired_entry
     from .retired_provider import HISTORY_BINDINGS, historical_successor
@@ -3516,10 +3476,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    from .recovered_spotify_provider import async_unload_provider, marked
-
-    if marked(entry):
-        return await async_unload_provider(hass, entry)
     # Conservative immediate revocation, before platform unload can yield.
     from .host_wake_withdrawal import invalidate_entry as invalidate_host_wake_entry
     invalidate_host_wake_entry(entry)
