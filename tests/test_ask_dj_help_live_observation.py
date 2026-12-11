@@ -41,7 +41,7 @@ class Runtime:
         raise AssertionError('GET tried to learn pairing identity')
 
 
-CURRENT_HELP_RECEIPT = 'examples/client_contracts/ask_dj_help_context_v1/core-integrated-horizon-performance-20261211-6c1d4a34.json'
+CURRENT_HELP_RECEIPT = 'examples/client_contracts/ask_dj_help_context_v1/core-4123-owner-recovery-20261211-6c1d4a34.json'
 
 
 class HelpObservationTests(unittest.IsolatedAsyncioTestCase):
@@ -53,7 +53,7 @@ class HelpObservationTests(unittest.IsolatedAsyncioTestCase):
         fixture = json.loads((root / CURRENT_HELP_RECEIPT).read_text())
         self.assertEqual(fixture['status'], 'PASS')
         self.assertTrue(fixture['source_before_after_equal'])
-        self.assertEqual(len(fixture['source_hashes']), 405)
+        self.assertEqual(len(fixture['source_hashes']), 410)
         for path, digest in fixture['source_hashes'].items():
             self.assertEqual(hashlib.sha256((root / path).read_bytes()).hexdigest(), digest, path)
         self.assertEqual(hashlib.sha256((root / original['harness']).read_bytes()).hexdigest(), original['harness_sha256'])
