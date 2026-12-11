@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.0-api-worker-ec90afbb",
+  "generated_at": "2026-12-09T14:34:57Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The reviewed exact source and artifact become deployable only after this Core selector receives exact-head Owner Authorization and merges through protected main. Relay PR #356 received exact-head Owner Authorization in Core run 48320095448. This branch is not production authority.",
+    "approved_statement": "Deploy only the exact ec90afbb shared Worker release artifact and its one verified additive protected-Watch registration migration 0039_protected_watch_registration_writes.sql. Keep the previous Worker version and immutable rollback artifact. This authorizes no native Watch activation, key change, new route or unrelated database operation."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "ec90afbb6efb771b22de71117a4d3e80407b2c31",
+      "tree": "48e89de4ef92d089aa2cfb9da2a00950dc08d751",
+      "version": "4.1.0",
+      "validate_run": "48320465800",
+      "artifact_run": "48321285539",
+      "release_evidence_run": "48321286144"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "16294397826",
+      "artifact_sha256": "04c2cb64803e8359a27597f8a80c3796706238fee7cd0e3b1fd730c917088b8c"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.0",
+    "source_sha": "20f342d30eb8f3baa96470596dd4119b10ce505f",
+    "cloudflare_version_prefix": "8110965e",
+    "health_check": "PASS",
+    "deployment_identity_source": "Read-only production readiness run 48324876275 verified the exact public health source, live Worker version and 38 applied D1 migrations. The previous Worker and its exact artifact remain available for Worker-only rollback.",
+    "rollback_artifact_id": "16173161911",
+    "rollback_artifact_sha256": "9dd74831cd6a7bf3e692caecee74d865b4b546bd5a3e48098299688f0453288e",
+    "cloudflare_version_id": "8110965e-faa4-4db8-bc73-045ebf344ea9",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_20f342d3.json",
+      "sha256": "494edcd5dffaf34b494c7971450d24361699c3956d08466b5df489d024c36b88"
+    }
+  },
+  "next_authorized_action": "After exact-head Core Owner Authorization and protected merge, dispatch only the bound normal production API workflow. Re-read the live baseline and D1 ledger; halt on any difference from the authorized migration name and hash. Verify the resulting ledger and exact Worker source via independent production smoke. Native Watch activation is a separate qualification.",
+  "migration_boundary": {
+    "preflight_pending": [
+      "0039_protected_watch_registration_writes.sql"
+    ],
+    "pending_sha256": {
+      "0039_protected_watch_registration_writes.sql": "a844e251afbbdd9fb4af36c785578b677518868265f354ab145de66b7827ff4f"
+    }
+  }
+}
