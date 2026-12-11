@@ -175,7 +175,7 @@ class MusicOriginActualHAProofTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
             (
-                root / 'examples/client_contracts/music_origin_v1/core-integrated-horizon-performance-20261211.json'
+                root / 'examples/client_contracts/music_origin_v1/core-4124-panel-removal-20261211.json'
             ).read_text()
         )
         self.assertEqual(len(proof["source_pins"]), 405)
