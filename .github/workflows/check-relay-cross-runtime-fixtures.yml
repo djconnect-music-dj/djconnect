@@ -1,0 +1,110 @@
+name: Check Core and Relay fixtures without network egress
+
+on:
+  workflow_dispatch:
+    inputs:
+      relay_sha:
+        required: true
+        type: string
+        description: Full commit SHA of the candidate on the protected Relay main branch.
+      relay_final_run:
+        required: true
+        type: string
+        description: Exact successful protected Relay Final Actions run ID.
+      relay_final_attempt:
+        required: true
+        type: string
+        description: Exact attempt number of that Relay Final run.
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: core-relay-cross-runtime-fixtures
+  cancel-in-progress: false
+
+jobs:
+  diagnostic:
+    # This report is deliberately distinct from the authoritative production proof.
+    if: github.repository == 'djconnect-music-dj/djconnect' && github.repository_id == '1258575431' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check exact protected source coordinates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_SHA: ${{ inputs.relay_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELAY_SHA" =~ ^[0-9a-f]{40}$ ]]
+          gh api repos/djconnect-music-dj/djconnect/branches/main |
+            jq -e --arg sha "$GITHUB_SHA" '.protected == true and .commit.sha == $sha'
+          gh api repos/djconnect-music-dj/djconnect-api |
+            jq -e '.id == 1275206655 and .default_branch == "main"'
+          gh api repos/djconnect-music-dj/djconnect-api/branches/main |
+            jq -e --arg sha "$RELAY_SHA" '.protected == true and .commit.sha == $sha'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: djconnect-music-dj/djconnect-api
+          ref: ${{ inputs.relay_sha }}
+          path: relay
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "26"
+      - name: Verify the exact successful Relay Final independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_SHA: ${{ inputs.relay_sha }}
+          FINAL_ID: ${{ inputs.relay_final_run }}
+          FINAL_ATTEMPT: ${{ inputs.relay_final_attempt }}
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C relay rev-parse HEAD)" = "$RELAY_SHA"
+          relay_tree="$(git -C relay rev-parse 'HEAD^{tree}')"
+          python core/scripts/verification/verify_independent_relay_release_inputs.py \
+            --core "$GITHUB_SHA" --relay "$RELAY_SHA" --tree "$relay_tree" \
+            --final-id "$FINAL_ID" --final-attempt "$FINAL_ATTEMPT" \
+            > "$RUNNER_TEMP/relay-independent-source-preflight.json"
+          jq -e '.kind == "independent_relay_source_preflight_v1" and .runtime_qualified == false and .activation_allowed == false' \
+            "$RUNNER_TEMP/relay-independent-source-preflight.json"
+      - name: Install test dependencies before network isolation
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/core-fixture-venv"
+          "$RUNNER_TEMP/core-fixture-venv/bin/python" -m pip install -r core/requirements-dev.txt
+          npm --prefix relay ci --ignore-scripts --no-audit --fund=false
+      - name: Execute isolated fixtures and write local-only diagnostic
+        env:
+          RELAY_SHA: ${{ inputs.relay_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C relay rev-parse HEAD)" = "$RELAY_SHA"
+          root="$RUNNER_TEMP/relay-cross-runtime-fixtures"
+          mkdir -m 700 -- "$root" "$root/tmp" "$root/evidence"
+          user="$(id -un)"
+          sudo unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set dev lo up
+            test "$(ip -j link show | jq -r ".[].ifname")" = lo
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" TMPDIR="$4/tmp"               DJC_EVIDENCE_DIR="$4/evidence" DJC_CORE_REPO="$5/core" DJC_RELAY_REPO="$5/relay"               DJC_CORE_PYTHON="$6" DJC_CORE_REVISION="$7" DJC_RELAY_TREE="$8"               DJC_RELAY_NODE_MODULES="$5/relay/node_modules"               bash "$5/relay/qualification/cross-runtime/run-current.sh"
+          ' _ "$user" "$HOME" "$PATH" "$root" "$GITHUB_WORKSPACE"             "$RUNNER_TEMP/core-fixture-venv/bin/python" "$GITHUB_SHA" "$RELAY_SHA"
+          jq -e '.kind == "local_core_relay_fixture_diagnostic_v1" and .production_eligible == false and .activation_allowed == false'             "$root/evidence/local-qualification-summary.json"
+      - name: Retain diagnostic summary only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: core-relay-fixture-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/relay-cross-runtime-fixtures/evidence/local-qualification-summary.json
+          if-no-files-found: error
+          retention-days: 7

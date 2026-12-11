@@ -489,15 +489,10 @@ class PlaybackObservationManager:
                     or observed.command_revision != captured_command_revision
                     or (queue_requested and not queue_authority())):
                 return
-            await session_runtime_manager(self._hass).async_update_next_item_projection(
+            await manager.async_update_queue_observation(
                 owner_profile_id=observed.owner_profile_id, session_id=observed.session_id,
-                media_identity=result.media_identity, target_name=getattr(result, "target_name", ""), up_next=next_item,
-                authority=queue_authority,
-            )
-            await session_runtime_manager(self._hass).async_update_forecast_queue(
-                owner_profile_id=observed.owner_profile_id, session_id=observed.session_id,
-                media_identity=result.media_identity, target_name=getattr(result, 'target_name', ''),
-                preview=preview, authority=queue_authority,
+                media_identity=result.media_identity, target_name=getattr(result, "target_name", ""),
+                up_next=next_item, preview=preview, authority=queue_authority,
             )
             from .display_delivery import schedule_horizon_artwork
             schedule_horizon_artwork(self._hass, manager, observed, queue_authority)

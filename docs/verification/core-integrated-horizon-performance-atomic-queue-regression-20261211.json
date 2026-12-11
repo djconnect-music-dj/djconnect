@@ -1,0 +1,72 @@
+{
+  "HA_dev_writes": false,
+  "isolated_extension": {
+    "code_path": "scripts/verification/verify_core_integrated_horizon_atomic_actual_ha.py",
+    "code_sha256": "ab38f628657260ab75f2af97d6799e1df5bc73fc475250e2fe7f3ea81dfe5089",
+    "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
+    "live_HA_mounts": 0,
+    "network": "none",
+    "raw_complete_receipt_sha256": "b1b06b502432eea26cb0b7ef0083733f4ef4a85b15f8e117f2aae3167fbb269a",
+    "run_log_sha256": "1a165dd878f57153de453babfcbafc6a0c43a636c7861bba3ff3024a41f7514a",
+    "source_mount": "readonly"
+  },
+  "native_acceptance": "NOT_RUN",
+  "source_manifest": {
+    "path": "docs/verification/core-integrated-horizon-performance-matrix-20261211.json",
+    "sha256": "cc98b73b0be6283b80e7c22eb86ccaaead46f47e667655505514650c68cbc5de"
+  },
+  "source_product_tree": "e99111df5e1a651abb1091e30cfee2acad4c3219",
+  "tests": {
+    "Horizon_live_event_regression": {
+      "blank_frames": 0,
+      "external_boundary": "Synthetic Spotify and output label; real paired HA HTTP, observer and Runtime",
+      "frames": [
+        [
+          "playback_changed",
+          "Queue fixture 1"
+        ],
+        [
+          "session_flow_updated",
+          "Queue fixture 1"
+        ],
+        [
+          "playback_changed",
+          "New qualified queue 1"
+        ],
+        [
+          "forecast_changed",
+          "New qualified queue 1"
+        ]
+      ],
+      "progress_provider_calls": 0,
+      "progress_snapshot_agreement": [
+        [
+          "Queue fixture 1",
+          "Queue fixture 1"
+        ],
+        [
+          "Queue fixture 1",
+          "Queue fixture 1"
+        ],
+        [
+          "Queue fixture 1",
+          "Queue fixture 1"
+        ],
+        [
+          "Queue fixture 1",
+          "Queue fixture 1"
+        ],
+        [
+          "Queue fixture 1",
+          "Queue fixture 1"
+        ]
+      ],
+      "snapshot_after": "New qualified queue 1",
+      "snapshot_before": "Queue fixture 1",
+      "stale_revoked_empty_clear": true
+    },
+    "cases": 20,
+    "discarded_stale": 2,
+    "invalid_requests": 12
+  }
+}
