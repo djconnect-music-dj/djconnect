@@ -4755,7 +4755,7 @@ class DJSessionBroadcastEngine:
         # context are one observation. Do not emit a mixed-owner frame or a
         # temporary missing forecast between the two commits.
         forecast_changed = observed_active is not None and self.update_forecast(observed_active, publish=False)
-        self._publish(BroadcastEventType.PLAYBACK_CHANGED, {"playback": self.as_dict()["playback"]})
+        self._publish_playback(BroadcastEventType.PLAYBACK_CHANGED)
         if forecast_changed:
             self._publish(BroadcastEventType.FORECAST_CHANGED, {"session_forecast": self.forecast.as_dict()})
         return True
@@ -4765,8 +4765,15 @@ class DJSessionBroadcastEngine:
         if self.state.playback.same_content(playback):
             return False
         self.state = DJBroadcastState(**{**self.state.__dict__, "playback": playback})
-        self._publish(BroadcastEventType.PLAYBACK_PROGRESS, {"playback": self.as_dict()["playback"]})
+        self._publish_playback(BroadcastEventType.PLAYBACK_PROGRESS)
         return True
+
+    def _publish_playback(self, event_type: BroadcastEventType) -> None:
+        # Keep the snapshot's deletion fence, but serialize only the changed
+        # section. _publish still fences and scopes its normal delivery payload.
+        if self.content_pending:
+            raise PermissionError("content_delete_outcome_unknown")
+        self._publish(event_type, {"playback": self.state.playback.as_dict()})
 
     def publish_audience_state(self, totals: dict[str, int], recent_activity: tuple[str, ...]) -> None:
         self.state = DJBroadcastState(**{**self.state.__dict__, "audience_totals": dict(totals), "recent_audience_activity": recent_activity})
@@ -5223,16 +5230,11 @@ class DJSessionBroadcastEngine:
     ) -> dict[str, Any]:
         """Remove expired source copies at every transport delivery boundary."""
         native = self.native_delivery(include_owner_only=include_owner_only)
-        # Use all scopes for redaction even when this receiver lacks an owner card.
-        all_admissions = self.native_delivery()["admissions"]
-        ended = self.state.runtime_state is not SessionRuntimeState.ACTIVE
-        source_ids = self._delivery_source_moment_ids()
-        excluded = self._excluded_delivery_ids(
-            all_admissions, source_ids, ended=ended, include_owner_only=include_owner_only
-        )
         result = copy.deepcopy(payload)
-        self._redact_moment_copies(result, excluded)
-        self._redact_presentation_copies(result, excluded)
+        # Incremental frames such as playback contain no copied contributions.
+        # All frames still receive fresh scoped native delivery and speech data.
+        if not self._delivery_copy_fields.isdisjoint(result.keys()):
+            self._redact_delivery_copies(result, include_owner_only=include_owner_only)
         result["native_delivery"] = native
         result.pop("passive_surface", None)
         if include_owner_only:
@@ -5259,6 +5261,21 @@ class DJSessionBroadcastEngine:
         return self._append_current_forecast(
             result, include_owner_only=include_owner_only, forecast_locale=forecast_locale
         )
+
+    _delivery_copy_fields = frozenset({
+        "dj_moment", "dj_moments", "presentation", "presentations", "session_flow",
+    })
+
+    def _redact_delivery_copies(self, result, *, include_owner_only):
+        # Use all scopes for redaction even when this receiver lacks an owner card.
+        all_admissions = self.native_delivery()["admissions"]
+        ended = self.state.runtime_state is not SessionRuntimeState.ACTIVE
+        source_ids = self._delivery_source_moment_ids()
+        excluded = self._excluded_delivery_ids(
+            all_admissions, source_ids, ended=ended, include_owner_only=include_owner_only
+        )
+        self._redact_moment_copies(result, excluded)
+        self._redact_presentation_copies(result, excluded)
 
     def _delivery_source_moment_ids(self):
         return {
@@ -9211,6 +9228,30 @@ class SessionRuntimeManager:
             album_uri=album_uri, up_next=up_next, forecast_authority=forecast_authority,
             original_status=original_status, capture_occurrence=capture_occurrence)
         return await attempt.execute()
+
+    async def async_update_queue_observation(
+        self, *, owner_profile_id, session_id, media_identity, target_name, up_next, preview, authority
+    ) -> bool:
+        """Publish both projections of one admitted queue observation together."""
+        async with self._lock:
+            active = self._active_by_profile.get(owner_profile_id)
+            if active is None or active.session_id != session_id or not authority():
+                return False
+            broadcast = active.broadcast
+            playback = broadcast.state.playback
+            expected = hashlib.sha256(media_identity.encode()).hexdigest()[:24] if media_identity else ''
+            if (playback.item_id != expected or playback.target_name != _bounded_text(target_name, 256)
+                    or playback.state != "playing"):
+                return False
+            normalized = RendererSafePlaybackProjection.from_observation(
+                state=playback.state, media_identity=media_identity, up_next=up_next
+            )
+            broadcast.forecast.accept_queue(preview, expected, authority)
+            broadcast.update_playback(
+                RendererSafePlaybackProjection(**{**playback.__dict__, "up_next": normalized.up_next}),
+                observed_active=active,
+            )
+            return True
 
     async def async_update_next_item_projection(self, *, owner_profile_id: str, session_id: str,
                                                  media_identity: str, target_name: str, up_next: dict[str, Any],

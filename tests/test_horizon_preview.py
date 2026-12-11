@@ -3,6 +3,7 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime
 import unittest
+from unittest.mock import patch
 
 from tests import test_session_forecast as fixtures
 
@@ -101,6 +102,76 @@ class HorizonPreviewTests(unittest.TestCase):
             _, active = await self.prepared()
             self.wall = 1800000020
             self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
+        asyncio.run(scenario())
+
+    def test_owner_preview_reads_only_an_immutable_queue_head(self):
+        async def scenario():
+            _, active = await self.prepared()
+            forecast = active.broadcast.forecast
+            item = active.broadcast.state.playback.item_id
+            original = active.broadcast.as_dict()['horizon_moment']
+            self.queue['items'].extend({
+                'title': f'Later title {i}', 'artist': f'Later artist {i}', 'genres': ['ambient'],
+            } for i in range(4))
+            forecast.accept_queue(self.queue, item, lambda: self.source_live)
+            first = self.queue['items'][0]
+            self.assertEqual(forecast.queue_head(item), (first['title'], first['artist'], 1800000020))
+            context = forecast.queue_context(item)
+            context['items'][0]['title'] = 'Changed mutable copy'
+            first['artist'] = 'Changed source after acceptance'
+            with patch.object(forecast, 'queue_context', side_effect=AssertionError('copied entire queue')):
+                self.assertEqual(active.broadcast.as_dict()['horizon_moment'], original)
+                self.assertIsNone(forecast.queue_head('wrong-recording'))
+                self.source_live = False
+                self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
+                self.source_live = True
+                self.now = 121
+                self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
+        asyncio.run(scenario())
+
+    def test_continuous_queue_replacement_never_blanks_owner_preview(self):
+        async def scenario():
+            manager, active = await self.prepared()
+            broadcast = active.broadcast
+            self.forecast.accept_observation()
+            broadcast.update_forecast(active, publish=False)
+            events = []
+            key = dict(owner_profile_id='owner', session_id=active.session_id,
+                       media_identity='spotify:track:' + 'A'*22,
+                       target_name=broadcast.state.playback.target_name,
+                       authority=lambda: self.source_live)
+            await manager.async_subscribe(owner_profile_id='owner', session_id=active.session_id,
+                                          callback=events.append)
+            original = broadcast.as_dict()['horizon_moment']
+            for _ in range(5):
+                playback = broadcast.state.playback
+                broadcast.update_playback_progress(replace(playback, position_ms=playback.position_ms + 1000))
+            self.assertEqual(len(events), 5)
+            self.assertTrue(all(event['payload']['horizon_moment'] == original for event in events))
+            events.clear()
+
+            replacement = dict(broadcast.state.playback.up_next)
+            replacement.update(title='Replacement', source_url='https://open.spotify.com/track/' + 'C'*22)
+            queue = {**self.queue, 'items': [{'title': 'Replacement', 'artist': replacement['artist'], 'genres': []}]}
+            self.assertTrue(await manager.async_update_queue_observation(**key, up_next=replacement, preview=queue))
+            current = broadcast.as_dict()['horizon_moment']
+            self.assertEqual(current['track']['title'], 'Replacement')
+            self.assertNotEqual(current['preview_id'], original['preview_id'])
+            self.assertEqual({e['event_type'] for e in events}, {'playback_changed', 'forecast_changed'})
+            self.assertTrue(all(event['payload']['horizon_moment'] == current for event in events))
+            self.assertTrue(all(event['payload']['session_forecast']['state'] == 'ready' for event in events))
+
+            # A real absence still removes the previous card; revocation cannot resurrect it.
+            events.clear()
+            self.assertTrue(await manager.async_update_queue_observation(**key, up_next={}, preview={}))
+            self.assertIsNone(broadcast.as_dict()['horizon_moment'])
+            self.assertTrue(events)
+            self.assertTrue(all(event['payload']['horizon_moment'] is None for event in events))
+            self.source_live = False
+            events.clear()
+            self.assertFalse(await manager.async_update_queue_observation(**key, up_next=replacement, preview=queue))
+            self.assertEqual(events, [])
+            self.assertIsNone(broadcast.as_dict()['horizon_moment'])
         asyncio.run(scenario())
 
     def test_history_shared_and_old_playback_frames_cannot_gain_owner_preview(self):

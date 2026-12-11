@@ -24,6 +24,29 @@ def text_highlights(text: str, query: str) -> list[dict]:
     needle = normalize_text(query)
     if not needle:
         return []
+    if text.isascii():
+        # ASCII folds one-to-one and each character is one UTF-16 code unit.
+        # Only the query still needs Unicode normalization (e.g. fullwidth).
+        value, spans = text.lower(), None
+    else:
+        value, spans = _normalized_text_spans(text)
+    at = 0
+    found = []
+    while len(found) < 100:
+        index = value.find(needle, at)
+        if index < 0:
+            break
+        end = index + len(needle)
+        left, right = (index, end) if spans is None else (spans[index][0], spans[end - 1][1])
+        mark = {"start_utf16": left, "length_utf16": right - left}
+        if mark not in found:
+            found.append(mark)
+        at = end
+    return found
+
+
+def _normalized_text_spans(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """Map normalized non-ASCII text back to the original UTF-16 clusters."""
     normalized = []
     spans = []
     cluster = ""
@@ -51,19 +74,7 @@ def text_highlights(text: str, query: str) -> list[dict]:
         offset += length
     if cluster:
         emit(cluster, start, offset)
-    value = "".join(normalized)
-    at = 0
-    found = []
-    while len(found) < 100:
-        index = value.find(needle, at)
-        if index < 0:
-            break
-        left, right = spans[index][0], spans[index + len(needle) - 1][1]
-        mark = {"start_utf16": left, "length_utf16": right - left}
-        if mark not in found:
-            found.append(mark)
-        at = index + len(needle)
-    return found
+    return "".join(normalized), spans
 
 
 class HistoryCursorCodec:
