@@ -72,7 +72,7 @@ jobs:
             set -euo pipefail
             ip link set dev lo up
             test "$(ip -j link show | jq -r ".[].ifname")" = lo
-            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" TMPDIR="$4/tmp"               DJC_EVIDENCE_DIR="$4/evidence" DJC_CORE_REPO="$5/core" DJC_RELAY_REPO="$5/relay"               DJC_CORE_PYTHON="$6" DJC_CORE_REVISION="$7" DJC_RELAY_TREE="$8"               DJC_RELAY_NODE_MODULES="$5/relay/node_modules"               bash "$5/relay/qualification/cross-runtime/run.sh"
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" TMPDIR="$4/tmp"               DJC_EVIDENCE_DIR="$4/evidence" DJC_CORE_REPO="$5/core" DJC_RELAY_REPO="$5/relay"               DJC_CORE_PYTHON="$6" DJC_CORE_REVISION="$7" DJC_RELAY_TREE="$8"               DJC_RELAY_NODE_MODULES="$5/relay/node_modules"               bash "$5/relay/qualification/cross-runtime/run-current.sh"
           ' _ "$user" "$HOME" "$PATH" "$root" "$GITHUB_WORKSPACE"             "$RUNNER_TEMP/core-fixture-venv/bin/python" "$GITHUB_SHA" "$RELAY_SHA"
           jq -e '.kind == "local_core_relay_fixture_diagnostic_v1" and .production_eligible == false and .activation_allowed == false'             "$root/evidence/local-qualification-summary.json"
       - name: Retain diagnostic summary only
