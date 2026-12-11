@@ -1,0 +1,45 @@
+{
+  "build": "40591",
+  "operation": "install_exact_existing_signed_package_only",
+  "product_sha": "a9bc496bd4bc78463c71c8febee1b481febf12bb",
+  "signing_workflow_sha": "37b7b20b7beaa04544dad9195bf16d46a8e56188",
+  "targets": {
+    "ipad-mini": {
+      "attempt": "1",
+      "receipts": {
+        "host": {
+          "id": "16520010502",
+          "receipt_sha256": "9ace4b4f8090c1de8cc5f8154ccf3a042415a442a156b11849cac35eb2f79e4f",
+          "zip_digest": "sha256:8b1fe9927ad1e36e581cb4dacc13a0091d108c50329b695a6ddb25bde4ac88f7"
+        },
+        "widget": {
+          "id": "16518912090",
+          "receipt_sha256": "bef926d4dcf210b7190420359464ee01d37df658c64a4293be6edb4c657af976",
+          "zip_digest": "sha256:444d20a1ced9389595f643cd18ce41566af6da9bc75fe95271ffbd3dd16e06a2"
+        }
+      },
+      "signed_zip_bytes": 30728508,
+      "signed_zip_sha256": "b869b282de329b34ac332222ce494708ec840b0b7ae9e0b260e709387bd4c0a8",
+      "signing_run": "48776699796"
+    },
+    "macmini": {
+      "attempt": "1",
+      "receipts": {
+        "host": {
+          "id": "16519296838",
+          "receipt_sha256": "64b6e7e8eb2d73b2dfe5e6043441b58562a06b64254f1a3c11e00cea8ebd06c4",
+          "zip_digest": "sha256:b56eab935a1058fa612261e095ea8896723ccfc52c71dfad5a7fd1495b6a47ce"
+        },
+        "widget": {
+          "id": "16520090172",
+          "receipt_sha256": "32e84aea6b7662ef94253472c0f57c1e46e92be8fbc3e1a5b49e20dcec91dcd2",
+          "zip_digest": "sha256:8c26e73cc74a4d90a6b3dece2625dce87ade1959734b931b5d3365ca5862bac4"
+        }
+      },
+      "signed_zip_bytes": 20045445,
+      "signed_zip_sha256": "98df7b182f1e7f94bfc04fc172f337fd85b4742d9c994c9f07ff0ee5ff04d49d",
+      "signing_run": "48776705953"
+    }
+  },
+  "version": "4.1.23"
+}
