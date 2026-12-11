@@ -9212,6 +9212,30 @@ class SessionRuntimeManager:
             original_status=original_status, capture_occurrence=capture_occurrence)
         return await attempt.execute()
 
+    async def async_update_queue_observation(
+        self, *, owner_profile_id, session_id, media_identity, target_name, up_next, preview, authority
+    ) -> bool:
+        """Publish both projections of one admitted queue observation together."""
+        async with self._lock:
+            active = self._active_by_profile.get(owner_profile_id)
+            if active is None or active.session_id != session_id or not authority():
+                return False
+            broadcast = active.broadcast
+            playback = broadcast.state.playback
+            expected = hashlib.sha256(media_identity.encode()).hexdigest()[:24] if media_identity else ''
+            if (playback.item_id != expected or playback.target_name != _bounded_text(target_name, 256)
+                    or playback.state != "playing"):
+                return False
+            normalized = RendererSafePlaybackProjection.from_observation(
+                state=playback.state, media_identity=media_identity, up_next=up_next
+            )
+            broadcast.forecast.accept_queue(preview, expected, authority)
+            broadcast.update_playback(
+                RendererSafePlaybackProjection(**{**playback.__dict__, "up_next": normalized.up_next}),
+                observed_active=active,
+            )
+            return True
+
     async def async_update_next_item_projection(self, *, owner_profile_id: str, session_id: str,
                                                  media_identity: str, target_name: str, up_next: dict[str, Any],
                                                  authority=None) -> bool:
