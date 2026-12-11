@@ -7,9 +7,18 @@ on:
         required: true
         type: string
         description: Full commit SHA of the candidate on the protected Relay main branch.
+      relay_final_run:
+        required: true
+        type: string
+        description: Exact successful protected Relay Final Actions run ID.
+      relay_final_attempt:
+        required: true
+        type: string
+        description: Exact attempt number of that Relay Final run.
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: core-relay-cross-runtime-fixtures
@@ -52,6 +61,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "26"
+      - name: Verify the exact successful Relay Final independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY_SHA: ${{ inputs.relay_sha }}
+          FINAL_ID: ${{ inputs.relay_final_run }}
+          FINAL_ATTEMPT: ${{ inputs.relay_final_attempt }}
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C relay rev-parse HEAD)" = "$RELAY_SHA"
+          relay_tree="$(git -C relay rev-parse 'HEAD^{tree}')"
+          python core/scripts/verification/verify_independent_relay_release_inputs.py \
+            --core "$GITHUB_SHA" --relay "$RELAY_SHA" --tree "$relay_tree" \
+            --final-id "$FINAL_ID" --final-attempt "$FINAL_ATTEMPT" \
+            > "$RUNNER_TEMP/relay-independent-source-preflight.json"
+          jq -e '.kind == "independent_relay_source_preflight_v1" and .runtime_qualified == false and .activation_allowed == false' \
+            "$RUNNER_TEMP/relay-independent-source-preflight.json"
       - name: Install test dependencies before network isolation
         run: |
           set -euo pipefail
