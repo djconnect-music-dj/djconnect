@@ -126,8 +126,12 @@ def profile_backend_entry_id(hass: Any, profile_id: str) -> str:
     ):
         raise ProfileStorageValidationError("profile_connection_unavailable")
     entries = getattr(getattr(hass, "config_entries", None), "async_entries", lambda _: [])(DOMAIN)
+    from .recovered_spotify_provider import marked, recovered_entry_is_available
+
     candidates = []
     for entry in entries:
+        if marked(entry) and not recovered_entry_is_available(hass, entry):
+            continue
         state = getattr(entry, "state", None)
         if (
             getattr(entry, "disabled_by", None) is not None

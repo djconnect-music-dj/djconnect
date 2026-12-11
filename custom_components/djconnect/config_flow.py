@@ -246,14 +246,34 @@ def _ha_device_language(hass: Any) -> str:
     return "nl" if language.startswith("nl") else DEFAULT_DEVICE_LANGUAGE
 
 
+RECOVER_EXISTING_SPOTIFY = "recover_existing_spotify_owner"
+
+
+def _can_prepare_spotify_recovery(hass: Any) -> bool:
+    owner = getattr(hass,"config_entries",None)
+    getter = getattr(owner,"async_entries",None)
+    if not callable(getter):
+        return False
+    from .recovered_spotify_provider import marked
+
+    return not any(not marked(item) for item in getter(DOMAIN))
+
+
 def _setup_method_names(hass: Any) -> dict[str, str]:
     """Return setup method labels in the current Home Assistant language."""
-    return {
+    methods = {
         SETUP_METHOD_CONVERSATION_AGENT: flow_label(hass, "conversation_agent"),
         SETUP_METHOD_PAIR_LOCAL_DEVICE: flow_label(hass, "pair_local"),
         SETUP_METHOD_PAIR_APP: flow_label(hass, "pair_app"),
         SETUP_METHOD_BLE_WIFI: flow_label(hass, "ble_wifi"),
     }
+    if _can_prepare_spotify_recovery(hass):
+        methods[RECOVER_EXISTING_SPOTIFY] = (
+            "Herstel Spotify voor bestaand DEFAULT-profiel"
+            if _ha_language(hass) == "nl"
+            else "Recover Spotify for the existing DEFAULT profile"
+        )
+    return methods
 
 
 def _ble_action_names(hass: Any) -> dict[str, str]:
@@ -1530,6 +1550,8 @@ class DJConnectConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         user_input: dict[str, Any] | None = None,
     ) -> FlowResult:
         """Choose setup path."""
+        if (user_input or {}).get(CONF_SETUP_METHOD) == RECOVER_EXISTING_SPOTIFY:
+            return await self.async_step_prepare_existing_spotify_recovery()
         errors: dict[str, str] = {}
         if not _has_valid_assist_pipeline(getattr(self, "hass", None),
                 (user_input or {}).get(CONF_ASSIST_PIPELINE_ID,
@@ -1590,6 +1612,27 @@ class DJConnectConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             last_step=False,
         )
+
+    async def async_step_prepare_existing_spotify_recovery(self) -> FlowResult:
+        """Native setup only opens the scoped panel; it grants no Spotify authority."""
+        if not _can_prepare_spotify_recovery(self.hass):
+            return self.async_abort(reason="spotify_owner_recovery_unavailable")
+        from homeassistant.setup import async_setup_component
+        from .recovered_spotify_bootstrap import REQUESTED, async_bootstrap_recovery_state, async_register_recovery_panel, async_register_recovery_transport
+
+        domain = self.hass.data.setdefault(DOMAIN, {})
+        domain[REQUESTED] = True
+        try:
+            if not await async_setup_component(self.hass, DOMAIN, {}):
+                return self.async_abort(reason="spotify_owner_recovery_unavailable")
+            await async_bootstrap_recovery_state(self.hass)
+            await async_register_recovery_transport(self.hass)
+            await async_register_recovery_panel(self.hass)
+        except Exception:  # noqa: BLE001
+            return self.async_abort(reason="spotify_owner_recovery_unavailable")
+        finally:
+            domain.pop(REQUESTED,None)
+        return self.async_abort(reason="spotify_owner_recovery_prepared")
 
     async def async_step_ble_wifi(
         self,
@@ -2894,6 +2937,10 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         user_input: dict[str, Any] | None = None,
     ) -> FlowResult:
         """Manage DJConnect options."""
+        from .recovered_spotify_provider import marked
+
+        if marked(self._config_entry):
+            return self.async_abort(reason="spotify_owner_recovery_protected")
         from .client_retirement import is_retired_entry
 
         if is_retired_entry(self._config_entry):

@@ -193,10 +193,10 @@ class SpotifyVolumeActionErrorTests(unittest.TestCase):
         import hashlib
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root / 'examples/client_contracts/spotify_volume_v1/core-integrated-horizon-performance-20261211-8da8bb8d.json').read_text())
+        proof = json.loads((root / 'examples/client_contracts/spotify_volume_v1/core-4123-owner-recovery-20261211-8da8bb8d.json').read_text())
         self.assertTrue(proof['source_before_after_equal'])
         self.assertTrue(proof['receipt']['source_unchanged'])
-        self.assertEqual(len(proof['source_pins']), 405)
+        self.assertEqual(len(proof['source_pins']), 410)
         for path, expected in {**proof['source_pins'], proof['harness']: proof['harness_sha256']}.items():
             self.assertEqual(hashlib.sha256((root / path).read_bytes()).hexdigest(), expected, path)
         extension = proof['receipt']['extension']

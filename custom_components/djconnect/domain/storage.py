@@ -91,6 +91,40 @@ class ProfilePlatformStorage:
         return self._household
 
     @tracked_transition
+    async def async_load_existing_recovery_read_only(self) -> Household:
+        """Load only a valid already-current Profile Store; never migrate or save."""
+        if self._loaded:
+            return self._household
+        async with self._write_lock:
+            if self._loaded:
+                return self._household
+            from pathlib import Path
+            import json
+
+            if self.hass is None or not getattr(self._store, "path", None):
+                raise ProfileStorageValidationError("recovery_profile_store_unavailable")
+            path = Path(self._store.path)
+
+            def read():
+                if not path.is_file() or path.is_symlink() or path.stat().st_size > 16_000_000:
+                    raise ProfileStorageValidationError("recovery_profile_store_unavailable")
+                envelope = json.loads(path.read_text(encoding="utf-8"))
+                if (envelope.get("key") != STORE_KEY or type(envelope.get("version")) is not int
+                        or envelope["version"] != STORE_VERSION or type(envelope.get("data")) is not dict
+                        or type(envelope["data"].get("household")) is not dict):
+                    raise ProfileStorageValidationError("recovery_profile_store_unavailable")
+                return envelope["data"]
+
+            loaded = await self.hass.async_add_executor_job(read)
+            original = household_from_storage(loaded)
+            self.validate_household(original)
+            if _with_device_binding_generations(original, original) != original:
+                raise ProfileStorageValidationError("recovery_profile_store_needs_migration")
+            self._household = self._committed_household = original
+            self._loaded = True
+            return original
+
+    @tracked_transition
     async def async_load(self) -> Household:
         """Load Household state from Home Assistant Store."""
         if self._loaded:
