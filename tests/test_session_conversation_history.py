@@ -145,7 +145,9 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         import json
         import hashlib
         fixture = _basis_fixture()
-        build_connected, FIXTURE, ROOT = fixture.build_connected, fixture.FIXTURE, fixture.ROOT
+        build_connected, ROOT = fixture.build_connected, fixture.ROOT
+        # The builder's earlier default receipt remains frozen.
+        FIXTURE = Path("examples/client_contracts/session_conversation_history/retention-bases-v2-core-integrated-horizon-performance-successor.json")
         original = ROOT/'examples/client_contracts/session_conversation_history/retention-bases-v1.json'
         self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(),
             '600e6c68e26b798ddb5dd73daf8b801464d8647ca68764766e37297f13ce3916')
