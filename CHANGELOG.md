@@ -1,3 +1,7 @@
+## 4.1.24
+
+- Remove the standalone Spotify recovery panel and its dedicated setup option. Normal DJConnect profile setup and Spotify reauthorization stay available.
+
 ## 4.1.22
 
 Candidate only. This entry does not indicate a published release or installed update.
