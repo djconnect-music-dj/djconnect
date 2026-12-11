@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.22-40590-performance-iphone-watch-install",
+  "platform_version": "4.1",
+  "release_version": "4.1.22",
+  "release_profile": "INTERNAL_RELEASE",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The release owner resumed deployment of the same 40590 performance build for the paired iPhone and Watch. Effective only upon protected review and merge of this exact selector.",
+    "approved_statement": "Install the exact, previously sealed ordinary development build on the authorized iPhone and its paired Watch only and verify both installed builds. No resealing, other devices, changes to push, production changes, or public distribution."
+  },
+  "performance_pair_workflow_sha": "ede604e867092484bdbe606ad7e38bb87ea81b70",
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "cb2073fbc665534323c3835ae778d132acd74adc",
+      "version": "4.1.22",
+      "build_number": "40590"
+    }
+  ],
+  "private_release_evidence": {
+    "packaging_run": "48658216530",
+    "packaging_attempt": "1",
+    "packaging_evidence_artifact_id": "16462099434",
+    "release_id": 477435227
+  },
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 862721958,
+      "artifact_id": "862721958",
+      "artifact_sha256": "94eeef8f319af54941822cb767acdaf3e5aa0d843954b10bc0a0d198babde143"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "iphone"
+    ],
+    "watch_action": "install_previously_sealed_ordinary_pair",
+    "performance_pair_qualification": {
+      "run_id": "48694989617",
+      "artifact_id": "16478374018",
+      "receipt_sha256": "9cd22d70a202a02e2e8ffc8138a7fc0286e5a7fd4b0aa4ef0e8a6a0caffdcd5f",
+      "manifest_sha256": "da547c53b23838293123b4019131c8cb0f694053f860db923e845a6e616c27d0"
+    }
+  }
+}
