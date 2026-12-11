@@ -3231,7 +3231,9 @@ async def _consume_spotify_response(resp: Any) -> None:
 
 def _create_spotify_reauth_issue(hass: HomeAssistant, entry: Any) -> None:
     """Create a repair hint when Spotify revoked the stored refresh token."""
-    if entry is None:
+    from .recovered_spotify_provider import marked as recovered_owner_entry
+
+    if entry is None or recovered_owner_entry(entry):
         return
     entry_id = str(getattr(entry, "entry_id", "") or "").strip()
     throttle_key = entry_id or "global"

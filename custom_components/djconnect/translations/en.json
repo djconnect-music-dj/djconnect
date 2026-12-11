@@ -331,6 +331,9 @@
       "shared_dj_settings_required": "This old form has saved nothing. Use a DJConnect client that supports shared Profile settings to change your DJ preferences."
     },
     "abort": {
+      "spotify_owner_recovery_prepared": "Recovery is ready. Open DJConnect Spotify recovery from the sidebar as the Home Assistant owner.",
+      "spotify_owner_recovery_unavailable": "Recovery could not be prepared safely. Nothing was changed.",
+      "spotify_owner_recovery_protected": "This Spotify recovery entry does not use ordinary device options.",
       "already_configured": "This DJConnect device is already configured.",
       "client_retired": "This client is no longer supported. Choose a supported client.",
       "invalid_client_type": "Unknown client type. Choose a supported client."
@@ -514,6 +517,7 @@
       "guest_participation_unavailable": "The live share, request or permission changed. Open these settings again."
     },
     "abort": {
+      "spotify_owner_recovery_protected": "This Spotify recovery entry does not use ordinary device options.",
       "canvas_samsung_admin_required": "Sign in to Home Assistant as an administrator to pair a Music Canvas screen.",
       "canvas_samsung_no_devices": "Add the TV with the Samsung Smart TV integration and return here once it is available.",
       "canvas_samsung_setup_complete": "Samsung is ready to select in Music Canvas.",

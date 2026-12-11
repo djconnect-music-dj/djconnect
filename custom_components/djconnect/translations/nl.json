@@ -331,6 +331,9 @@
       "shared_dj_settings_required": "Dit oude formulier heeft niets opgeslagen. Wijzig je DJ-voorkeuren in een DJConnect-client die gedeelde profielinstellingen ondersteunt."
     },
     "abort": {
+      "spotify_owner_recovery_prepared": "Herstel staat klaar. Open DJConnect Spotify recovery in de zijbalk en ga daar verder als Home Assistant-eigenaar.",
+      "spotify_owner_recovery_unavailable": "Herstel kon niet veilig worden voorbereid. Er is niets veranderd.",
+      "spotify_owner_recovery_protected": "Deze Spotify-herstelinschrijving heeft geen gewone apparaatopties.",
       "already_configured": "Dit DJConnect apparaat is al geconfigureerd.",
       "client_retired": "Deze client wordt niet meer ondersteund. Kies een ondersteunde client.",
       "invalid_client_type": "Onbekend clienttype. Kies een ondersteunde client."
@@ -514,6 +517,7 @@
       "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw."
     },
     "abort": {
+      "spotify_owner_recovery_protected": "Deze Spotify-herstelinschrijving heeft geen gewone apparaatopties.",
       "canvas_samsung_admin_required": "Meld je als beheerder aan bij Home Assistant om een Music Canvas-scherm te koppelen.",
       "canvas_samsung_no_devices": "Voeg de tv toe met de Samsung Smart TV-integratie en kom terug zodra die beschikbaar is.",
       "canvas_samsung_setup_complete": "De Samsung kan nu worden geselecteerd in Music Canvas.",

@@ -5164,6 +5164,14 @@ class DJConnectVoiceDebugView(HomeAssistantView):
         )
 
 
+def register_spotify_callback_view(hass):
+    """Register the ordinary callback exactly once, including recovery-only cold setup."""
+    data = hass.data.setdefault(DOMAIN, {})
+    if not data.get("spotify_callback_view_registered"):
+        hass.http.register_view(DJConnectSpotifyCallbackView(hass))
+        data["spotify_callback_view_registered"] = True
+
+
 class DJConnectSpotifyCallbackView(HomeAssistantView):
     url = API_SPOTIFY_CALLBACK
     name = "api:djconnect:spotify_callback"
@@ -5174,6 +5182,15 @@ class DJConnectSpotifyCallbackView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
+        from .recovered_spotify_bootstrap import CONTROLLER
+
+        controller = hass.data.get(DOMAIN, {}).get(CONTROLLER)
+        if controller is not None:
+            from .owner_spotify_recovery import try_owner_spotify_callback
+
+            prepared = await try_owner_spotify_callback(controller, request)
+            if prepared is not None:
+                return prepared
         state = request.query.get("state")
         code = request.query.get("code")
         error = request.query.get("error")
@@ -5252,7 +5269,9 @@ class DJConnectSpotifyCallbackView(HomeAssistantView):
             repair = ctx.get('profile_connection_repair')
             connection = ctx.get("profile_reauthorization")
             bound_entry = hass.config_entries.async_get_entry(ctx["entry_id"])
-            if bound_entry is None:
+            from .recovered_spotify_provider import marked as recovered_owner_entry
+
+            if bound_entry is None or recovered_owner_entry(bound_entry):
                 raise ValueError("profile_connection_unavailable")
             if connection:
                 from .spotify_connection_repair import reauthorization_entries
