@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.22-40590-performance-iphone-watch-seal",
+  "platform_version": "4.1",
+  "release_version": "4.1.22",
+  "release_profile": "INTERNAL_RELEASE",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The release owner requested the same 40590 performance build for the paired iPhone and Watch. Effective only upon protected review and merge of this exact selector.",
+    "approved_statement": "Sign and seal the exact retained performance iPhone and Watch pair using ordinary internal development provisioning. Signing evidence only; no installation, other devices, production changes, push activation or public distribution."
+  },
+  "performance_pair_workflow_sha": "ede604e867092484bdbe606ad7e38bb87ea81b70",
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "cb2073fbc665534323c3835ae778d132acd74adc",
+      "version": "4.1.22",
+      "build_number": "40590"
+    }
+  ],
+  "private_release_evidence": {
+    "packaging_run": "48658216530",
+    "packaging_attempt": "1",
+    "packaging_evidence_artifact_id": "16462099434",
+    "release_id": 477435227
+  },
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "iphone",
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "required",
+      "github_repository_id": 1444773078,
+      "github_release_asset_id": 862721958,
+      "artifact_id": "862721958",
+      "artifact_sha256": "94eeef8f319af54941822cb767acdaf3e5aa0d843954b10bc0a0d198babde143"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "iphone"
+    ],
+    "watch_action": "seal_ordinary_pair"
+  }
+}
