@@ -158,7 +158,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("spotify_refresh_token",entry.data)
             self.assertTrue(await self.hooks["async_setup_entry"](self.ha,entry))
             entry.state.value="loaded"
-            with self.assertRaisesRegex(ValueError,"profile_connection_unavailable"): self.resolve()
+            with self.assertRaisesRegex(ValueError,"profile_connection_unavailable"):
+                self.resolve()
             ordered.append("inert")
         def update(entry,*,data):
             entry.data=data
@@ -168,7 +169,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 raise ValueError("simulated native flush error")
             self.persist()
             if self.entry.data[self.r.ROLE]=="published":
-                with self.assertRaisesRegex(ValueError,"profile_connection_unavailable"): self.resolve()
+                with self.assertRaisesRegex(ValueError,"profile_connection_unavailable"):
+                    self.resolve()
             ordered.append("durable")
         async def remove(entry_id):
             self.assertEqual(entry_id,self.entry.entry_id)
@@ -192,7 +194,8 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.entry.data[self.r.ROLE],"pending")
         self.assertNotIn("spotify_refresh_token",self.entry.data)
         self.assertNotIn("fresh-synthetic",self.path.read_text())
-        with self.assertRaisesRegex(ValueError,"profile_connection_unavailable"): self.resolve()
+        with self.assertRaisesRegex(ValueError,"profile_connection_unavailable"):
+            self.resolve()
         self.assertNotIn(self.entry,self.entries)
         failed=False
         result=await writer.confirm_and_write(controller,owner,"another-receipt","immutable",True)

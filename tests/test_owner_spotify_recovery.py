@@ -1,7 +1,6 @@
 """Local fixture for owner identity and first-party Spotify account proof."""
 from dataclasses import replace
 import importlib
-import aiohttp.web
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -125,18 +124,24 @@ class OwnerPrepareTests(unittest.IsolatedAsyncioTestCase):
         req = SimpleNamespace(query=Query({"state":[state],"code":["code"]}),
                               method="GET", secure=True, host="ha.example", path=path)
         ignored = SimpleNamespace(query=Query({"state":["previous-flow-state"],"code":["code"]}))
-        self.assertIsNone(await self.repair.try_owner_spotify_callback(self.controller, ignored))
-        req.host = "ha.other"
-        denied = await self.repair.try_owner_spotify_callback(self.controller, req)
-        self.assertEqual(denied.status, 400)
-        self.assertEqual(denied.headers["Cache-Control"], "no-store")
-        self.assertEqual(self.calls, [])
-        req.host = "ha.example"
-        response = await self.repair.try_owner_spotify_callback(self.controller, req)
-        self.assertEqual(response.status, 200)
-        self.assertNotIn(self.grant.spotify_account, response.text)
-        self.assertNotIn("first-party-code", response.text)
-        self.assertEqual((await self.controller.inspect(self.owner, receipt))["status"], "confirmation_required")
+        # Keep unit coverage independent of other tests' aiohttp stubs.
+        def response_type(**kwargs):
+            return SimpleNamespace(**{"status": 200, **kwargs})
+        with patch.dict(sys.modules, {"aiohttp": SimpleNamespace(
+            web=SimpleNamespace(Response=response_type)
+        )}):
+            self.assertIsNone(await self.repair.try_owner_spotify_callback(self.controller, ignored))
+            req.host = "ha.other"
+            denied = await self.repair.try_owner_spotify_callback(self.controller, req)
+            self.assertEqual(denied.status, 400)
+            self.assertEqual(denied.headers["Cache-Control"], "no-store")
+            self.assertEqual(self.calls, [])
+            req.host = "ha.example"
+            response = await self.repair.try_owner_spotify_callback(self.controller, req)
+            self.assertEqual(response.status, 200)
+            self.assertNotIn(self.grant.spotify_account, response.text)
+            self.assertNotIn("first-party-code", response.text)
+            self.assertEqual((await self.controller.inspect(self.owner, receipt))["status"], "confirmation_required")
 
     async def test_provider_uses_account_id_not_legacy_or_client_and_no_redirects(self):
         session = FakeHttp({"token_type":"Bearer","scope":"user-read-private",
