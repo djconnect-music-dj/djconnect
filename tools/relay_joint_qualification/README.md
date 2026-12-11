@@ -35,3 +35,30 @@ run, or artifact provenance. It intentionally emits
 Relay release consumer must not accept it. Checking an independently generated
 module hash against a Relay compile-only artifact can identify build drift,
 but that artifact is never consumed by this runner or accepted as proof.
+
+## Cold Watch ordinary ACK staging trial (not native admission)
+
+Run `node tools/relay_joint_qualification/observe_watch_receipt.mjs
+/absolute/path/to/clean-relay <relay-sha>` inside the same loopback-only process
+sandbox. Provide an interpreter with the Core Watch test dependencies via
+`DJC_CORE_TEST_PYTHON` and OpenSSL on `PATH`.
+
+This first checks the four exact official compiled modules with their stock
+entry points; their three private authority and three stable-owner RPC probes
+must remain denied. It then builds a **different, qualification-only** fixture
+around the real Relay source helpers: private same-write D1 registration
+capture, independent Core receipt validation, ES256 verification, and
+stable-actor SQLite staging. The Python side reconstructs a new synthetic
+committed Watch pair in real Core SQLite, checks its persisted config entry
+and generation immediately before and after the matching Relay read, and signs
+with a new ephemeral P-256 key. The harness independently provisions that
+fixture's public key and exact pair binding out of band. Neither this fixture
+provisioning nor the fixture's private receipt read is a hosted trusted port.
+
+A fresh receipt must stage exactly once with zero recipient records, while
+replay and a second receipt with an independently withdrawn exact actor
+anchor must deny before claim. No provider is reachable; all Workerd
+outbound operations would be counted and stopped. The report is explicitly
+non-delivery. It does not show real Apple first-key/admission, exact official
+Watch positive behavior, five-channel joint qualification, a Cloudflare
+operator plane or signing custody, nor any production action.
