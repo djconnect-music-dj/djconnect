@@ -18,6 +18,41 @@ ROOT = Path(__file__).resolve().parents[2]
 # Exact source snapshot for the cost-free setup probe only. This does not
 # replace release manifests or qualify a packaged/deployed artifact.
 PRODUCT_QUALIFICATION_MATRIX = 'docs/verification/core-4125-switchbot-image-access-matrix-20261212.json'
+# Test-push source changes admitted for this zero-call setup probe only.
+SETUP_SOURCE_CHANGES = {
+    'custom_components/djconnect/button.py': (
+        'e4d3c37d880c43564e92bf8bf1ab977e1f0d77a469b4e231b11dd2a704ea6857',
+        'cc72218264deed46a34d58d8f5eaed8d876d845ddf083c3313755e27fe097921',
+    ),
+    'custom_components/djconnect/push.py': (
+        '11ab31b0a3f6e05d7bc6aa9fadeceed3d683b1c439e85882a9d3fcce171aeb13',
+        '6d46c165dec461c9a91874239bc949b4f3c242e68a59550332786e0213b3eb0c',
+    ),
+    'custom_components/djconnect/strings.json': (
+        '7c7f1e045b21b3509989e487fa9c4c3f040e26753fc5b8c71bbe37bb8774914c',
+        'f8b439e6437a68f9a68f70b1a2ef69aa201abb7c839fac3b1023a17306e997cd',
+    ),
+    'custom_components/djconnect/translations/de.json': (
+        '110a2d1b497f33ef76751434595eefc9d8750fcb4db31ba4d7aec42b04ac642b',
+        'd2b98ddac185348747429af39bacd3e35cf5aced0f2bd9586b83acf9790c6f93',
+    ),
+    'custom_components/djconnect/translations/en.json': (
+        '727e71dcc42751e2f6557dc530c2daa0c11895cbca222ca97bb2e7e5b7aeafbd',
+        '6581f5126f3ffc569682a8b1de7dd9a768a6023953e82d699113ad3632de7686',
+    ),
+    'custom_components/djconnect/translations/es.json': (
+        'd70dd856084b4a84a6ba206adfde4c5268a7066d885883be772bf9405adb0532',
+        'd9d19a8140c267f3cfedc9c09130244ad2e5dd7ffe2af411e6579d03fff46832',
+    ),
+    'custom_components/djconnect/translations/fr.json': (
+        'c771d50c1deea9c60206026151d1d4b50e570891568d3b00135437b804d52136',
+        '5a21d56054ef7d6b6f6e7386f4c7e6a909f450bc9fe91b1b8c272896273d2e3f',
+    ),
+    'custom_components/djconnect/translations/nl.json': (
+        '6983a99c11bc2962af50a83db5d877dae441d3275dfba36d897608a3824d7e43',
+        'ede82dafa4198a7e016560cbfe3968f15c5f861b6a664ffa6c8fb3f0363c03c7',
+    ),
+}
 PRODUCT_FILE_COUNT = 405
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
@@ -106,13 +141,22 @@ def unique(pairs):
     return value
 
 
+def setup_source_pins(source: Path):
+    pins = json.loads((source / PRODUCT_QUALIFICATION_MATRIX).read_text(), object_pairs_hook=unique)['source_pins']
+    for path, (previous, current) in SETUP_SOURCE_CHANGES.items():
+        if pins.get(path) != previous:
+            raise ValueError('preflight_source_or_owner_invalid')
+        pins[path] = current
+    return pins
+
+
 def run(source: Path, directory: Path):
     source = source.resolve(strict=True)
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     lab = directory / 'private-synthetic-lab'
     lab.mkdir(mode=0o700)
     before = product_hashes(source)
-    manifest = json.loads((source / PRODUCT_QUALIFICATION_MATRIX).read_text(), object_pairs_hook=unique)['source_pins']
+    manifest = setup_source_pins(source)
     if len(before) != PRODUCT_FILE_COUNT or before != manifest or lab.stat().st_uid != os.getuid():
         raise ValueError('preflight_source_or_owner_invalid')
     expected = profile_source_hashes(source)
