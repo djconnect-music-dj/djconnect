@@ -4449,6 +4449,15 @@ class RendererSafePlaybackProjection:
     def same_content(self, other: "RendererSafePlaybackProjection") -> bool:
         return self.__dict__ | {"updated_at": ""} == other.__dict__ | {"updated_at": ""}
 
+    def matches_timing(self, frame: dict[str, Any]) -> bool:
+        """Check the wire fields that bind a Horizon card to a playback frame."""
+        return (
+            frame.get("state") == self.state
+            and frame.get("item_id") == (self.item_id or None)
+            and frame.get("position_ms") == self.position_ms
+            and frame.get("duration_ms") == self.duration_ms
+        )
+
     def as_dict(self) -> dict[str, Any]:
         """Expose only renderer-safe presentation fields."""
         result: dict[str, Any] = {"state": self.state}
@@ -5370,11 +5379,9 @@ class DJSessionBroadcastEngine:
     def _append_current_forecast(self, result, *, include_owner_only, forecast_locale):
         if include_owner_only:
             from .horizon_preview import project
-            current = self.state.playback.as_dict()
-            frame = result.get('playback', current)
-            result['horizon_moment'] = (project(self, locale=forecast_locale)
-                if all(frame.get(key) == current.get(key) for key in
-                       ('state', 'item_id', 'position_ms', 'duration_ms')) else None)
+            current_frame = ("playback" not in result
+                             or self.state.playback.matches_timing(result["playback"]))
+            result["horizon_moment"] = project(self, locale=forecast_locale) if current_frame else None
         # Never relabel an old playback frame with a different value under its forecast revision.
         forecast = self.forecast.as_dict(locale=forecast_locale, include_queue=include_owner_only)
         if forecast["state"] == "ready":
