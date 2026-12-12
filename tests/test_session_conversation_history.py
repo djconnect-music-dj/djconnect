@@ -441,6 +441,20 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
                     text_highlights(text, query), [{"start_utf16": start, "length_utf16": length}]
                 )
 
+    def test_latin1_title_offsets_with_normalization_and_casefold(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        for text, query, start, length in [
+            ("Été à la Côte", "Ｅ́ＴÉ", 0, 3),
+            ("Música · Café", "café", 9, 4),
+            ("Straße à Köln", "sse", 4, 2),
+            ("½ ÉTÉ", "1⁄2", 0, 1),
+        ]:
+            with self.subTest(text=text, query=query):
+                self.assertEqual(text_highlights(text, query), [
+                    {"start_utf16": start, "length_utf16": length}
+                ])
+
     def test_expanding_casefold_counts_unique_utf16_ranges_toward_limit(self):
         from custom_components.djconnect.session_history_projection import text_highlights
 

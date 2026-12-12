@@ -11,6 +11,7 @@ import secrets
 import unicodedata
 
 
+_BEYOND_LATIN1 = re.compile(r"[^\x00-\xff]")
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
@@ -35,9 +36,15 @@ def text_highlights(text: str, query: str) -> list[dict]:
         # Substrings of NFKC text are also NFKC. On a casefold miss no
         # cluster can contribute a mark. Keep the UTF-16 error for surrogates.
         nfkc = unicodedata.is_normalized("NFKC", text)
-        if nfkc and needle not in text.casefold() and not _SURROGATE.search(text):
+        folded = text.casefold() if nfkc else ""
+        if nfkc and needle not in folded and not _SURROGATE.search(text):
             return []
-        value, spans = _normalized_text_spans(text, nfkc=nfkc)
+        # Latin-1 has no combining characters or surrogate pairs. When its
+        # normalized casefold does not expand, each match maps one-to-one.
+        if nfkc and len(folded) == len(text) and not _BEYOND_LATIN1.search(text):
+            value, spans = folded, None
+        else:
+            value, spans = _normalized_text_spans(text, nfkc=nfkc)
     at = 0
     found = []
     while len(found) < 100:
