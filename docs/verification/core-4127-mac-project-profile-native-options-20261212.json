@@ -1,0 +1,29 @@
+{
+  "baseline_fixture": "scripts/verification/verify_music_canvas_http.py",
+  "baseline_fixture_sha256": "4444ab9073bda847f06494090f473403f9a7212d7b4020c0efbfa029fc54ddbb",
+  "fixture": "scripts/verification/verify_switchbot_profile_options_actual_ha.py",
+  "fixture_sha256": "1aaac881b5fc308ad6bc40fdc17ade8d243e913fb3f8da45d169e7754c68a1ae",
+  "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
+  "log_sha256": "9b4a9c3926968bf65aedeb5b46aba5a789449cfd51c539b5d36a0fadbda4b528",
+  "native_ha_sdk_version": "2026.11.1",
+  "observations": {
+    "active_exact_frame_only": true,
+    "active_profile_and_other_devices_preserved": true,
+    "deletion_default_disabled": true,
+    "external_https_prefilled_confirmed_and_reused_in_frame_setup": true,
+    "owner_or_active_admin_required": true,
+    "physical_device_calls": 0,
+    "same_target_busy_before_reservation": true,
+    "unrelated_samsung_does_not_block_metadata_commit": true
+  },
+  "predecessor": {
+    "path": "docs/verification/core-4126-switchbot-release-native-options-20261212.json",
+    "sha256": "a8b1dd7405b88bd8c8d0d9e0985f1230553f8da1ae8c9180debdceb3092a1ac8"
+  },
+  "raw_receipt_sha256": "41b93c7c961f87b2b441365bb08f41fc9879968e9115e85a997d5c0615840c85",
+  "real_model_calls": 0,
+  "schema_version": 1,
+  "scope": "Native Home Assistant options and SQLite with synthetic SwitchBot registry; no installation, provider calls, or physical device",
+  "source_commit": "2a080a3bc79433d1078f2bc95a7d664408bfaea5",
+  "source_tree": "6a1b66b0baccd63b856a166c2834c5a7b00761f3"
+}
