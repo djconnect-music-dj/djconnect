@@ -338,6 +338,20 @@
   },
   "options": {
     "step": {
+      "music_canvas_switchbot": {
+        "title": "Configurar el marco SwitchBot",
+        "description": "Selecciona un AI Art Frame que ya esté añadido a SwitchBot Cloud. Introduce las dimensiones en píxeles y la orientación.",
+        "data": {
+          "device_id": "Marco SwitchBot",
+          "width": "Ancho en píxeles",
+          "height": "Alto en píxeles",
+          "orientation": "Orientación",
+          "replace_oldest": "Borrar la imagen más antigua si el álbum está lleno"
+        },
+        "data_description": {
+          "replace_oldest": "Desactivado de forma predeterminada. Si el álbum está lleno, se puede eliminar para siempre la imagen no mostrada más antigua, incluso una foto tuya."
+        }
+      },
       "music_canvas_samsung": {
         "title": "Vincular Samsung con Music Canvas",
         "description": "Elige el televisor Samsung añadido a Home Assistant y activa el Modo Arte. Introduce las dimensiones y la orientación de la pantalla si aún no se conocen.",
@@ -489,6 +503,8 @@
       }
     },
     "error": {
+      "canvas_ha_switchbot_setup_busy": "Music Canvas está procesando este marco u otro cambio de configuración. Espera a que termine la operación y vuelve a intentarlo.",
+      "canvas_switchbot_setup_failed": "No se pudo confirmar la configuración. Revisa el marco, las dimensiones en píxeles y la orientación.",
       "canvas_samsung_setup_failed": "No se pudo confirmar la vinculación. Comprueba el Modo Arte y los datos de la pantalla del televisor seleccionado.",
       "repair_pairing_failed": "El reemparejamiento falló. Comprueba que el dispositivo DJConnect sea accesible y muestre un código de emparejamiento.",
       "central_api_url_invalid": "Introduce una URL HTTPS completa de la API DJConnect.",
@@ -514,6 +530,9 @@
       "guest_participation_unavailable": "La sesión, la petición o el permiso ha cambiado. Abre de nuevo los ajustes."
     },
     "abort": {
+      "canvas_switchbot_admin_required": "Inicia sesión como administrador de Home Assistant para configurar el marco SwitchBot.",
+      "canvas_switchbot_no_devices": "Añade primero el AI Art Frame a SwitchBot Cloud en Home Assistant.",
+      "canvas_switchbot_setup_complete": "Ya puedes seleccionar el marco SwitchBot en Music Canvas.",
       "canvas_samsung_admin_required": "Inicia sesión como administrador en Home Assistant para vincular una pantalla con Music Canvas.",
       "canvas_samsung_no_devices": "Añade el televisor mediante la integración Samsung Smart TV y vuelve cuando esté disponible.",
       "canvas_samsung_setup_complete": "Ya puedes seleccionar el Samsung en Music Canvas.",
@@ -1902,6 +1921,9 @@
   "exceptions": {
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Este marco SwitchBot no está disponible en Music Canvas."
+    },
+    "canvas_ha_switchbot_setup_busy": {
+      "message": "Music Canvas está procesando este marco u otro cambio de configuración. Espera a que termine la operación y vuelve a intentarlo."
     },
     "canvas_ha_switchbot_setup_incomplete": {
       "message": "No se pudo confirmar la configuración. Comprueba el marco y las dimensiones introducidas."

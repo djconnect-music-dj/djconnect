@@ -1,3 +1,8 @@
+## 4.1.25
+
+- Add SwitchBot AI Art Frame setup alongside Samsung in the DJConnect Home Assistant integration options.
+- Save SwitchBot screen settings without waiting for unrelated screen operations or performing artwork cleanup.
+
 ## 4.1.24
 
 - Remove the standalone Spotify recovery panel and its dedicated setup option. Normal DJConnect profile setup and Spotify reauthorization stay available.

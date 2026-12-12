@@ -136,6 +136,7 @@ OPTIONS_ACTION_CENTRAL_API = "central_api"
 OPTIONS_ACTION_ROTATE_INSTALL_TOKEN = "rotate_install_token"
 OPTIONS_ACTION_PROFILE_PLATFORM = "profile_platform"
 OPTIONS_ACTION_CANVAS_SAMSUNG = "music_canvas_samsung"
+OPTIONS_ACTION_CANVAS_SWITCHBOT = "music_canvas_switchbot"
 PROFILE_PLATFORM_ACTION_FIELD = "profile_platform_action"
 PROFILE_PLATFORM_ACTION_ADD_PROFILE = "add_profile"
 PROFILE_PLATFORM_ACTION_EDIT_PROFILE = "edit_profile"
@@ -275,6 +276,7 @@ def _options_actions_for_status(hass: Any, defaults: dict[str, Any]) -> dict[str
     """Return visible options actions for the current pairing state."""
     actions = dict(_options_action_names(hass))
     actions[OPTIONS_ACTION_CANVAS_SAMSUNG] = flow_label(hass, OPTIONS_ACTION_CANVAS_SAMSUNG)
+    actions[OPTIONS_ACTION_CANVAS_SWITCHBOT] = flow_label(hass, OPTIONS_ACTION_CANVAS_SWITCHBOT)
     if defaults.get("profile_backend_entry_id"):
         from .spotify_connection_repair import for_config, reauthorization_binding
 
@@ -301,6 +303,7 @@ def _conversation_agent_options_actions(hass: Any, defaults: dict[str, Any]) -> 
         OPTIONS_ACTION_PROFILE_PLATFORM: names[OPTIONS_ACTION_PROFILE_PLATFORM],
         "native_voice_access": flow_label(hass, "native_voice_access"),
         OPTIONS_ACTION_CANVAS_SAMSUNG: flow_label(hass, OPTIONS_ACTION_CANVAS_SAMSUNG),
+        OPTIONS_ACTION_CANVAS_SWITCHBOT: flow_label(hass, OPTIONS_ACTION_CANVAS_SWITCHBOT),
         OPTIONS_ACTION_CHANGE_MUSIC_BACKEND: names[OPTIONS_ACTION_CHANGE_MUSIC_BACKEND],
     }
     if defaults.get(CONF_MUSIC_BACKEND, DEFAULT_MUSIC_BACKEND) != MUSIC_BACKEND_MUSIC_ASSISTANT:
@@ -2910,6 +2913,8 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_profile_platform()
             if action == OPTIONS_ACTION_CANVAS_SAMSUNG:
                 return await self.async_step_music_canvas_samsung()
+            if action == OPTIONS_ACTION_CANVAS_SWITCHBOT:
+                return await self.async_step_music_canvas_switchbot()
             if action == "native_voice_access" and current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT:
                 return await self.async_step_native_voice_access()
             if action == OPTIONS_ACTION_CENTRAL_API:
@@ -3013,6 +3018,68 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional("height"): vol.All(int, vol.Range(min=256, max=8192)),
                 vol.Optional("orientation"): vol.In(sides),
                 vol.Optional("recover_pending_upload"): bool,
+            }),
+            errors=errors,
+        )
+
+    async def async_step_music_canvas_switchbot(self, user_input=None):
+        """Set up a loaded SwitchBot Cloud AI Art Frame as an HA administrator."""
+        from homeassistant.components.http import KEY_HASS_USER
+        from homeassistant.core import Context
+        from homeassistant.exceptions import ServiceValidationError
+        from homeassistant.helpers import device_registry as dr
+        from homeassistant.helpers.http import current_request
+
+        from .music_canvas_adapters import switchbot_device_target
+        from .music_canvas_http import current_admin
+
+        request = current_request.get()
+        user = request.get(KEY_HASS_USER) if request is not None else None
+        if user is None or not current_admin(self.hass, user):
+            return self.async_abort(reason="canvas_switchbot_admin_required")
+
+        registry = dr.async_get(self.hass)
+        devices = {}
+        for entry in self.hass.config_entries.async_entries("switchbot_cloud"):
+            if entry.state.value != "loaded":
+                continue
+            for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+                if getattr(device, "disabled_by", None) is not None:
+                    continue
+                target = switchbot_device_target(self.hass, device)
+                if target is not None:
+                    devices[device.id] = target["name"]
+        if not devices:
+            return self.async_abort(reason="canvas_switchbot_no_devices")
+
+        errors = {}
+        if user_input is not None:
+            if user_input["device_id"] not in devices:
+                errors["base"] = "canvas_switchbot_setup_failed"
+            else:
+                try:
+                    await self.hass.services.async_call(
+                        DOMAIN, "music_canvas_switchbot_setup", user_input,
+                        blocking=True, context=Context(user_id=user.id),
+                    )
+                except ServiceValidationError as error:
+                    errors["base"] = (
+                        "canvas_ha_switchbot_setup_busy"
+                        if getattr(error, "translation_key", "") == "canvas_ha_switchbot_setup_busy"
+                        else "canvas_switchbot_setup_failed"
+                    )
+                else:
+                    return self.async_abort(reason="canvas_switchbot_setup_complete")
+
+        sides = {side: flow_label(self.hass, "canvas_" + side) for side in ("landscape", "portrait")}
+        return self.async_show_form(
+            step_id=OPTIONS_ACTION_CANVAS_SWITCHBOT,
+            data_schema=vol.Schema({
+                vol.Required("device_id"): vol.In(devices),
+                vol.Required("width"): vol.All(int, vol.Range(min=256, max=8192)),
+                vol.Required("height"): vol.All(int, vol.Range(min=256, max=8192)),
+                vol.Required("orientation"): vol.In(sides),
+                vol.Optional("replace_oldest", default=False): bool,
             }),
             errors=errors,
         )

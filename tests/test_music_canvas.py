@@ -731,7 +731,8 @@ class CanvasSamsungDiscoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(authorize())
             return {"devices": {"switchbot:frame": registered}}
 
-        async def manage(kind, _owner, _binding, data, authorize):
+        async def manage(kind, _owner, _binding, data, authorize, *, switchbot_metadata_only=False):
+            self.assertTrue(switchbot_metadata_only)
             self.assertEqual(kind, "setup")
             self.assertEqual(data["target_id"], "switchbot:frame")
             self.assertEqual(data["screen"], {"width": 1200, "height": 1600, "orientation": "portrait"})
@@ -1349,12 +1350,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/core-4124-panel-removal-20261211-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/core-4125-switchbot-profile-20261211-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 405)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/core-4124-panel-removal-matrix-20261211.json").read_text())
+        matrix = json.loads((root/"docs/verification/core-4125-switchbot-profile-matrix-20261211.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
@@ -1616,3 +1617,70 @@ class CanvasPersistenceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sum(isinstance(x, CanvasError) for x in results), 1)
             self.assertEqual(profile(await repo.read(), "owner")["revision"], 1)
             await service.async_close()
+
+
+class SwitchBotMetadataSetupEffectsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_native_metadata_does_not_wait_for_unrelated_samsung_or_cleanup(self):
+        from custom_components.djconnect.music_canvas_runtime import CanvasEffects, CanvasRuntime
+
+        with tempfile.TemporaryDirectory() as directory:
+            persistence = PersistenceService(Path(directory) / "canvas.sqlite3", SQLitePersistenceProvider())
+            await persistence.async_initialize()
+            try:
+                runtime = CanvasRuntime.__new__(CanvasRuntime)
+                runtime.repository = CanvasRepository(persistence)
+                runtime.effect_lock = CanvasEffects()
+                runtime.management_operations = set()
+                runtime.cleanup_assets = AsyncMock(side_effect=AssertionError("no metadata cleanup"))
+                runtime.protocol = AsyncMock(side_effect=AssertionError("no device contact"))
+                runtime.revoke = Mock()
+                target = "switchbot:synthetic"
+                other = "samsung:synthetic"
+                samsung = {"adapter": "samsung", "epoch": 5, "owned_content": ["foreign-is-unchanged"]}
+                frame = {"adapter": "switchbot", "state": "needs_setup", "screen": {},
+                         "epoch": 0, "owned_content": []}
+
+                def seed(state):
+                    state["devices"].update({target: frame, other: samsung})
+
+                await runtime.repository.mutate(seed, lambda: True)
+                payload = {"operation_id": str(uuid4()), "target_id": target,
+                           "screen": {"width": 1200, "height": 1600, "orientation": "portrait"}}
+
+                async with runtime.effect_lock.for_target(other):
+                    # Baseline global guard reproduces the pre-reserve wait.
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(runtime.manage("setup", "admin", "frame", payload, lambda: True), .04)
+                    self.assertEqual((await runtime.repository.read())["operations"], {})
+                    receipt = await asyncio.wait_for(runtime.manage(
+                        "setup", "admin", "frame", payload, lambda: True, switchbot_metadata_only=True,
+                    ), 1)
+                    self.assertEqual(receipt["state"], "confirmed")
+                readback = await runtime.repository.read()
+                self.assertEqual(readback["devices"][other], samsung)
+                self.assertEqual(readback["devices"][target]["screen"],
+                                 {**payload["screen"], "provenance": "explicit_setup"})
+                self.assertEqual(readback["devices"][target]["state"], "ready")
+                self.assertFalse(readback["devices"][target].get("switchbot_replace_oldest", False))
+                self.assertEqual(len(readback["operations"]), 1)
+                runtime.revoke.assert_called_once_with(target)
+                runtime.cleanup_assets.assert_not_awaited()
+                runtime.protocol.assert_not_awaited()
+
+                for guard in (runtime.effect_lock.for_target(target), runtime.effect_lock):
+                    async with guard:
+                        with self.assertRaisesRegex(CanvasError, "canvas_ha_switchbot_setup_busy"):
+                            await asyncio.wait_for(runtime.manage(
+                                "setup", "admin", "frame", {**payload, "operation_id": str(uuid4())},
+                                lambda: True, switchbot_metadata_only=True,
+                            ), 1)
+                self.assertEqual(await runtime.repository.read(), readback)
+
+                with self.assertRaisesRegex(CanvasError, "canvas_target_unavailable"):
+                    await runtime.manage(
+                        "setup", "admin", "frame", {**payload, "target_id": other, "operation_id": str(uuid4())},
+                        lambda: True, switchbot_metadata_only=True,
+                    )
+                self.assertEqual(await runtime.repository.read(), readback)
+            finally:
+                await persistence.async_close()
