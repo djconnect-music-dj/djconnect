@@ -150,12 +150,15 @@ class ForecastProjection:
             result.update(state='withdrawn' if self.withdrawn or denied else 'expired', summary='',
                           supported_window_seconds=0, sections=[], imagery=[], current_anchor=None)
         else:
-            if self._semantic and (locale is not None or not include_queue or queue_expired):
+            render_locale = locale or self._locale
+            omit_queue = bool(queue) and (not include_queue or queue_expired)
+            if self._semantic and (render_locale != self._locale or omit_queue):
                 # Re-render only the original accepted meanings, never replan.
-                semantic = dict(self._semantic)
-                if not include_queue or queue_expired:
-                    semantic.pop('queue_preview', None)
-                result['summary'], result['sections'] = realize(semantic, locale or self._locale, self._persona)
+                semantic = self._semantic
+                if omit_queue:
+                    semantic = dict(semantic)
+                    del semantic['queue_preview']
+                result['summary'], result['sections'] = realize(semantic, render_locale, self._persona)
             if queue_expired:
                 result.update(revision=self.revision + 1, valid_until=self._base_valid_until)
             result['imagery'] = [a for a in result['imagery']
