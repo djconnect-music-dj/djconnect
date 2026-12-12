@@ -5362,20 +5362,18 @@ class DJSessionBroadcastEngine:
     def _append_current_forecast(self, result, *, include_owner_only, forecast_locale):
         if include_owner_only:
             from .horizon_preview import project
-            frame = result.get('playback', self.state.playback.as_dict())
             current = self.state.playback.as_dict()
+            frame = result.get('playback', current)
             result['horizon_moment'] = (project(self, locale=forecast_locale)
                 if all(frame.get(key) == current.get(key) for key in
                        ('state', 'item_id', 'position_ms', 'duration_ms')) else None)
         # Never relabel an old playback frame with a different value under its forecast revision.
         forecast = self.forecast.as_dict(locale=forecast_locale, include_queue=include_owner_only)
-        frame_playback = result.get("playback", self.state.playback.as_dict())
-        if forecast["state"] == "ready" and (
-            frame_playback.get("state") != "playing"
-            or self.forecast.context_item_id != frame_playback.get("item_id")
-        ):
-            result.pop("session_forecast", None)
-            return result
+        if forecast["state"] == "ready":
+            frame = result["playback"] if "playback" in result else self.state.playback.as_dict()
+            if frame.get("state") != "playing" or self.forecast.context_item_id != frame.get("item_id"):
+                result.pop("session_forecast", None)
+                return result
         allowed_images = (
             {a["url"] for a in self.forecast_artwork.public(self.state.playback.item_id)}
             if self.state.playback.state == "playing"
