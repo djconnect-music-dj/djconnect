@@ -21,7 +21,7 @@ from custom_components.djconnect.surface_push_wire import canonical
 
 TOKEN = "djci_" + "A" * 43  # Synthetic ordinary credential, never an actual token.
 PROOF = "djcboot_" + "B" * 43
-MAC_PROFILE = "macos_sandbox_apns_production_app_attest_v1"
+MAC_PROFILE = "macos_project_release_v1"
 MAC_PROFILE_FIELDS = {"attestation_profile": MAC_PROFILE}
 
 
@@ -478,7 +478,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                     "core_key_thumbprint": "d" * 64, "client_type": "macos", "apns_environment": "sandbox",
                     **MAC_PROFILE_FIELDS}
         self.assertEqual(hashlib.sha256(_registration_transcript(challenge, original)).hexdigest(),
-                         "12c5e8968ac2604dc9ced6094445fc5fdb35b8c6533786db892579de657e8f37")
+                         "9c5cebdab3c6db03a50b79c3fb3e6f60e3ca3453058952d12f09ab8d344058ee")
 
         # Legacy mobile omits the field altogether in both signed objects,
         # without an empty, guessed or null replacement.
@@ -493,6 +493,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             ("ios", "sandbox", MAC_PROFILE_FIELDS), ("ios", "production", {"attestation_profile": None}),
             ("macos", "sandbox", {}), ("macos", "sandbox", {"attestation_profile": None}),
             ("macos", "sandbox", {"attestation_profile": "another_profile"}),
+            ("macos", "sandbox", {"attestation_profile": "macos_sandbox_apns_production_app_attest_v1"}),
             ("macos", "production", MAC_PROFILE_FIELDS),
         ]:
             with self.subTest(client=client, environment=environment, fields=fields):
@@ -533,6 +534,9 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         legacy_binding = paired._digest([paired.DOMAIN, "pair", "synthetic-ha", *neutral._pair_key(pair)])
         self.assertNotEqual(original["pair_binding"], legacy_binding)
         self.assertNotIn(legacy_binding, path)
+        retired_binding = paired._digest([paired.DOMAIN, "pair", "synthetic-ha", *neutral._pair_key(pair),
+                                          "macos_sandbox_apns_production_app_attest_v1"])
+        self.assertNotEqual(original["pair_binding"], retired_binding)
         operation = original["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
         await post("register", expected=400, operation_id=operation, apple_proof=proof, **MAC_PROFILE_FIELDS)

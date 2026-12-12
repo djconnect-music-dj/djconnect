@@ -87,7 +87,7 @@ een vrijgegeven build al deze route gebruikt.
 
 - Alleen een gewone, actuele Mac-pairing met `apns_environment=sandbox`
   kan het verwachte beleid
-  `attestation_profile=macos_sandbox_apns_production_app_attest_v1`
+  `attestation_profile=macos_project_release_v1`
   aanvragen. Alleen challenge en status accepteren dit veld van het
   apparaat. Afwezig of afwijkend Mac-beleid opent geen v1-fallback.
 - Core bindt het beleid aan de originele operation, pairing, eigenaar,

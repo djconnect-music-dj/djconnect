@@ -32,7 +32,7 @@ ERROR = "native_transport_unavailable"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _MAX_ATTEMPTS = 64
 _RENEWAL_LEAD_MS = 30_000
-MACOS_ATTESTATION_PROFILE = "macos_sandbox_apns_production_app_attest_v1"
+MACOS_ATTESTATION_PROFILE = "macos_project_release_v1"
 _OMITTED = object()
 
 
