@@ -1,7 +1,7 @@
-name: SwitchBot PR 1979 isolated HA qualification
+name: Core PR 1978 isolated HA qualification
 on:
   push:
-    branches: [codex/switchbot-1979-qualification]
+    branches: [codex/core-test-push-ha-qualification]
 permissions:
   contents: read
 jobs:
@@ -19,16 +19,16 @@ jobs:
           path: qualification
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: aec9fe2b44496f0d7ccc4d59ace5586eb3be5702
+          ref: 9cea2a4612f4359d4ef68fdcd6c402d9e3a0fa79
           persist-credentials: false
           path: candidate
       - name: Replay isolated Home Assistant qualification cases
-        run: python3 qualification/replay.py candidate "${RUNNER_TEMP}/switchbot-evidence" "${{ matrix.shard }}"
+        run: python3 qualification/replay.py candidate "${RUNNER_TEMP}/core-push-test-evidence" "${{ matrix.shard }}"
       - name: Preserve synthetic qualification records
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9c
         with:
-          name: switchbot-1979-ha-${{ matrix.shard }}
-          path: ${{ runner.temp }}/switchbot-evidence
+          name: core-1978-ha-${{ matrix.shard }}
+          path: ${{ runner.temp }}/core-push-test-evidence
           if-no-files-found: error
           retention-days: 7
