@@ -1678,6 +1678,23 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(found["matches"]), 3)
         self.assertTrue(all(m["highlights"] for m in found["matches"]))
 
+        from custom_components.djconnect.session_history_projection import HistoryQueryError
+
+        original_query = "Ａnother ART"
+        first = await self.queries.async_search_entries(
+            "profile-a", session.session_id, original_query, limit=1
+        )
+        self.assertEqual(first["query"], original_query)
+        self.assertEqual(first["matches"], found["matches"][:1])
+        next_page = await self.queries.async_search_entries(
+            "profile-a", session.session_id, original_query, cursor=first["next_cursor"]
+        )
+        self.assertEqual(next_page["matches"], found["matches"][1:])
+        with self.assertRaisesRegex(HistoryQueryError, "invalid_history_cursor"):
+            await self.queries.async_search_entries(
+                "profile-a", session.session_id, "another art", cursor=first["next_cursor"]
+            )
+
     async def test_other_profile_cannot_query_or_search_private_timeline(self):
         session = await self.observed_session()
         with self.assertRaises(PermissionError):

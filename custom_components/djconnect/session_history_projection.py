@@ -25,7 +25,11 @@ def normalize_text(value: str) -> str:
 
 def text_highlights(text: str, query: str) -> list[dict]:
     """NFKC/casefold matching with original UTF-16 cluster boundaries for Swift."""
-    needle = normalize_text(query)
+    return text_highlights_for_normalized_query(text, normalize_text(query))
+
+
+def text_highlights_for_normalized_query(text: str, needle: str) -> list[dict]:
+    """Reuse one page's NFKC-casefolded search term across its eligible entries."""
     if not needle:
         return []
     if text.isascii():
