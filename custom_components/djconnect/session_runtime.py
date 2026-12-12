@@ -5171,7 +5171,8 @@ class DJSessionBroadcastEngine:
     def _native_moment_in_scope(self, moment, include_owner_only):
         return (
             self.state.runtime_state is SessionRuntimeState.ACTIVE
-            and moment.moment_id not in self.content_pending_moment_ids | self.deleted_moment_ids
+            and moment.moment_id not in self.content_pending_moment_ids
+            and moment.moment_id not in self.deleted_moment_ids
             and (
                 include_owner_only
                 or moment.presentation_intent.visibility is not DJMomentVisibility.OWNER_ONLY
@@ -5300,7 +5301,7 @@ class DJSessionBroadcastEngine:
             for entry in all_admissions
             if entry["moment_id"] in source_ids and entry["qualification"] != "qualified"
         }
-        excluded.update(self.content_pending_moment_ids | self.deleted_moment_ids)
+        excluded.update(self.content_pending_moment_ids, self.deleted_moment_ids)
         if ended:
             excluded.update((moment.moment_id for moment in self.state.dj_moments))
         if not include_owner_only:
