@@ -1,3 +1,16 @@
+## 2026-12-12 — Home Assistant test push for one Apple device
+
+The Apple client adds `test_push_authorized:true` to its paired APNs
+registration after the operating system grants notification permission.
+Core scopes the Home Assistant test button to the selected device and
+its current registration receipt. Relay `POST /v1/push/test` validates
+the exact installation, device and receipt before sending one neutral
+alert in the device locale. The result distinguishes APNs acceptance,
+provider failure, an unavailable registration and an uncertain outcome.
+iPhone and iPad register separately. Watch and Mac use their own Apple
+topics, signing environments and tokens. Ask DJ, Moments and
+widgets retain their own consent choices.
+
 ## 2026-12-08 — Ordinary paired transport expiry recovery
 
 Apple can negotiate a status that distinguishes elapsed, unregistered

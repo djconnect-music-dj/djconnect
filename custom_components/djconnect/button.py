@@ -6,6 +6,7 @@ from typing import Any
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 try:
     from homeassistant.helpers import entity_registry as er
@@ -179,8 +180,12 @@ class DJConnectTestPushButton(DJConnectBaseButton):
             if callable(update):
                 update(last_error=f"DJConnect test push was not sent: {reason}")
             _LOGGER.warning("DJConnect test push was not sent: %s", reason)
-            return
-        _LOGGER.debug("DJConnect test push message sent")
+            error_key = reason if reason in {
+                "test_push_recipient_unavailable", "test_push_provider_failed",
+                "test_push_delivery_unknown", "rate_limited",
+            } else "test_push_delivery_unknown"
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=error_key)
+        _LOGGER.info("DJConnect test push accepted by APNs")
 
 
 class DJConnectRebootButton(DJConnectBaseButton):

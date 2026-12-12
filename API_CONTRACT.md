@@ -2212,14 +2212,22 @@ entitlements; Home Assistant normalizes that to canonical `sandbox` for relay
 calls, stored status and registration responses. Production builds must keep
 using `push_environment: "production"`.
 
+A paired Apple client sends `test_push_authorized:true` with its ordinary
+APNs registration after the system grants notification permission. This
+enables only the Home Assistant test button for that exact Apple device.
+iPhone and iPad each have their own iOS registration. Mac and Watch use their
+own client types, tokens and signing environments.
+
 Home Assistant also exposes `djconnect.test_apns_push` as a developer diagnostic
-service. By default it is a dry-run and does not contact APNs or the central
-relay. With `send:true`, it attempts one privacy-safe test event through
-`POST /v1/push/event`. Input fields are:
+service. By default it is a dry-run. For `event_type:"test_push"` and
+`send:true`, Core uses the exact paired device's registration receipt with
+`POST /v1/push/test`. A successful send means the relay confirmed APNs
+acceptance. Other supported diagnostic event types use `POST /v1/push/event`.
+Input fields are:
 
 - `device_id`, optional; defaults to the paired runtime device id.
 - `client_type`, optional; defaults to the paired runtime client type.
-- `event_type`, optional; default `ask_dj_confirm`.
+- `event_type`, optional; default `test_push`.
 - `user_id`, optional; uses the service call context user id when omitted.
 - `send`, optional boolean; default `false`.
 - `explicit_user_request`, optional boolean; default `true`.
