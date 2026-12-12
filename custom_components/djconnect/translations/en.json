@@ -1919,6 +1919,18 @@
     }
   },
   "exceptions": {
+    "test_push_recipient_unavailable": {
+      "message": "This device has no current test-notification registration. Open its DJConnect app and check its notification permission."
+    },
+    "test_push_provider_failed": {
+      "message": "Apple Push Notification service rejected the test notification."
+    },
+    "test_push_delivery_unknown": {
+      "message": "DJConnect could not confirm whether Apple accepted the test notification."
+    },
+    "rate_limited": {
+      "message": "Too many test notifications were requested. Try again later."
+    },
     "canvas_ha_switchbot_target_unavailable": {
       "message": "This SwitchBot frame is unavailable in Music Canvas."
     },

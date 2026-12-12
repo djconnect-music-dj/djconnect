@@ -1919,6 +1919,18 @@
     }
   },
   "exceptions": {
+    "test_push_recipient_unavailable": {
+      "message": "Für dieses Gerät liegt keine aktuelle Registrierung für Testmitteilungen vor. Öffne DJConnect auf dem Gerät und prüfe die Mitteilungsberechtigung."
+    },
+    "test_push_provider_failed": {
+      "message": "Der Apple-Push-Mitteilungsdienst hat die Testmitteilung abgelehnt."
+    },
+    "test_push_delivery_unknown": {
+      "message": "DJConnect konnte nicht bestätigen, ob Apple die Testmitteilung angenommen hat."
+    },
+    "rate_limited": {
+      "message": "Es wurden zu viele Testmitteilungen angefordert. Versuche es später erneut."
+    },
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Dieser SwitchBot-Rahmen ist in Music Canvas nicht verfügbar."
     },

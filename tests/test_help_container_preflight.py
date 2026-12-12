@@ -68,6 +68,7 @@ class HelpContainerPreflightTest(unittest.TestCase):
             manifest.write_text(json.dumps({'source_pins': products}))
             result = SimpleNamespace(returncode=0, stdout=json.dumps(valid({})).encode())
             with patch.object(preflight, 'product_hashes', return_value=products), \
+                 patch.object(preflight, 'SETUP_SOURCE_CHANGES', {}), \
                  patch.object(preflight, 'profile_source_hashes', return_value={}), \
                  patch.object(preflight.subprocess, 'run', return_value=result), \
                  patch.object(preflight, 'container_absent', return_value=False):
@@ -82,7 +83,7 @@ class HelpContainerPreflightTest(unittest.TestCase):
         products = preflight.product_hashes(source)
         expected = preflight.profile_source_hashes(source)
         self.assertEqual(len(products), preflight.PRODUCT_FILE_COUNT)
-        self.assertEqual(products, json.loads((source / preflight.PRODUCT_QUALIFICATION_MATRIX).read_text())['source_pins'])
+        self.assertEqual(products, preflight.setup_source_pins(source))
         for module in ('live_impression','live_impression_research','live_impression_media',
                        'requested_moments','requested_moment_inventory','requested_moment_proof'):
             self.assertIn(f'custom_components/djconnect/{module}.py',products)

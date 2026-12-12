@@ -1919,6 +1919,18 @@
     }
   },
   "exceptions": {
+    "test_push_recipient_unavailable": {
+      "message": "Cet appareil n’a pas d’enregistrement à jour pour les notifications de test. Ouvre DJConnect sur l’appareil et vérifie l’autorisation des notifications."
+    },
+    "test_push_provider_failed": {
+      "message": "Le service de notifications push d’Apple a refusé la notification de test."
+    },
+    "test_push_delivery_unknown": {
+      "message": "DJConnect n’a pas pu confirmer si Apple a accepté la notification de test."
+    },
+    "rate_limited": {
+      "message": "Trop de notifications de test ont été demandées. Réessaie plus tard."
+    },
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Ce cadre SwitchBot est indisponible dans Music Canvas."
     },
