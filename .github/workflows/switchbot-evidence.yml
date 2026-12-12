@@ -19,7 +19,7 @@ jobs:
           path: qualification
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 9b668a5faf542efdc1e36bc82064d0086abe2dcb
+          ref: 45a7966b559e46560d7f2c90d43833f8f7b8a041
           persist-credentials: false
           path: candidate
       - name: Replay isolated Home Assistant qualification cases

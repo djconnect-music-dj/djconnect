@@ -8,8 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-SOURCE = "9b668a5faf542efdc1e36bc82064d0086abe2dcb"
-PLAN = "docs/verification/core-4125-switchbot-image-access-matrix-20261212.json"
+SOURCE = "45a7966b559e46560d7f2c90d43833f8f7b8a041"
+PLAN = "docs/verification/core-4125-paired-apple-test-push-matrix-20261212.json"
 IMAGE_PREFIX = "ghcr.io/home-assistant/home-assistant@"
 IMAGES = {
     "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
