@@ -5163,7 +5163,7 @@ class DJSessionBroadcastEngine:
             for moment in self.state.dj_moments
             if self._native_moment_in_scope(moment, include_owner_only)
         ]
-        latest = self.current_delivery_candidate_id()
+        latest = self.current_delivery_candidate_id() if entries else None
         current = self._prominent_native_id(entries, latest)
         # Only the newest admissible contribution is prominent now.
         for entry in entries:
