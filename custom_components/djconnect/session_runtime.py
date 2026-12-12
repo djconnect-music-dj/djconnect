@@ -4321,6 +4321,13 @@ class _FrozenBroadcastMapping:
 
     items: tuple[tuple[str, Any], ...]
 
+    def for_delivery(self, rebuilt_fields: frozenset[str]) -> dict[str, Any]:
+        """Restore retained keys in order while current delivery rebuilds its projections."""
+        return {
+            key: None if key in rebuilt_fields else _thaw_broadcast_payload(value)
+            for key, value in self.items
+        }
+
 
 def _freeze_broadcast_payload(value: Any) -> Any:
     """Store delivery evidence without retaining mutable publication payloads."""
@@ -4529,7 +4536,7 @@ class BroadcastReplayEntry:
     delivery_sequence: int
     event_type: BroadcastEventType
     session_id: str
-    payload: Any
+    payload: _FrozenBroadcastMapping
     owner_only: bool
     recovery_cursor: str
 
@@ -4997,7 +5004,7 @@ class DJSessionBroadcastEngine:
                     "session_id": entry.session_id,
                     "delivery_sequence": entry.delivery_sequence,
                     "payload": self._safe_delivery_payload(
-                        _thaw_broadcast_payload(entry.payload), historical=True
+                        entry.payload.for_delivery(self._rebuilt_delivery_fields), historical=True
                     ),
                 }
                 for entry in replay_entries

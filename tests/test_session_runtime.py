@@ -2046,6 +2046,24 @@ class SessionRuntimeManagerTest(unittest.TestCase):
         self.assertEqual(cross_session["recovery"], "snapshot_required")
         self.assertEqual(cross_session["snapshot"]["session"]["session_id"], other.session_id)
 
+    def test_owner_replay_rebuilds_only_top_level_delivery_fields(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="profile-peter"))
+        broadcast = active.broadcast
+        cursor = broadcast.owner_recovery_cursor()
+        broadcast.media_projector = lambda: {"items": ["at publication"]}
+        broadcast._publish(
+            self.runtime.BroadcastEventType.PLANNER_UPDATED,
+            {"planner": {"session_media": ["nested"]}},
+        )
+        broadcast.media_projector = lambda: {"items": ["at replay"]}
+        payload = broadcast.recover_owner(cursor)["events"][0]["payload"]
+        self.assertEqual(payload["session_media"], {"items": ["at replay"]})
+        self.assertEqual(payload["planner"], {"session_media": ["nested"]})
+        payload["planner"]["session_media"].clear()
+        again = broadcast.recover_owner(cursor)["events"][0]["payload"]
+        self.assertEqual(again["planner"]["session_media"], ["nested"])
+
     def test_broadcast_owner_recovery_falls_back_after_replay_log_eviction(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
         created = asyncio.run(manager.async_start(owner_profile_id="profile-peter"))
