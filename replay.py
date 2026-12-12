@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -65,7 +66,8 @@ for i in range(shard, len(cases), 4):
         lab = Path(temporary)
         if "DJC_PASSIVE_PRODUCT_MANIFEST=/lab/exact-candidate-product-manifest.json" in extras:
             write(lab / "exact-candidate-product-manifest.json", current_pins)
-        common = ["docker", "run", "--rm", "--pull", "never", "--network", "none", "--read-only",
+        common = ["docker", "run", "--rm", "--pull", "never", "--user", f"{os.getuid()}:{os.getgid()}",
+                  "--network", "none", "--read-only",
                   "--memory", "1g", "--cpus", "1", "--pids-limit", "256", "--cap-drop", "ALL",
                   "--security-opt", "no-new-privileges", "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
                   "--entrypoint", "python", "-e", "DJC_SOURCE_ROOT=/candidate", "-e", "DJC_LAB_ROOT=/lab",
