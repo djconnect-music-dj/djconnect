@@ -414,6 +414,17 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(disabled, missing)
         self.assertEqual((await self.repo.async_session_record(session.session_id))["lifecycle_status"], "ACTIVE")
 
+    def test_already_normalized_text_keeps_original_combining_cluster(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        # Q with an acute accent stays two code points in NFKC. Either hit
+        # must include the complete cluster after the two-unit musical note.
+        text = "🎵Q\u0301ß"
+        for query in ("q", "\u0301"):
+            with self.subTest(query=query):
+                self.assertEqual(text_highlights(text, query), [{"start_utf16": 2, "length_utf16": 2}])
+        self.assertEqual(text_highlights(text, "s"), [{"start_utf16": 4, "length_utf16": 1}])
+
     def test_unicode_miss_preserves_invalid_utf16_error(self):
         from custom_components.djconnect.session_history_projection import text_highlights
 
