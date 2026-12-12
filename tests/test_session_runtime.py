@@ -1768,6 +1768,29 @@ class SessionRuntimeManagerTest(unittest.TestCase):
                     self.assertNotEqual(source.get(field), expected)
                     self.assertNotIn("session_forecast", event)
 
+    def test_rescoped_delivery_rebuilds_projections_and_isolates_retained_fields(self):
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="delivery-isolation"))
+        broadcast = active.broadcast
+        source = {
+            "playback": {"state": "playing", "up_next": {"title": "Original"}},
+            "custom": [{"nested": "Original"}],
+            **{key: {"stale": True} for key in broadcast._rebuilt_delivery_fields},
+        }
+        owner = broadcast._safe_delivery_payload(source)
+        receiver = broadcast._safe_delivery_payload(source, include_owner_only=False)
+        replay = broadcast._safe_delivery_payload(source, historical=True)
+        for event in (owner, receiver, replay):
+            for key in broadcast._rebuilt_delivery_fields:
+                self.assertNotEqual(event.get(key), {"stale": True})
+        self.assertNotIn("session_speech", receiver)
+        self.assertNotIn("session_forecast", replay)
+        owner["custom"][0]["nested"] = "Changed"
+        owner["playback"]["up_next"]["title"] = "Changed"
+        for independent in (source, receiver, replay):
+            self.assertEqual(independent["custom"][0]["nested"], "Original")
+            self.assertEqual(independent["playback"]["up_next"]["title"], "Original")
+
     def test_progress_clock_is_bounded_and_disposed_with_runtime(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
         created = asyncio.run(manager.async_start(owner_profile_id="profile-progress-end"))

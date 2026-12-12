@@ -5230,7 +5230,12 @@ class DJSessionBroadcastEngine:
     ) -> dict[str, Any]:
         """Remove expired source copies at every transport delivery boundary."""
         native = self.native_delivery(include_owner_only=include_owner_only)
-        result = copy.deepcopy(payload)
+        # These projections are replaced or removed below at every delivery.
+        # Preserve their key positions without traversing stale nested values.
+        result = copy.deepcopy({
+            key: None if key in self._rebuilt_delivery_fields else value
+            for key, value in payload.items()
+        })
         # Incremental frames such as playback contain no copied contributions.
         # All frames still receive fresh scoped native delivery and speech data.
         if not self._delivery_copy_fields.isdisjoint(result.keys()):
@@ -5261,6 +5266,11 @@ class DJSessionBroadcastEngine:
         return self._append_current_forecast(
             result, include_owner_only=include_owner_only, forecast_locale=forecast_locale
         )
+
+    _rebuilt_delivery_fields = frozenset({
+        "native_delivery", "passive_surface", "session_speech", "session_media",
+        "horizon_moment", "session_forecast",
+    })
 
     _delivery_copy_fields = frozenset({
         "dj_moment", "dj_moments", "presentation", "presentations", "session_flow",
