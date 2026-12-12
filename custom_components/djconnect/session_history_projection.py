@@ -65,7 +65,11 @@ def _normalized_text_spans(text: str, *, nfkc: bool) -> tuple[str, list[tuple[in
 
     def emit(folded, first, last):
         normalized.append(folded)
-        spans.extend([(first, last)] * len(folded))
+        span = (first, last)
+        if len(folded) == 1:
+            spans.append(span)
+        else:
+            spans.extend([span] * len(folded))
 
     for char in text:
         length = len(char.encode("utf-16-le")) // 2
