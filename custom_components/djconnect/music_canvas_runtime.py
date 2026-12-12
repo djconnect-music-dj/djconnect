@@ -184,8 +184,9 @@ class CanvasRuntime:
                     observed = self.states.get(key, device["state"])
             preview = (device.get("preview") if key in selected and device.get("preview_owner") == owner
                        and not device.get("forgetting") else None)
+            last_confirmed_revision = None
             if device["adapter"] == "samsung":
-                preview_available, artwork_revision = samsung_offers.get(key, (False, None))
+                preview_available, artwork_revision, last_confirmed_revision = samsung_offers.get(key, (False, None, None))
             else:
                 preview_available = bool(preview)
                 artwork_revision = device.get("artwork_preview_revision") if preview else None
@@ -198,6 +199,7 @@ class CanvasRuntime:
                 "artwork_preview_revision": artwork_revision,
                 "can_request_artwork": self.artwork_request_allowed(owner, key, device, result["preferences"], active),
                 "preview_available": preview_available,
+                **({"last_confirmed_preview_revision": last_confirmed_revision} if last_confirmed_revision else {}),
                 "preview_revision": digest([owner, key, preview]) if preview and device["adapter"] != "samsung" else None,
                 "shared_profiles": sum(key in x["preferences"]["selected_targets"] for x in state["profiles"].values()),
                 "forgetting": device.get("forgetting") is True,
@@ -509,9 +511,9 @@ class CanvasRuntime:
         try:
             return await self.samsung_preview(owner, target, authorize, probe=True)
         except CanvasError:
-            return False, None
+            return False, None, None
 
-    async def samsung_preview(self, owner, target, authorize, *, revision=None, probe=False):
+    async def samsung_preview(self, owner, target, authorize, *, revision=None, last_confirmed_revision=None, probe=False):
         from functools import partial
 
         # Yield to upload/setup/forget rather than queuing a background TV read.
@@ -536,12 +538,21 @@ class CanvasRuntime:
                 elif recovered_owner is None and device["owned_content"] == [confirmed]:
                     # Legacy confirmed upload without a local file bound to its ID.
                     preview_id = confirmed
+            last_confirmed_id = None
+            if (not expected_revision and (probe or last_confirmed_revision is not None)
+                    and confirmed and preview_id == confirmed and confirmed in device["owned_content"]):
+                last_confirmed_id = confirmed
+            offer_revision = (digest([owner, target, device["epoch"], last_confirmed_id])
+                              if last_confirmed_id is not None else None)
+            if last_confirmed_revision is not None:
+                need(last_confirmed_revision == offer_revision, "canvas_preview_unavailable", 404)
+            fallback = {"last_confirmed_id": last_confirmed_id} if last_confirmed_id is not None else {}
             try:
                 async with asyncio.timeout(15):
                     action = "preview_available" if probe else "preview"
                     result = await self.protocol(partial(adapters.samsung_action, device, action,
                                                  content_id=preview_id, preview_file=preview_file,
-                                                 require_current=expected_revision is not None))
+                                                 require_current=expected_revision is not None, **fallback))
             except Exception as exc:
                 if isinstance(exc, CanvasError):
                     raise
@@ -549,11 +560,15 @@ class CanvasRuntime:
             need(authorize() and self.samsung_preview_ready(owner, target, device),
                  "canvas_preview_unavailable", 404)
             if probe:
+                if result.get("last_confirmed"):
+                    return True, None, offer_revision
                 # Manual art stays available without carrying a revision for an
                 # unrelated cached upload. Use this same locked observation for both fields.
                 revision = (device.get("artwork_preview_revision")
                             if preview_file is not None and result["matches_owned_preview"] else None)
-                return True, revision
+                return True, revision, None
+            if last_confirmed_revision is not None:
+                need(result.get("last_confirmed") is True, "canvas_preview_unavailable", 404)
             if waiting and expected_revision:
                 if device.get("last_selected_content") != preview_id:
                     def confirm(state):
@@ -585,12 +600,14 @@ class CanvasRuntime:
         if waiting and self.awaiting_artwork_previews.get(key) is waiting:
             self.awaiting_artwork_previews.pop(key)
 
-    async def preview(self, owner, target, authorize, *, revision=None):
+    async def preview(self, owner, target, authorize, *, revision=None, last_confirmed_revision=None):
         state = await self.repository.read(authorize)
         need(target in profile(state, owner)["preferences"]["selected_targets"], "canvas_preview_unavailable", 404)
         device = state["devices"].get(target)
         if device and device["adapter"] == "samsung":
-            return await self.samsung_preview(owner, target, authorize, revision=revision)
+            return await self.samsung_preview(owner, target, authorize, revision=revision,
+                                              last_confirmed_revision=last_confirmed_revision)
+        need(last_confirmed_revision is None, "canvas_preview_unavailable", 404)
         need(device and device.get("preview") and device.get("preview_owner") == owner
              and not device.get("forgetting"), "canvas_preview_unavailable", 404)
         waiting = self.awaiting_artwork_previews.get((owner, target))

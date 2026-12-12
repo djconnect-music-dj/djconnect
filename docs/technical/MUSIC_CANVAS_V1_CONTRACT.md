@@ -96,6 +96,21 @@ HA administrator on all three clients.
   cannot supply the preview. In regular live preview, Samsung follows manual
   changes. SwitchBot retains its committed preview revision.
 
+### Last confirmed Samsung preview
+
+If the paired Samsung reports Art Mode `off`, `read` may advertise
+`last_confirmed_preview_revision` alongside `preview_available`. The revision
+binds the selected Profile, target, pairing epoch and last confirmed artwork.
+The artwork must belong to that Profile. The same image ID and `off` status
+must be observed before and after the thumbnail read. The result uses the
+existing private `preview` POST with `last_confirmed_preview_revision` in place
+of `preview_revision`. Older clients can continue requesting regular previews.
+
+Apple labels a matching response **Last confirmed artwork**. This read does
+not complete a pending artwork request or establish that art is visible on the
+screen. Normal live preview, upload, selection and cleanup still require Art
+Mode `on`.
+
 A selected target can report `canvas_image_provider_billing` when the image
 provider rejects API billing or quota, or `canvas_image_provider_failed` for
 other provider failures and timeouts. These states contain no provider error

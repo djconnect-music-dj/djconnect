@@ -1,3 +1,15 @@
+## 4.1.28
+
+- Show the last confirmed Samsung Music Canvas artwork when the paired Frame returns a matching thumbnail while reporting Art Mode off.
+
+## 4.1.27
+
+- Bind native Mac push enrollment to the Relay project release catalog and require a fresh registration for the signed profile.
+
+## 4.1.26
+
+- Configure temporary HTTPS image access when saving a SwitchBot AI Art Frame in Home Assistant. The same form can complete image access for an existing frame.
+
 ## 4.1.25
 
 - Add SwitchBot AI Art Frame setup alongside Samsung in the DJConnect Home Assistant integration options.

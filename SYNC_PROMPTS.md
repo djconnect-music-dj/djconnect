@@ -1,3 +1,10 @@
+## 2026-12-12 — Last confirmed Samsung Music Canvas preview
+
+When the paired Samsung reports Art Mode off, Core can offer the same
+Profile’s last confirmed artwork with a separate preview revision. Apple
+requests that revision and labels the resulting image “Last confirmed
+artwork”. See the [Music Canvas contract](docs/technical/MUSIC_CANVAS_V1_CONTRACT.md#last-confirmed-samsung-preview).
+
 ## 2026-12-12 — Home Assistant test push for one Apple device
 
 The Apple client adds `test_push_authorized:true` to its paired APNs

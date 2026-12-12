@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.24-40592-mac-mini",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "platform_version": "4.1",
+  "release_version": "4.1.24",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The owner explicitly requested installation and test-push validation on the Mac mini in HA Dev on 2026-12-12. This record becomes effective through the protected Core main merge.",
+    "approved_statement": "Install only the artifact pinned here with the existing Apple Secure Distribution Relay and the Mac mini developer provisioning. Keep the 40591 installation copy for recovery."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "a5a13ccc14056fccca66f12a697e62a93138b308",
+      "version": "4.1.24",
+      "build_number": "40592"
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "apple_private_device",
+      "target_device": "macmini",
+      "github_repository_id": 1444773078,
+      "artifact_id": "870203835",
+      "github_release_asset_id": 870203835,
+      "artifact_sha256": "75973e9b8275de92cd1058beb2ebc0d916de8d76658153ecaae29cd19a3daaa7",
+      "signing": "local_developer_provisioning_required",
+      "paired_watch_validation": "disabled"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [
+      "macmini"
+    ],
+    "signing_receipt_only": [],
+    "macmini_action": "deploy",
+    "watch_action": "none"
+  },
+  "build_provenance": {
+    "main_qualification_run_id": "48974063914",
+    "package_run_id": "48976322022",
+    "package_attempt": "2",
+    "package_evidence_sha256": "d531687bed6ab01b7884ad89dbeaa1b0c40fe63e2335d28e37e0e2e7883b6e8f"
+  }
+}

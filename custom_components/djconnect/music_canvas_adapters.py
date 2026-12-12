@@ -111,7 +111,8 @@ def _art_peer_sha256(art):
     return sha256(certificate).hexdigest()
 
 
-def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, require_current=False, probe=False):
+def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, require_current=False,
+                             probe=False, art_mode="on"):
     from samsungtvws.exceptions import ResponseError
     from .music_canvas_render import samsung_preview_jpeg
 
@@ -157,7 +158,7 @@ def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, req
         jpeg = samsung_preview_jpeg(image)
 
     after = art.get_current()
-    need(isinstance(after, dict) and after.get("content_id") == shown and art.get_artmode() == "on",
+    need(isinstance(after, dict) and after.get("content_id") == shown and art.get_artmode() == art_mode,
          "canvas_preview_unavailable", 404)
     if probe:
         return {"matches_owned_preview": shown == owned_preview_id}
@@ -166,7 +167,7 @@ def _samsung_current_preview(art, device, owned_preview_id, preview_file, *, req
 
 def samsung_action(device, action, *, content=None, content_id=None, displayed_content_id=None,
                    preserve_current_content_id=None, preview_file=None, require_current=False,
-                   on_upload_start=None):
+                   last_confirmed_id=None, on_upload_start=None):
     """Blocking protocol library is confined to an executor and one connection."""
     from samsungtvws import SamsungTVWS
     timeout = 3 if action in {"preview", "preview_available"} else 10
@@ -195,10 +196,20 @@ def samsung_action(device, action, *, content=None, content_id=None, displayed_c
             art.open()
             need(_art_peer_sha256(art) == pin, "canvas_pairing_denied", 409)
         # Never call set_artmode, power, remote keys, HDMI, volume or sound APIs.
-        need(art.get_artmode() == "on", "canvas_manual_takeover", 409)
+        mode = art.get_artmode()
         if action in {"preview", "preview_available"}:
+            probe = action == "preview_available"
+            if mode == "off" and last_confirmed_id is not None:
+                need(last_confirmed_id == content_id == device.get("last_selected_content")
+                     and last_confirmed_id in device["owned_content"] and not require_current,
+                     "canvas_preview_unavailable", 404)
+                result = _samsung_current_preview(art, device, last_confirmed_id, preview_file,
+                                                  require_current=True, probe=probe, art_mode="off")
+                return {**result, "last_confirmed": True}
+            need(mode == "on" and (probe or last_confirmed_id is None), "canvas_preview_unavailable", 404)
             return _samsung_current_preview(art, device, content_id, preview_file,
-                require_current=require_current, probe=action == "preview_available")
+                                            require_current=require_current, probe=probe)
+        need(mode == "on", "canvas_manual_takeover", 409)
         if action == "upload":
             if on_upload_start is not None:
                 on_upload_start()

@@ -1,3 +1,13 @@
+## 12 December 2026 — Samsung Music Canvas preview
+
+The protected Core source adds a separate profile-bound revision for the last
+confirmed Samsung preview. The selected Frame returned a valid thumbnail
+while reporting Art Mode `off`. The sealed source release contains 405
+verified files. HA Dev is running this exact artifact with an independently
+checked rollback to 4.1.27. [Verification and reconciliation](docs/history/prompts/2026-12-12-samsung-preview-finalization.md)
+
+---
+
 ## 12 December 2026 — SwitchBot image access finalization
 
 Core PR [#1979](https://github.com/djconnect-music-dj/djconnect/pull/1979)

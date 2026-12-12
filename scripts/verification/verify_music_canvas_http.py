@@ -177,10 +177,11 @@ async def qualify(hass, manager, history, request, client):
     manual_preview = samsung_preview_jpeg(fixture_image.getvalue())
     paired = inspect.getclosurevars(request).nonlocals
 
-    async def read_preview(target, revision=None):
+    async def read_preview(target, revision=None, last_confirmed_revision=None):
         async with client.post(base + "preview", headers=paired["headers"], json={
             **paired["identity"], "contract_version": 1, "target_id": target,
             **({"preview_revision": revision} if revision else {}),
+            **({"last_confirmed_preview_revision": last_confirmed_revision} if last_confirmed_revision else {}),
         }) as response:
             assert response.status == 200 and response.content_type == "image/jpeg", (
                 response.status, await response.text(), runtime.effect_lock.locked(), runtime.states.get(target)
@@ -190,6 +191,7 @@ async def qualify(hass, manager, history, request, client):
     observed_content = {}
     upload_serial = [0]
     failing = set()
+    preview_off = set()
     async def generate(_hass, prompt):
         generations.append(prompt)
         image = io.BytesIO()
@@ -202,11 +204,14 @@ async def qualify(hass, manager, history, request, client):
             if (device["id"] in failing or not shown or (kwargs.get("require_current") and not matches)
                     or (shown in device["owned_content"] and not matches)):
                 raise CanvasError("canvas_preview_unavailable", 404)
+            fallback = device["id"] in preview_off
+            if fallback and (not matches or kwargs.get("last_confirmed_id") != shown):
+                raise CanvasError("canvas_preview_unavailable", 404)
             if action == "preview_available":
-                return {"matches_owned_preview": matches}
+                return {"matches_owned_preview": matches, "last_confirmed": fallback}
             if matches and kwargs["preview_file"] is not None:
-                return {"image": kwargs["preview_file"].read_bytes()}
-            return {"image": manual_preview}
+                return {"image": kwargs["preview_file"].read_bytes(), "last_confirmed": fallback}
+            return {"image": manual_preview, "last_confirmed": fallback}
         deliveries.append((device["id"], action))
         if device["id"] in failing:
             raise CanvasError("canvas_device_offline", 503)
@@ -305,6 +310,21 @@ async def qualify(hass, manager, history, request, client):
         before_preview = next(target for target in latest["targets"] if target["id"] == "samsung:fixture-b")
         assert before_preview["preview_available"] and before_preview["preview_revision"] is None
         previous_image = await read_preview("samsung:fixture-b")
+        effects = len(deliveries), len(generations)
+        preview_off.add("samsung:fixture-b")
+        fallback_snapshot, code = await call("read")
+        assert code == 200
+        fallback_target = next(t for t in fallback_snapshot["targets"] if t["id"] == "samsung:fixture-b")
+        assert fallback_target["preview_available"] and fallback_target["artwork_preview_revision"] is None
+        fallback_revision = fallback_target["last_confirmed_preview_revision"]
+        assert len(fallback_revision) == 64
+        assert await read_preview("samsung:fixture-b", last_confirmed_revision=fallback_revision) == previous_image
+        async with client.post(base + "preview", headers=paired["headers"], json={
+            **paired["identity"], "contract_version": 1, "target_id": "samsung:fixture-b",
+        }) as response:
+            assert response.status == 404
+        assert effects == (len(deliveries), len(generations))
+        preview_off.clear()
         previous_frame = next(target for target in latest["targets"] if target["id"] == "switchbot:fixture-p")
         assert previous_frame["preview_available"] and len(previous_frame["preview_revision"]) == 64
         changed, code = await call("update", dict(binding=binding, operation_id=str(uuid.uuid4()),
@@ -988,6 +1008,7 @@ async def qualify(hass, manager, history, request, client):
             "queued_screen_settings_use_latest_mood_for_samsung_and_switchbot": True,
             "preview_revision_changes_only_with_owner_artwork": True,
             "samsung_preview_reads_current_art_without_canvas_generation_or_upload": True,
+            "samsung_last_confirmed_preview_requires_its_own_paired_revision_without_effects": True,
             "manual_alternative_bypasses_timer_and_deduplicates_replay": True,
             "cross_profile_preview_denied": True, "offline_target_isolated": True,
             "late_model_after_session_end_denied": True, "admin_deletion_withdraws_management": True,

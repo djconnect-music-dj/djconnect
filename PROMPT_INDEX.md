@@ -1,3 +1,11 @@
+## 12 December 2026 — Samsung Music Canvas preview finalization
+
+[Core source and release finalization](docs/history/prompts/2026-12-12-samsung-preview-finalization.md). This record covers
+Core PR #1986, the qualified 4.1.28 release and its HA Dev installation.
+The paired Apple build remains in the internal release lane.
+
+---
+
 ## 12 December 2026 — SwitchBot image access finalization
 
 Core PR [#1979](https://github.com/djconnect-music-dj/djconnect/pull/1979)

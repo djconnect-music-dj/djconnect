@@ -110,9 +110,9 @@ def validate(plan, previous_validator):
                for path in (ROOT / "custom_components/djconnect").rglob("*")
                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
     successor_proof = json.loads(
-        (ROOT / "docs/verification/core-4125-paired-apple-test-push-shared-qualification-20261212.json").read_bytes()
+        (ROOT / "docs/verification/core-4128-samsung-preview-shared-qualification-20261212.json").read_bytes()
     )
-    successor = ROOT / "docs/verification/core-4125-paired-apple-test-push-matrix-20261212.json"
+    successor = ROOT / "docs/verification/core-4128-samsung-preview-matrix-20261212.json"
     successor_matrix = json.loads(successor.read_bytes())
     successor_rows = successor_matrix["results"]
     check(current == successor_matrix["source_pins"] == successor_proof["source_pins"]

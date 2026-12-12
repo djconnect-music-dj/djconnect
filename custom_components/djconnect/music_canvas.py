@@ -54,10 +54,13 @@ def identifier(value, maximum=128):
 def validate_request(kind, data):
     need(kind in FIELDS and type(data) is dict)
     fields = IDENTITY | FIELDS[kind]
-    if kind == "preview" and "preview_revision" in data:
-        fields |= {"preview_revision"}
-        revision = data["preview_revision"]
-        need(type(revision) is str and len(revision) == 64 and all(c in "0123456789abcdef" for c in revision))
+    if kind == "preview":
+        revisions = {"preview_revision", "last_confirmed_preview_revision"} & data.keys()
+        need(len(revisions) <= 1)
+        fields |= revisions
+        for key in revisions:
+            revision = data[key]
+            need(type(revision) is str and len(revision) == 64 and all(c in "0123456789abcdef" for c in revision))
     need(set(data) == fields)
     need(type(data["contract_version"]) is int and data["contract_version"] == VERSION,
          "canvas_contract_upgrade_required", 426)

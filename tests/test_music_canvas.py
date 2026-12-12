@@ -891,6 +891,53 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(next(target for target in recovered["targets"] if target["id"] == "standby")["preview_available"])
             standby_tv.get_thumbnail_list.assert_called_once_with("current-art")
 
+            # A recovered, Profile-owned selection has no local image. The TV can
+            # still supply that thumbnail while reporting Art Mode off.
+            standby = state["devices"]["standby"]
+            standby.update(last_selected_content="confirmed", owned_content=["confirmed"],
+                           recovered_preview_owner=owner)
+            standby_tv.get_artmode.return_value = "off"
+            standby_tv.get_current.return_value = {"content_id": "confirmed"}
+            standby_tv.get_thumbnail_list.return_value = {"confirmed.jpg": bytearray(image.getvalue())}
+            standby_tv.connection.sock.getpeername.return_value = (targets["standby"], 8002)
+            offers = await runtime.snapshot(owner, lambda: True)
+            offer = next(target for target in offers["targets"] if target["id"] == "standby")
+            self.assertTrue(offer["preview_available"])
+            self.assertIsNone(offer["artwork_preview_revision"])
+            fallback_revision = offer["last_confirmed_preview_revision"]
+            self.assertEqual(len(fallback_revision), 64)
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "standby", lambda: True)
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "switchbot", lambda: True, last_confirmed_revision=fallback_revision)
+            jpeg = await runtime.preview(owner, "standby", lambda: True, last_confirmed_revision=fallback_revision)
+            with Image.open(io.BytesIO(jpeg)) as preview:
+                self.assertEqual((preview.format, preview.size), ("JPEG", (12, 9)))
+
+            standby_tv.get_current.side_effect = [{"content_id": "confirmed"}, {"content_id": "other"}]
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "standby", lambda: True, last_confirmed_revision=fallback_revision)
+            standby_tv.get_current.side_effect = None
+            standby_tv.get_artmode.side_effect = ["off", "on"]
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "standby", lambda: True, last_confirmed_revision=fallback_revision)
+            standby_tv.get_artmode.side_effect = None
+            runtime.awaiting_artwork_previews[owner, "standby"] = pending
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "standby", lambda: True, last_confirmed_revision=fallback_revision)
+            self.assertIs(runtime.awaiting_artwork_previews.pop((owner, "standby")), pending)
+            standby["recovered_preview_owner"] = "other"
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "standby", lambda: True, last_confirmed_revision=fallback_revision)
+            standby["recovered_preview_owner"] = owner
+            standby["epoch"] += 1
+            with self.assertRaisesRegex(CanvasError, "canvas_preview_unavailable"):
+                await runtime.preview(owner, "standby", lambda: True, last_confirmed_revision=fallback_revision)
+            standby_tv.upload.assert_not_called()
+            standby_tv.select_image.assert_not_called()
+            standby_tv.delete.assert_not_called()
+            runtime.repository.mutate.assert_not_awaited()
+
     async def test_samsung_displayed_upload_survives_interrupted_selection(self):
         from custom_components.djconnect import music_canvas_runtime as canvas
 
@@ -1203,6 +1250,15 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CanvasDomainTests(unittest.TestCase):
+    def test_confirmed_preview_uses_its_own_revision(self):
+        data = dict(contract_version=1, device_id="ios-test", client_type="ios", target_id="samsung:tv",
+                    last_confirmed_preview_revision="a" * 64)
+        validate_request("preview", data)
+        for malformed in ({**data, "preview_revision": "a" * 64},
+                          {**data, "last_confirmed_preview_revision": "short"}):
+            with self.assertRaises(CanvasError):
+                validate_request("preview", malformed)
+
     def test_pi_uses_canvas_v1_without_a_caller_selected_profile(self):
         request = update(enabled=True)
         request.update(device_id="djconnect-raspberry-pi-ABCDEF123456", client_type="raspberry_pi")
@@ -1350,12 +1406,12 @@ class CanvasDomainTests(unittest.TestCase):
         import hashlib
         import json
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/core-4125-paired-apple-test-push-20261212-actual-ha.json").read_text())
+        proof = json.loads((root/"examples/client_contracts/music_canvas_v1/core-4128-samsung-preview-20261212-actual-ha.json").read_text())
         self.assertEqual(len(proof["source_pins"]), 405)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), expected, name)
         self.assertTrue(proof["source_before_after_equal"])
-        matrix = json.loads((root/"docs/verification/core-4125-paired-apple-test-push-matrix-20261212.json").read_text())
+        matrix = json.loads((root/"docs/verification/core-4128-samsung-preview-matrix-20261212.json").read_text())
         self.assertEqual(matrix["source_pins"], proof["source_pins"])
         self.assertTrue(matrix["source_before_after_equal"])
         self.assertEqual(len(matrix["results"]), 54)
@@ -1393,6 +1449,7 @@ class CanvasDomainTests(unittest.TestCase):
                       "queued_screen_settings_use_latest_mood_for_samsung_and_switchbot",
                       "preview_revision_changes_only_with_owner_artwork",
                       "samsung_preview_reads_current_art_without_canvas_generation_or_upload",
+                      "samsung_last_confirmed_preview_requires_its_own_paired_revision_without_effects",
                       "manual_alternative_bypasses_timer_and_deduplicates_replay"):
             self.assertTrue(actual[field], field)
         self.assertEqual(actual["real_model_calls"], 0)
