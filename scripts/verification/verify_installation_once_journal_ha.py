@@ -10,6 +10,8 @@ from custom_components.djconnect.installation_once_journal import (
     InstallationOnceError, InstallationOnceJournal, InstallationOnceOwner,
 )
 
+from custom_components.djconnect.persistence.schema import CURRENT_SCHEMA_VERSION
+
 
 class SyntheticOwner(InstallationOnceOwner):
     """Explicit lab witness; no production factory, key, signer or API admission."""
@@ -40,7 +42,7 @@ class InstallationOnceLab(codec_lab.InstallationDataLab):
         vectors = json.loads((root / "expired-synthetic-records.json").read_text())
         records = vectors["records"]
         service = self.manager._persistent_sessions._persistence
-        assert service.readiness.schema_version == 26
+        assert service.readiness.schema_version == CURRENT_SCHEMA_VERSION
         owner = SyntheticOwner()
         journal = InstallationOnceJournal(service, owner, capacity=2)
         text = records["custody_generation_preparation"]["canonical"]

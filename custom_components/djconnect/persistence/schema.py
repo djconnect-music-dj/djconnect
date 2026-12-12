@@ -146,6 +146,13 @@ NATIVE_LIVE_ACTIVITY_CONSENT_DDL = (
 )
 MIGRATIONS = (*MIGRATIONS, Migration(26, "0026_native_live_activity_consent",
     hashlib.sha256(NATIVE_LIVE_ACTIVITY_CONSENT_DDL.encode()).hexdigest()[:8]))
+PLAYBACK_OWNER_RECENT_DDL = (
+    "CREATE INDEX idx_session_entries_owner_recent_playback "
+    "ON djconnect_session_entries(owner_profile_id, occurred_at DESC, entry_id DESC) "
+    "WHERE kind='playback_observed'"
+)
+MIGRATIONS = (*MIGRATIONS, Migration(27, "0027_owner_recent_playback",
+    hashlib.sha256(PLAYBACK_OWNER_RECENT_DDL.encode()).hexdigest()[:8]))
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].version
 REQUIRED_TABLES = {
     "djconnect_native_live_activity_consent": {"local_binding", "operation_id", "enabled", "revision"},
@@ -558,6 +565,8 @@ def apply_migration(transaction: ProviderTransaction, version: int) -> None:
         transaction.execute(NATIVE_WIDGET_V2_DDL)
     elif version == 26:
         transaction.execute(NATIVE_LIVE_ACTIVITY_CONSENT_DDL)
+    elif version == 27:
+        transaction.execute(PLAYBACK_OWNER_RECENT_DDL)
     timestamp = datetime.now(UTC).isoformat()
     transaction.execute(
         "INSERT OR REPLACE INTO djconnect_schema_metadata "
@@ -579,7 +588,7 @@ def apply_migration(transaction: ProviderTransaction, version: int) -> None:
 
 
 # A clean database starts at this version in a single transaction.
-CLEAN_SCHEMA_VERSION = 26
+CLEAN_SCHEMA_VERSION = 27
 CLEAN_SCHEMA_DDL = (
     """CREATE TABLE djconnect_schema_metadata (
             singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -825,6 +834,7 @@ CLEAN_SCHEMA_DDL = (
     NATIVE_WIDGET_EPOCH_DDL,
     NATIVE_WIDGET_V2_DDL,
     NATIVE_LIVE_ACTIVITY_CONSENT_DDL,
+    PLAYBACK_OWNER_RECENT_DDL,
 )
 
 CLEAN_SCHEMA_SEEDS = (
