@@ -9,7 +9,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 
 from .const import CONF_LAST_DEVICE_STATUS
-from .music_canvas import CanvasError, IDENTITY, digest, need, validate_request, validate_screen
+from .music_canvas import CanvasError, IDENTITY, digest, ensure_asset_origin, need, validate_request, validate_screen
 from .music_canvas_runtime import KEY
 
 HEADERS = {"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer",
@@ -169,7 +169,8 @@ class CanvasAssetView(HomeAssistantView):
         person = profile_storage(self.hass).household.profiles.get(row["owner"])
         from .profile_privacy import resolve_profile_privacy_policy
         authority_revision = profile_storage(self.hass).authority_revision
-        if (not device or device.get("forgetting") or device["epoch"] != row["epoch"]
+        if (state.get("asset_origin") != row["origin"]
+                or not device or device.get("forgetting") or device["epoch"] != row["epoch"]
                 or not person or str(person.state) != "active"
                 or resolve_profile_privacy_policy(person).suppresses_personal_persistence
                 or prefs["revision"] != row["revision"] or not prefs["preferences"]["enabled"]
@@ -185,6 +186,21 @@ class CanvasAssetView(HomeAssistantView):
         return web.Response(body=content, content_type="image/jpeg", headers=HEADERS)
 
 
+def normalize_asset_origin(value):
+    origin = value.strip().rstrip("/")
+    if not origin:
+        return ""
+    try:
+        parts = urlsplit(origin)
+        parts.port  # Validate the optional port.
+    except ValueError:
+        raise CanvasError("canvas_https_origin_required") from None
+    need(parts.scheme == "https" and parts.hostname and parts.username is None and parts.password is None
+         and not parts.path and not any(c.isspace() or c in "?#" for c in origin),
+         "canvas_https_origin_required")
+    return origin
+
+
 def register_asset_configuration(hass):
     """Explicit HA-admin action; never automatically expose assets at startup."""
     import voluptuous as vol
@@ -193,15 +209,10 @@ def register_asset_configuration(hass):
         user = await hass.auth.async_get_user(call.context.user_id) if call.context.user_id else None
         if not user or not current_admin(hass, user):
             raise ServiceValidationError(translation_domain="djconnect", translation_key="canvas_admin_required")
-        origin = call.data["https_origin"].rstrip("/")
         try:
-            parts = urlsplit(origin)
-            parts.port  # Validate a supplied numeric port as part of the origin.
-        except ValueError:
-            raise ServiceValidationError(translation_domain="djconnect", translation_key="canvas_https_origin_required") from None
-        if origin and (parts.scheme != "https" or not parts.hostname or parts.username or parts.password
-                or parts.path or parts.query or parts.fragment):
-            raise ServiceValidationError(translation_domain="djconnect", translation_key="canvas_https_origin_required")
+            origin = normalize_asset_origin(call.data["https_origin"])
+        except CanvasError as error:
+            raise ServiceValidationError(translation_domain="djconnect", translation_key=error.code) from None
         # The operator qualifies cloud reachability; configuration is not a probe
         # or an assertion that a URL can already be fetched by a physical frame.
         runtime = hass.data.get("djconnect", {}).get(KEY)
@@ -212,7 +223,6 @@ def register_asset_configuration(hass):
         await runtime.repository.mutate(save,
             lambda: current_admin(hass, user))
         runtime.leases.clear()
-        hass.data["djconnect"]["music_canvas_asset_origin"] = origin or None
     hass.services.async_register("djconnect", "music_canvas_asset_access", configure,
         schema=vol.Schema({vol.Required("https_origin"): str}))
 
@@ -307,6 +317,10 @@ def register_switchbot_setup(hass):
             registered = state["devices"].get(target["id"])
             need(registered and registered["adapter"] == "switchbot"
                  and registered["ha_device_id"] == device_id, "canvas_ha_switchbot_target_unavailable", 404)
+            origin = None
+            if "https_origin" in call.data:
+                origin = normalize_asset_origin(call.data["https_origin"])
+                need(bool(state.get("asset_origin") or origin), "canvas_https_origin_required")
             screen = {key: call.data[key] for key in ("width", "height", "orientation")}
             validate_screen(screen)
             width, height = sorted((screen["width"], screen["height"]),
@@ -319,20 +333,30 @@ def register_switchbot_setup(hass):
             replace_oldest = call.data.get("replace_oldest")
             changed = replace_oldest is not None and replace_oldest != registered.get("switchbot_replace_oldest", False)
             if registered["state"] == "ready" and not missing and not changed and not registered.get("forgetting"):
+                if origin is not None:
+                    def finish_setup(state):
+                        current = state["devices"].get(target["id"])
+                        need(current and current["epoch"] == registered["epoch"] and current["state"] == "ready"
+                             and not current.get("forgetting"), "canvas_ha_switchbot_setup_incomplete", 409)
+                        ensure_asset_origin(state, origin)
+
+                    await runtime.repository.mutate(finish_setup, authorize)
                 return
             owner = digest(["canvas_ha_admin", user.id])
             result = await runtime.manage("setup", owner, digest([owner, device_id]), {
                 "operation_id": str(uuid4()), "target_id": target["id"], "screen": missing,
                 **({"switchbot_replace_oldest": replace_oldest} if changed else {}),
+                **({"asset_origin": origin} if origin is not None else {}),
             }, authorize, switchbot_metadata_only=True)
-            need(result["state"] == "confirmed", "canvas_ha_switchbot_setup_incomplete", 409)
+            need(result["state"] == "confirmed", result.get("error") or "canvas_ha_switchbot_setup_incomplete", 409)
         except PermissionError:
             raise ServiceValidationError(translation_domain="djconnect",
                                          translation_key="canvas_admin_required") from None
         except CanvasError as error:
             if error.code == "unauthorized":
                 key = "canvas_admin_required"
-            elif error.code in {"canvas_admin_required", "canvas_unavailable", "canvas_ha_switchbot_target_unavailable",
+            elif error.code in {"canvas_admin_required", "canvas_unavailable", "canvas_https_origin_required",
+                                "canvas_ha_switchbot_target_unavailable",
                                 "canvas_ha_switchbot_setup_busy"}:
                 key = error.code
             else:
@@ -346,4 +370,5 @@ def register_switchbot_setup(hass):
             vol.Required("height"): vol.All(int, vol.Range(min=256, max=8192)),
             vol.Required("orientation"): vol.In(("landscape", "portrait")),
             vol.Optional("replace_oldest"): bool,
+            vol.Optional("https_origin"): str,
         }))

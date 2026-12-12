@@ -207,6 +207,7 @@ class CanvasMoodRefreshTests(unittest.IsolatedAsyncioTestCase):
         config = state["profiles"][owner] = profile(state, owner)
         config["preferences"].update(enabled=True, selected_targets=["tv", "second-tv", "frame"],
                                      cadence_overrides={"tv": "track", "second-tv": "track", "frame": "3600"})
+        state["asset_origin"] = "https://assets.example"
         screens = (("tv", 640, 360, "landscape"), ("second-tv", 640, 360, "landscape"),
                    ("frame", 360, 640, "portrait"))
         for target, width, height, orientation in screens:
@@ -227,8 +228,7 @@ class CanvasMoodRefreshTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as folder:
             hass = types.SimpleNamespace(
                 config=types.SimpleNamespace(path=lambda *parts: str(Path(folder, *parts))),
-                data={"djconnect": {"session_runtime_manager": manager,
-                                   "music_canvas_asset_origin": "https://assets.example"}},
+                data={"djconnect": {"session_runtime_manager": manager}},
                 services=types.SimpleNamespace(has_service=lambda *_: True),
                 async_create_task=lambda job, **_: asyncio.create_task(job),
                 async_add_executor_job=AsyncMock(side_effect=lambda work, *args: work(*args)),
@@ -1070,6 +1070,7 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
         config = profile(state, owner)
         config["preferences"].update(enabled=True, selected_targets=[target], cadence="track")
         state["profiles"][owner] = config
+        state["asset_origin"] = "https://fixture.example"
         broadcast = types.SimpleNamespace()
         active = types.SimpleNamespace(session_id="session", runtime_state="active",
                                        selected_mood="chill", mood_revision=0, broadcast=broadcast)
@@ -1090,8 +1091,7 @@ class CanvasTrackArtworkTests(unittest.IsolatedAsyncioTestCase):
             hass = types.SimpleNamespace(
                 config=types.SimpleNamespace(path=lambda *_: directory),
                 services=types.SimpleNamespace(has_service=lambda *_: True),
-                data={"djconnect": {"session_runtime_manager": manager,
-                                    "music_canvas_asset_origin": "https://fixture.example"}},
+                data={"djconnect": {"session_runtime_manager": manager}},
                 async_add_executor_job=executor,
             )
             runtime = canvas.CanvasRuntime(hass)
