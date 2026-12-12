@@ -8,8 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-SOURCE = "aec9fe2b44496f0d7ccc4d59ace5586eb3be5702"
-PLAN = "docs/verification/core-4125-switchbot-profile-matrix-20261211.json"
+SOURCE = "9b668a5faf542efdc1e36bc82064d0086abe2dcb"
+PLAN = "docs/verification/core-4125-switchbot-image-access-matrix-20261212.json"
 IMAGE_PREFIX = "ghcr.io/home-assistant/home-assistant@"
 IMAGES = {
     "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
@@ -41,8 +41,7 @@ def write(path, data):
 
 base = json.loads((source / PLAN).read_bytes())
 cases = base["results"] + base["additional_executions"]
-extra = {**cases[48], "harness": "scripts/verification/verify_switchbot_profile_options_actual_ha.py"}
-cases += [extra]
+cases += [base["native_switchbot_execution"]]
 current_pins = pins()
 assert set(current_pins) == set(base["source_pins"])
 rows = []

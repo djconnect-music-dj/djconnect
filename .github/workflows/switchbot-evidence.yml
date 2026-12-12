@@ -1,7 +1,7 @@
-name: SwitchBot PR 1979 isolated HA qualification
+name: Core 4.1.26 isolated HA qualification
 on:
   push:
-    branches: [codex/switchbot-1979-qualification]
+    branches: [codex/core-4126-qualification]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
           path: qualification
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: aec9fe2b44496f0d7ccc4d59ace5586eb3be5702
+          ref: 9b668a5faf542efdc1e36bc82064d0086abe2dcb
           persist-credentials: false
           path: candidate
       - name: Replay isolated Home Assistant qualification cases
@@ -28,7 +28,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9c
         with:
-          name: switchbot-1979-ha-${{ matrix.shard }}
+          name: core-4126-ha-${{ matrix.shard }}
           path: ${{ runner.temp }}/switchbot-evidence
           if-no-files-found: error
           retention-days: 7
