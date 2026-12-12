@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.0-api-worker-63ba662e",
+  "generated_at": "2026-12-11T13:45:54Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "Proposed effective record. This draft and its source reviews are not deployment authority. It becomes effective only after this exact Core selector receives normal exact-head Owner Authorization, required checks and a protected main merge. No new operational approval is asserted by this patch.",
+    "approved_statement": "Deploy only exact 63ba662e standard public API Worker artifact 16526796699 to the existing djconnect-api production Worker and exact verified D1 suffix 0040 through 0045 after current baseline readback. Preserve prior immutable Worker and artifact for Worker-only rollback, with no D1 reversal. No Watch Authority/Broker/Edge activation, private Worker deploy, route, key, credential or unrelated database operation is authorized."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "63ba662e3e5ee38575898a8546063317f67ebfa3",
+      "tree": "75287e21b8f80a750fa3f33d31eea3d74b38a450",
+      "version": "4.1.0",
+      "validate_run": "48793454761",
+      "artifact_run": "48794066620",
+      "release_evidence_run": "48794066893"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "16526796699",
+      "artifact_sha256": "f2aabf00c877abdf4b05b1350f9b01a40bf878a4b77b05613d9fcad66fe85b77"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.0",
+    "source_sha": "ec90afbb6efb771b22de71117a4d3e80407b2c31",
+    "cloudflare_version_prefix": "caf15235",
+    "health_check": "PASS",
+    "deployment_identity_source": "Read-only production readiness run 48794825882/1 (artifact 16527920264, ZIP SHA-256 e62762328d8f215c989923b9fddff4845536cdff5af64bad2793761adbc30c65) verified the old exact public source, 100% active Worker version and all 39 applied D1 names. The verified prior Worker and exact artifact are for Worker-only rollback; do not reverse, replay or otherwise modify D1 as part of rollback.",
+    "rollback_artifact_id": "16294397826",
+    "rollback_artifact_sha256": "04c2cb64803e8359a27597f8a80c3796706238fee7cd0e3b1fd730c917088b8c",
+    "cloudflare_version_id": "caf15235-293b-45ed-a4cb-151aac06e5d7",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_ec90afbb.json",
+      "sha256": "4cd6a01cb6c2caa3ad11a423e1b7ae13193e9bac75eb103f83520b697af650b7"
+    }
+  },
+  "next_authorized_action": "After exact-head Core Owner Authorization, normal protected merge and immediate live baseline/ledger readback, dispatch only the existing Deploy API Worker release artifact workflow on protected Relay main. Halt on changed baseline, migration suffix/checksums, encrypted secret readiness or artifact provenance. Independently verify the exact new public health source and all 45 applied names; if rollback is approved and required, use only the retained old Worker version, without reversing D1. Separately protected Watch activation remains out of scope.",
+  "migration_boundary": {
+    "preflight_pending": [
+      "0040_apple_project_push_release_catalog.sql",
+      "0041_native_project_widget_release_roles.sql",
+      "0042_shared_watch_moment_owners.sql",
+      "0043_native_project_widget_reauthorization.sql",
+      "0044_native_project_mac_widget_role.sql",
+      "0045_watch_ordinary_ack_staging.sql"
+    ],
+    "pending_sha256": {
+      "0040_apple_project_push_release_catalog.sql": "111d9e29f14e8b3d66c54c9f280888047039d7fc18a1755810c90dfd447a283b",
+      "0041_native_project_widget_release_roles.sql": "8b8d4fa6f1f31e36c96e82fdc72f33e2e1f8018436fabbb238fd96975baa5ea3",
+      "0042_shared_watch_moment_owners.sql": "c2b781e8c3c6500b7eb32d77fc1dbbc8f14270009dc2b37d5b7937dfd5355e4c",
+      "0043_native_project_widget_reauthorization.sql": "efc23e50ca8a12ad61b987933b9a9e79a946787b42fd6d82b072023383f027ff",
+      "0044_native_project_mac_widget_role.sql": "f1cdbae88551f3a08a60e7139d3e82018c1d0ae9e97008bcb365b44005399d43",
+      "0045_watch_ordinary_ack_staging.sql": "b4d3ed8c3238590118204497077b76ab9d2abcf3f1859de752ed0bae7118a8e7"
+    }
+  }
+}
