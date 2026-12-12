@@ -23,80 +23,9 @@
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "raw_receipt_sha256": "721e25b7c8f4b11bb7caaabeef4d7538d2f5491cf56274bcd9e434f4c1ae78fc",
     "receipt": {
-      "extension": {
-        "actual_ha": true,
-        "actual_tls": true,
-        "common_application_service": true,
-        "editorial_acceptance": "OPEN",
-        "fixture_model_calls": 0,
-        "installed": "NOT_RUN",
-        "physical_satellite": "NOT_RUN",
-        "provider_io": "DECLARED_SYNTHETIC",
-        "queue_posts": 3,
-        "real_provider": "NOT_RUN",
-        "requests": [
-          {
-            "scenario": "actual_paired_host_separate_guest_and_display_tokens_closed_origin_single_use",
-            "status": "PASS"
-          },
-          {
-            "scenario": "retired_web_shell_and_manual_code_with_real_segno_display_invitation",
-            "status": "PASS"
-          },
-          {
-            "scenario": "actual_HA_context_predating_shared_endpoint_admission_denied_without_fabricated_epoch",
-            "status": "PASS"
-          },
-          {
-            "scenario": "unqualified_guest_question_refused_before_model_spend",
-            "status": "PASS"
-          },
-          {
-            "scenario": "real_common_frame_supported_HA_model_reservation_charges_guest_and_share_declared_reply_fixture",
-            "status": "PASS"
-          },
-          {
-            "scenario": "same_real_HA_context_without_conversation_id_keeps_original_reference_on_retry",
-            "status": "PASS"
-          },
-          {
-            "scenario": "actual_native_entity_two_room_scopes_same_core_no_personal_history",
-            "status": "PASS"
-          },
-          {
-            "scenario": "native_version_choices_retry_one_request_original_core_offer",
-            "status": "PASS"
-          },
-          {
-            "scenario": "real_owner_decision_existing_durable_journal_one_queue_post",
-            "status": "PASS"
-          },
-          {
-            "scenario": "browser_native_same_recording_coalescence_and_readonly_status",
-            "status": "PASS"
-          },
-          {
-            "scenario": "independent_playback_observation_required_for_actually_playing",
-            "status": "PASS"
-          },
-          {
-            "scenario": "host_withdrawal_discards_both_native_and_browser_operational_scopes",
-            "status": "PASS"
-          },
-          {
-            "scenario": "actual_HA_options_no_party_request_administration",
-            "status": "PASS"
-          },
-          {
-            "scenario": "paired_party_automatically_queues_two_guest_requests_and_projects_only_unplayed",
-            "status": "PASS"
-          }
-        ]
-      },
-      "ha_sdk_version": "2026.11.1",
-      "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
-      "setup_fixture_model_calls": 0,
+      "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
+      "ha_sdk_version": "2026.11.1",
       "source_files_sha256": {
         "custom_components/djconnect/__init__.py": "a855ed58fa73f5ba7f5442b9ab15606583a6f2dd9d4e11c10fce0017e76b9fd8",
         "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -481,7 +410,78 @@
         "examples/client_contracts/session_conversation_history/schema.json": "32a08e3d545bc4221233c64a5b1e5114f03463e42a5e72acd08d8384ea1fb675",
         "scripts/verification/verify_session_conversation_history_http.py": "1046910e2c0821fab36bd36fd0e21dd3b2ef40fb476043a5b5102e589c20e6a9"
       },
-      "source_unchanged": true
+      "source_unchanged": true,
+      "setup_fixture_model_calls": 0,
+      "extension": {
+        "requests": [
+          {
+            "scenario": "actual_paired_host_separate_guest_and_display_tokens_closed_origin_single_use",
+            "status": "PASS"
+          },
+          {
+            "scenario": "retired_web_shell_and_manual_code_with_real_segno_display_invitation",
+            "status": "PASS"
+          },
+          {
+            "scenario": "actual_HA_context_predating_shared_endpoint_admission_denied_without_fabricated_epoch",
+            "status": "PASS"
+          },
+          {
+            "scenario": "unqualified_guest_question_refused_before_model_spend",
+            "status": "PASS"
+          },
+          {
+            "scenario": "real_common_frame_supported_HA_model_reservation_charges_guest_and_share_declared_reply_fixture",
+            "status": "PASS"
+          },
+          {
+            "scenario": "same_real_HA_context_without_conversation_id_keeps_original_reference_on_retry",
+            "status": "PASS"
+          },
+          {
+            "scenario": "actual_native_entity_two_room_scopes_same_core_no_personal_history",
+            "status": "PASS"
+          },
+          {
+            "scenario": "native_version_choices_retry_one_request_original_core_offer",
+            "status": "PASS"
+          },
+          {
+            "scenario": "real_owner_decision_existing_durable_journal_one_queue_post",
+            "status": "PASS"
+          },
+          {
+            "scenario": "browser_native_same_recording_coalescence_and_readonly_status",
+            "status": "PASS"
+          },
+          {
+            "scenario": "independent_playback_observation_required_for_actually_playing",
+            "status": "PASS"
+          },
+          {
+            "scenario": "host_withdrawal_discards_both_native_and_browser_operational_scopes",
+            "status": "PASS"
+          },
+          {
+            "scenario": "actual_HA_options_no_party_request_administration",
+            "status": "PASS"
+          },
+          {
+            "scenario": "paired_party_automatically_queues_two_guest_requests_and_projects_only_unplayed",
+            "status": "PASS"
+          }
+        ],
+        "actual_ha": true,
+        "actual_tls": true,
+        "common_application_service": true,
+        "provider_io": "DECLARED_SYNTHETIC",
+        "fixture_model_calls": 0,
+        "queue_posts": 3,
+        "physical_satellite": "NOT_RUN",
+        "installed": "NOT_RUN",
+        "real_provider": "NOT_RUN",
+        "editorial_acceptance": "OPEN"
+      }
     },
     "run_log_sha256": "0d3710f82ecff02a02521eebd05a21d6bb42bb44016508623b2aa0690c2963fb"
   },

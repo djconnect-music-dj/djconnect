@@ -14,116 +14,9 @@
   "raw_receipt_sha256": "5e7cd6defa62021096577310d92ed6c0d6cee7a57807e71e71bb8f4dc2e7a6e1",
   "real_provider": "NOT_RUN",
   "receipt": {
-    "extension": {
-      "entry_id": "entry-478cbf7e097a59d2a400b2a1501d6ebd",
-      "fixture_model_calls": 2,
-      "fixture_public_reads": 3,
-      "installed_or_physical_acceptance": "NOT_CLAIMED",
-      "inventory_count": 11,
-      "live_provider_calls": 0,
-      "moment_id": "moment-013a1e359b615d12b47c42978113fa21",
-      "music_origin": {
-        "canonical_freeform_languages": [
-          "en",
-          "nl",
-          "de",
-          "fr",
-          "es"
-        ],
-        "direct_sqlite_commit": true,
-        "duplicate_did_not_regenerate": true,
-        "freeform_same_producer": true,
-        "model_fixture_calls": 6,
-        "native_installed_acceptance": "NOT_RUN",
-        "native_type": "music_origin",
-        "public_fixture_reads": 24,
-        "real_model_calls": 0,
-        "real_provider_calls": 0,
-        "requests": [
-          {
-            "path": "/api/djconnect/v1/transport/read",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/transport/operation",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/transport/operation",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/ask_dj/message",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/ask_dj/message",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/ask_dj/message",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/ask_dj/message",
-            "scheme": "https",
-            "status": 200
-          },
-          {
-            "path": "/api/djconnect/v1/ask_dj/message",
-            "scheme": "https",
-            "status": 200
-          }
-        ],
-        "uncertainty": "possible"
-      },
-      "operation_id": "01a26a72-1331-7237-99cf-86a4ed900db9",
-      "proactive_ledger_unchanged": true,
-      "requests": [
-        {
-          "path": "/api/djconnect/v1/transport/context",
-          "scheme": "https",
-          "status": 200
-        },
-        {
-          "path": "/api/djconnect/v1/transport/read",
-          "scheme": "https",
-          "status": 200
-        },
-        {
-          "path": "/api/djconnect/v1/transport/operation",
-          "scheme": "https",
-          "status": 200
-        },
-        {
-          "path": "/api/djconnect/v1/transport/read",
-          "scheme": "https",
-          "status": 200
-        },
-        {
-          "path": "/api/djconnect/v1/transport/operation",
-          "scheme": "https",
-          "status": 200
-        },
-        {
-          "path": "/api/djconnect/v1/transport/read",
-          "scheme": "https",
-          "status": 401
-        }
-      ],
-      "scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
-      "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567"
-    },
-    "ha_sdk_version": "2026.11.1",
-    "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
     "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
-    "setup_fixture_model_calls": 0,
+    "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
+    "ha_sdk_version": "2026.11.1",
     "source_files_sha256": {
       "custom_components/djconnect/__init__.py": "a855ed58fa73f5ba7f5442b9ab15606583a6f2dd9d4e11c10fce0017e76b9fd8",
       "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -508,7 +401,114 @@
       "examples/client_contracts/session_conversation_history/schema.json": "32a08e3d545bc4221233c64a5b1e5114f03463e42a5e72acd08d8384ea1fb675",
       "scripts/verification/verify_session_conversation_history_http.py": "1046910e2c0821fab36bd36fd0e21dd3b2ef40fb476043a5b5102e589c20e6a9"
     },
-    "source_unchanged": true
+    "source_unchanged": true,
+    "setup_fixture_model_calls": 0,
+    "extension": {
+      "scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
+      "requests": [
+        {
+          "path": "/api/djconnect/v1/transport/context",
+          "status": 200,
+          "scheme": "https"
+        },
+        {
+          "path": "/api/djconnect/v1/transport/read",
+          "status": 200,
+          "scheme": "https"
+        },
+        {
+          "path": "/api/djconnect/v1/transport/operation",
+          "status": 200,
+          "scheme": "https"
+        },
+        {
+          "path": "/api/djconnect/v1/transport/read",
+          "status": 200,
+          "scheme": "https"
+        },
+        {
+          "path": "/api/djconnect/v1/transport/operation",
+          "status": 200,
+          "scheme": "https"
+        },
+        {
+          "path": "/api/djconnect/v1/transport/read",
+          "status": 401,
+          "scheme": "https"
+        }
+      ],
+      "fixture_model_calls": 2,
+      "fixture_public_reads": 3,
+      "live_provider_calls": 0,
+      "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
+      "operation_id": "01a26a72-1331-7237-99cf-86a4ed900db9",
+      "moment_id": "moment-013a1e359b615d12b47c42978113fa21",
+      "entry_id": "entry-478cbf7e097a59d2a400b2a1501d6ebd",
+      "inventory_count": 11,
+      "proactive_ledger_unchanged": true,
+      "installed_or_physical_acceptance": "NOT_CLAIMED",
+      "music_origin": {
+        "requests": [
+          {
+            "path": "/api/djconnect/v1/transport/read",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/transport/operation",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/transport/operation",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/ask_dj/message",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/ask_dj/message",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/ask_dj/message",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/ask_dj/message",
+            "status": 200,
+            "scheme": "https"
+          },
+          {
+            "path": "/api/djconnect/v1/ask_dj/message",
+            "status": 200,
+            "scheme": "https"
+          }
+        ],
+        "model_fixture_calls": 6,
+        "public_fixture_reads": 24,
+        "native_type": "music_origin",
+        "uncertainty": "possible",
+        "direct_sqlite_commit": true,
+        "duplicate_did_not_regenerate": true,
+        "freeform_same_producer": true,
+        "canonical_freeform_languages": [
+          "en",
+          "nl",
+          "de",
+          "fr",
+          "es"
+        ],
+        "real_model_calls": 0,
+        "real_provider_calls": 0,
+        "native_installed_acceptance": "NOT_RUN"
+      }
+    }
   },
   "run_log_sha256": "5027d3ee68b0bdb67597141bac3e332c36a31277478d98735ea70cb59e2f9f17",
   "source_before_after_equal": true,

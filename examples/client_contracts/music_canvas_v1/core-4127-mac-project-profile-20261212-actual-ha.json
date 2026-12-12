@@ -18,330 +18,9 @@
   "raw_receipt_sha256": "11218de5d0933fc47ab1d82fd562660e64b3b02c0ae6776252b609d741ed2af2",
   "real_provider": "NOT_RUN",
   "receipt": {
-    "extension": {
-      "actual_sqlite": true,
-      "admin_deletion_withdraws_management": true,
-      "asset_configuration_uses_localized_ha_errors": true,
-      "cancelled_private_save_drains_and_releases_all_references": true,
-      "cross_profile_preview_denied": true,
-      "executor_drains_through_repeated_cancellation": true,
-      "failed_cleanup_and_explicit_forget_anyway": true,
-      "first_render_starts_without_track_debounce": true,
-      "frame_finish_roundtrips_and_generates_new_artwork": true,
-      "ha_admin_can_enable_and_disable_switchbot_rotation_without_upload": true,
-      "ha_admin_pairs_exact_registered_samsung_without_profile_authority_change": true,
-      "ha_admin_recovers_unverified_samsung_upload_without_touching_art_or_profiles": true,
-      "ha_admin_sets_switchbot_portrait_geometry_without_profile_grant_or_upload": true,
-      "ha_frame_setup_commits_temporary_image_access_and_repairs_existing_frames": true,
-      "ha_options_flow_pairs_registered_samsung_with_live_admin": true,
-      "interrupted_own_samsung_selection_does_not_disable_target": true,
-      "interval_survives_track_transition_but_per_track_does_not": true,
-      "late_model_after_session_end_denied": true,
-      "late_private_preview_after_forget_is_denied": true,
-      "manual_alternative_bypasses_timer_and_deduplicates_replay": true,
-      "manual_artwork_takeover_suspends_without_generation": true,
-      "native_switchbot_schema": true,
-      "new_artwork_pending_until_confirmed_preview_readback": true,
-      "offline_target_isolated": true,
-      "paired_tls": true,
-      "physical_hardware": "NOT_RUN",
-      "presentation_change_generates_new_artwork": true,
-      "preserve_reload_retains_runtime_final_unload_recreates_it": true,
-      "preview_revision_changes_only_with_owner_artwork": true,
-      "queued_screen_settings_use_latest_mood_for_samsung_and_switchbot": true,
-      "real_model_calls": 0,
-      "requests": [
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 401,
-          "success": false
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 409,
-          "success": false
-        },
-        {
-          "route": "update",
-          "status": 409,
-          "success": false
-        },
-        {
-          "route": "operation",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 400,
-          "success": false
-        },
-        {
-          "route": "forget",
-          "status": 403,
-          "success": false
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 409,
-          "success": false
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "operation",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "operation",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "operation",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "new_artwork",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "update",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "forget",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "preview",
-          "status": 404,
-          "success": false
-        },
-        {
-          "route": "forget",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "forget",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "forget",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "operation",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "operation",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "forget",
-          "status": 200,
-          "success": true
-        },
-        {
-          "route": "read",
-          "status": 200,
-          "success": true
-        }
-      ],
-      "samsung_off_no_upload": true,
-      "samsung_preview_reads_current_art_without_canvas_generation_or_upload": true,
-      "samsung_upload_select_separate": true,
-      "screen_composition_and_cadence_applied_independently": true,
-      "screen_presentation_is_independent_with_switchbot_default_off": true,
-      "session_end_preserves_enabled_and_targets": true,
-      "settings_update_resumes_before_delivery_and_noop_preserves_live_job": true,
-      "settings_wake_without_tick_and_cadence_only_reuploads": true,
-      "shared_samsung_generation": true,
-      "synthetic_image_generations": 11,
-      "tokenless_art_registration_pins_tls_and_requires_loaded_entry": true,
-      "unknown_forget_requires_new_explicit_admin_decision": true,
-      "unknown_forget_survives_actual_sqlite_and_runtime_restart": true,
-      "withdrawal_during_select_prevents_cleanup": true,
-      "withdrawal_records_acknowledged_upload_without_selecting_it": true
-    },
-    "ha_sdk_version": "2026.11.1",
-    "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
     "qualification": "Music Canvas actual HA/TLS/pairing/SQLite; simulated model/hardware boundaries",
-    "setup_fixture_model_calls": 0,
+    "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
+    "ha_sdk_version": "2026.11.1",
     "source_files_sha256": {
       "custom_components/djconnect/__init__.py": "a855ed58fa73f5ba7f5442b9ab15606583a6f2dd9d4e11c10fce0017e76b9fd8",
       "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -726,7 +405,328 @@
       "examples/client_contracts/session_conversation_history/schema.json": "32a08e3d545bc4221233c64a5b1e5114f03463e42a5e72acd08d8384ea1fb675",
       "scripts/verification/verify_session_conversation_history_http.py": "1046910e2c0821fab36bd36fd0e21dd3b2ef40fb476043a5b5102e589c20e6a9"
     },
-    "source_unchanged": true
+    "source_unchanged": true,
+    "setup_fixture_model_calls": 0,
+    "extension": {
+      "executor_drains_through_repeated_cancellation": true,
+      "manual_artwork_takeover_suspends_without_generation": true,
+      "interval_survives_track_transition_but_per_track_does_not": true,
+      "withdrawal_during_select_prevents_cleanup": true,
+      "withdrawal_records_acknowledged_upload_without_selecting_it": true,
+      "interrupted_own_samsung_selection_does_not_disable_target": true,
+      "requests": [
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 401,
+          "success": false
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 409,
+          "success": false
+        },
+        {
+          "route": "update",
+          "status": 409,
+          "success": false
+        },
+        {
+          "route": "operation",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 400,
+          "success": false
+        },
+        {
+          "route": "forget",
+          "status": 403,
+          "success": false
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 409,
+          "success": false
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "operation",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "operation",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "operation",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "new_artwork",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "update",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "forget",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "preview",
+          "status": 404,
+          "success": false
+        },
+        {
+          "route": "forget",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "forget",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "forget",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "operation",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "operation",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "forget",
+          "status": 200,
+          "success": true
+        },
+        {
+          "route": "read",
+          "status": 200,
+          "success": true
+        }
+      ],
+      "actual_sqlite": true,
+      "paired_tls": true,
+      "native_switchbot_schema": true,
+      "samsung_upload_select_separate": true,
+      "ha_admin_sets_switchbot_portrait_geometry_without_profile_grant_or_upload": true,
+      "ha_frame_setup_commits_temporary_image_access_and_repairs_existing_frames": true,
+      "ha_admin_can_enable_and_disable_switchbot_rotation_without_upload": true,
+      "samsung_off_no_upload": true,
+      "synthetic_image_generations": 11,
+      "shared_samsung_generation": true,
+      "presentation_change_generates_new_artwork": true,
+      "screen_presentation_is_independent_with_switchbot_default_off": true,
+      "screen_composition_and_cadence_applied_independently": true,
+      "settings_wake_without_tick_and_cadence_only_reuploads": true,
+      "first_render_starts_without_track_debounce": true,
+      "frame_finish_roundtrips_and_generates_new_artwork": true,
+      "new_artwork_pending_until_confirmed_preview_readback": true,
+      "queued_screen_settings_use_latest_mood_for_samsung_and_switchbot": true,
+      "preview_revision_changes_only_with_owner_artwork": true,
+      "samsung_preview_reads_current_art_without_canvas_generation_or_upload": true,
+      "manual_alternative_bypasses_timer_and_deduplicates_replay": true,
+      "cross_profile_preview_denied": true,
+      "offline_target_isolated": true,
+      "late_model_after_session_end_denied": true,
+      "admin_deletion_withdraws_management": true,
+      "settings_update_resumes_before_delivery_and_noop_preserves_live_job": true,
+      "failed_cleanup_and_explicit_forget_anyway": true,
+      "unknown_forget_survives_actual_sqlite_and_runtime_restart": true,
+      "unknown_forget_requires_new_explicit_admin_decision": true,
+      "preserve_reload_retains_runtime_final_unload_recreates_it": true,
+      "asset_configuration_uses_localized_ha_errors": true,
+      "ha_admin_pairs_exact_registered_samsung_without_profile_authority_change": true,
+      "tokenless_art_registration_pins_tls_and_requires_loaded_entry": true,
+      "ha_options_flow_pairs_registered_samsung_with_live_admin": true,
+      "ha_admin_recovers_unverified_samsung_upload_without_touching_art_or_profiles": true,
+      "late_private_preview_after_forget_is_denied": true,
+      "cancelled_private_save_drains_and_releases_all_references": true,
+      "session_end_preserves_enabled_and_targets": true,
+      "real_model_calls": 0,
+      "physical_hardware": "NOT_RUN"
+    }
   },
   "run_log_sha256": "9b4a9c3926968bf65aedeb5b46aba5a789449cfd51c539b5d36a0fadbda4b528",
   "source_before_after_equal": true,

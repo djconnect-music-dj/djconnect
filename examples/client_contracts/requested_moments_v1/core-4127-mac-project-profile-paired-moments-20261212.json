@@ -7,55 +7,9 @@
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "raw_receipt_sha256": "d2527a3fb416d2aa92d2bff876a2ec36ab7cc2c55fe8ce6b71f531f21af372d5",
       "receipt": {
-        "extension": {
-          "entry_id": "entry-f8e20a8ad06d57fda5ab79240a6ff212",
-          "fixture_model_calls": 2,
-          "fixture_public_reads": 3,
-          "installed_or_physical_acceptance": "NOT_CLAIMED",
-          "inventory_count": 11,
-          "live_provider_calls": 0,
-          "moment_id": "moment-7eb6ed8c75b15b61baf896e9a156e5c6",
-          "operation_id": "01a26a42-e699-7221-8b9f-c3776f2f9e88",
-          "proactive_ledger_unchanged": true,
-          "requests": [
-            {
-              "path": "/api/djconnect/v1/transport/context",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/operation",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/operation",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 401
-            }
-          ],
-          "scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
-          "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567"
-        },
-        "ha_sdk_version": "2026.11.1",
-        "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
         "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
-        "setup_fixture_model_calls": 0,
+        "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
+        "ha_sdk_version": "2026.11.1",
         "source_files_sha256": {
           "custom_components/djconnect/__init__.py": "a855ed58fa73f5ba7f5442b9ab15606583a6f2dd9d4e11c10fce0017e76b9fd8",
           "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -440,7 +394,53 @@
           "examples/client_contracts/session_conversation_history/schema.json": "32a08e3d545bc4221233c64a5b1e5114f03463e42a5e72acd08d8384ea1fb675",
           "scripts/verification/verify_session_conversation_history_http.py": "1046910e2c0821fab36bd36fd0e21dd3b2ef40fb476043a5b5102e589c20e6a9"
         },
-        "source_unchanged": true
+        "source_unchanged": true,
+        "setup_fixture_model_calls": 0,
+        "extension": {
+          "scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
+          "requests": [
+            {
+              "path": "/api/djconnect/v1/transport/context",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/operation",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/operation",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 401,
+              "scheme": "https"
+            }
+          ],
+          "fixture_model_calls": 2,
+          "fixture_public_reads": 3,
+          "live_provider_calls": 0,
+          "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
+          "operation_id": "01a26a72-0d6e-7744-9776-f96130715303",
+          "moment_id": "moment-878a8bbfe88f5c78a89fe2d00e96bbbc",
+          "entry_id": "entry-c8e5412eb0f15c8d9aeed0a6aa839a60",
+          "inventory_count": 11,
+          "proactive_ledger_unchanged": true,
+          "installed_or_physical_acceptance": "NOT_CLAIMED"
+        }
       },
       "run_log_sha256": "aa87a9d00e9dfdadbace0cf075ccd697d4b306f733ef98ca88ff846621ef077d"
     },
@@ -451,70 +451,9 @@
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "raw_receipt_sha256": "ff97497bab4e48db85d24e543879072a792e3283476e2560048ac32e1db4a6e5",
       "receipt": {
-        "extension": {
-          "entry_id": "entry-cf8d75c483b05503842063894cf1a7e1",
-          "fixture_model_calls": 2,
-          "fixture_public_reads": 3,
-          "installed_or_physical_acceptance": "NOT_CLAIMED",
-          "inventory_count": 11,
-          "live_provider_calls": 0,
-          "moment_id": "moment-0fdf3f8e3ddc53e3b7cd68f3cc137f24",
-          "operation_id": "01a26a44-5cbb-75ed-8066-ca197245aed1",
-          "proactive_ledger_unchanged": true,
-          "requests": [
-            {
-              "path": "/api/djconnect/v1/transport/context",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 400
-            },
-            {
-              "path": "/api/djconnect/v1/transport/operation",
-              "scheme": "https",
-              "status": 400
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/operation",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/operation",
-              "scheme": "https",
-              "status": 200
-            },
-            {
-              "path": "/api/djconnect/v1/transport/read",
-              "scheme": "https",
-              "status": 401
-            },
-            {
-              "path": "/api/djconnect/v1/transport/operation",
-              "scheme": "https",
-              "status": 200
-            }
-          ],
-          "scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
-          "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567"
-        },
-        "ha_sdk_version": "2026.11.1",
-        "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
         "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
-        "setup_fixture_model_calls": 0,
+        "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
+        "ha_sdk_version": "2026.11.1",
         "source_files_sha256": {
           "custom_components/djconnect/__init__.py": "a855ed58fa73f5ba7f5442b9ab15606583a6f2dd9d4e11c10fce0017e76b9fd8",
           "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -899,7 +838,68 @@
           "examples/client_contracts/session_conversation_history/schema.json": "32a08e3d545bc4221233c64a5b1e5114f03463e42a5e72acd08d8384ea1fb675",
           "scripts/verification/verify_session_conversation_history_http.py": "1046910e2c0821fab36bd36fd0e21dd3b2ef40fb476043a5b5102e589c20e6a9"
         },
-        "source_unchanged": true
+        "source_unchanged": true,
+        "setup_fixture_model_calls": 0,
+        "extension": {
+          "scope": "real HA HTTP/paired auth/operation/Knowledge/Moment/SQLite; declared offline public/model vectors",
+          "requests": [
+            {
+              "path": "/api/djconnect/v1/transport/context",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 400,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/operation",
+              "status": 400,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/operation",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/operation",
+              "status": 200,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/read",
+              "status": 401,
+              "scheme": "https"
+            },
+            {
+              "path": "/api/djconnect/v1/transport/operation",
+              "status": 200,
+              "scheme": "https"
+            }
+          ],
+          "fixture_model_calls": 2,
+          "fixture_public_reads": 3,
+          "live_provider_calls": 0,
+          "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
+          "operation_id": "01a26a72-5ef5-70e0-8a53-f3cbb39ec617",
+          "moment_id": "moment-6a0eef10fffd59509197c5abae345d77",
+          "entry_id": "entry-fa63664667ef59eab110892f9605e889",
+          "inventory_count": 11,
+          "proactive_ledger_unchanged": true,
+          "installed_or_physical_acceptance": "NOT_CLAIMED"
+        }
       },
       "run_log_sha256": "6c3566aab2e390828cb15bc8863abf68ce9683974cfd5e018da220b5db73404c"
     }
@@ -920,11 +920,7 @@
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
     "raw_receipt_sha256": "d60cdcbc092891905b365ac84fa79661db3fba5cd0cd7c047a7a8cb2d5ab9b7d",
     "receipt": {
-      "broadcast_frame_bytes": {
-        "actions_snapshot": 59392,
-        "live_recover": 256976,
-        "live_subscribe": 256945
-      },
+      "result": "PASS",
       "cases": [
         "advertised_pi_policy_matches_socket",
         "wrong_device_and_client_type_rejected",
@@ -940,11 +936,15 @@
         "profile_rebinding_withdraws_both_sockets",
         "revoked_pairing_cannot_reconnect"
       ],
-      "client_type": "raspberry_pi",
-      "cloudflare_and_physical_pi": "NOT_RUN",
+      "broadcast_frame_bytes": {
+        "actions_snapshot": 59392,
+        "live_subscribe": 256945,
+        "live_recover": 256976
+      },
       "fixture_mutations": 1,
-      "result": "PASS",
-      "transport": "real_local_ha_tls"
+      "client_type": "raspberry_pi",
+      "transport": "real_local_ha_tls",
+      "cloudflare_and_physical_pi": "NOT_RUN"
     },
     "run_log_sha256": "f317b64318996503c9dfc891022d5d73700f73bf86811e50796521d261644ffb"
   },
