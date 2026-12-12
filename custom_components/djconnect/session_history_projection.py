@@ -34,13 +34,10 @@ def text_highlights(text: str, query: str) -> list[dict]:
     else:
         # Substrings of NFKC text are also NFKC. On a casefold miss no
         # cluster can contribute a mark. Keep the UTF-16 error for surrogates.
-        if (
-            unicodedata.is_normalized("NFKC", text)
-            and needle not in text.casefold()
-            and not _SURROGATE.search(text)
-        ):
+        nfkc = unicodedata.is_normalized("NFKC", text)
+        if nfkc and needle not in text.casefold() and not _SURROGATE.search(text):
             return []
-        value, spans = _normalized_text_spans(text)
+        value, spans = _normalized_text_spans(text, nfkc=nfkc)
     at = 0
     found = []
     while len(found) < 100:
@@ -58,7 +55,7 @@ def text_highlights(text: str, query: str) -> list[dict]:
     return found
 
 
-def _normalized_text_spans(text: str) -> tuple[str, list[tuple[int, int]]]:
+def _normalized_text_spans(text: str, *, nfkc: bool) -> tuple[str, list[tuple[int, int]]]:
     """Map normalized non-ASCII text back to the original UTF-16 clusters."""
     normalized = []
     spans = []
@@ -73,10 +70,11 @@ def _normalized_text_spans(text: str) -> tuple[str, list[tuple[int, int]]]:
     for char in text:
         length = len(char.encode("utf-16-le")) // 2
         if cluster and not unicodedata.combining(char):
-            # Two ASCII neighbors cannot compose across their boundary.
-            ascii_pair = cluster.isascii() and char.isascii()
-            folded = cluster.lower() if ascii_pair else normalize_text(cluster)
-            if ascii_pair or normalize_text(cluster + char) == folded + normalize_text(char):
+            # NFKC substrings need no further normalization. For other text,
+            # only adjacent ASCII clusters have that same guarantee here.
+            independent = nfkc or (cluster.isascii() and char.isascii())
+            folded = cluster.casefold() if independent else normalize_text(cluster)
+            if independent or normalize_text(cluster + char) == folded + normalize_text(char):
                 emit(folded, start, offset)
                 cluster = ""
                 start = offset
