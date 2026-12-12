@@ -1,3 +1,7 @@
+## 4.1.28
+
+- Show the last confirmed Samsung Music Canvas artwork when the paired Frame returns a matching thumbnail while reporting Art Mode off.
+
 ## 4.1.27
 
 - Bind native Mac push enrollment to the Relay project release catalog and require a fresh registration for the signed profile.
