@@ -72,7 +72,10 @@ def _normalized_text_spans(text: str, *, nfkc: bool) -> tuple[str, list[tuple[in
             spans.extend([span] * len(folded))
 
     for char in text:
-        length = len(char.encode("utf-16-le")) // 2
+        point = ord(char)
+        if 0xD800 <= point <= 0xDFFF:
+            # Preserve strict UTF-16 encoding errors for unpaired surrogates.
+            char.encode("utf-16-le")
         if cluster and not unicodedata.combining(char):
             # NFKC substrings need no further normalization. For other text,
             # only adjacent ASCII clusters have that same guarantee here.
@@ -83,7 +86,7 @@ def _normalized_text_spans(text: str, *, nfkc: bool) -> tuple[str, list[tuple[in
                 cluster = ""
                 start = offset
         cluster += char
-        offset += length
+        offset += 2 if point > 0xFFFF else 1
     if cluster:
         emit(normalize_text(cluster), start, offset)
     return "".join(normalized), spans
