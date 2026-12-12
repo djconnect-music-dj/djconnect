@@ -55,27 +55,24 @@ def _normalized_text_spans(text: str) -> tuple[str, list[tuple[int, int]]]:
     start = 0
     offset = 0
 
-    def emit(value, first, last):
-        folded = normalize_text(value)
-        normalized.extend(folded)
+    def emit(folded, first, last):
+        normalized.append(folded)
         spans.extend([(first, last)] * len(folded))
 
     for char in text:
         length = len(char.encode("utf-16-le")) // 2
-        if (
-            cluster
-            and not unicodedata.combining(char)
-            and normalize_text(cluster + char) == normalize_text(cluster) + normalize_text(char)
-        ):
-            emit(cluster, start, offset)
-            cluster = ""
-            start = offset
-        if not cluster:
-            start = offset
+        if cluster and not unicodedata.combining(char):
+            # Two ASCII neighbors cannot compose across their boundary.
+            ascii_pair = cluster.isascii() and char.isascii()
+            folded = cluster.lower() if ascii_pair else normalize_text(cluster)
+            if ascii_pair or normalize_text(cluster + char) == folded + normalize_text(char):
+                emit(folded, start, offset)
+                cluster = ""
+                start = offset
         cluster += char
         offset += length
     if cluster:
-        emit(cluster, start, offset)
+        emit(normalize_text(cluster), start, offset)
     return "".join(normalized), spans
 
 
