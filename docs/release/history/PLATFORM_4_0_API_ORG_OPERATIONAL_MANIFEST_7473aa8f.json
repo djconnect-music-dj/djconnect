@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.1-api-worker-7473aa8f",
+  "generated_at": "2026-12-12T11:29:02Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.1",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "Proposed effective record. This draft and its source reviews are not deployment authority. It becomes effective only after this exact Core selector receives normal exact-head Owner Authorization, required checks and a protected main merge. No new operational approval is asserted by this patch.",
+    "approved_statement": "Deploy only exact 7473aa8f standard public API Worker artifact 16613387461 to the existing djconnect-api production Worker after immediate verified live baseline readback. The D1 migration suffix is empty: no D1 migration or other D1 operation is authorized. Preserve the prior immutable Worker and exact artifact for Worker-only rollback. No Watch Authority/Broker/Edge activation, private Worker deploy, route, key, credential or unrelated database operation is authorized."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "7473aa8f4079a5fc528127faf9226363cfbf3fbd",
+      "tree": "4e11fa9de076633da0f353a2fbc02fcc98940027",
+      "version": "4.1.1",
+      "validate_run": "48966045259",
+      "artifact_run": "48966362025",
+      "release_evidence_run": "48966362345"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "16613387461",
+      "artifact_sha256": "e5c0cce658c3f32903cea9c492f29d4267b5cbe34d1bfb78f2bb3656e68d721d"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.0",
+    "source_sha": "63ba662e3e5ee38575898a8546063317f67ebfa3",
+    "cloudflare_version_prefix": "2986e477",
+    "health_check": "PASS",
+    "deployment_identity_source": "Read-only production readiness run 48968718592/1 (artifact 16613719323, ZIP SHA-256 81a026ae5065d87b750a0caceaf84e1078cc692206269681b911f7f58e45961d; report SHA-256 679c64e11025de23a7e9db72ab0ee72cf811a6b01d38ddf3aa06a85e8d42a785) verified exact prior public source, 100% active Worker version and all 45 applied D1 names. Reverify immediately before deployment. Worker-only rollback must not reverse or replay D1.",
+    "rollback_artifact_id": "16526796699",
+    "rollback_artifact_sha256": "f2aabf00c877abdf4b05b1350f9b01a40bf878a4b77b05613d9fcad66fe85b77",
+    "cloudflare_version_id": "2986e477-d4a0-496a-8f49-3f925e694c0a",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_63ba662e.json",
+      "sha256": "91dfe9b1469a70d85f35a6bb1faa94a6cdd86e3b3b5ca24806186bfbb364f5fd"
+    }
+  },
+  "next_authorized_action": "After exact-head Core Owner Authorization, normal protected merge and immediate live baseline/ledger readback, dispatch only the existing Deploy API Worker release artifact workflow on protected Relay main. Halt on changed baseline, non-empty migration suffix, migration byte drift, encrypted-secret readiness failure or artifact provenance mismatch. Independently verify the exact new public health source and all 45 unchanged applied names. If approved and necessary, rollback only to the retained old Worker version without any D1 reversal or replay. Separately protected Watch activation remains out of scope.",
+  "migration_boundary": {
+    "preflight_pending": [],
+    "pending_sha256": {}
+  }
+}
