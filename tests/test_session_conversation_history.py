@@ -414,6 +414,14 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(disabled, missing)
         self.assertEqual((await self.repo.async_session_record(session.session_id))["lifecycle_status"], "ACTIVE")
 
+    def test_expanding_casefold_counts_unique_utf16_ranges_toward_limit(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        self.assertEqual(
+            text_highlights("🎵" + "ß" * 101, "s"),
+            [{"start_utf16": offset, "length_utf16": 1} for offset in range(2, 102)],
+        )
+
     async def test_full_normalization_cross_character_utf16_highlights(self):
         from custom_components.djconnect.session_history_projection import text_highlights
 

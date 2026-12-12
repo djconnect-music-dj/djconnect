@@ -39,7 +39,9 @@ def text_highlights(text: str, query: str) -> list[dict]:
         end = index + len(needle)
         left, right = (index, end) if spans is None else (spans[index][0], spans[end - 1][1])
         mark = {"start_utf16": left, "length_utf16": right - left}
-        if mark not in found:
+        # Matches advance in source order. Casefold expansion can repeat
+        # the previous UTF-16 range, but never an earlier distinct range.
+        if spans is None or not found or found[-1] != mark:
             found.append(mark)
         at = end
     return found
