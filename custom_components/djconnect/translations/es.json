@@ -1919,6 +1919,18 @@
     }
   },
   "exceptions": {
+    "test_push_recipient_unavailable": {
+      "message": "Este dispositivo no tiene un registro vigente para notificaciones de prueba. Abre DJConnect en el dispositivo y comprueba el permiso de notificaciones."
+    },
+    "test_push_provider_failed": {
+      "message": "El servicio de notificaciones push de Apple ha rechazado la notificación de prueba."
+    },
+    "test_push_delivery_unknown": {
+      "message": "DJConnect no pudo confirmar si Apple aceptó la notificación de prueba."
+    },
+    "rate_limited": {
+      "message": "Se han solicitado demasiadas notificaciones de prueba. Inténtalo más tarde."
+    },
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Este marco SwitchBot no está disponible en Music Canvas."
     },

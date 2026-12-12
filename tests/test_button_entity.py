@@ -44,6 +44,12 @@ def install_button_stubs() -> None:
     helpers.entity_registry = entity_registry
     helpers.entity_platform = entity_platform
     homeassistant.components = components
+    exceptions = isolated_module("homeassistant.exceptions")
+    if not hasattr(exceptions, "HomeAssistantError"):
+        class HomeAssistantError(Exception):
+            def __init__(self, *, translation_domain, translation_key):
+                self.translation_key = translation_key
+        exceptions.HomeAssistantError = HomeAssistantError
 
     package = types.ModuleType("custom_components.djconnect")
     package.__path__ = [str(ROOT / "custom_components" / "djconnect")]
@@ -197,7 +203,8 @@ class DJConnectButtonEntityTest(unittest.TestCase):
         self.button.async_send_push_event = send_push
         try:
             with self.assertLogs("custom_components.djconnect.button", level="WARNING") as logs:
-                asyncio.run(self.button.DJConnectTestPushButton(runtime, object()).async_press())
+                with self.assertRaises(self.button.HomeAssistantError):
+                    asyncio.run(self.button.DJConnectTestPushButton(runtime, object()).async_press())
         finally:
             self.button.async_send_push_event = original
 

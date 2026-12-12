@@ -1919,6 +1919,18 @@
     }
   },
   "exceptions": {
+    "test_push_recipient_unavailable": {
+      "message": "Dit apparaat heeft geen actuele registratie voor testmeldingen. Open DJConnect op het apparaat en controleer de meldingstoestemming."
+    },
+    "test_push_provider_failed": {
+      "message": "Apple Push Notification service kon de testmelding niet accepteren."
+    },
+    "test_push_delivery_unknown": {
+      "message": "DJConnect kon niet bevestigen of Apple de testmelding heeft geaccepteerd."
+    },
+    "rate_limited": {
+      "message": "Er zijn te veel testmeldingen aangevraagd. Probeer het later opnieuw."
+    },
     "canvas_ha_switchbot_target_unavailable": {
       "message": "Deze SwitchBot-fotolijst is niet beschikbaar in Music Canvas."
     },

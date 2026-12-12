@@ -1153,21 +1153,57 @@ class PushTest(unittest.TestCase):
         self.assertEqual(payload["body"], "Je nieuwe aanbevelingen staan klaar!")
         self.assertNotIn("ha_user_hash", payload)
 
-    def test_test_push_payload_has_clear_test_message(self) -> None:
+    def test_device_test_push_requires_exact_registration_and_provider_acceptance(self) -> None:
+        for client, suffix in (("ios", "ABCDEFGHIJKL"), ("ios", "ZYXWVUTSRQPO"),
+                               ("macos", "ABCDEFGHIJKL"), ("watchos", "ABCDEFGHIJKL")):
+            with self.subTest(client=client, suffix=suffix):
+                runtime = self._runtime()
+                device = f"djconnect-{client}-{suffix}"
+                runtime.entry.data.update(device_id=device, client_type=client)
+                runtime.push_status = {f"{device}|{client}": {
+                    "registration_id": "test-receipt", "push_registered": True,
+                }}
+                hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}})
+                args = dict(user_id=None, event_type="test_push",
+                            source_device_id=device, client_type=client, explicit_user_request=True)
+
+                def press(**overrides):
+                    runtime.push_rate_limits = {}
+                    return asyncio.run(self.push.async_send_event(hass, runtime, **(args | overrides)))
+
+                self.assertEqual(self.push.build_relay_event_payload(
+                    runtime, user_id=None, event_type="test_push"), {})
+                self.assertEqual(press(explicit_user_request=False)["sent"], 0)
+                self.assertEqual(press(source_device_id=f"djconnect-{client}-123456789012")["sent"], 0)
+                self.assertEqual(hass.session.calls, [])
+                self.assertEqual(press()["error"], "test_push_delivery_unknown")
+
+                hass.session.response = FakeResponse(status=503)
+                self.assertEqual(press()["sent"], 0)
+                self.assertEqual(len(hass.session.calls), 2)  # No retry on uncertainty.
+                hass.session.response = FakeResponse(data={"ok": True, "state": "recipient_unavailable"})
+                self.assertEqual(press()["error"], "test_push_recipient_unavailable")
+                hass.session.response = FakeResponse(data={"ok": True, "state": "accepted"})
+                result = press()
+                self.assertTrue(result["success"])
+                self.assertTrue(result["provider_accepted"])
+                self.assertEqual(result["sent"], 1)
+                self.assertEqual(asyncio.run(self.push.async_send_event(hass, runtime, **args))["error"], "rate_limited")
+                request = hass.session.calls[-1]
+                self.assertEqual(request["url"], "https://api.djconnect.dev/v1/push/test")
+                self.assertEqual(request["json"], {
+                    "ha_install_id": "ha-install-1", "device_id": device, "client_type": client,
+                    "registration_id": "test-receipt",
+                })
+
+    def test_registration_keeps_test_permission_independent_of_other_channels(self) -> None:
         runtime = self._runtime()
-
-        payload = self.push.build_relay_event_payload(
-            runtime,
-            user_id=None,
-            event_type="test_push",
-        )
-
-        self.assertEqual(payload["event_type"], "test_push")
-        self.assertEqual(payload["open_target"], "ask_dj")
-        self.assertEqual(payload["title"], "DJConnect")
-        self.assertEqual(payload["body"], "DJConnect pushberichten zijn actief.")
-        self.assertEqual(payload["deeplink"], "djconnect://ask-dj")
-        self.assertNotIn("ha_user_hash", payload)
+        payload = {"device_id": "djconnect-watchos-ABCDEFGHIJKL", "client_type": "watchos",
+                   "push_environment": "sandbox", "push_token": "a" * 64, "categories": []}
+        self.assertEqual(self.push._registration_payload(runtime, user_id=None, payload=payload)["categories"], [])
+        payload["test_push_authorized"] = True
+        self.assertEqual(self.push._registration_payload(runtime, user_id=None, payload=payload)["categories"],
+                         ["test_push_v1"])
 
     def test_status_uses_runtime_flag_not_token_store(self) -> None:
         runtime = self._runtime()
