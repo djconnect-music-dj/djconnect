@@ -346,9 +346,11 @@
           "width": "Width in pixels",
           "height": "Height in pixels",
           "orientation": "Orientation",
+          "https_origin": "External HTTPS address",
           "replace_oldest": "Delete the oldest image when full"
         },
         "data_description": {
+          "https_origin": "Saving allows SwitchBot Cloud to fetch individual images from this internet-accessible Home Assistant address for a short time.",
           "replace_oldest": "Off by default. When full, this may permanently delete the oldest image that is not displayed, including one of your own."
         }
       },
@@ -504,6 +506,7 @@
     },
     "error": {
       "canvas_ha_switchbot_setup_busy": "Music Canvas is busy with this frame or another settings change. Wait for the current operation to finish, then try again.",
+      "canvas_https_origin_required": "Enter an external Home Assistant HTTPS address without a path, query or login details.",
       "canvas_switchbot_setup_failed": "Setup could not be confirmed. Check the selected frame, pixel dimensions and orientation.",
       "canvas_samsung_setup_failed": "Pairing could not be confirmed. Check that the selected Samsung is in Art Mode and that the screen details are complete.",
       "repair_pairing_failed": "Re-pairing failed. Check that the DJConnect device is reachable and showing a pairing code.",
@@ -531,6 +534,7 @@
     },
     "abort": {
       "canvas_switchbot_admin_required": "Sign in as a Home Assistant administrator to set up a SwitchBot frame.",
+      "canvas_switchbot_unavailable": "Music Canvas is temporarily unavailable. Try again.",
       "canvas_switchbot_no_devices": "Add the AI Art Frame to SwitchBot Cloud in Home Assistant first.",
       "canvas_switchbot_setup_complete": "The SwitchBot frame can now be selected in Music Canvas.",
       "canvas_samsung_admin_required": "Sign in to Home Assistant as an administrator to pair a Music Canvas screen.",

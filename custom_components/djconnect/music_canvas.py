@@ -153,6 +153,13 @@ def fresh_state():
     return {"profiles": {}, "devices": {}, "operations": {}, "asset_origin": None}
 
 
+def ensure_asset_origin(state, https_origin):
+    """Use the existing installation address or enable explicitly confirmed access."""
+    if not state.get("asset_origin"):
+        need(bool(https_origin), "canvas_https_origin_required")
+        state["asset_origin"] = https_origin
+
+
 def profile(state, owner):
     result = deepcopy(state["profiles"].get(owner, {"revision": 0, "preferences": DEFAULTS}))
     result["preferences"].setdefault("show_track_title", False)

@@ -3030,8 +3030,10 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         from homeassistant.helpers import device_registry as dr
         from homeassistant.helpers.http import current_request
 
+        from .music_canvas import CanvasError
         from .music_canvas_adapters import switchbot_device_target
-        from .music_canvas_http import current_admin
+        from .music_canvas_http import current_admin, normalize_asset_origin
+        from .music_canvas_runtime import KEY
 
         request = current_request.get()
         user = request.get(KEY_HASS_USER) if request is not None else None
@@ -3052,6 +3054,15 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         if not devices:
             return self.async_abort(reason="canvas_switchbot_no_devices")
 
+        runtime = self.hass.data.get(DOMAIN, {}).get(KEY)
+        if runtime is None or runtime.stopped:
+            return self.async_abort(reason="canvas_switchbot_unavailable")
+        try:
+            state = await runtime.repository.read(lambda: current_admin(self.hass, user))
+        except PermissionError:
+            return self.async_abort(reason="canvas_switchbot_admin_required")
+        needs_origin = not state.get("asset_origin")
+
         errors = {}
         if user_input is not None:
             if user_input["device_id"] not in devices:
@@ -3059,29 +3070,41 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             else:
                 try:
                     await self.hass.services.async_call(
-                        DOMAIN, "music_canvas_switchbot_setup", user_input,
+                        DOMAIN, "music_canvas_switchbot_setup",
+                        {**user_input, "https_origin": user_input.get("https_origin", "") if needs_origin else ""},
                         blocking=True, context=Context(user_id=user.id),
                     )
                 except ServiceValidationError as error:
-                    errors["base"] = (
-                        "canvas_ha_switchbot_setup_busy"
-                        if getattr(error, "translation_key", "") == "canvas_ha_switchbot_setup_busy"
-                        else "canvas_switchbot_setup_failed"
-                    )
+                    error_key = getattr(error, "translation_key", "")
+                    if error_key == "canvas_https_origin_required":
+                        errors["https_origin"] = error_key
+                        needs_origin = True
+                    elif error_key == "canvas_ha_switchbot_setup_busy":
+                        errors["base"] = error_key
+                    else:
+                        errors["base"] = "canvas_switchbot_setup_failed"
                 else:
                     return self.async_abort(reason="canvas_switchbot_setup_complete")
 
         sides = {side: flow_label(self.hass, "canvas_" + side) for side in ("landscape", "portrait")}
+        schema = {
+            vol.Required("device_id"): vol.In(devices),
+            vol.Required("width"): vol.All(int, vol.Range(min=256, max=8192)),
+            vol.Required("height"): vol.All(int, vol.Range(min=256, max=8192)),
+            vol.Required("orientation"): vol.In(sides),
+        }
+        if needs_origin:
+            if user_input is not None and "https_origin" in user_input:
+                origin = user_input["https_origin"]
+            else:
+                try:
+                    origin = normalize_asset_origin(await _async_default_external_url(self.hass))
+                except CanvasError:
+                    origin = ""
+            schema[vol.Required("https_origin", default=origin)] = str
+        schema[vol.Optional("replace_oldest", default=False)] = bool
         return self.async_show_form(
-            step_id=OPTIONS_ACTION_CANVAS_SWITCHBOT,
-            data_schema=vol.Schema({
-                vol.Required("device_id"): vol.In(devices),
-                vol.Required("width"): vol.All(int, vol.Range(min=256, max=8192)),
-                vol.Required("height"): vol.All(int, vol.Range(min=256, max=8192)),
-                vol.Required("orientation"): vol.In(sides),
-                vol.Optional("replace_oldest", default=False): bool,
-            }),
-            errors=errors,
+            step_id=OPTIONS_ACTION_CANVAS_SWITCHBOT, data_schema=vol.Schema(schema), errors=errors,
         )
 
     async def async_step_native_voice_access(self, user_input=None):

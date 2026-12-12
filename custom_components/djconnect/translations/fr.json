@@ -346,9 +346,11 @@
           "width": "Largeur en pixels",
           "height": "Hauteur en pixels",
           "orientation": "Orientation",
+          "https_origin": "Adresse HTTPS externe",
           "replace_oldest": "Supprimer la plus ancienne image si l’album est plein"
         },
         "data_description": {
+          "https_origin": "En enregistrant, vous autorisez SwitchBot Cloud à récupérer des images individuelles pendant une courte durée via cette adresse Home Assistant accessible depuis Internet.",
           "replace_oldest": "Désactivé par défaut. Si l’album est plein, la plus ancienne image non affichée peut être supprimée définitivement, même si c’est une de vos photos."
         }
       },
@@ -504,6 +506,7 @@
     },
     "error": {
       "canvas_ha_switchbot_setup_busy": "Music Canvas traite ce cadre ou une autre modification des réglages. Attendez la fin de l’opération, puis réessayez.",
+      "canvas_https_origin_required": "Indiquez une adresse HTTPS externe de Home Assistant, sans chemin, paramètres de requête ni identifiants.",
       "canvas_switchbot_setup_failed": "La configuration n’a pas pu être confirmée. Vérifiez le cadre, les dimensions en pixels et l’orientation.",
       "canvas_samsung_setup_failed": "L’association n’a pas pu être confirmée. Vérifie le mode Art et les informations de l’écran du téléviseur sélectionné.",
       "repair_pairing_failed": "La réassociation a échoué. Vérifie que l’appareil DJConnect est joignable et affiche un code d’association.",
@@ -531,6 +534,7 @@
     },
     "abort": {
       "canvas_switchbot_admin_required": "Connectez-vous en tant qu’administrateur Home Assistant pour configurer le cadre SwitchBot.",
+      "canvas_switchbot_unavailable": "Music Canvas est temporairement indisponible. Réessayez.",
       "canvas_switchbot_no_devices": "Ajoutez d’abord le AI Art Frame à SwitchBot Cloud dans Home Assistant.",
       "canvas_switchbot_setup_complete": "Le cadre SwitchBot peut maintenant être sélectionné dans Music Canvas.",
       "canvas_samsung_admin_required": "Connecte-toi à Home Assistant en tant qu’administrateur pour associer un écran à Music Canvas.",

@@ -13,7 +13,8 @@ import secrets
 import time
 
 from .music_canvas import (
-    Cadence, CanvasError, apply_update, digest, finish_forget, need, profile, reserve_forget, screen_cadence,
+    Cadence, CanvasError, apply_update, digest, ensure_asset_origin, finish_forget, need, profile, reserve_forget,
+    screen_cadence,
     screen_matte_size, screen_presentation,
 )
 from .persistence import persistence_service
@@ -136,9 +137,6 @@ class CanvasRuntime:
     async def start(self):
         from homeassistant.helpers.event import async_track_time_interval
         from homeassistant.const import EVENT_HOMEASSISTANT_STOP
-        state = await self.repository.read()
-        if state.get("asset_origin"):
-            self.hass.data["djconnect"]["music_canvas_asset_origin"] = state["asset_origin"]
         self.unsubscribe = async_track_time_interval(self.hass, self.tick, timedelta(seconds=5))
         self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.stop)
 
@@ -442,6 +440,13 @@ class CanvasRuntime:
                     elif kind == "forget":
                         current["forgetting"] = False
                     elif outcome["state"] == "confirmed":
+                        if switchbot_metadata_only and "asset_origin" in data:
+                            try:
+                                ensure_asset_origin(state, data["asset_origin"])
+                            except CanvasError as error:
+                                receipt = {**outcome, "state": "rejected", "error": error.code}
+                                state["operations"][key]["result"] = receipt
+                                return receipt
                         current.update(updates)
                     state["operations"][key]["result"] = outcome
                     return outcome
@@ -876,7 +881,7 @@ class CanvasRuntime:
                 self.states[target] = "needs_setup"
                 return None
             if device["adapter"] == "switchbot":
-                if not self.hass.data["djconnect"].get("music_canvas_asset_origin"):
+                if not state.get("asset_origin"):
                     self.states[target] = "canvas_public_asset_required"
                     return None
                 if not self.hass.services.has_service("switchbot_cloud", "upload_art_frame_image"):
@@ -1236,12 +1241,12 @@ class CanvasRuntime:
                 need(authorized(), "canvas_context_changed", 409)
                 observed = "displayed" if result["displayed"] else "delivered_unknown"
             else:
-                origin = self.hass.data["djconnect"].get("music_canvas_asset_origin")
+                origin = current.get("asset_origin")
                 need(type(origin) is str and origin.startswith("https://"), "canvas_public_asset_required", 503)
                 need(sum(value["target"] == target for value in self.leases.values()) < 2 and len(self.leases) < 32,
                      "waiting_screen", 409)
                 lease = secrets.token_urlsafe(32)
-                self.leases[lease] = dict(target=target, file=filename, expires=time.time()+900,
+                self.leases[lease] = dict(target=target, file=filename, origin=origin, expires=time.time()+900,
                     epoch=device["epoch"], owner=owner, revision=config["revision"], session_id=active.session_id)
                 delivery = adapters.deliver_switchbot(self.hass, current["devices"][target],
                     origin.rstrip("/")+"/api/djconnect/music_canvas/asset/"+lease, authorized)

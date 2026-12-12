@@ -226,7 +226,8 @@ async def qualify(hass, manager, history, request, client):
         assert authorize() and image_url.startswith("https://canvas.fixture.invalid/")
         deliveries.append((device["id"], "cloud_upload"))
         return {"state": "delivered_unknown", "displayed": False}
-    hass.data["djconnect"]["music_canvas_asset_origin"] = "https://canvas.fixture.invalid"
+    await runtime.repository.mutate(lambda state: state.update(asset_origin="https://canvas.fixture.invalid"),
+                                    lambda: True)
     # Native action registration is an explicit fixture; its actual SDK schema
     # was exercised above, and physical cloud execution remains substituted.
     hass.services.async_register("switchbot_cloud", "upload_art_frame_image", lambda call: None)
@@ -694,7 +695,11 @@ async def qualify(hass, manager, history, request, client):
                        cloud_entry if key == cloud_entry.entry_id else entry_lookup(key)):
             frame_target = adapters.switchbot_device_target(hass, frame)
             frame_key = frame_target["id"]
-            await runtime.repository.mutate(lambda s: s["devices"].update({frame_key: frame_target}), lambda: True)
+            def prepare_new_frame(state):
+                state["devices"][frame_key] = frame_target
+                state["asset_origin"] = None
+
+            await runtime.repository.mutate(prepare_new_frame, lambda: True)
             old_canvas = await runtime.repository.read()
             fields = {"device_id": frame.id, "width": 1200, "height": 1600, "orientation": "portrait"}
             try:
@@ -703,10 +708,25 @@ async def qualify(hass, manager, history, request, client):
                 raise AssertionError("A setup without a HA administrator was accepted")
             except ServiceValidationError as exc:
                 assert exc.translation_key == "canvas_admin_required"
-            for _ in range(2):
-                await hass.services.async_call("djconnect", "music_canvas_switchbot_setup", fields,
-                                              blocking=True, context=Context(user_id=owner.id))
+            admin_context = Context(user_id=owner.id)
+            for origin in ("", "http://canvas.fixture.invalid", "https://canvas.fixture.invalid/path"):
+                try:
+                    await hass.services.async_call("djconnect", "music_canvas_switchbot_setup",
+                        {**fields, "https_origin": origin}, blocking=True, context=admin_context)
+                    raise AssertionError("An invalid frame setup HTTPS address was accepted")
+                except ServiceValidationError as exc:
+                    assert exc.translation_key == "canvas_https_origin_required"
+                assert await runtime.repository.read() == old_canvas
+
+            for origin in ("https://canvas.fixture.invalid/", "", "https://other.fixture.invalid"):
+                await hass.services.async_call("djconnect", "music_canvas_switchbot_setup",
+                    {**fields, "https_origin": origin}, blocking=True, context=admin_context)
             new_canvas = await runtime.repository.read()
+            assert new_canvas["asset_origin"] == "https://canvas.fixture.invalid"
+            await runtime.repository.mutate(lambda state: state.update(asset_origin=None), lambda: True)
+            await hass.services.async_call("djconnect", "music_canvas_switchbot_setup",
+                {**fields, "https_origin": "https://canvas.fixture.invalid"}, blocking=True, context=admin_context)
+            assert await runtime.repository.read() == new_canvas
             assert new_canvas["profiles"] == old_canvas["profiles"]
             assert len(new_canvas["operations"]) == len(old_canvas["operations"]) + 1
             configured = new_canvas["devices"][frame_key]
@@ -955,6 +975,7 @@ async def qualify(hass, manager, history, request, client):
             "requests": calls, "actual_sqlite": True, "paired_tls": True,
             "native_switchbot_schema": True, "samsung_upload_select_separate": True,
             "ha_admin_sets_switchbot_portrait_geometry_without_profile_grant_or_upload": True,
+            "ha_frame_setup_commits_temporary_image_access_and_repairs_existing_frames": True,
             "ha_admin_can_enable_and_disable_switchbot_rotation_without_upload": True,
             "samsung_off_no_upload": True, "synthetic_image_generations": len(generations),
             "shared_samsung_generation": True, "presentation_change_generates_new_artwork": True,
