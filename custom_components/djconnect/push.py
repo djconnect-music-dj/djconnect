@@ -647,6 +647,10 @@ async def async_send_event(
     announcement: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Send a privacy-safe wake/sync event to the central push relay."""
+    if event_type == EVENT_TEST_PUSH:
+        return await _send_device_test_push(
+            hass, runtime, source_device_id, client_type, explicit_user_request
+        )
     decision = should_send_push(
         runtime,
         user_id=user_id,
@@ -723,6 +727,43 @@ async def async_send_event(
     }
 
 
+async def _send_device_test_push(hass, runtime, device_id, client_type, explicit_user_request):
+    base = {"push_supported": relay_configured(runtime), "success": False, "sent": 0, "errors": 1}
+    decision = should_send_push(
+        runtime, user_id=None, event_type=EVENT_TEST_PUSH, source_device_id=device_id,
+        client_type=client_type, explicit_user_request=explicit_user_request,
+    )
+    if not decision.get("send"):
+        return {**base, "disabled": decision["disabled"], "error": decision["reason"]}
+    scope_current = _capture_registration_scope(hass, runtime, device_id, client_type)
+    if scope_current is None or not scope_current():
+        return {**base, "error": "test_push_recipient_unavailable"}
+    status = _status_for(runtime, device_id, client_type)
+    receipt = _registration_id(status.get("registration_id"))
+    if receipt is None or not status.get("push_registered") or status.get("revoked_categories"):
+        return {**base, "error": "test_push_recipient_unavailable"}
+    try:
+        # A lost response does not imply a failed send. Never retry the button's effect.
+        reply = await async_central_post(
+            hass, runtime, "/v1/push/test",
+            {"device_id": device_id, "client_type": client_type, "registration_id": receipt},
+            retry=False,
+        )
+    except DJConnectCentralApiError:
+        return {**base, "error": "test_push_recipient_unavailable"}
+    state = reply.get("state")
+    if scope_current() and reply.get("success") and isinstance(state, str):
+        if state == "accepted":
+            return {**base, "success": True, "sent": 1, "errors": 0, "provider_accepted": True}
+        reason = {
+            "recipient_unavailable": "test_push_recipient_unavailable",
+            "provider_failed": "test_push_provider_failed",
+        }.get(state)
+    else:
+        reason = None
+    return {**base, "error": reason or "test_push_delivery_unknown"}
+
+
 def build_relay_event_payload(
     runtime: Any,
     *,
@@ -734,7 +775,7 @@ def build_relay_event_payload(
 ) -> dict[str, Any]:
     """Build the small relay event payload; no prompts, responses or tokens."""
     event = _clean_text(event_type, 64)
-    if event not in PUSHABLE_EVENTS:
+    if event == EVENT_TEST_PUSH or event not in PUSHABLE_EVENTS:
         return {}
     payload: dict[str, Any] = {
         "ha_install_id": ensure_ha_install_id(runtime),
@@ -750,14 +791,6 @@ def build_relay_event_payload(
                 "body": "Je nieuwe aanbevelingen staan klaar!",
                 "deeplink": "djconnect://music-discovery",
                 "refresh_target": "music_discovery",
-            }
-        )
-    elif event == EVENT_TEST_PUSH:
-        payload.update(
-            {
-                "title": "DJConnect",
-                "body": "DJConnect pushberichten zijn actief.",
-                "deeplink": "djconnect://ask-dj",
             }
         )
     if payload["ha_user_hash"] is None:
@@ -812,6 +845,16 @@ def should_send_push(
         return {"send": False, "disabled": True, "reason": "event_not_pushable"}
     if event == EVENT_ASK_DJ_RESPONSE and not explicit_user_request:
         return {"send": False, "disabled": True, "reason": "not_explicit_user_request"}
+    if event == EVENT_TEST_PUSH:
+        if not explicit_user_request:
+            return {"send": False, "disabled": True, "reason": "not_explicit_user_request"}
+        status = _status_for(runtime, source_device_id, client_type)
+        if (not relay_configured(runtime) or not status.get("push_registered")
+                or not _registration_id(status.get("registration_id")) or status.get("revoked_categories")):
+            return {"send": False, "disabled": True, "reason": "test_push_recipient_unavailable"}
+        if consume_rate_limit and _rate_limited(runtime, None, source_device_id, client_type, now=now):
+            return {"send": False, "disabled": True, "reason": "rate_limited"}
+        return {"send": True}
     if not relay_configured(runtime):
         return {"send": False, "disabled": True, "reason": "missing_bootstrap_proof"}
     if _target_recently_active(runtime, source_device_id, client_type, now=now):
@@ -928,6 +971,8 @@ def _registration_payload(
     if (payload.get("private_reply_readback") is True and isinstance(requested, list)
             and "ask_dj" in requested and "ask_dj" in categories):
         categories.append("ask_dj_private_reply_v1")
+    if payload.get("test_push_authorized") is True:
+        categories.append("test_push_v1")
     bundle_id = _clean_text(payload.get("app_bundle_id"), 200)
     return {
         "ha_install_id": ensure_ha_install_id(runtime),
