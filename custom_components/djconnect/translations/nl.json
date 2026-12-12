@@ -346,9 +346,11 @@
           "width": "Breedte in pixels",
           "height": "Hoogte in pixels",
           "orientation": "Oriëntatie",
+          "https_origin": "Extern HTTPS-adres",
           "replace_oldest": "Oudste foto verwijderen als het album vol is"
         },
         "data_description": {
+          "https_origin": "Door op te slaan geef je SwitchBot Cloud kort toegang tot afzonderlijke afbeeldingen via dit extern bereikbare Home Assistant-adres.",
           "replace_oldest": "Staat standaard uit. Als het album vol is, kan de oudste niet-getoonde afbeelding definitief worden verwijderd. Dat kan ook een eigen foto zijn."
         }
       },
@@ -504,6 +506,7 @@
     },
     "error": {
       "canvas_ha_switchbot_setup_busy": "Music Canvas is bezig met deze fotolijst of een andere wijziging van de instellingen. Wacht tot die klaar is en probeer het opnieuw.",
+      "canvas_https_origin_required": "Vul een extern HTTPS-adres van Home Assistant in zonder pad, query of inloggegevens.",
       "canvas_switchbot_setup_failed": "Het instellen is niet bevestigd. Controleer de gekozen fotolijst, pixelafmetingen en oriëntatie.",
       "canvas_samsung_setup_failed": "De koppeling kon niet worden bevestigd. Controleer of de gekozen Samsung in Art Mode staat en of de schermgegevens volledig zijn.",
       "repair_pairing_failed": "Opnieuw koppelen is mislukt. Controleer of het DJConnect apparaat bereikbaar is en een koppelcode toont.",
@@ -531,6 +534,7 @@
     },
     "abort": {
       "canvas_switchbot_admin_required": "Meld je als Home Assistant-beheerder aan om de SwitchBot-fotolijst in te stellen.",
+      "canvas_switchbot_unavailable": "Music Canvas is tijdelijk niet beschikbaar. Probeer het opnieuw.",
       "canvas_switchbot_no_devices": "Voeg de AI Art Frame eerst toe aan SwitchBot Cloud in Home Assistant.",
       "canvas_switchbot_setup_complete": "Je kunt de SwitchBot-fotolijst nu kiezen in Music Canvas.",
       "canvas_samsung_admin_required": "Meld je als beheerder aan bij Home Assistant om een Music Canvas-scherm te koppelen.",

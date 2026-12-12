@@ -37,6 +37,9 @@ async def qualify(hass, manager, history, request, client):
     wrong = SimpleNamespace(**{**vars(frame), "id": "synthetic-not-frame", "model": "Other device"})
     disabled = SimpleNamespace(**{**vars(frame), "id": "synthetic-disabled-frame", "disabled_by": "user"})
     registry = SimpleNamespace(async_get={x.id: x for x in (frame, wrong, disabled)}.get)
+    origin = "https://ha-options.fixture.invalid"
+    hass.config.external_url = origin
+    await runtime.repository.mutate(lambda state: state.update(asset_origin=None), lambda: True)
     before_snapshot = await runtime.repository.read()
     initial = {**frame.__dict__}
     entry = SimpleNamespace(data={}, options={})
@@ -76,7 +79,10 @@ async def qualify(hass, manager, history, request, client):
             ids = next(value.container for key, value in schema.schema.items() if key.schema == "device_id")
             assert ids == {frame.id: frame.name}
             data = schema(data)
-            assert data["replace_oldest"] is False
+            assert data["replace_oldest"] is False and data["https_origin"] == origin
+            invalid = await flow.async_step_music_canvas_switchbot({**data, "https_origin": "http://ha.local"})
+            assert invalid["errors"] == {"https_origin": "canvas_https_origin_required"}, invalid
+            assert await runtime.repository.read() == start
             foreign = await flow.async_step_music_canvas_switchbot({**data, "device_id": disabled.id})
             assert foreign["errors"]["base"] == "canvas_switchbot_setup_failed"
             async with runtime.effect_lock.for_target(target["id"]):
@@ -87,6 +93,9 @@ async def qualify(hass, manager, history, request, client):
                 result = await asyncio.wait_for(flow.async_step_music_canvas_switchbot(data), 2)
                 assert result["reason"] == "canvas_switchbot_setup_complete"
             result = await runtime.repository.read()
+            assert result["asset_origin"] == origin
+            shown_again = await flow.async_step_init(canvas_action)
+            assert not any(key.schema == "https_origin" for key in shown_again["data_schema"].schema)
             saved = result["devices"][target["id"]]
             assert saved["screen"] == {"width": 1200, "height": 1600, "orientation": "portrait",
                                        "provenance": "explicit_setup"}
@@ -102,6 +111,7 @@ async def qualify(hass, manager, history, request, client):
     return {**baseline, "native_switchbot_profile_options": {
         "owner_or_active_admin_required": True, "active_exact_frame_only": True,
         "deletion_default_disabled": True, "same_target_busy_before_reservation": True,
+        "external_https_prefilled_confirmed_and_reused_in_frame_setup": True,
         "unrelated_samsung_does_not_block_metadata_commit": True,
         "active_profile_and_other_devices_preserved": True, "physical_device_calls": 0,
     }}

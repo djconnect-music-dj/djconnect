@@ -174,8 +174,11 @@ IDs durably, never delete by prefix. Unknown upload outcome is not automatically
 retried. Local token removal does not claim TV-side revocation.
 
 SwitchBot uses only loaded native Cloud integration devices and the real upload
-service schema. A temporary file-scoped HTTPS asset lease must be explicitly
-configured and reachable by the cloud. The asset route requires actual HTTPS
+service schema. In the native Home Assistant frame setup, an administrator
+confirms the existing external HTTPS address the first time image access is
+needed. Frame settings and the initial address are saved together. Additional
+frames reuse the installation address. A temporary file-scoped HTTPS asset lease
+must be reachable by the cloud. The asset route requires actual HTTPS
 (or HA's explicitly trusted HTTPS proxy scheme); unqualified plaintext ingress
 is rejected. Reverse-proxy/HA configuration is an operator prerequisite, never
 inferred from a URL or untrusted forwarded headers; no automatic public endpoint, HA bearer,

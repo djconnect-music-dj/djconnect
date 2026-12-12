@@ -346,9 +346,11 @@
           "width": "Ancho en píxeles",
           "height": "Alto en píxeles",
           "orientation": "Orientación",
+          "https_origin": "Dirección HTTPS externa",
           "replace_oldest": "Borrar la imagen más antigua si el álbum está lleno"
         },
         "data_description": {
+          "https_origin": "Al guardar, permites que SwitchBot Cloud descargue imágenes individuales durante un breve periodo a través de esta dirección de Home Assistant accesible desde Internet.",
           "replace_oldest": "Desactivado de forma predeterminada. Si el álbum está lleno, se puede eliminar para siempre la imagen no mostrada más antigua, incluso una foto tuya."
         }
       },
@@ -504,6 +506,7 @@
     },
     "error": {
       "canvas_ha_switchbot_setup_busy": "Music Canvas está procesando este marco u otro cambio de configuración. Espera a que termine la operación y vuelve a intentarlo.",
+      "canvas_https_origin_required": "Introduce una dirección HTTPS externa de Home Assistant sin ruta, parámetros de consulta ni credenciales.",
       "canvas_switchbot_setup_failed": "No se pudo confirmar la configuración. Revisa el marco, las dimensiones en píxeles y la orientación.",
       "canvas_samsung_setup_failed": "No se pudo confirmar la vinculación. Comprueba el Modo Arte y los datos de la pantalla del televisor seleccionado.",
       "repair_pairing_failed": "El reemparejamiento falló. Comprueba que el dispositivo DJConnect sea accesible y muestre un código de emparejamiento.",
@@ -531,6 +534,7 @@
     },
     "abort": {
       "canvas_switchbot_admin_required": "Inicia sesión como administrador de Home Assistant para configurar el marco SwitchBot.",
+      "canvas_switchbot_unavailable": "Music Canvas no está disponible temporalmente. Inténtalo de nuevo.",
       "canvas_switchbot_no_devices": "Añade primero el AI Art Frame a SwitchBot Cloud en Home Assistant.",
       "canvas_switchbot_setup_complete": "Ya puedes seleccionar el marco SwitchBot en Music Canvas.",
       "canvas_samsung_admin_required": "Inicia sesión como administrador en Home Assistant para vincular una pantalla con Music Canvas.",

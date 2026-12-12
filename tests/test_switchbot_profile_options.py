@@ -70,9 +70,12 @@ class SwitchBotProfileOptionsTests(unittest.IsolatedAsyncioTestCase):
 
         lookup = {e.entry_id: e for e in (self.loaded, self.unloaded)}
         self.service = AsyncMock()
+        self.canvas_state = {"asset_origin": "https://configured.example"}
         self.flow.hass = SimpleNamespace(
             auth=SimpleNamespace(_store=SimpleNamespace(_users={self.user.id: self.user})),
-            config=SimpleNamespace(language="nl"),
+            config=SimpleNamespace(language="nl", external_url="https://ha.example/"),
+            data={"djconnect": {"music_canvas": SimpleNamespace(
+                stopped=False, repository=SimpleNamespace(read=AsyncMock(return_value=self.canvas_state)))}},
             config_entries=SimpleNamespace(async_entries=entries, async_get_entry=lookup.get),
             services=SimpleNamespace(async_call=self.service),
         )
@@ -96,6 +99,7 @@ class SwitchBotProfileOptionsTests(unittest.IsolatedAsyncioTestCase):
         schema = {key.key: (key, value) for key, value in form["data_schema"].schema.items()}
         self.assertEqual(schema["device_id"][1], {self.legit.id: self.legit.name})
         self.assertIs(schema["replace_oldest"][0].default, False)
+        self.assertNotIn("https_origin", schema)
         self.service.assert_not_awaited()
 
     async def test_no_request_non_admin_and_revoked_admin_never_reach_service(self):
@@ -121,9 +125,35 @@ class SwitchBotProfileOptionsTests(unittest.IsolatedAsyncioTestCase):
         result = await self.flow.async_step_music_canvas_switchbot(params)
         self.assertEqual(result["reason"], "canvas_switchbot_setup_complete")
         call = self.service.await_args
-        self.assertEqual(call.args, ("djconnect", "music_canvas_switchbot_setup", params))
+        self.assertEqual(call.args, ("djconnect", "music_canvas_switchbot_setup", {**params, "https_origin": ""}))
         self.assertIs(call.kwargs["blocking"], True)
         self.assertEqual(call.kwargs["context"].user_id, self.user.id)
         self.service.side_effect = self.validation_error
         result = await self.flow.async_step_music_canvas_switchbot(params)
         self.assertEqual(result["errors"], {"base": "canvas_switchbot_setup_failed"})
+
+    async def test_first_frame_prefills_and_submits_image_access_with_geometry(self):
+        self.canvas_state["asset_origin"] = None
+        form = await self.flow.async_step_music_canvas_switchbot()
+        schema = {key.key: key for key in form["data_schema"].schema}
+        self.assertEqual(schema["https_origin"].default, "https://ha.example")
+        self.service.assert_not_awaited()
+
+        params = self.data(https_origin="https://ha.example")
+        result = await self.flow.async_step_music_canvas_switchbot(params)
+        self.assertEqual(result["reason"], "canvas_switchbot_setup_complete")
+        self.service.assert_awaited_once()
+        self.assertEqual(self.service.await_args.args, ("djconnect", "music_canvas_switchbot_setup", params))
+
+    async def test_missing_image_access_stays_on_the_setup_form(self):
+        error = self.validation_error()
+        error.translation_key = "canvas_https_origin_required"
+        self.service.side_effect = error
+        self.canvas_state["asset_origin"] = None
+        self.flow.hass.config.external_url = ""
+
+        result = await self.flow.async_step_music_canvas_switchbot(self.data())
+        self.assertEqual(result["step_id"], "music_canvas_switchbot")
+        self.assertEqual(result["errors"], {"https_origin": "canvas_https_origin_required"})
+        schema = {key.key: key for key in result["data_schema"].schema}
+        self.assertEqual(schema["https_origin"].default, "")

@@ -346,9 +346,11 @@
           "width": "Breite in Pixeln",
           "height": "Höhe in Pixeln",
           "orientation": "Ausrichtung",
+          "https_origin": "Externe HTTPS-Adresse",
           "replace_oldest": "Bei vollem Album das älteste Bild löschen"
         },
         "data_description": {
+          "https_origin": "Beim Speichern erlaubst du SwitchBot Cloud, einzelne Bilder für kurze Zeit über diese öffentlich erreichbare Home Assistant-Adresse abzurufen.",
           "replace_oldest": "Standardmäßig ausgeschaltet. Bei vollem Album kann das älteste nicht angezeigte Bild dauerhaft gelöscht werden, auch ein eigenes."
         }
       },
@@ -504,6 +506,7 @@
     },
     "error": {
       "canvas_ha_switchbot_setup_busy": "Music Canvas verarbeitet gerade diesen Bilderrahmen oder eine andere Änderung der Einstellungen. Warte auf den Abschluss und versuche es dann erneut.",
+      "canvas_https_origin_required": "Gib eine externe HTTPS-Adresse von Home Assistant ohne Pfad, Abfrage oder Anmeldedaten ein.",
       "canvas_switchbot_setup_failed": "Die Einrichtung konnte nicht bestätigt werden. Prüfe Bilderrahmen, Pixelmaße und Ausrichtung.",
       "canvas_samsung_setup_failed": "Die Kopplung konnte nicht bestätigt werden. Prüfe den Kunstmodus und die Bildschirmangaben des ausgewählten Fernsehers.",
       "repair_pairing_failed": "Erneutes Koppeln ist fehlgeschlagen. Prüfe, ob das DJConnect-Gerät erreichbar ist und einen Kopplungscode anzeigt.",
@@ -531,6 +534,7 @@
     },
     "abort": {
       "canvas_switchbot_admin_required": "Melde dich zur Einrichtung des SwitchBot-Bilderrahmens als Home-Assistant-Administrator an.",
+      "canvas_switchbot_unavailable": "Music Canvas ist vorübergehend nicht verfügbar. Versuche es erneut.",
       "canvas_switchbot_no_devices": "Füge den AI Art Frame zuerst zu SwitchBot Cloud in Home Assistant hinzu.",
       "canvas_switchbot_setup_complete": "Der SwitchBot-Bilderrahmen kann jetzt in Music Canvas ausgewählt werden.",
       "canvas_samsung_admin_required": "Melde dich als Administrator in Home Assistant an, um einen Bildschirm mit Music Canvas zu koppeln.",
