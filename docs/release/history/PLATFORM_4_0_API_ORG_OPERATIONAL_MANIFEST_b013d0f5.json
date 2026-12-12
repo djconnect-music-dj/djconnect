@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.1-api-worker-b013d0f5",
+  "generated_at": "2026-12-12T12:10:29Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.1",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The owner explicitly approved rollout of the shared push relay for the Home Assistant test button on 2026-12-12. This selector becomes dispatch authority only after exact-head Owner Authorization, required checks and a protected Core main merge.",
+    "approved_statement": "Deploy only exact b013d0f5 standard public API Worker artifact 16614968377 to the existing djconnect-api production Worker after immediate verified live baseline readback. The D1 migration suffix is empty. Preserve the prior immutable Worker for Worker-only rollback. No private Worker deployment, Watch authority activation, credential or database operation is authorized."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "b013d0f5bde08e6e05a942294fd19203cf69793f",
+      "tree": "9881634446a0b9fdf0bd03852de080ab1af03993",
+      "version": "4.1.1",
+      "validate_run": "48970297746",
+      "artifact_run": "48970615512",
+      "release_evidence_run": "48970615682"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "16614968377",
+      "artifact_sha256": "40901920fadb9c15933f258225805a026ee183acb3971691a18a9f46ea7f555d"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.1",
+    "source_sha": "7473aa8f4079a5fc528127faf9226363cfbf3fbd",
+    "cloudflare_version_prefix": "6a11e8dd",
+    "health_check": "PASS",
+    "deployment_identity_source": "Read-only API production readiness run 48972214941/1, artifact 16615751881, report SHA-256 5bbc6fd3642f477bfde685170d9b1097e4257862df6ccf9f73a52b9188e27d17. The sole active Worker and the 45 migration names matched the previous checked release. All 45 migration files are byte-identical between the verified old and new artifacts.",
+    "rollback_artifact_id": "16613387461",
+    "rollback_artifact_sha256": "e5c0cce658c3f32903cea9c492f29d4267b5cbe34d1bfb78f2bb3656e68d721d",
+    "cloudflare_version_id": "6a11e8dd-56e5-4473-a68f-eb4f979aa2c5",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_7473aa8f.json",
+      "sha256": "14d9e81184a12c473f8954062bbc3b360dbab96f973f14d3689d25cffe9d7c91"
+    }
+  },
+  "next_authorized_action": "After normal exact-head Owner Authorization, protected Core merge and immediate live baseline and ledger readback, dispatch only Deploy API Worker release artifact on protected Relay main. Halt on changed baseline, non-empty migration suffix, migration drift or provenance mismatch. Independently verify the exact live SHA and run the matching smoke and unchanged-ledger checks. Preserve the rollback Worker version.",
+  "migration_boundary": {
+    "preflight_pending": [],
+    "pending_sha256": {}
+  }
+}
