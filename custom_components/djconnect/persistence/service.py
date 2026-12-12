@@ -9,7 +9,14 @@ from typing import TypeVar
 import uuid
 
 from .provider import PersistenceProvider, ProviderTransaction
-from .schema import CURRENT_SCHEMA_VERSION, MIGRATIONS, REQUIRED_TABLES, apply_migration
+from .schema import (
+    CLEAN_SCHEMA_VERSION,
+    CURRENT_SCHEMA_VERSION,
+    MIGRATIONS,
+    REQUIRED_TABLES,
+    apply_migration,
+    install_clean_schema,
+)
 
 
 ResultT = TypeVar("ResultT")
@@ -102,6 +109,14 @@ class PersistenceService:
         try:
             await self._provider.async_integrity_check()
             installed_version = await self._provider.async_read_schema_version()
+            if installed_version == 0 and CURRENT_SCHEMA_VERSION >= CLEAN_SCHEMA_VERSION:
+                if await self._provider.async_run_transaction(install_clean_schema):
+                    installed_version = CLEAN_SCHEMA_VERSION
+                else:
+                    # Another opener may have initialized the file before we took the lock.
+                    installed_version = await self._provider.async_read_schema_version()
+                    if installed_version == 0:
+                        raise PersistenceSchemaError("Nonempty DJConnect database has no schema version")
             if installed_version > CURRENT_SCHEMA_VERSION:
                 raise PersistenceSchemaError(
                     "DJConnect persistence schema is newer than this integration"

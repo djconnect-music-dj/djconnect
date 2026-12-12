@@ -576,3 +576,289 @@ def apply_migration(transaction: ProviderTransaction, version: int) -> None:
             "(schema_version, migration_id, checksum, applied_at, success) VALUES (?, ?, ?, ?, 1)",
             (version, migration.migration_id, migration.checksum, timestamp),
         )
+
+
+# A clean database starts at this version in a single transaction.
+CLEAN_SCHEMA_VERSION = 26
+CLEAN_SCHEMA_DDL = (
+    """CREATE TABLE djconnect_schema_metadata (
+            singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+            schema_version INTEGER NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+    """CREATE TABLE djconnect_schema_migrations (
+            schema_version INTEGER PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        , migration_id TEXT NOT NULL DEFAULT '', checksum TEXT NOT NULL DEFAULT '', success INTEGER NOT NULL DEFAULT 1 CHECK (success IN (0, 1)))""",
+    (
+        "CREATE TABLE djconnect_persistent_sessions (session_id TEXT PRIMARY KEY,"
+        " owner_profile_id TEXT NOT NULL,"
+        " lifecycle_status TEXT NOT NULL CHECK (lifecycle_status IN ('OPENING','ACTIVE','ENDED','INTERRUPTED')),"
+        " created_at TEXT NOT NULL,"
+        " started_at TEXT NOT NULL DEFAULT '',"
+        " ended_at TEXT NOT NULL DEFAULT '',"
+        " interrupted_at TEXT NOT NULL DEFAULT '',"
+        " interruption_reason TEXT NOT NULL DEFAULT '',"
+        " start_strategy TEXT NOT NULL DEFAULT '',"
+        " initial_mood TEXT NOT NULL DEFAULT '',"
+        " initial_direction TEXT NOT NULL DEFAULT '',"
+        " updated_at TEXT NOT NULL,"
+        " history_revision INTEGER NOT NULL DEFAULT 0,"
+        " history_enabled INTEGER NOT NULL DEFAULT 1)"
+    ),
+    "CREATE INDEX idx_persistent_sessions_owner_created ON djconnect_persistent_sessions(owner_profile_id, created_at DESC)",
+    "CREATE INDEX idx_persistent_sessions_non_terminal ON djconnect_persistent_sessions(lifecycle_status, created_at)",
+    (
+        "CREATE TABLE djconnect_historical_sessions (historical_session_id TEXT PRIMARY KEY,"
+        " originating_session_id TEXT NOT NULL UNIQUE,"
+        " owner_profile_id TEXT NOT NULL,"
+        " lifecycle_outcome TEXT NOT NULL,"
+        " started_at TEXT NOT NULL DEFAULT '',"
+        " ended_at TEXT NOT NULL DEFAULT '',"
+        " interrupted_at TEXT NOT NULL DEFAULT '',"
+        " interruption_reason TEXT NOT NULL DEFAULT '',"
+        " start_strategy TEXT NOT NULL DEFAULT '',"
+        " session_mood TEXT NOT NULL DEFAULT '',"
+        " session_direction TEXT NOT NULL DEFAULT '',"
+        " created_at TEXT NOT NULL,"
+        " projection_version INTEGER NOT NULL)"
+    ),
+    (
+        "CREATE TABLE djconnect_historical_moments (historical_moment_id TEXT PRIMARY KEY,"
+        " originating_session_id TEXT NOT NULL,"
+        " originating_moment_id TEXT NOT NULL,"
+        " owner_profile_id TEXT NOT NULL,"
+        " moment_type TEXT NOT NULL,"
+        " rendered_text TEXT NOT NULL,"
+        " presentation_metadata TEXT NOT NULL DEFAULT '',"
+        " visibility TEXT NOT NULL DEFAULT 'owner',"
+        " ordering INTEGER NOT NULL,"
+        " created_at TEXT NOT NULL,"
+        " projection_version INTEGER NOT NULL,"
+        " UNIQUE(originating_session_id, originating_moment_id))"
+    ),
+    "CREATE INDEX idx_historical_sessions_owner_created ON djconnect_historical_sessions(owner_profile_id, created_at DESC)",
+    "CREATE INDEX idx_historical_moments_session_order ON djconnect_historical_moments(originating_session_id, ordering)",
+    (
+        "CREATE TABLE djconnect_session_entries (entry_id TEXT PRIMARY KEY,"
+        " session_id TEXT NOT NULL REFERENCES djconnect_persistent_sessions(session_id) ON DELETE CASCADE,"
+        " owner_profile_id TEXT NOT NULL,"
+        " entry_order INTEGER NOT NULL,"
+        " kind TEXT NOT NULL,"
+        " reference_id TEXT NOT NULL,"
+        " body TEXT NOT NULL,"
+        " occurred_at TEXT NOT NULL,"
+        " retained_until TEXT NOT NULL,"
+        " visibility TEXT NOT NULL DEFAULT 'owner',"
+        " revoked_at TEXT NOT NULL DEFAULT '',"
+        " UNIQUE(session_id,entry_order),"
+        " UNIQUE(session_id,kind,reference_id))"
+    ),
+    "CREATE INDEX idx_session_entries_owner_order ON djconnect_session_entries(owner_profile_id,session_id,entry_order)",
+    "CREATE INDEX idx_session_entries_retention ON djconnect_session_entries(retained_until)",
+    (
+        "CREATE TABLE djconnect_session_summaries (session_id TEXT PRIMARY KEY REFERENCES djconnect_persistent_sessions(session_id) ON DELETE CASCADE,"
+        " tracks INTEGER NOT NULL,"
+        " moments INTEGER NOT NULL,"
+        " tracks_coverage TEXT NOT NULL,"
+        " moments_coverage TEXT NOT NULL,"
+        " mood_coverage TEXT NOT NULL,"
+        " mood_durations TEXT NOT NULL,"
+        " mood_current TEXT NOT NULL,"
+        " mood_since TEXT NOT NULL,"
+        " source_binding TEXT NOT NULL)"
+    ),
+    (
+        "CREATE TABLE djconnect_session_acceptances (session_id TEXT NOT NULL REFERENCES djconnect_persistent_sessions(session_id) ON DELETE CASCADE,"
+        "kind TEXT NOT NULL,"
+        "reference_id TEXT NOT NULL,"
+        "entry_id TEXT NOT NULL DEFAULT '',"
+        "PRIMARY KEY(session_id,kind,reference_id))"
+    ),
+    (
+        "CREATE TABLE djconnect_profile_dj_settings (owner_profile_id TEXT PRIMARY KEY,"
+        "settings TEXT NOT NULL,"
+        "revision INTEGER NOT NULL CHECK(revision>0),"
+        "updated_at TEXT NOT NULL,"
+        " contract_version INTEGER NOT NULL DEFAULT 2)"
+    ),
+    (
+        "CREATE TABLE djconnect_session_dj_settings (session_id TEXT PRIMARY KEY REFERENCES djconnect_persistent_sessions(session_id) ON DELETE CASCADE,"
+        "owner_profile_id TEXT NOT NULL,"
+        "generation TEXT NOT NULL,"
+        "settings TEXT NOT NULL,"
+        "revision INTEGER NOT NULL CHECK(revision>0),"
+        "defaults_revision INTEGER NOT NULL CHECK(defaults_revision>=0),"
+        "updated_at TEXT NOT NULL)"
+    ),
+    (
+        "CREATE TABLE djconnect_settings_operations (operation_key TEXT PRIMARY KEY,"
+        "owner_profile_id TEXT NOT NULL,"
+        "binding TEXT NOT NULL,"
+        "digest TEXT NOT NULL,"
+        "expires_ms INTEGER NOT NULL,"
+        "receipt TEXT NOT NULL)"
+    ),
+    "CREATE INDEX idx_settings_operations_owner_expiry ON djconnect_settings_operations(owner_profile_id,expires_ms)",
+    (
+        "CREATE TABLE djconnect_settings_clock (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "high_water_ms INTEGER NOT NULL CHECK(high_water_ms>=0))"
+    ),
+    (
+        "CREATE TABLE djconnect_session_retention (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "retention_days INTEGER NOT NULL CHECK(retention_days BETWEEN 1 AND 90),"
+        "revision INTEGER NOT NULL CHECK(revision>0))"
+    ),
+    (
+        "CREATE TABLE djconnect_history_deletions (owner_profile_id TEXT NOT NULL,"
+        "operation_id TEXT NOT NULL,"
+        "binding TEXT NOT NULL,"
+        "digest TEXT NOT NULL,"
+        "targets TEXT NOT NULL,"
+        "state TEXT NOT NULL CHECK(state IN ('pending','store_erased','completed')),"
+        "created_ms INTEGER NOT NULL,"
+        "expires_ms INTEGER NOT NULL,"
+        "receipt TEXT,"
+        "store_plan TEXT NOT NULL DEFAULT '{}',"
+        " operation_kind TEXT NOT NULL DEFAULT 'archive',"
+        " content_scope TEXT NOT NULL DEFAULT '{}',"
+        "PRIMARY KEY(owner_profile_id,operation_id))"
+    ),
+    (
+        "CREATE TABLE djconnect_history_deletion_targets (owner_profile_id TEXT NOT NULL,"
+        "session_id TEXT NOT NULL,"
+        "operation_id TEXT NOT NULL,"
+        "PRIMARY KEY(owner_profile_id,session_id),FOREIGN KEY(owner_profile_id,operation_id) REFERENCES djconnect_history_deletions(owner_profile_id,operation_id) ON DELETE CASCADE)"
+    ),
+    (
+        "CREATE TABLE djconnect_history_deletion_clock (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "high_water_ms INTEGER NOT NULL CHECK(high_water_ms>=0))"
+    ),
+    "CREATE INDEX djconnect_session_entry_message ON djconnect_session_entries (owner_profile_id,json_extract(body,'$.message_id')) WHERE kind IN ('conversation_user','conversation_dj') AND json_valid(body)",
+    (
+        "CREATE TABLE djconnect_content_tombstones (owner_profile_id TEXT NOT NULL,"
+        "session_id TEXT NOT NULL,"
+        "kind TEXT NOT NULL,"
+        "reference_id TEXT NOT NULL,"
+        "entry_id TEXT NOT NULL,"
+        "created_ms INTEGER NOT NULL,"
+        "PRIMARY KEY(owner_profile_id,session_id,kind,reference_id),FOREIGN KEY(session_id) REFERENCES djconnect_persistent_sessions(session_id) ON DELETE CASCADE)"
+    ),
+    (
+        "CREATE TABLE djconnect_content_request_fences (owner_profile_id TEXT NOT NULL,"
+        "request_hash TEXT NOT NULL,"
+        "created_ms INTEGER NOT NULL,"
+        "PRIMARY KEY(owner_profile_id,request_hash))"
+    ),
+    "CREATE TABLE djconnect_bulletin_attempts (story_hash TEXT PRIMARY KEY CHECK(length(story_hash)=64 AND story_hash NOT GLOB '*[^a-f0-9]*'),expires_at REAL NOT NULL CHECK(expires_at>0))",
+    "CREATE TABLE djconnect_bulletin_clock (singleton INTEGER PRIMARY KEY CHECK(singleton=1),high_water REAL NOT NULL CHECK(high_water>=0))",
+    (
+        "CREATE TABLE djconnect_surface_journal (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "revision INTEGER NOT NULL CHECK(revision>=0),"
+        "high_water_ms INTEGER NOT NULL CHECK(high_water_ms>=0),"
+        "body TEXT NOT NULL CHECK(length(body)<=524288))"
+    ),
+    (
+        "CREATE TABLE djconnect_surface_issuer_journal (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "revision INTEGER NOT NULL CHECK(revision>=0),"
+        "high_water_ms INTEGER NOT NULL CHECK(high_water_ms>=0),"
+        "body TEXT NOT NULL CHECK(length(body)<=65536))"
+    ),
+    (
+        "CREATE TABLE djconnect_surface_pair_store (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "instance_id TEXT NOT NULL)"
+    ),
+    (
+        "CREATE TABLE djconnect_surface_pairs (binding TEXT PRIMARY KEY,"
+        "entry_id TEXT NOT NULL,"
+        "auth_generation TEXT NOT NULL,"
+        "state TEXT NOT NULL CHECK(state IN ('recorded','retired')))"
+    ),
+    "CREATE INDEX idx_surface_pairs_entry ON djconnect_surface_pairs(entry_id)",
+    (
+        "CREATE TABLE djconnect_status_samples (scope_hash TEXT PRIMARY KEY CHECK(length(scope_hash)=64),"
+        "sample_id TEXT NOT NULL,"
+        "ordinal INTEGER NOT NULL CHECK(ordinal BETWEEN 1 AND 9007199254740991),"
+        "observed_ms INTEGER NOT NULL CHECK(observed_ms BETWEEN 1 AND 9007199254740991),"
+        "playback_state TEXT,"
+        "ended INTEGER NOT NULL CHECK(ended IN (0,1)),"
+        "CHECK((ended=1 AND playback_state IS NULL) OR (ended=0 AND playback_state IS NOT NULL AND playback_state IN ('playing','paused','stopped','unknown'))))"
+    ),
+    (
+        "CREATE TABLE djconnect_source_origins (origin_id TEXT PRIMARY KEY,"
+        "operation_id TEXT NOT NULL UNIQUE,"
+        "acceptance_id TEXT NOT NULL UNIQUE,"
+        "terminal_id TEXT NOT NULL UNIQUE,"
+        "nonce_hash TEXT NOT NULL CHECK(length(nonce_hash)=64),"
+        "terminal_nonce_hash TEXT NOT NULL CHECK(length(terminal_nonce_hash)=64),"
+        "scope_hash TEXT NOT NULL CHECK(length(scope_hash)=64),"
+        "session_id TEXT NOT NULL UNIQUE,"
+        "created_ms INTEGER NOT NULL CHECK(created_ms BETWEEN 1 AND 9007199254740991),"
+        "phase TEXT NOT NULL,"
+        "revision INTEGER NOT NULL,"
+        "CHECK((phase='prepared' AND revision=0) OR (phase='accepted' AND revision=1) OR (phase='retired' AND revision IN (1,2))))"
+    ),
+    (
+        "CREATE TABLE djconnect_installation_once_state (singleton INTEGER PRIMARY KEY CHECK(singleton=1),"
+        "revision INTEGER NOT NULL CHECK(revision BETWEEN 0 AND 9007199254740990))"
+    ),
+    (
+        "CREATE TABLE djconnect_installation_once (operation_id TEXT PRIMARY KEY,"
+        "kind TEXT NOT NULL CHECK(kind IN ('custody_generation','bootstrap_signing')),"
+        "preparation_hash TEXT NOT NULL CHECK(length(preparation_hash)=64),"
+        "context_hash TEXT NOT NULL CHECK(length(context_hash)=64),"
+        "policy_hash TEXT NOT NULL CHECK(length(policy_hash)=64),"
+        "deadline_ms INTEGER NOT NULL CHECK(deadline_ms BETWEEN 1 AND 9007199254740991),"
+        "phase INTEGER NOT NULL,"
+        "revision INTEGER NOT NULL,"
+        "result_hash TEXT NOT NULL CHECK(length(result_hash)=64),"
+        "terminal_reserved INTEGER NOT NULL CHECK(terminal_reserved=1),"
+        "ledger_revision INTEGER NOT NULL CHECK(ledger_revision BETWEEN 1 AND 9007199254740990),"
+        "CHECK((phase=0 AND revision=0) OR (phase=1 AND revision=1) OR (phase=2 AND revision IN (1,2))))"
+    ),
+    RICH_PURPOSE_DDL,
+    HOST_WAKE_CHILD_DDL,
+    HOST_WAKE_ATTEMPT_DDL,
+    NATIVE_PAIR_RETIREMENT_DDL,
+    NATIVE_WIDGET_CONSENT_DDL,
+    MUSIC_CANVAS_DDL,
+    NATIVE_WIDGET_EPOCH_DDL,
+    NATIVE_WIDGET_V2_DDL,
+    NATIVE_LIVE_ACTIVITY_CONSENT_DDL,
+)
+
+CLEAN_SCHEMA_SEEDS = (
+    "INSERT INTO djconnect_settings_clock VALUES (1,0)",
+    "INSERT INTO djconnect_session_retention VALUES (1,90,1)",
+    "INSERT INTO djconnect_history_deletion_clock VALUES (1,0)",
+    "INSERT INTO djconnect_bulletin_clock VALUES (1,0.0)",
+    "INSERT INTO djconnect_surface_journal VALUES (1,0,0,'{\"version\":1,\"high_water_ms\":0,\"records\":{}}')",
+    "INSERT INTO djconnect_surface_issuer_journal VALUES (1,0,0,'{\"high_water_ms\":0,\"records\":{},\"version\":1}')",
+    "INSERT INTO djconnect_installation_once_state VALUES (1,0)",
+)
+
+
+def install_clean_schema(transaction: ProviderTransaction) -> bool:
+    """Install the baseline only if the catalog is empty under the writer lock."""
+    if transaction.fetchone("SELECT 1 FROM sqlite_master LIMIT 1") is not None:
+        return False
+
+    for statement in CLEAN_SCHEMA_DDL:
+        transaction.execute(statement)
+    for statement in CLEAN_SCHEMA_SEEDS:
+        transaction.execute(statement)
+
+    timestamp = datetime.now(UTC).isoformat()
+    transaction.execute(
+        "INSERT INTO djconnect_schema_metadata (singleton, schema_version, updated_at) "
+        "VALUES (1, ?, ?)",
+        (CLEAN_SCHEMA_VERSION, timestamp),
+    )
+    # Record the versions included in the baseline for existing history readers.
+    for migration in MIGRATIONS[:CLEAN_SCHEMA_VERSION]:
+        transaction.execute(
+            "INSERT INTO djconnect_schema_migrations "
+            "(schema_version, migration_id, checksum, applied_at, success) VALUES (?, ?, ?, ?, 1)",
+            (migration.version, migration.migration_id, migration.checksum, timestamp),
+        )
+    return True

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import closing
 from dataclasses import fields
 from pathlib import Path
 import sqlite3
@@ -10,6 +11,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 
 package = types.ModuleType("custom_components.djconnect")
@@ -30,6 +32,7 @@ from custom_components.djconnect.persistence.bootstrap import (  # noqa: E402
     async_shutdown_persistence,
 )
 from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProvider  # noqa: E402
+from custom_components.djconnect.persistence import schema, service as service_module  # noqa: E402
 from custom_components.djconnect.persistence.schema import CURRENT_SCHEMA_VERSION, MIGRATIONS  # noqa: E402
 from custom_components.djconnect.persistence.sessions import ACTIVE, INTERRUPTED, ENDED, PersistentSessionRepository  # noqa: E402
 
@@ -52,13 +55,14 @@ class PersistenceFoundationTest(unittest.TestCase):
             asyncio.run(service.async_close())
             self.assertFalse(service.readiness.ready)
 
-    def test_empty_existing_database_follows_migration_path(self) -> None:
+    def test_empty_existing_file_installs_baseline_without_replaying_migrations(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "djconnect.sqlite3"
             sqlite3.connect(path).close()
             service = self._service(directory)
 
-            readiness = asyncio.run(service.async_initialize())
+            with patch.object(service_module, "apply_migration", side_effect=AssertionError):
+                readiness = asyncio.run(service.async_initialize())
 
             self.assertEqual(readiness.schema_version, CURRENT_SCHEMA_VERSION)
             connection = sqlite3.connect(path)
@@ -70,6 +74,99 @@ class PersistenceFoundationTest(unittest.TestCase):
                 connection.close()
             self.assertEqual(applied, [(migration.version,) for migration in MIGRATIONS])
             asyncio.run(service.async_close())
+
+    def test_clean_schema_matches_catalog_and_data_from_each_upgrade_version(self) -> None:
+        def snapshot(path):
+            with closing(sqlite3.connect(path)) as db, db:
+                catalog = db.execute(
+                    "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY name"
+                ).fetchall()
+                rows = {}
+                for kind, name, _, _ in catalog:
+                    if kind != "table":
+                        continue
+                    columns = "*"
+                    if name == "djconnect_schema_metadata":
+                        columns = "singleton, schema_version"
+                    elif name == "djconnect_schema_migrations":
+                        columns = "schema_version, migration_id, checksum, success"
+                    rows[name] = db.execute(f'SELECT {columns} FROM "{name}" ORDER BY rowid').fetchall()
+                self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+                return catalog, rows
+
+        with tempfile.TemporaryDirectory() as directory:
+            clean = self._service(directory)
+            asyncio.run(clean.async_initialize())
+            asyncio.run(clean.async_close())
+            expected = snapshot(Path(directory) / "djconnect.sqlite3")
+            for version in range(1, CURRENT_SCHEMA_VERSION + 1):
+                with self.subTest(version=version):
+                    path = Path(directory) / f"legacy-{version}.sqlite3"
+                    with closing(sqlite3.connect(path)) as db, db:
+                        db.execute("PRAGMA foreign_keys=ON")
+                        for migration in range(1, version + 1):
+                            schema.apply_migration(db, migration)
+                    upgraded = PersistenceService(path, SQLitePersistenceProvider())
+                    with patch.object(service_module, "install_clean_schema", side_effect=AssertionError):
+                        asyncio.run(upgraded.async_initialize())
+                    asyncio.run(upgraded.async_close())
+                    self.assertEqual(snapshot(path), expected)
+
+    def test_failed_clean_seed_rolls_back_whole_schema_and_can_retry(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            service = self._service(directory)
+            path = Path(directory) / "djconnect.sqlite3"
+            with patch.object(schema, "CLEAN_SCHEMA_SEEDS", (*schema.CLEAN_SCHEMA_SEEDS,
+                    "INSERT INTO missing_seed_table VALUES (1)")):
+                with self.assertRaises(PersistenceError):
+                    asyncio.run(service.async_initialize())
+            self.assertFalse(service.readiness.ready)
+            with closing(sqlite3.connect(path)) as db, db:
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master").fetchall(), [])
+            self.assertTrue(asyncio.run(service.async_initialize()).ready)
+            asyncio.run(service.async_close())
+
+    def test_clean_open_rechecks_version_if_another_writer_installed_the_schema(self) -> None:
+        async def open_both(path):
+            observed_empty = asyncio.Event()
+            installed = asyncio.Event()
+
+            class InitiallyEmptyReader(SQLitePersistenceProvider):
+                async def async_read_schema_version(self):
+                    version = await super().async_read_schema_version()
+                    if version == 0:
+                        observed_empty.set()
+                        await installed.wait()
+                    return version
+
+            first = PersistenceService(path, SQLitePersistenceProvider())
+            second = PersistenceService(path, InitiallyEmptyReader())
+            task = asyncio.create_task(second.async_initialize())
+            try:
+                await asyncio.wait_for(observed_empty.wait(), timeout=5)
+                await first.async_initialize()
+                installed.set()
+                self.assertTrue((await task).ready)
+            finally:
+                installed.set()
+                await task
+                await second.async_close()
+                await first.async_close()
+
+        with tempfile.TemporaryDirectory() as directory:
+            asyncio.run(open_both(Path(directory) / "djconnect.sqlite3"))
+
+    def test_nonempty_unversioned_database_is_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "djconnect.sqlite3"
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("CREATE TABLE original (value TEXT)")
+                db.execute("INSERT INTO original VALUES ('preserve')")
+            with self.assertRaises(PersistenceSchemaError):
+                asyncio.run(self._service(directory).async_initialize())
+            with closing(sqlite3.connect(path)) as db, db:
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master").fetchall(), [("original",)])
+                self.assertEqual(db.execute("SELECT value FROM original").fetchall(), [("preserve",)])
 
     def test_latest_schema_restarts_after_a_clean_shutdown(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
