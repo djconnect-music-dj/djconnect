@@ -133,11 +133,11 @@ class ForecastProjection:
 
     def as_dict(self, *, locale: str | None = None, include_queue: bool = True) -> dict[str, Any]:
         """Expiry projection does not advance revisions/deadlines or do work."""
-        result = copy.deepcopy(self.value or {'contract_version': VERSION,
-                                             'session_id': self.session_id, 'revision': self.revision,
-                                             'state': 'empty', 'nominal_window_seconds': 900,
-                                             'supported_window_seconds': 0, 'summary': '',
-                                             'sections': [], 'imagery': [], 'current_anchor': None})
+        result = copy.deepcopy(self.value) if self.value else {
+            'contract_version': VERSION, 'session_id': self.session_id, 'revision': self.revision,
+            'state': 'empty', 'nominal_window_seconds': 900, 'supported_window_seconds': 0,
+            'summary': '', 'sections': [], 'imagery': [], 'current_anchor': None,
+        }
         queue = self._semantic.get('queue_preview')
         denied = not self.authority() or (queue and not self._queue_authority())
         queue_expired = bool(queue and self._optional_queue_expired(queue))
