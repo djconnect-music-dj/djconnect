@@ -1,3 +1,12 @@
+## 12 December 2026 — Samsung artwork preview
+
+Core 4.1.28 supplies the last confirmed artwork to compatible Apple clients
+when the Samsung returns a matching thumbnail while reporting Art Mode off.
+The selected 55-inch Frame returned a valid thumbnail during a read-only
+check. Delivery receipts follow the [finalization record](docs/history/prompts/2026-12-12-samsung-preview-finalization.md).
+
+---
+
 ## 12 December 2026 — SwitchBot image access finalization
 
 Core PR [#1979](https://github.com/djconnect-music-dj/djconnect/pull/1979)
