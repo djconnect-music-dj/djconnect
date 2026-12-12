@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import math
+import re
+
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x1f]")
 
 
 def capture_source(hass, observed):
@@ -74,7 +77,7 @@ COPY = {
 
 def safe_text(value, limit=96):
     return (type(value) is str and 0 < len(value) <= limit
-            and value == value.strip() and not any(ord(c) < 32 for c in value))
+            and value == value.strip() and _CONTROL_CHARACTER.search(value) is None)
 
 
 def valid_preview(value, now):

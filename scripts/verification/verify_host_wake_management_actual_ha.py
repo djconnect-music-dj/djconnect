@@ -19,6 +19,7 @@ async def qualify(self, client, identity, headers):
     from custom_components.djconnect.direct_rich_runtime import KEY
     from custom_components.djconnect.direct_rich_wire import RichError, digest
     from custom_components.djconnect.host_wake_proxy_attempt import HostWakeAttempt
+    from custom_components.djconnect.persistence.schema import CURRENT_SCHEMA_VERSION
 
     paired = {**headers, "X-DJConnect-Client-Type": "ios"}
     original_end, observed = self.manager.async_end, {}
@@ -98,7 +99,7 @@ async def qualify(self, client, identity, headers):
     with patch.object(self.manager, "async_end", new=end_with_negative_child):
         result = await original_qualify(self, client, identity, headers)
     assert observed == {"before": "initial_reserved", "after": "withdrawn", "attempts": 1}
-    assert result["schema_version"] == 26
+    assert result["schema_version"] == CURRENT_SCHEMA_VERSION
     result["cases"].extend([
         "actual_HA_original_paired_committed_Profile_child_SQL21_once_metadata",
         "actual_HA_wrong_Session_native_operation_and_surface_denied_before_child_fence",

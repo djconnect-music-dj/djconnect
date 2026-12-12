@@ -512,7 +512,8 @@ class HistoricalProjectionQueryService:
         from .session_history_projection import (
             checked_limit,
             revision_scope,
-            text_highlights,
+            normalize_text,
+            text_highlights_for_normalized_query,
             HistoryQueryError,
         )
 
@@ -523,6 +524,7 @@ class HistoricalProjectionQueryService:
         scope = revision_scope(owner, session, "search", query)
         after = self._history_cursor.decode(cursor, scope) if cursor else 0
         rows = await self._repository.async_entry_records(owner, session_id, after=after)
+        needle = normalize_text(query)
         matches = []
         last = after
         for row in rows[:250]:
@@ -530,7 +532,10 @@ class HistoricalProjectionQueryService:
             entry = await self._project_entry(owner, row)
             # Silence/withdrawn publication receipts have an explicit null body.
             # They occupy a stable place in Flow but cannot match a text query.
-            marks = text_highlights(entry.get("text") or "", query) if entry else []
+            marks = (
+                text_highlights_for_normalized_query(entry.get("text") or "", needle)
+                if entry else []
+            )
             if marks:
                 matches.append({**entry, "highlights": marks})
             if len(matches) >= limit:

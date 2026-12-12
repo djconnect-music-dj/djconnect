@@ -4321,6 +4321,13 @@ class _FrozenBroadcastMapping:
 
     items: tuple[tuple[str, Any], ...]
 
+    def for_delivery(self, rebuilt_fields: frozenset[str]) -> dict[str, Any]:
+        """Restore retained keys in order while current delivery rebuilds its projections."""
+        return {
+            key: None if key in rebuilt_fields else _thaw_broadcast_payload(value)
+            for key, value in self.items
+        }
+
 
 def _freeze_broadcast_payload(value: Any) -> Any:
     """Store delivery evidence without retaining mutable publication payloads."""
@@ -4442,6 +4449,15 @@ class RendererSafePlaybackProjection:
     def same_content(self, other: "RendererSafePlaybackProjection") -> bool:
         return self.__dict__ | {"updated_at": ""} == other.__dict__ | {"updated_at": ""}
 
+    def matches_timing(self, frame: dict[str, Any]) -> bool:
+        """Check the wire fields that bind a Horizon card to a playback frame."""
+        return (
+            frame.get("state") == self.state
+            and frame.get("item_id") == (self.item_id or None)
+            and frame.get("position_ms") == self.position_ms
+            and frame.get("duration_ms") == self.duration_ms
+        )
+
     def as_dict(self) -> dict[str, Any]:
         """Expose only renderer-safe presentation fields."""
         result: dict[str, Any] = {"state": self.state}
@@ -4529,7 +4545,7 @@ class BroadcastReplayEntry:
     delivery_sequence: int
     event_type: BroadcastEventType
     session_id: str
-    payload: Any
+    payload: _FrozenBroadcastMapping
     owner_only: bool
     recovery_cursor: str
 
@@ -4997,7 +5013,7 @@ class DJSessionBroadcastEngine:
                     "session_id": entry.session_id,
                     "delivery_sequence": entry.delivery_sequence,
                     "payload": self._safe_delivery_payload(
-                        _thaw_broadcast_payload(entry.payload), historical=True
+                        entry.payload.for_delivery(self._rebuilt_delivery_fields), historical=True
                     ),
                 }
                 for entry in replay_entries
@@ -5147,7 +5163,7 @@ class DJSessionBroadcastEngine:
             for moment in self.state.dj_moments
             if self._native_moment_in_scope(moment, include_owner_only)
         ]
-        latest = self.current_delivery_candidate_id()
+        latest = self.current_delivery_candidate_id() if entries else None
         current = self._prominent_native_id(entries, latest)
         # Only the newest admissible contribution is prominent now.
         for entry in entries:
@@ -5171,7 +5187,8 @@ class DJSessionBroadcastEngine:
     def _native_moment_in_scope(self, moment, include_owner_only):
         return (
             self.state.runtime_state is SessionRuntimeState.ACTIVE
-            and moment.moment_id not in self.content_pending_moment_ids | self.deleted_moment_ids
+            and moment.moment_id not in self.content_pending_moment_ids
+            and moment.moment_id not in self.deleted_moment_ids
             and (
                 include_owner_only
                 or moment.presentation_intent.visibility is not DJMomentVisibility.OWNER_ONLY
@@ -5230,7 +5247,12 @@ class DJSessionBroadcastEngine:
     ) -> dict[str, Any]:
         """Remove expired source copies at every transport delivery boundary."""
         native = self.native_delivery(include_owner_only=include_owner_only)
-        result = copy.deepcopy(payload)
+        # These projections are replaced or removed below at every delivery.
+        # Preserve their key positions without traversing stale nested values.
+        result = copy.deepcopy({
+            key: None if key in self._rebuilt_delivery_fields else value
+            for key, value in payload.items()
+        })
         # Incremental frames such as playback contain no copied contributions.
         # All frames still receive fresh scoped native delivery and speech data.
         if not self._delivery_copy_fields.isdisjoint(result.keys()):
@@ -5262,6 +5284,11 @@ class DJSessionBroadcastEngine:
             result, include_owner_only=include_owner_only, forecast_locale=forecast_locale
         )
 
+    _rebuilt_delivery_fields = frozenset({
+        "native_delivery", "passive_surface", "session_speech", "session_media",
+        "horizon_moment", "session_forecast",
+    })
+
     _delivery_copy_fields = frozenset({
         "dj_moment", "dj_moments", "presentation", "presentations", "session_flow",
     })
@@ -5290,7 +5317,7 @@ class DJSessionBroadcastEngine:
             for entry in all_admissions
             if entry["moment_id"] in source_ids and entry["qualification"] != "qualified"
         }
-        excluded.update(self.content_pending_moment_ids | self.deleted_moment_ids)
+        excluded.update(self.content_pending_moment_ids, self.deleted_moment_ids)
         if ended:
             excluded.update((moment.moment_id for moment in self.state.dj_moments))
         if not include_owner_only:
@@ -5352,20 +5379,16 @@ class DJSessionBroadcastEngine:
     def _append_current_forecast(self, result, *, include_owner_only, forecast_locale):
         if include_owner_only:
             from .horizon_preview import project
-            frame = result.get('playback', self.state.playback.as_dict())
-            current = self.state.playback.as_dict()
-            result['horizon_moment'] = (project(self, locale=forecast_locale)
-                if all(frame.get(key) == current.get(key) for key in
-                       ('state', 'item_id', 'position_ms', 'duration_ms')) else None)
+            current_frame = ("playback" not in result
+                             or self.state.playback.matches_timing(result["playback"]))
+            result["horizon_moment"] = project(self, locale=forecast_locale) if current_frame else None
         # Never relabel an old playback frame with a different value under its forecast revision.
         forecast = self.forecast.as_dict(locale=forecast_locale, include_queue=include_owner_only)
-        frame_playback = result.get("playback", self.state.playback.as_dict())
-        if forecast["state"] == "ready" and (
-            frame_playback.get("state") != "playing"
-            or self.forecast.context_item_id != frame_playback.get("item_id")
-        ):
-            result.pop("session_forecast", None)
-            return result
+        if forecast["state"] == "ready":
+            frame = result["playback"] if "playback" in result else self.state.playback.as_dict()
+            if frame.get("state") != "playing" or self.forecast.context_item_id != frame.get("item_id"):
+                result.pop("session_forecast", None)
+                return result
         allowed_images = (
             {a["url"] for a in self.forecast_artwork.public(self.state.playback.item_id)}
             if self.state.playback.state == "playing"

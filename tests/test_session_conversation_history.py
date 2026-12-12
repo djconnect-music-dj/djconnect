@@ -147,7 +147,7 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         fixture = _basis_fixture()
         build_connected, ROOT = fixture.build_connected, fixture.ROOT
         # The builder's earlier default receipt remains frozen.
-        FIXTURE = Path("examples/client_contracts/session_conversation_history/retention-bases-v2-core-4128-samsung-preview-successor.json")
+        FIXTURE = Path("examples/client_contracts/session_conversation_history/retention-bases-v2-core-performance-sql27-successor.json")
         original = ROOT/'examples/client_contracts/session_conversation_history/retention-bases-v1.json'
         self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(),
             '600e6c68e26b798ddb5dd73daf8b801464d8647ca68764766e37297f13ce3916')
@@ -413,6 +413,55 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status, 404, disabled)
         self.assertEqual(disabled, missing)
         self.assertEqual((await self.repo.async_session_record(session.session_id))["lifecycle_status"], "ACTIVE")
+
+    def test_already_normalized_text_keeps_original_combining_cluster(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        # Q with an acute accent stays two code points in NFKC. Either hit
+        # must include the complete cluster after the two-unit musical note.
+        text = "🎵Q\u0301ß"
+        for query in ("q", "\u0301"):
+            with self.subTest(query=query):
+                self.assertEqual(text_highlights(text, query), [{"start_utf16": 2, "length_utf16": 2}])
+        self.assertEqual(text_highlights(text, "s"), [{"start_utf16": 4, "length_utf16": 1}])
+
+    def test_unicode_miss_preserves_invalid_utf16_error(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        with self.assertRaises(UnicodeEncodeError):
+            text_highlights("Café\ud800", "absent")
+
+    def test_mixed_ascii_runs_keep_cluster_boundaries(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        text = "ABe\u0301CD🎵EF가GH"
+        for query, start, length in [("béC", 1, 4), ("D🎵e", 5, 4), ("f가g", 9, 4)]:
+            with self.subTest(query=query):
+                self.assertEqual(
+                    text_highlights(text, query), [{"start_utf16": start, "length_utf16": length}]
+                )
+
+    def test_latin1_title_offsets_with_normalization_and_casefold(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        for text, query, start, length in [
+            ("Été à la Côte", "Ｅ́ＴÉ", 0, 3),
+            ("Música · Café", "café", 9, 4),
+            ("Straße à Köln", "sse", 4, 2),
+            ("½ ÉTÉ", "1⁄2", 0, 1),
+        ]:
+            with self.subTest(text=text, query=query):
+                self.assertEqual(text_highlights(text, query), [
+                    {"start_utf16": start, "length_utf16": length}
+                ])
+
+    def test_expanding_casefold_counts_unique_utf16_ranges_toward_limit(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        self.assertEqual(
+            text_highlights("🎵" + "ß" * 101, "s"),
+            [{"start_utf16": offset, "length_utf16": 1} for offset in range(2, 102)],
+        )
 
     async def test_full_normalization_cross_character_utf16_highlights(self):
         from custom_components.djconnect.session_history_projection import text_highlights
@@ -1628,6 +1677,23 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(len(found["matches"]), 3)
         self.assertTrue(all(m["highlights"] for m in found["matches"]))
+
+        from custom_components.djconnect.session_history_projection import HistoryQueryError
+
+        original_query = "Ａnother ART"
+        first = await self.queries.async_search_entries(
+            "profile-a", session.session_id, original_query, limit=1
+        )
+        self.assertEqual(first["query"], original_query)
+        self.assertEqual(first["matches"], found["matches"][:1])
+        next_page = await self.queries.async_search_entries(
+            "profile-a", session.session_id, original_query, cursor=first["next_cursor"]
+        )
+        self.assertEqual(next_page["matches"], found["matches"][1:])
+        with self.assertRaisesRegex(HistoryQueryError, "invalid_history_cursor"):
+            await self.queries.async_search_entries(
+                "profile-a", session.session_id, "another art", cursor=first["next_cursor"]
+            )
 
     async def test_other_profile_cannot_query_or_search_private_timeline(self):
         session = await self.observed_session()

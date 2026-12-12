@@ -60,6 +60,24 @@ class HorizonPreviewTests(unittest.TestCase):
                 self.assertEqual(len(set(variants)), 4)
         asyncio.run(scenario())
 
+    def test_incremental_horizon_binds_all_four_playback_fields(self):
+        async def scenario():
+            _, active = await self.prepared()
+            broadcast = active.broadcast
+            playback = broadcast.state.playback.as_dict()
+            card = broadcast.as_dict()['horizon_moment']
+            self.assertIsNotNone(card)
+            self.assertEqual(broadcast._safe_delivery_payload({})['horizon_moment'], card)
+            for key, stale in [('state', 'paused'), ('item_id', ''), ('duration_ms', 0),
+                               ('position_ms', None)]:
+                with self.subTest(key=key):
+                    frame = {'playback': {**playback, key: stale}}
+                    self.assertIsNone(broadcast._safe_delivery_payload(frame)['horizon_moment'])
+            frame = {'playback': {**playback, 'title': 'Different display text'}}
+            self.assertEqual(broadcast._safe_delivery_payload(frame)['horizon_moment'], card)
+
+        asyncio.run(scenario())
+
     def test_read_never_renews_source_or_changes_publications(self):
         async def scenario():
             _, active = await self.prepared()

@@ -336,6 +336,7 @@ class SummaryTest(unittest.IsolatedAsyncioTestCase):
         connection.execute("DROP TABLE djconnect_session_acceptances")
         connection.execute("DROP TABLE djconnect_session_summaries")
         connection.execute("DROP INDEX djconnect_session_entry_message")
+        connection.execute("DROP INDEX idx_session_entries_owner_recent_playback")
         # Reconstruct an actual v5 store, not v5 metadata over newer tables.
         for table in ('djconnect_profile_dj_settings', 'djconnect_session_dj_settings',
                       'djconnect_settings_operations', 'djconnect_settings_clock',

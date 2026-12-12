@@ -11,6 +11,10 @@ import secrets
 import unicodedata
 
 
+_BEYOND_LATIN1 = re.compile(r"[^\x00-\xff]")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+
 class HistoryQueryError(ValueError):
     """Stable application error for malformed/stale history queries."""
 
@@ -21,7 +25,11 @@ def normalize_text(value: str) -> str:
 
 def text_highlights(text: str, query: str) -> list[dict]:
     """NFKC/casefold matching with original UTF-16 cluster boundaries for Swift."""
-    needle = normalize_text(query)
+    return text_highlights_for_normalized_query(text, normalize_text(query))
+
+
+def text_highlights_for_normalized_query(text: str, needle: str) -> list[dict]:
+    """Reuse one page's NFKC-casefolded search term across its eligible entries."""
     if not needle:
         return []
     if text.isascii():
@@ -29,7 +37,18 @@ def text_highlights(text: str, query: str) -> list[dict]:
         # Only the query still needs Unicode normalization (e.g. fullwidth).
         value, spans = text.lower(), None
     else:
-        value, spans = _normalized_text_spans(text)
+        # Substrings of NFKC text are also NFKC. On a casefold miss no
+        # cluster can contribute a mark. Keep the UTF-16 error for surrogates.
+        nfkc = unicodedata.is_normalized("NFKC", text)
+        folded = text.casefold() if nfkc else ""
+        if nfkc and needle not in folded and not _SURROGATE.search(text):
+            return []
+        # Latin-1 has no combining characters or surrogate pairs. When its
+        # normalized casefold does not expand, each match maps one-to-one.
+        if nfkc and len(folded) == len(text) and not _BEYOND_LATIN1.search(text):
+            value, spans = folded, None
+        else:
+            value, spans = _normalized_text_spans(text, nfkc=nfkc)
     at = 0
     found = []
     while len(found) < 100:
@@ -39,13 +58,15 @@ def text_highlights(text: str, query: str) -> list[dict]:
         end = index + len(needle)
         left, right = (index, end) if spans is None else (spans[index][0], spans[end - 1][1])
         mark = {"start_utf16": left, "length_utf16": right - left}
-        if mark not in found:
+        # Matches advance in source order. Casefold expansion can repeat
+        # the previous UTF-16 range, but never an earlier distinct range.
+        if spans is None or not found or found[-1] != mark:
             found.append(mark)
         at = end
     return found
 
 
-def _normalized_text_spans(text: str) -> tuple[str, list[tuple[int, int]]]:
+def _normalized_text_spans(text: str, *, nfkc: bool) -> tuple[str, list[tuple[int, int]]]:
     """Map normalized non-ASCII text back to the original UTF-16 clusters."""
     normalized = []
     spans = []
@@ -53,27 +74,32 @@ def _normalized_text_spans(text: str) -> tuple[str, list[tuple[int, int]]]:
     start = 0
     offset = 0
 
-    def emit(value, first, last):
-        folded = normalize_text(value)
-        normalized.extend(folded)
-        spans.extend([(first, last)] * len(folded))
+    def emit(folded, first, last):
+        normalized.append(folded)
+        span = (first, last)
+        if len(folded) == 1:
+            spans.append(span)
+        else:
+            spans.extend([span] * len(folded))
 
     for char in text:
-        length = len(char.encode("utf-16-le")) // 2
-        if (
-            cluster
-            and not unicodedata.combining(char)
-            and normalize_text(cluster + char) == normalize_text(cluster) + normalize_text(char)
-        ):
-            emit(cluster, start, offset)
-            cluster = ""
-            start = offset
-        if not cluster:
-            start = offset
+        point = ord(char)
+        if 0xD800 <= point <= 0xDFFF:
+            # Preserve strict UTF-16 encoding errors for unpaired surrogates.
+            char.encode("utf-16-le")
+        if cluster and not unicodedata.combining(char):
+            # NFKC substrings need no further normalization. For other text,
+            # only adjacent ASCII clusters have that same guarantee here.
+            independent = nfkc or (cluster.isascii() and char.isascii())
+            folded = cluster.casefold() if independent else normalize_text(cluster)
+            if independent or normalize_text(cluster + char) == folded + normalize_text(char):
+                emit(folded, start, offset)
+                cluster = ""
+                start = offset
         cluster += char
-        offset += length
+        offset += 2 if point > 0xFFFF else 1
     if cluster:
-        emit(cluster, start, offset)
+        emit(normalize_text(cluster), start, offset)
     return "".join(normalized), spans
 
 

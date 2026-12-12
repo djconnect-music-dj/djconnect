@@ -133,11 +133,11 @@ class ForecastProjection:
 
     def as_dict(self, *, locale: str | None = None, include_queue: bool = True) -> dict[str, Any]:
         """Expiry projection does not advance revisions/deadlines or do work."""
-        result = copy.deepcopy(self.value or {'contract_version': VERSION,
-                                             'session_id': self.session_id, 'revision': self.revision,
-                                             'state': 'empty', 'nominal_window_seconds': 900,
-                                             'supported_window_seconds': 0, 'summary': '',
-                                             'sections': [], 'imagery': [], 'current_anchor': None})
+        result = copy.deepcopy(self.value) if self.value else {
+            'contract_version': VERSION, 'session_id': self.session_id, 'revision': self.revision,
+            'state': 'empty', 'nominal_window_seconds': 900, 'supported_window_seconds': 0,
+            'summary': '', 'sections': [], 'imagery': [], 'current_anchor': None,
+        }
         queue = self._semantic.get('queue_preview')
         denied = not self.authority() or (queue and not self._queue_authority())
         queue_expired = bool(queue and self._optional_queue_expired(queue))
@@ -150,12 +150,15 @@ class ForecastProjection:
             result.update(state='withdrawn' if self.withdrawn or denied else 'expired', summary='',
                           supported_window_seconds=0, sections=[], imagery=[], current_anchor=None)
         else:
-            if self._semantic and (locale is not None or not include_queue or queue_expired):
+            render_locale = locale or self._locale
+            omit_queue = bool(queue) and (not include_queue or queue_expired)
+            if self._semantic and (render_locale != self._locale or omit_queue):
                 # Re-render only the original accepted meanings, never replan.
-                semantic = dict(self._semantic)
-                if not include_queue or queue_expired:
-                    semantic.pop('queue_preview', None)
-                result['summary'], result['sections'] = realize(semantic, locale or self._locale, self._persona)
+                semantic = self._semantic
+                if omit_queue:
+                    semantic = dict(semantic)
+                    del semantic['queue_preview']
+                result['summary'], result['sections'] = realize(semantic, render_locale, self._persona)
             if queue_expired:
                 result.update(revision=self.revision + 1, valid_until=self._base_valid_until)
             result['imagery'] = [a for a in result['imagery']
