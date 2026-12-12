@@ -11,6 +11,9 @@ import secrets
 import unicodedata
 
 
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+
 class HistoryQueryError(ValueError):
     """Stable application error for malformed/stale history queries."""
 
@@ -29,6 +32,14 @@ def text_highlights(text: str, query: str) -> list[dict]:
         # Only the query still needs Unicode normalization (e.g. fullwidth).
         value, spans = text.lower(), None
     else:
+        # Substrings of NFKC text are also NFKC. On a casefold miss no
+        # cluster can contribute a mark. Keep the UTF-16 error for surrogates.
+        if (
+            unicodedata.is_normalized("NFKC", text)
+            and needle not in text.casefold()
+            and not _SURROGATE.search(text)
+        ):
+            return []
         value, spans = _normalized_text_spans(text)
     at = 0
     found = []

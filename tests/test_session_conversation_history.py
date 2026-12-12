@@ -414,6 +414,12 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(disabled, missing)
         self.assertEqual((await self.repo.async_session_record(session.session_id))["lifecycle_status"], "ACTIVE")
 
+    def test_unicode_miss_preserves_invalid_utf16_error(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        with self.assertRaises(UnicodeEncodeError):
+            text_highlights("Café\ud800", "absent")
+
     def test_mixed_ascii_runs_keep_cluster_boundaries(self):
         from custom_components.djconnect.session_history_projection import text_highlights
 
