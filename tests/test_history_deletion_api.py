@@ -194,9 +194,18 @@ class PairedHistoryDeleteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(await self.query._repository.async_session_record(self.target.session_id))
 
     async def test_same_pending_operation_resumes_after_lost_ack_without_process_restart(self):
+        revision = self.query._repository.async_visible_session_revision
+        self.assertEqual(await revision('profile-a', self.target.session_id), self.before['_sql_revision'])
+        self.assertIsNone(await revision('other-owner', self.target.session_id))
+        entries = self.query._repository.async_entry_records
+        self.assertTrue(await entries('profile-a', self.target.session_id))
+        self.assertEqual(await entries('other-owner', self.target.session_id), [])
         self.store.raise_after_save = True
         result, status = await self.delete()
         self.assertEqual((status, result['error']), (503, 'history_delete_outcome_unknown'))
+        self.assertIsNone(await revision('profile-a', self.target.session_id))
+        for descending in (False, True):
+            self.assertEqual(await entries('profile-a', self.target.session_id, descending=descending), [])
         self.store.raise_after_save = False
         result, status = await self.delete()
         self.assertEqual(status, 200, result)

@@ -4329,27 +4329,34 @@ class _FrozenBroadcastMapping:
         }
 
 
+_BROADCAST_CONTAINERS = (dict, list, tuple)
+
+
 def _freeze_broadcast_payload(value: Any) -> Any:
     """Store delivery evidence without retaining mutable publication payloads."""
     if isinstance(value, dict):
-        return _FrozenBroadcastMapping(
-            tuple(
-                (str(key), _freeze_broadcast_payload(item))
-                for key, item in value.items()
-            )
-        )
+        # Most renderer fields are scalar. Descend only into containers,
+        # preserving the original field order and immutable replay boundary.
+        items = []
+        for key, item in value.items():
+            if isinstance(item, _BROADCAST_CONTAINERS):
+                item = _freeze_broadcast_payload(item)
+            items.append((str(key), item))
+        return _FrozenBroadcastMapping(tuple(items))
     if isinstance(value, (list, tuple)):
-        return tuple(_freeze_broadcast_payload(item) for item in value)
+        return tuple(map(_freeze_broadcast_payload, value))
     return value
 
 
 def _thaw_broadcast_payload(value: Any) -> Any:
     """Copy an internal immutable replay payload into a renderer-safe event."""
+    if type(value) is str or type(value) is int or value is None or type(value) is bool:
+        return value
     if isinstance(value, _FrozenBroadcastMapping):
         return {key: _thaw_broadcast_payload(item) for key, item in value.items}
     if isinstance(value, tuple):
         return [_thaw_broadcast_payload(item) for item in value]
-    return value
+    return copy.deepcopy(value)
 
 
 @dataclass(frozen=True)
@@ -4500,29 +4507,44 @@ class DJBroadcastState:
     dj_persona: str = "home_dj"
     persona_revision: int = 0
 
+    def audience_dict(self) -> dict[str, Any]:
+        """Return independent containers for the public audience aggregates."""
+        return {
+            "signal_totals": dict(self.audience_totals),
+            "recent_activity": list(self.recent_audience_activity),
+        }
+
+    def planner_dict(self) -> dict[str, Any]:
+        """Project the same Planner fields for snapshots and incremental events."""
+        return {
+            "planning_state": str(self.planning_state),
+            "planning_horizon_minutes": self.planning_horizon_minutes,
+            "current_direction": self.session_direction.direction.value,
+            "session_direction": self.session_direction.as_dict(),
+        }
+
+    def session_dict(self) -> dict[str, Any]:
+        """Project the same session settings and revisions for events and snapshots."""
+        return {
+            "session_id": self.session_id,
+            "runtime_state": str(self.runtime_state),
+            "selected_mood": self.selected_mood,
+            "mood_revision": self.mood_revision,
+            "selected_presence": canonical_presence(self.selected_presence),
+            "presence_revision": self.presence_revision,
+            "dj_persona": self.dj_persona,
+            "persona_revision": self.persona_revision,
+            "locale": self.locale,
+        }
+
     def as_dict(self, *, include_owner_only: bool = True) -> dict[str, Any]:
         """Return canonical state with its Planner-produced Session Flow."""
         return {
-            "session": {
-                "session_id": self.session_id,
-                "runtime_state": str(self.runtime_state),
-                "selected_mood": self.selected_mood,
-                "mood_revision": self.mood_revision,
-                "selected_presence": canonical_presence(self.selected_presence),
-                "presence_revision": self.presence_revision,
-                "dj_persona": self.dj_persona,
-                "persona_revision": self.persona_revision,
-                "locale": self.locale,
-            },
+            "session": self.session_dict(),
             "playback": self.playback.as_dict(),
-            "planner": {
-                "planning_state": str(self.planning_state),
-                "planning_horizon_minutes": self.planning_horizon_minutes,
-                "current_direction": self.session_direction.direction.value,
-                "session_direction": self.session_direction.as_dict(),
-            },
+            "planner": self.planner_dict(),
             "session_flow": self.session_flow.as_dict(),
-            "audience": {"signal_totals": self.audience_totals, "recent_activity": list(self.recent_audience_activity)},
+            "audience": self.audience_dict(),
             "dj_moments": [
                 moment.as_dict()
                 for moment in self.dj_moments
@@ -4632,6 +4654,9 @@ class DJSessionBroadcastEngine:
 
     _moment_delivery_boundaries: dict[str, MomentDeliveryBoundary] = field(default_factory=dict, init=False, repr=False)
     _native_revision: str = field(default="", init=False, repr=False)
+    _empty_native_revision: tuple[str, str] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     _owner_only_moment_ids: set[str] = field(default_factory=set, init=False, repr=False)
     _invalidated_current_moment_ids: set[str] = field(default_factory=set, init=False, repr=False)
     deleted_moment_ids: set[str] = field(default_factory=set, init=False, repr=False)
@@ -4745,16 +4770,23 @@ class DJSessionBroadcastEngine:
     def publish_session_flow(self, session_flow: DJSessionFlow) -> None:
         """Publish the Runtime-supplied Planner output to Broadcast State."""
         self.state = DJBroadcastState(**{**self.state.__dict__, "session_flow": session_flow})
-        state = self.as_dict()
-        self._publish(BroadcastEventType.PLANNER_UPDATED, {"planner": state["planner"]})
-        self._publish(BroadcastEventType.SESSION_FLOW_UPDATED, {"session_flow": state["session_flow"]})
+        if self.content_pending:
+            raise PermissionError("content_delete_outcome_unknown")
+        # Capture and redact Flow before Planner callbacks can change authority.
+        # Each publication still checks delivery scope again in _publish.
+        flow = {"session_flow": session_flow.as_dict()}
+        self._redact_delivery_copies(flow, include_owner_only=True)
+        self._publish(BroadcastEventType.PLANNER_UPDATED, {"planner": self.state.planner_dict()})
+        self._publish(BroadcastEventType.SESSION_FLOW_UPDATED, flow)
 
     def update_session_direction(self, session_direction: SessionDirection) -> None:
         """Reflect a Planner-approved, Runtime-owned Direction change."""
         self.state = DJBroadcastState(
             **{**self.state.__dict__, "session_direction": session_direction}
         )
-        self._publish(BroadcastEventType.PLANNER_UPDATED, {"planner": self.as_dict()["planner"]})
+        if self.content_pending:
+            raise PermissionError("content_delete_outcome_unknown")
+        self._publish(BroadcastEventType.PLANNER_UPDATED, {"planner": self.state.planner_dict()})
 
     def update_playback(self, playback: RendererSafePlaybackProjection, *, observed_active=None) -> bool:
         """Publish one replacement projection only when its safe content changes."""
@@ -4784,6 +4816,11 @@ class DJSessionBroadcastEngine:
         self._publish_playback(BroadcastEventType.PLAYBACK_PROGRESS)
         return True
 
+    def _publish_session(self, event_type: BroadcastEventType) -> None:
+        if self.content_pending:
+            raise PermissionError("content_delete_outcome_unknown")
+        self._publish(event_type, {"session": self.state.session_dict()})
+
     def _publish_playback(self, event_type: BroadcastEventType) -> None:
         # Keep the snapshot's deletion fence, but serialize only the changed
         # section. _publish still fences and scopes its normal delivery payload.
@@ -4793,7 +4830,13 @@ class DJSessionBroadcastEngine:
 
     def publish_audience_state(self, totals: dict[str, int], recent_activity: tuple[str, ...]) -> None:
         self.state = DJBroadcastState(**{**self.state.__dict__, "audience_totals": dict(totals), "recent_audience_activity": recent_activity})
-        self._publish(BroadcastEventType.AUDIENCE_UPDATED, {"audience": self.as_dict()["audience"]})
+        self._publish(BroadcastEventType.AUDIENCE_UPDATED, {"audience": self.audience_snapshot()})
+
+    def audience_snapshot(self) -> dict[str, Any]:
+        """Fence both event publication and the response after subscriber callbacks."""
+        if self.content_pending:
+            raise PermissionError("content_delete_outcome_unknown")
+        return self.state.audience_dict()
 
     def publish_moment(self, moment: DJMoment) -> None:
         """Project a validated Moment without exposing private projections."""
@@ -5012,9 +5055,7 @@ class DJSessionBroadcastEngine:
                     "event_type": str(entry.event_type),
                     "session_id": entry.session_id,
                     "delivery_sequence": entry.delivery_sequence,
-                    "payload": self._safe_delivery_payload(
-                        entry.payload.for_delivery(self._rebuilt_delivery_fields), historical=True
-                    ),
+                    "payload": self._safe_delivery_payload(entry.payload, historical=True),
                 }
                 for entry in replay_entries
             ],
@@ -5164,7 +5205,7 @@ class DJSessionBroadcastEngine:
             if self._native_moment_in_scope(moment, include_owner_only)
         ]
         latest = self.current_delivery_candidate_id() if entries else None
-        current = self._prominent_native_id(entries, latest)
+        current = self._prominent_native_id(entries, latest) if entries else None
         # Only the newest admissible contribution is prominent now.
         for entry in entries:
             entry["current_display_allowed"] = entry["moment_id"] == current
@@ -5172,16 +5213,24 @@ class DJSessionBroadcastEngine:
             "schema_version": 1,
             "session_id": self.state.session_id,
             "current_moment_id": current,
-            "current_silence_moment_id": self._prominent_silence_id(entries, latest),
+            "current_silence_moment_id": self._prominent_silence_id(entries, latest) if entries else None,
             "active_flow_moment_ids": [
                 entry["moment_id"] for entry in entries if entry["active_flow_display_allowed"]
             ],
             "admissions": entries,
             "revocation_scope": "session",
         }
-        result["revision"] = hashlib.sha256(
-            json.dumps(result, sort_keys=True).encode()
-        ).hexdigest()[:24]
+        # After live scope checks, only the session ID varies in an empty
+        # projection. Reuse its digest, never the admissions or mutable lists.
+        empty_revision = self._empty_native_revision
+        if not entries and empty_revision and empty_revision[0] == result["session_id"]:
+            result["revision"] = empty_revision[1]
+        else:
+            result["revision"] = hashlib.sha256(
+                json.dumps(result, sort_keys=True).encode()
+            ).hexdigest()[:24]
+            if not entries:
+                self._empty_native_revision = (result["session_id"], result["revision"])
         return result
 
     def _native_moment_in_scope(self, moment, include_owner_only):
@@ -5236,9 +5285,35 @@ class DJSessionBroadcastEngine:
             None,
         )
 
+    def _copy_delivery_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Keep projection positions and isolate each subscriber's playback frame."""
+        retained = {
+            key: None if key in self._rebuilt_delivery_fields else value
+            for key, value in payload.items()
+        }
+        playback = retained.get("playback")
+        if type(playback) is not dict or not retained.keys() <= self._playback_delivery_fields:
+            return copy.deepcopy(retained)
+
+        # Renderer fields are scalars except for the up-next card. Richer
+        # frames still need recursive isolation, including future extensions.
+        frame = playback.copy()
+        for key, value in playback.items():
+            if type(key) is not str:
+                return copy.deepcopy(retained)
+            if type(value) is str or type(value) is int:
+                continue
+            if key != "up_next" or type(value) is not dict:
+                return copy.deepcopy(retained)
+            if any(type(k) is not str or type(v) is not str for k, v in value.items()):
+                return copy.deepcopy(retained)
+            frame[key] = value.copy()
+        retained["playback"] = frame
+        return retained
+
     def _safe_delivery_payload(
         self,
-        payload: dict[str, Any],
+        payload: dict[str, Any] | _FrozenBroadcastMapping,
         *,
         include_owner_only: bool = True,
         historical: bool = False,
@@ -5246,13 +5321,12 @@ class DJSessionBroadcastEngine:
         forecast_locale: str | None = None,
     ) -> dict[str, Any]:
         """Remove expired source copies at every transport delivery boundary."""
+        # Thawing already gives this replay its own nested containers.
+        if isinstance(payload, _FrozenBroadcastMapping):
+            result = payload.for_delivery(self._rebuilt_delivery_fields)
+        else:
+            result = self._copy_delivery_payload(payload)
         native = self.native_delivery(include_owner_only=include_owner_only)
-        # These projections are replaced or removed below at every delivery.
-        # Preserve their key positions without traversing stale nested values.
-        result = copy.deepcopy({
-            key: None if key in self._rebuilt_delivery_fields else value
-            for key, value in payload.items()
-        })
         # Incremental frames such as playback contain no copied contributions.
         # All frames still receive fresh scoped native delivery and speech data.
         if not self._delivery_copy_fields.isdisjoint(result.keys()):
@@ -5288,6 +5362,8 @@ class DJSessionBroadcastEngine:
         "native_delivery", "passive_surface", "session_speech", "session_media",
         "horizon_moment", "session_forecast",
     })
+
+    _playback_delivery_fields = _rebuilt_delivery_fields | {"playback"}
 
     _delivery_copy_fields = frozenset({
         "dj_moment", "dj_moments", "presentation", "presentations", "session_flow",
@@ -8185,10 +8261,7 @@ class _PlaybackObservationAttempt:
             self.active, self.projection, self.occurrence
         )
         if not self.changed and self.active.broadcast.passive_grants:
-            self.active.broadcast._publish(
-                BroadcastEventType.PLAYBACK_CHANGED,
-                {"playback": self.active.broadcast.as_dict()["playback"]},
-            )
+            self.active.broadcast._publish_playback(BroadcastEventType.PLAYBACK_CHANGED)
         manager._replace_playback_progress_clock(
             self.owner_profile_id, self.projection, self.session_id
         )
@@ -8549,8 +8622,7 @@ class SessionRuntimeManager:
             active.planner.clear_discover_narrative()
         try:
             active.broadcast.update_forecast(updated)
-            active.broadcast._publish(BroadcastEventType.PRESENCE_CHANGED,
-                                     {"session": active.broadcast.as_dict()["session"]})
+            active.broadcast._publish_session(BroadcastEventType.PRESENCE_CHANGED)
         except Exception:
             _LOGGER.warning("Migrated Presence requires transport readback")
         return updated
@@ -8872,9 +8944,7 @@ class SessionRuntimeManager:
                 (changed_presence, BroadcastEventType.PRESENCE_CHANGED),
             ):
                 if changed:
-                    active.broadcast._publish(
-                        event, {"session": active.broadcast.as_dict()["session"]}
-                    )
+                    active.broadcast._publish_session(event)
         except Exception:
             # Durable acceptance remains success when transport delivery fails.
             _LOGGER.warning("Accepted DJ settings require transport readback")
@@ -10129,10 +10199,7 @@ class SessionRuntimeManager:
             )
             self._publish_legacy_settings_confirmation(owner_profile_id, updated, confirmation)
             active.broadcast.update_forecast(updated)
-            active.broadcast._publish(
-                BroadcastEventType.PRESENCE_CHANGED,
-                {"session": active.broadcast.as_dict()["session"]},
-            )
+            active.broadcast._publish_session(BroadcastEventType.PRESENCE_CHANGED)
             return updated
 
     @staticmethod
@@ -10226,9 +10293,7 @@ class SessionRuntimeManager:
             self._notify_canvas_mood_change(owner_profile_id)
             self._publish_legacy_settings_confirmation(owner_profile_id, updated, confirmation)
             active.broadcast.update_forecast(updated)
-            active.broadcast._publish(
-                BroadcastEventType.MOOD_CHANGED, {"session": active.broadcast.as_dict()["session"]}
-            )
+            active.broadcast._publish_session(BroadcastEventType.MOOD_CHANGED)
             return updated
 
     async def _accept_runtime_setting_storage(
@@ -10336,10 +10401,7 @@ class SessionRuntimeManager:
             self._active_by_profile[owner_profile_id] = updated
             self._publish_legacy_settings_confirmation(owner_profile_id, updated, confirmation)
             active.broadcast.update_forecast(updated)
-            active.broadcast._publish(
-                BroadcastEventType.PERSONA_CHANGED,
-                {"session": active.broadcast.as_dict()["session"]},
-            )
+            active.broadcast._publish_session(BroadcastEventType.PERSONA_CHANGED)
             return updated
 
     async def async_accept_conversation(
@@ -10607,7 +10669,7 @@ class SessionRuntimeManager:
             for active in self._active_by_profile.values():
                 if active.session_id == session_id and secrets.compare_digest(active.broadcast.broadcast_token, broadcast_token):
                     active.submit_audience_signal(signal_type, value)
-                    return active.broadcast.as_dict()["audience"]
+                    return active.broadcast.audience_snapshot()
             return None
 
     async def async_unsubscribe(

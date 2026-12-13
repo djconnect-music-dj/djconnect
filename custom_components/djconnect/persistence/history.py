@@ -39,6 +39,23 @@ class HistoricalDJMomentProjection:
     projection_version: int = 1
 
 
+def _entry_record(row: tuple[object, ...]) -> dict:
+    """Map the common ten-column session entry projection in query order."""
+    entry_id, session_id, order, kind, reference_id, body, occurred_at, retained_until, visibility, revoked_at = row
+    return {
+        "entry_id": entry_id,
+        "session_id": session_id,
+        "order": order,
+        "kind": kind,
+        "reference_id": reference_id,
+        "body": body,
+        "occurred_at": occurred_at,
+        "retained_until": retained_until,
+        "visibility": visibility,
+        "revoked_at": revoked_at,
+    }
+
+
 class HistoricalProjectionRepository(PersistenceRepository):
     async def async_owner_revision(
         self, owner_profile_id: str, *, include_active: bool = False
@@ -103,25 +120,55 @@ class HistoricalProjectionRepository(PersistenceRepository):
         return await self._async_in_transaction(read)
 
     async def async_session_record(self, session_id: str) -> dict | None:
+        return await self._async_in_transaction(lambda tx: self._session_record_tx(tx, session_id))
+
+    async def async_session_with_retention(self, session_id: str) -> tuple[dict | None, tuple[int, int]]:
+        """Read the initial header and its retention policy in one SQLite snapshot."""
+        def read(tx):
+            return self._session_record_tx(tx, session_id), self._retention_policy_tx(tx)
+
+        return await self._async_in_transaction(read)
+
+    @staticmethod
+    def _session_record_tx(tx: PersistenceTransaction, session_id: str) -> dict | None:
+        row = tx.fetchone(
+            """SELECT session_id,owner_profile_id,lifecycle_status,created_at,started_at,
+                      ended_at,interrupted_at,history_revision,history_enabled
+               FROM djconnect_persistent_sessions AS session
+               WHERE session_id=? AND NOT EXISTS (
+                   SELECT 1 FROM djconnect_history_deletion_targets AS deletion
+                   WHERE deletion.owner_profile_id=session.owner_profile_id
+                     AND deletion.session_id=session.session_id)""",
+            (session_id,),
+        )
+        keys = (
+            "session_id",
+            "owner_profile_id",
+            "lifecycle_status",
+            "created_at",
+            "started_at",
+            "ended_at",
+            "interrupted_at",
+            "revision",
+            "history_enabled",
+        )
+        from .summary import attach_tx
+
+        return attach_tx(tx, [dict(zip(keys, row))])[0] if row else None
+
+    async def async_visible_session_revision(self, owner_profile_id: str, session_id: str) -> int | None:
+        """Recheck visibility and revision after awaits without rebuilding the summary."""
         def read(tx):
             row = tx.fetchone(
-                "SELECT session_id,owner_profile_id,lifecycle_status,created_at,started_at,ended_at,interrupted_at,history_revision,history_enabled FROM djconnect_persistent_sessions WHERE session_id=? AND " "NOT EXISTS (SELECT 1 FROM djconnect_history_deletion_targets AS deletion WHERE deletion.owner_profile_id=djconnect_persistent_sessions.owner_profile_id AND deletion.session_id=djconnect_persistent_sessions.session_id)",
-                (session_id,),
+                """SELECT history_revision FROM djconnect_persistent_sessions AS session
+                   WHERE owner_profile_id=? AND session_id=?
+                     AND NOT EXISTS (
+                         SELECT 1 FROM djconnect_history_deletion_targets AS deletion
+                         WHERE deletion.owner_profile_id=session.owner_profile_id
+                           AND deletion.session_id=session.session_id)""",
+                (owner_profile_id, session_id),
             )
-            keys = (
-                "session_id",
-                "owner_profile_id",
-                "lifecycle_status",
-                "created_at",
-                "started_at",
-                "ended_at",
-                "interrupted_at",
-                "revision",
-                "history_enabled",
-            )
-            from .summary import attach_tx
-
-            return attach_tx(tx, [dict(zip(keys, row))])[0] if row else None
+            return row[0] if row else None
 
         return await self._async_in_transaction(read)
 
@@ -137,18 +184,19 @@ class HistoricalProjectionRepository(PersistenceRepository):
         kind: str = "",
     ) -> list[dict]:
         def read(tx):
-            # Both query shapes are fixed SQL; all cursor/owner/bound values bind as data.
-            query = (
-                "SELECT entry_id,session_id,entry_order,kind,reference_id,body,occurred_at,"
-                "retained_until,visibility,revoked_at FROM djconnect_session_entries "
-                "WHERE owner_profile_id=? AND session_id=? AND entry_order>? AND entry_order<? AND (?='' OR kind=?) "
-                "AND " "NOT EXISTS (SELECT 1 FROM djconnect_history_deletion_targets AS deletion WHERE deletion.owner_profile_id=djconnect_session_entries.owner_profile_id AND deletion.session_id=djconnect_session_entries.session_id)" " ORDER BY entry_order DESC LIMIT ?"
-                if descending
-                else "SELECT entry_id,session_id,entry_order,kind,reference_id,body,occurred_at,"
-                "retained_until,visibility,revoked_at FROM djconnect_session_entries "
-                "WHERE owner_profile_id=? AND session_id=? AND entry_order>? AND entry_order<? AND (?='' OR kind=?) "
-                "AND " "NOT EXISTS (SELECT 1 FROM djconnect_history_deletion_targets AS deletion WHERE deletion.owner_profile_id=djconnect_session_entries.owner_profile_id AND deletion.session_id=djconnect_session_entries.session_id)" " ORDER BY entry_order ASC LIMIT ?"
-            )
+            # This page has one owner and session. Reuse those bindings so
+            # SQLite checks the deletion target once in the same statement.
+            query = """
+                SELECT entry_id,session_id,entry_order,kind,reference_id,body,occurred_at,
+                       retained_until,visibility,revoked_at
+                FROM djconnect_session_entries
+                WHERE owner_profile_id=?1 AND session_id=?2
+                  AND entry_order>?3 AND entry_order<?4 AND (?5='' OR kind=?5)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM djconnect_history_deletion_targets
+                      WHERE owner_profile_id=?1 AND session_id=?2)
+            """
+            query += " ORDER BY entry_order DESC LIMIT ?6" if descending else " ORDER BY entry_order ASC LIMIT ?6"
             rows = tx.fetchall(
                 query,
                 (
@@ -157,23 +205,10 @@ class HistoricalProjectionRepository(PersistenceRepository):
                     after,
                     before if before is not None else 9223372036854775807,
                     kind,
-                    kind,
                     min(251, limit),
                 ),
             )
-            keys = (
-                "entry_id",
-                "session_id",
-                "order",
-                "kind",
-                "reference_id",
-                "body",
-                "occurred_at",
-                "retained_until",
-                "visibility",
-                "revoked_at",
-            )
-            return [dict(zip(keys, row)) for row in rows]
+            return [_entry_record(row) for row in rows]
 
         return await self._async_in_transaction(read)
 
@@ -201,9 +236,7 @@ class HistoricalProjectionRepository(PersistenceRepository):
                    ORDER BY entry_order DESC LIMIT 251""",
                 (owner, session_id, json.dumps(occurrences)),
             )
-            keys = ("entry_id", "session_id", "order", "kind", "reference_id", "body",
-                    "occurred_at", "retained_until", "visibility", "revoked_at")
-            return [dict(zip(keys, row)) for row in rows]
+            return [_entry_record(row) for row in rows]
 
         return await self._async_in_transaction(read)
 
@@ -222,19 +255,7 @@ class HistoricalProjectionRepository(PersistenceRepository):
                 "AND deletion.session_id=djconnect_session_entries.session_id) LIMIT 2",
                 (owner_profile_id, session_id, moment_id, entry_id, moment_id),
             )
-            keys = (
-                "entry_id",
-                "session_id",
-                "order",
-                "kind",
-                "reference_id",
-                "body",
-                "occurred_at",
-                "retained_until",
-                "visibility",
-                "revoked_at",
-            )
-            return dict(zip(keys, rows[0])) if len(rows) == 1 else None
+            return _entry_record(rows[0]) if len(rows) == 1 else None
 
         return await self._async_in_transaction(read)
 
@@ -284,9 +305,7 @@ class HistoricalProjectionRepository(PersistenceRepository):
                 "AND NOT EXISTS (SELECT 1 FROM djconnect_history_deletion_targets d "
                 "WHERE d.owner_profile_id=e.owner_profile_id AND d.session_id=e.session_id) LIMIT 2",
                 (owner,session_id,operation_id))
-            keys=('entry_id','session_id','order','kind','reference_id','body','occurred_at',
-                'retained_until','visibility','revoked_at')
-            return dict(zip(keys,rows[0])) if len(rows)==1 else None
+            return _entry_record(rows[0]) if len(rows) == 1 else None
         return await self._async_in_transaction(read)
 
     async def async_current_playback_entry(
@@ -313,19 +332,7 @@ class HistoricalProjectionRepository(PersistenceRepository):
                 "SELECT e.entry_id,e.session_id,e.entry_order,e.kind,e.reference_id,e.body,e.occurred_at,e.retained_until,e.visibility,e.revoked_at FROM djconnect_session_entries e JOIN djconnect_persistent_sessions s ON s.session_id=e.session_id WHERE e.owner_profile_id=? AND e.kind='playback_observed' AND s.lifecycle_status IN ('ENDED','INTERRUPTED') AND " "NOT EXISTS (SELECT 1 FROM djconnect_history_deletion_targets AS deletion WHERE deletion.owner_profile_id=e.owner_profile_id AND deletion.session_id=e.session_id)" " ORDER BY e.occurred_at DESC,e.entry_id DESC LIMIT 251",
                 (owner_profile_id,),
             )
-            keys = (
-                "entry_id",
-                "session_id",
-                "order",
-                "kind",
-                "reference_id",
-                "body",
-                "occurred_at",
-                "retained_until",
-                "visibility",
-                "revoked_at",
-            )
-            return [dict(zip(keys, row)) for row in rows]
+            return [_entry_record(row) for row in rows]
 
         return await self._async_in_transaction(read)
 
@@ -526,8 +533,13 @@ class HistoricalProjectionRepository(PersistenceRepository):
                 media.end_history_change(token, **scope)
 
     async def async_retention_policy(self) -> tuple[int, int]:
-        return await self._async_in_transaction(lambda tx: tx.fetchone(
-            "SELECT retention_days,revision FROM djconnect_session_retention WHERE singleton=1"))
+        return await self._async_in_transaction(self._retention_policy_tx)
+
+    @staticmethod
+    def _retention_policy_tx(tx: PersistenceTransaction) -> tuple[int, int]:
+        return tx.fetchone(
+            "SELECT retention_days,revision FROM djconnect_session_retention WHERE singleton=1"
+        )
 
     @property
     def retention_fence(self):

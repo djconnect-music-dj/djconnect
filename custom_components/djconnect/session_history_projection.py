@@ -12,6 +12,7 @@ import unicodedata
 
 
 _BEYOND_LATIN1 = re.compile(r"[^\x00-\xff]")
+_NON_SINGLE_UTF16 = re.compile(r"[\ud800-\udfff\U00010000-\U0010ffff]")
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
@@ -43,10 +44,18 @@ def text_highlights_for_normalized_query(text: str, needle: str) -> list[dict]:
         folded = text.casefold() if nfkc else ""
         if nfkc and needle not in folded and not _SURROGATE.search(text):
             return []
-        # Latin-1 has no combining characters or surrogate pairs. When its
-        # normalized casefold does not expand, each match maps one-to-one.
-        if nfkc and len(folded) == len(text) and not _BEYOND_LATIN1.search(text):
+        # Without casefold expansion, direct offsets are safe when each
+        # cluster occupies one UTF-16 unit. Latin-1 always passes both tests.
+        if nfkc and len(folded) == len(text) and (
+            not _BEYOND_LATIN1.search(text)
+            or (
+                not _NON_SINGLE_UTF16.search(text)
+                and not any(map(unicodedata.combining, text))
+            )
+        ):
             value, spans = folded, None
+        elif nfkc and len(folded) == len(text):
+            value, spans = folded, _one_to_one_utf16_spans(text)
         else:
             value, spans = _normalized_text_spans(text, nfkc=nfkc)
     at = 0
@@ -64,6 +73,27 @@ def text_highlights_for_normalized_query(text: str, needle: str) -> list[dict]:
             found.append(mark)
         at = end
     return found
+
+
+def _one_to_one_utf16_spans(text: str) -> list[tuple[int, int]]:
+    """Map one-to-one casefolds to full UTF-16 clusters in already normalized text."""
+    spans = []
+    offset = 0
+    cluster_index = cluster_offset = 0
+    for index, char in enumerate(text):
+        point = ord(char)
+        if 0xD800 <= point <= 0xDFFF:
+            char.encode("utf-16-le")
+        if index and not unicodedata.combining(char):
+            if index - cluster_index == 1:
+                spans.append((cluster_offset, offset))
+            else:
+                spans.extend([(cluster_offset, offset)] * (index - cluster_index))
+            cluster_index = index
+            cluster_offset = offset
+        offset += 2 if point > 0xFFFF else 1
+    spans.extend([(cluster_offset, offset)] * (len(text) - cluster_index))
+    return spans
 
 
 def _normalized_text_spans(text: str, *, nfkc: bool) -> tuple[str, list[tuple[int, int]]]:
@@ -170,10 +200,11 @@ def project_entry(row: dict) -> dict | None:
     if row["kind"] == "playback_observed":
         if body.get("coverage") != "observed_playing_not_full_listen":
             return None
-        result["playback"] = {key: value for key, value in body.items() if key != "source_context"}
-        result["text"] = " · ".join(
-            str(body.get(k) or "") for k in ("title", "artist", "album") if body.get(k)
-        )
+        # json.loads created a private body for this projection.
+        body.pop("source_context", None)
+        result["playback"] = body
+        labels = [str(body[key]) for key in ("title", "artist", "album") if body.get(key)]
+        result["text"] = " · ".join(labels)
         result["requires_spotify_attribution"] = body.get("provider") == "Spotify"
     elif row["kind"] == "dj_moment":
         if body.get("archive_basis") not in {

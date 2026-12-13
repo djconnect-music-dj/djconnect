@@ -125,6 +125,14 @@ class DisplayProjectionTests(unittest.TestCase):
         guard = self.projection.projection_release_guard(self.session, self.display, self.state, snapshot)
         with patch("time.monotonic", return_value=101):
             self.assertTrue(guard())
+            original = forecast.queue_context(playback.item_id)
+            replacement = forecast.queue_context(playback.item_id)
+            replacement["items"].append({"title": "Later", "artist": "New artist", "genres": []})
+            forecast.accept_queue(replacement, playback.item_id, lambda: queue_allowed)
+            self.assertFalse(guard())
+            self.assertNotIn("horizon", self.snapshot())
+            forecast.accept_queue(original, playback.item_id, lambda: queue_allowed)
+            self.assertTrue(guard())
             forecast.wall_clock = lambda: 1_800_000_015
             self.assertFalse(guard())
             self.assertNotIn("horizon", self.snapshot())
