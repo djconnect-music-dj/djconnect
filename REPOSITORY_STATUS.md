@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.31 on HA Dev and Relay 4.1.4 in production
+
+Core #1995 supplied the HA Dev package. Core #1996 selected the public Worker from Relay #374. [Installation record](docs/history/prompts/2026-12-13-core-4131-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.30 on HA Dev
 
 PR #1993 merged as `afe0bb9c60dacdcb1435b19056c0421f8d73dae9`. HA Dev runs the qualified Core 4.1.30 package. [Installation record](docs/history/prompts/2026-12-13-core-4130-ha-dev-finalization.md)

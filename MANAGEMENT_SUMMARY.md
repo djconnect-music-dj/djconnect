@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.31 on HA Dev and Relay 4.1.4 in production
+
+The server updates are installed. Physical Apple delivery and background rendering remain unverified. [Installation record](docs/history/prompts/2026-12-13-core-4131-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.30 on HA Dev
 
 HA Dev now serves the consented Smart Stack projection. A physical Watch update remains unverified. [Installation record](docs/history/prompts/2026-12-13-core-4130-ha-dev-finalization.md)

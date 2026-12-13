@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.31 on HA Dev and Relay 4.1.4 in production
+
+All 405 Core package files matched. The Relay smoke passed after the single approved migration. [Installation record](docs/history/prompts/2026-12-13-core-4131-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.30 on HA Dev
 
 All 405 release files matched. Both SQLite copies passed integrity checks on schema 27. [Installation record](docs/history/prompts/2026-12-13-core-4130-ha-dev-finalization.md)
