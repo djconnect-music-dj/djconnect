@@ -1,0 +1,9 @@
+# Core 4.1.32 on HA Dev
+
+[Release PR #1998](https://github.com/djconnect-music-dj/djconnect/pull/1998) merged as `80434c44b24dbfc43e361ae1b019ece296097301` after qualification of `7b6363124f08e4b4e6aa0b3ef2e4797102be6691`. The two Git trees matched. Core 4.1.32 reduces repeated work in session updates, playback replay, queue previews and Unicode history searches. The SQLite schema remains at v27.
+
+The [local matrix](../../verification/core-4132-perf-matrix-20261213.json) covers 58 isolated Home Assistant scenarios and 405 runtime files. [Validation](https://github.com/djconnect-music-dj/djconnect/actions/runs/49142186437) and [release qualification](https://github.com/djconnect-music-dj/djconnect/actions/runs/49143138407) passed. The separate synthetic queue replacement check produced no blank frames or extra provider calls across five passive progress updates. The local suite accounted for 5,788 tests with 11 skips. The [official release](https://github.com/djconnect-music-dj/djconnect/releases/tag/internal-ha-80434c44b24dbfc43e361ae1b019ece296097301) matched the qualified file manifest. The compressed package SHA-256 is `a9beacfd7ec6d8e3752925f5bcc7df8667ace2c6ded82e2f6f39c774027cadc7`. The durable post-merge qualification record SHA-256 is `b202346ecd909b7a7d22814186f4851633d90ee0eeb0b1d8d78020b808dee717`.
+
+The HA Dev installation was recorded at `2026-12-13T17:54:52.128247+00:00`. Both local and external HTTP capabilities returned 4.1.32 and the WebSocket endpoints returned the authentication handshake. Independent disk checks confirmed all 405 package files and 5 generated renderer files. SQLite reported v27 with the expected playback index, a clean quick-check and no foreign-key violations.
+
+The volume retains the verified previous 4.1.31 component and the pre-installation SQLite v27 backup. Both databases passed the integrity and foreign key checks. Performance measurements remain scoped to the synthetic benchmarks.
