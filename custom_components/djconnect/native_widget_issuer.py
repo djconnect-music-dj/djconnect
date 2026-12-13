@@ -111,7 +111,7 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
         raise TypeError("Widget issuer owners cannot be copied")
 
     @classmethod
-    async def enrol(cls, service, operation_id, headers, *, apns_environment="sandbox", project_release_build=None):
+    async def enrol(cls, service, operation_id, headers, *, apns_environment="sandbox", project_release_build=None, project_release_platform=None):
         """Internal original-winner port; no endpoint imports a role or key."""
         from .native_enrollment_handoff import _current
         from .native_installation_runtime import InstallationHTTPS
@@ -144,23 +144,25 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
                     authority.context.profile_id)[0] == source, _ERROR, 403)
                 _current(witness)
 
-            mac_role = None
-            if project_release_build is not None:
+            project_role = None
+            if project_release_build is not None or project_release_platform is not None:
                 from .native_widget_project_role import read_selection, validate_locator
-                validate_locator(identity["client_type"], apns_environment, project_release_build)
-                mac_role = await read_selection(service, token, receipt, operation_id, project_release_build,
-                    witness.sign, guard=guard, deadline=first_state.deadline)
+                coordinates = validate_locator(identity["client_type"], apns_environment, project_release_build,
+                                               project_release_platform)
+                project_role = await read_selection(service, token, receipt, operation_id, project_release_build,
+                    witness.sign, guard=guard, deadline=first_state.deadline,
+                    platform=coordinates["platform"], realm=apns_environment)
 
             def effect_guard():
                 guard()
-                if mac_role is not None:
-                    mac_role.current()
+                if project_role is not None:
+                    project_role.current()
 
             # Keep the original verified server-key bounds. Never sign8h first
             # and silently clamp an already signed policy/scope afterward.
             expiry = min(now + 28_800_000,
                 receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"],
-                mac_role.grant_expires_at_ms if mac_role is not None else float("inf"))
+                project_role.grant_expires_at_ms if project_role is not None else float("inf"))
             require(now < expiry, _ERROR, 403)
             key = _jwk(witness.public_key_spki)
             thumbprint = public_key_thumbprint(key)
@@ -191,14 +193,14 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
                 "owner_binding": owner, "grant_binding": grant, "source_binding": source_binding,
                 "public_key": key, "policy": policy}
             statement = canonical([_ROLE_DOMAIN, "POST", _ENROL, receipt, delegation,
-                *(mac_role.suffix() if mac_role is not None else [])]).encode()
+                *(project_role.suffix() if project_role is not None else [])]).encode()
             effect_guard()
             signature = await witness.sign(statement)
             effect_guard()
             reply = await service.transport._post(capture.origin, _ENROL,
                 {"contract_version": 1, "first_key_receipt": receipt,
                  "delegation": delegation, "signature": signature,
-                 **(mac_role.fields() if mac_role is not None else {})},
+                 **(project_role.fields() if project_role is not None else {})},
                 {"Authorization": "Bearer " + token}, guard=effect_guard, deadline=first_state.deadline)
             effect_guard()
             ack = {"contract_version": 1, "success": True, "state": "enrolled", "replayed": False,

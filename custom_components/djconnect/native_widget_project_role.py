@@ -1,4 +1,4 @@
-"""Authenticated, short-lived Relay selection for the Mac WidgetKit role only.
+"""Authenticated, short-lived Relay selection for signed WidgetKit roles.
 
 The app's build is a selector, never authority. The Relay returns a nonce-bound
 projection of its retained Apple, pair, consent and protected-catalog state.
@@ -16,6 +16,7 @@ from .surface_push_wire import canonical
 
 PATH = "/v1/push/native/installation/issuer/project-widget-role/status"
 DOMAIN = "DJC-MAC-PROJECT-WIDGET-ROLE-STATUS-V1"
+MOBILE_DOMAIN = "DJC-MOBILE-PROJECT-WIDGET-ROLE-STATUS-V1"
 SUFFIX = "djc-project-widget-role/1"
 ERROR = "native_project_widget_role_unavailable"
 COORDINATES = {
@@ -29,10 +30,15 @@ _FIELDS = frozenset(COORDINATES) | {
 }
 
 
-def validate_locator(client_type, apns_environment, build):
-    require(client_type == "macos" and apns_environment == "sandbox"
-            and type(build) is str and re.fullmatch(r"[1-9][0-9]{0,15}", build),
-            ERROR, 400)
+def validate_locator(client_type, apns_environment, build, platform=None):
+    require(type(build) is str and re.fullmatch(r"[1-9][0-9]{0,15}", build), ERROR, 400)
+    if client_type == "macos":
+        require(platform is None and apns_environment == "sandbox", ERROR, 400)
+        return dict(COORDINATES)
+    require(client_type == "ios" and platform in ("ios", "ipados")
+            and apns_environment in ("sandbox", "production"), ERROR, 400)
+    return {"role": "widgetkit", "platform": platform, "apns_environment": apns_environment,
+            "app_attest_environment": "development" if apns_environment == "sandbox" else "production"}
 
 
 def validate_publication(publication):
@@ -45,7 +51,7 @@ def validate_publication(publication):
 
 
 @dataclass(frozen=True)
-class MacWidgetSelection:
+class WidgetSelection:
     build: str
     descriptor_sha256: str
     grant_expires_at_ms: int
@@ -55,16 +61,21 @@ class MacWidgetSelection:
     monotonic: object
     prior_bindings: tuple[str, str] | None
 
+    platform: str
+    realm: str
+
     def current(self):
         require(int(self.wall() * 1000) < self.expires_at_ms
                 and self.monotonic() < self.deadline, ERROR, 403)
 
     def wire(self, publication):
-        return {**COORDINATES, "project_release_build": self.build,
+        coordinates = validate_locator("macos", self.realm, self.build) if self.platform == "macos" else (
+            validate_locator("ios", self.realm, self.build, self.platform))
+        return {**coordinates, "project_release_build": self.build,
                 "publication_operation_id": publication}
 
     def fields(self, *, rotation=False):
-        result = {"project_release_platform": "macos"}
+        result = {"project_release_platform": self.platform}
         if rotation:
             result["project_release_build"] = self.build
         return result
@@ -73,19 +84,24 @@ class MacWidgetSelection:
         return [SUFFIX, *self.fields(rotation=rotation).values()]
 
 
-async def read_selection(service, token, receipt, publication, build, sign, *, guard, deadline, linked=False):
+async def read_selection(service, token, receipt, publication, build, sign, *, guard, deadline, linked=False,
+                         platform="macos", realm="sandbox"):
     from .native_installation_runtime import InstallationHTTPS
 
     transport = service.transport
     require(type(transport) is InstallationHTTPS and transport.origin == "https://api.djconnect.dev"
             and type(token) is str and re.fullmatch(r"djci_[A-Za-z0-9_-]{43}", token),
             ERROR, 503)
-    validate_locator("macos", "sandbox", build)
+    mobile = platform != "macos"
+    coordinates = (validate_locator("ios", realm, build, platform) if mobile else
+                   validate_locator("macos", realm, build))
     validate_publication(publication)
     wall, monotonic = service.wall, service.monotonic
     start, start_mono = int(wall() * 1000), monotonic()
     nonce = secrets.token_urlsafe(32)
-    content = canonical([DOMAIN, "POST", PATH, receipt, publication, build, nonce]).encode()
+    extra = {"project_release_platform": platform, "apns_environment": realm} if mobile else {}
+    content = canonical([MOBILE_DOMAIN if mobile else DOMAIN, "POST", PATH, receipt,
+                         publication, build, nonce, *extra.values()]).encode()
 
     def guard_exact():
         guard()
@@ -99,14 +115,14 @@ async def read_selection(service, token, receipt, publication, build, sign, *, g
     require(type(signature) is str and re.fullmatch(r"[A-Za-z0-9_-]{86}", signature), ERROR, 503)
     reply = await transport._post(transport.origin, PATH,
         {"contract_version": 1, "first_key_receipt": receipt, "publication_operation_id": publication,
-         "project_release_build": build, "nonce": nonce, "core_signature_b64url": signature},
+         "project_release_build": build, "nonce": nonce, "core_signature_b64url": signature, **extra},
         {"Authorization": "Bearer " + token}, guard=guard_exact, deadline=deadline)
     guard_exact()
     body = reply.body
     now = int(wall() * 1000)
     require(reply.status == 200 and type(body) is dict and set(body) == _FIELDS
             and type(body["contract_version"]) is int and body["contract_version"] == 1
-            and all(body[k] == v for k, v in COORDINATES.items())
+            and all(body[k] == v for k, v in coordinates.items())
             and body["project_release_build"] == build and body["publication_operation_id"] == publication
             and body["nonce"] == nonce
             and body["first_key_receipt_sha256"] == hashlib.sha256(canonical(receipt).encode()).hexdigest()
@@ -122,8 +138,8 @@ async def read_selection(service, token, receipt, publication, build, sign, *, g
         require(all(type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value) for value in anchors), ERROR, 403)
     else:
         require(anchors == (None, None), ERROR, 403)
-    result = MacWidgetSelection(build, body["release_descriptor_sha256"], body["grant_expires_at_ms"],
+    result = WidgetSelection(build, body["release_descriptor_sha256"], body["grant_expires_at_ms"],
         body["expires_at_ms"], min(deadline, monotonic() + (body["expires_at_ms"] - now) / 1000),
-        wall, monotonic, anchors if linked else None)
+        wall, monotonic, anchors if linked else None, platform, realm)
     result.current()
     return result

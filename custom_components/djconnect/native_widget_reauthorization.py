@@ -127,11 +127,15 @@ class NativeWidgetReauthorization:
         pair = self._caller(payload, headers)
         apns_environment = payload.get("apns_environment", "sandbox")
         require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
+        if "project_release_platform" in payload:
+            require(payload["project_release_platform"] in ("ios", "ipados") and "apns_environment" in payload
+                    and "project_release_build" in payload, _ERROR, 400)
         has_project = "project_release_build" in payload or "current_publication_operation_id" in payload
         if has_project:
             from .native_widget_project_role import validate_locator, validate_publication
             require("project_release_build" in payload and "current_publication_operation_id" in payload, _ERROR, 400)
-            validate_locator(pair.client_type, apns_environment, payload["project_release_build"])
+            coordinates = validate_locator(pair.client_type, apns_environment, payload["project_release_build"],
+                                           payload.get("project_release_platform"))
             validate_publication(payload["current_publication_operation_id"])
         operation, request = payload["operation_id"], canonical(payload)
         if operation in self.operations:
@@ -192,7 +196,7 @@ class NativeWidgetReauthorization:
             require(paired.runtime is pair.runtime, _ERROR, 403)
             source, source_current = source_admission(service.hass, paired.runtime, paired.context.profile_id)
             require(source and callable(source_current), _ERROR, 403)
-            mac_role, current_publication = None, None
+            project_role, current_publication = None, None
             if has_project:
                 from .native_widget_project_role import read_selection
                 current_publication = payload["current_publication_operation_id"]
@@ -215,11 +219,12 @@ class NativeWidgetReauthorization:
                     initial_guard()
                     return base64.urlsafe_b64encode(signer(statement)).decode().rstrip("=")
 
-                mac_role = await read_selection(service, token, receipt, current_publication,
-                    payload["project_release_build"], sign_role, guard=initial_guard, deadline=mono + 120, linked=True)
+                project_role = await read_selection(service, token, receipt, current_publication,
+                    payload["project_release_build"], sign_role, guard=initial_guard, deadline=mono + 120, linked=True,
+                    platform=coordinates["platform"], realm=apns_environment)
             expiry = min(now + 28_800_000,
                 receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"],
-                mac_role.grant_expires_at_ms if mac_role is not None else float("inf"))
+                project_role.grant_expires_at_ms if project_role is not None else float("inf"))
             require(now < expiry, _ERROR, 403)
             key = _jwk(spki)
             thumbprint = public_key_thumbprint(key)
@@ -228,12 +233,12 @@ class NativeWidgetReauthorization:
                 "external_content_allowed": False, "original_grant_expires_at_ms": expiry,
                 "max_operations": 10000, "max_events": 1000, "max_challenges": 100}
             delegation_id, enrol_operation = str(uuid.uuid4()), _operation(now)
-            if mac_role is not None:
+            if project_role is not None:
                 # The read is bound to the exact latest durable Relay role
                 # publication, not a client assertion or a fresh grant formula.
-                require(mac_role.prior_bindings == original_widget_bindings(
+                require(project_role.prior_bindings == original_widget_bindings(
                     paired.binding, receipt["registry_generation"], source), _ERROR, 403)
-                grant, source_binding = mac_role.prior_bindings
+                grant, source_binding = project_role.prior_bindings
             else:
                 grant = _hash([_DOMAIN, "grant", paired.binding, consent.revision, operation])
                 source_binding = _hash([_DOMAIN, "source", source])
@@ -254,7 +259,7 @@ class NativeWidgetReauthorization:
             credential = (hashlib.sha256(token.encode("ascii")).digest(), credential_id)
             record = _Record(self, operation, request, pair, authority, consent_current, spki, credential,
                 b"", "", {}, bindings, receipt, delegation, capture, paired, dict(source), source_current,
-                deadline, signer, wall, monotonic, project_role=mac_role, current_publication=current_publication)
+                deadline, signer, wall, monotonic, project_role=project_role, current_publication=current_publication)
             last_clock = [now, mono]
             def check_current():
                 require(service.wall is wall and service.monotonic is monotonic, _ERROR, 403)
@@ -292,8 +297,8 @@ class NativeWidgetReauthorization:
             await recheck()
             def effect_guard():
                 guard()
-                if mac_role is not None:
-                    mac_role.current()
+                if project_role is not None:
+                    project_role.current()
 
             effect_guard()
             publication = {"contract_version": 1, "operation_id": operation, **bindings,
@@ -313,7 +318,7 @@ class NativeWidgetReauthorization:
                 guard=effect_guard, deadline=record.deadline)
             await recheck()
             statement = canonical([_DOMAIN, "POST", _PREFIX + "challenge", receipt, operation, delegation,
-                *(mac_role.suffix(rotation=True) if mac_role is not None else [])]).encode()
+                *(project_role.suffix(rotation=True) if project_role is not None else [])]).encode()
             effect_guard()
             signature = base64.urlsafe_b64encode(signer(statement)).decode().rstrip("=")
             effect_guard()
@@ -321,7 +326,7 @@ class NativeWidgetReauthorization:
             reply = await transport._post(transport.origin, _PREFIX + "challenge",
                 {"contract_version": 1, "first_key_receipt": receipt,
                  "publication_operation_id": operation, "delegation": delegation, "signature": signature,
-                 **(mac_role.fields(rotation=True) if mac_role is not None else {})},
+                 **(project_role.fields(rotation=True) if project_role is not None else {})},
                 {"Authorization": "Bearer " + token}, guard=effect_guard, deadline=record.deadline)
             await recheck()
             challenge = reply.body
@@ -388,7 +393,8 @@ class NativeWidgetReauthorization:
 
                 new_selection = await read_selection(service, token, record.receipt,
                     record.current_publication, record.project_role.build, sign_role,
-                    guard=record.guard, deadline=record.deadline, linked=True)
+                    guard=record.guard, deadline=record.deadline, linked=True,
+                    platform=record.project_role.platform, realm=record.project_role.realm)
                 require(new_selection.descriptor_sha256 == record.project_role.descriptor_sha256
                         and new_selection.prior_bindings == record.project_role.prior_bindings
                         and record.capture.expected.original_grant_expires_ms <= new_selection.grant_expires_at_ms,

@@ -233,6 +233,28 @@ the cooldown a new observation of that track can qualify even when the
 position follows the expected timeline. An uncertain dispatch retires the
 updater. The independent end operation retains its own authority.
 
+## Signed mobile WidgetKit selection
+
+For a project role, an iPhone or iPad specifies its own signed build in
+`project_release_build`, its platform in `project_release_platform` (`ios` or
+`ipados`) and its explicit `apns_environment` on native pair registration and
+on the renewal challenge. Both use the paired `ios` client type. A renewal
+also supplies the prior `current_publication_operation_id`. These fields
+select evidence. They grant no rights on their own.
+
+Core signs a fresh nonce and the exact first-key receipt, publication,
+build, platform and APNs environment under
+`DJC-MOBILE-PROJECT-WIDGET-ROLE-STATUS-V1`. The Relay checks the signed host
+and extension against the unrevoked project release and the current native
+key. Internal mobile uses sandbox APNs and development App Attest. TestFlight
+uses production for both. The existing Mac status transcript remains separate.
+
+Core checks the correlated response again before accepting a successor.
+The `project_widget_role` result identifies the admitted platform, build,
+publication, role and both environments. A requested role that lacks
+authority cannot fall back to a successful first-key-only result. A WidgetKit
+token, active grant, placement and current content remain separate requirements.
+
 ## WidgetKit consent and automatic credential candidate
 
 After ordinary pairing, Core may obtain and persist its own installation
