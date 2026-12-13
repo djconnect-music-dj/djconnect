@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.32 on HA Dev
+
+PR #1998 merged as `80434c44b24dbfc43e361ae1b019ece296097301`. The qualified Core 4.1.32 artifact is installed on HA Dev. [Installation record](docs/history/prompts/2026-12-13-core-4132-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.31 on HA Dev and Relay 4.1.4 in production
 
 Core #1995 supplied the HA Dev package. Core #1996 selected the public Worker from Relay #374. [Installation record](docs/history/prompts/2026-12-13-core-4131-ha-dev-finalization.md)

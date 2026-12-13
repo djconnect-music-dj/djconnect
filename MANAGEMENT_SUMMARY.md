@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.32 on HA Dev
+
+Core 4.1.32 is running on HA Dev with improved session history searches and playback delivery. [Installation record](docs/history/prompts/2026-12-13-core-4132-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.31 on HA Dev and Relay 4.1.4 in production
 
 The server updates are installed. Physical Apple delivery and background rendering remain unverified. [Installation record](docs/history/prompts/2026-12-13-core-4131-ha-dev-finalization.md)

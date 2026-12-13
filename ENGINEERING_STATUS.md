@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.32 on HA Dev
+
+HA Dev retained schema v27. The installed playback index, both SQLite integrity checks and all 405 package files passed independent verification. [Installation record](docs/history/prompts/2026-12-13-core-4132-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.31 on HA Dev and Relay 4.1.4 in production
 
 All 405 Core package files matched. The Relay smoke passed after the single approved migration. [Installation record](docs/history/prompts/2026-12-13-core-4131-ha-dev-finalization.md)
