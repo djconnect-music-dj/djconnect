@@ -203,7 +203,8 @@ redeploy. Each channel still checks its own consent and target before delivery.
 
 After Core verifies the relay's correlated UIKit target receipt, it may
 subscribe to playback changes on the target's original Session Broadcast.
-A changed track or playback state can trigger a content-free app wake.
+A change in track, playback state, displayed metadata, artwork URL or
+eligible contribution can trigger a content-free app wake.
 Position ticks and duplicate playback observations do not emit another wake.
 Before signing the relay's dispatch challenge, Core rechecks the original
 device pairing, Profile and Session, consent generation, and verified HA
@@ -215,6 +216,22 @@ The client must independently retain an admitted read for the same Activity.
 Provider acceptance gives no evidence that Apple scheduled the app or that
 the Activity was refreshed. This dispatch uses the existing validity bounds
 for target and role evidence.
+
+### Playback on an existing Live Activity
+
+A separate private playback registration can update the Lock Screen and
+Dynamic Island from the same ActivityKit content state. Only the original
+target with explicit playback consent may receive track metadata and position.
+The neutral registration stays status-only. When a track runs longer than
+the 120-second observation window, Core can send a new qualified observation
+after 90 seconds if it advances the source expiry. A seek of at least five
+seconds can trigger an earlier update. Neither path extends the original
+target lifetime or relies on a timer to invent a new observation.
+
+If the challenge is deferred before dispatch, Core drops the sample. After
+the cooldown a new observation of that track can qualify even when the
+position follows the expected timeline. An uncertain dispatch retires the
+updater. The independent end operation retains its own authority.
 
 ## WidgetKit consent and automatic credential candidate
 
