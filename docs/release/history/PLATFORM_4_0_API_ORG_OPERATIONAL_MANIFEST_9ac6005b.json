@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.2-api-worker-9ac6005b",
+  "generated_at": "2026-12-12T13:34:46Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.2",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The owner requested production installation of the shared Relay. Dispatch requires exact-head Owner Authorization, protected Core merge and an immediate production baseline check.",
+    "approved_statement": "Deploy exact standard public Relay 4.1.2 artifact 16619058615 to the existing production Worker. The migration suffix is empty. Rollback uses the prior immutable Worker. Private Watch infrastructure, signing custody and physical device dispatch are outside this selection."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "9ac6005b667ffcc55ab7c953e20d29ae77b8415a",
+      "tree": "f1c73dc970528247965593be534fb559bfe09892",
+      "version": "4.1.2",
+      "validate_run": "48979848816",
+      "artifact_run": "48980143160",
+      "release_evidence_run": "48980143449"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "16619058615",
+      "artifact_sha256": "f399c031fde3fc8450c73c41ae39cbaf7588c5c95c8634d7340c3489fd28728f"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.1",
+    "source_sha": "b013d0f5bde08e6e05a942294fd19203cf69793f",
+    "cloudflare_version_prefix": "6bc0f6d5",
+    "health_check": "PASS",
+    "deployment_identity_source": "Production readiness 48980263875/1, artifact 16618618203, report SHA-256 8bebf0ec423a832716bdc70a6d68fd3a3a4a1b6b4461d5f7fdb3021a99195c2e. The 45 ordered ledger entries match the 45 byte-identical SQL migrations in both verified release archives.",
+    "rollback_artifact_id": "16614968377",
+    "rollback_artifact_sha256": "40901920fadb9c15933f258225805a026ee183acb3971691a18a9f46ea7f555d",
+    "cloudflare_version_id": "6bc0f6d5-485c-4c28-8545-9e4ebfdc7121",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_b013d0f5.json",
+      "sha256": "d29243396be68c9c2613b0e925cf468eb95809c48fff957ee5cf32699657aab5"
+    }
+  },
+  "next_authorized_action": "After normal exact-head Owner Authorization, protected Core merge and immediate live baseline and ledger readback, dispatch only Deploy API Worker release artifact on protected Relay main. Halt on changed baseline, non-empty migration suffix, migration drift or provenance mismatch. Independently verify the exact live SHA and run the matching smoke and unchanged-ledger checks. Preserve the rollback Worker version.",
+  "migration_boundary": {
+    "preflight_pending": [],
+    "pending_sha256": {}
+  }
+}
