@@ -87,12 +87,20 @@ def valid_preview(value, now):
     deadline = value.get('deadline')
     wall_deadline = value.get('wall_deadline')
     items = value.get('items')
-    return (type(deadline) in (int, float) and math.isfinite(deadline) and now < deadline <= now + 30
+    if not (type(deadline) in (int, float) and math.isfinite(deadline) and now < deadline <= now + 30
             and type(wall_deadline) in (int, float) and math.isfinite(wall_deadline)
-            and isinstance(items, list) and 0 < len(items) <= 5
-            and all(isinstance(i, dict) and safe_text(i.get('title')) and safe_text(i.get('artist'))
-                    and isinstance(i.get('genres'), list) and len(i['genres']) <= 3
-                    and all(safe_text(g, 48) for g in i['genres']) for i in items))
+            and isinstance(items, list) and 0 < len(items) <= 5):
+        return False
+    for item in items:
+        if not isinstance(item, dict) or not safe_text(item.get('title')) or not safe_text(item.get('artist')):
+            return False
+        genres = item.get('genres')
+        if not isinstance(genres, list) or len(genres) > 3:
+            return False
+        for genre in genres:
+            if not safe_text(genre, 48):
+                return False
+    return True
 
 
 def realize_queue(items, locale, persona):

@@ -30,6 +30,17 @@ def timestamp(value: float) -> str:
     return datetime.fromtimestamp(value, UTC).isoformat()
 
 
+def _copy_forecast(value: Any) -> Any:
+    """Isolate a realized JSON tree, sharing only immutable scalar values."""
+    if type(value) is str or type(value) is int or value is None:
+        return value
+    if type(value) is dict:
+        return {key: _copy_forecast(item) for key, item in value.items()}
+    if type(value) is list:
+        return [_copy_forecast(item) for item in value]
+    return copy.deepcopy(value)
+
+
 @dataclass
 class ForecastProjection:
     """Stored realized projection and original deadline; reads are pure."""
@@ -133,7 +144,7 @@ class ForecastProjection:
 
     def as_dict(self, *, locale: str | None = None, include_queue: bool = True) -> dict[str, Any]:
         """Expiry projection does not advance revisions/deadlines or do work."""
-        result = copy.deepcopy(self.value) if self.value else {
+        result = _copy_forecast(self.value) if self.value else {
             'contract_version': VERSION, 'session_id': self.session_id, 'revision': self.revision,
             'state': 'empty', 'nominal_window_seconds': 900, 'supported_window_seconds': 0,
             'summary': '', 'sections': [], 'imagery': [], 'current_anchor': None,
@@ -189,7 +200,9 @@ class ForecastProjection:
             "aim": mood if self._semantic.get("aim") == mood else "",
         }
         if include_queue and (queue := self._semantic.get("queue_preview")):
-            if queue != self.queue_context(playback.item_id):
+            # Compare the entire live queue in place. Only the previously
+            # accepted semantic snapshot is passed to the renderer.
+            if queue != self._current_queue(playback.item_id):
                 return None
             semantic["queue_preview"] = queue
         _, sections = realize(semantic, locale, persona)

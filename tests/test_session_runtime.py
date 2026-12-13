@@ -1768,6 +1768,45 @@ class SessionRuntimeManagerTest(unittest.TestCase):
                     self.assertNotEqual(source.get(field), expected)
                     self.assertNotIn("session_forecast", event)
 
+    def test_empty_native_revision_tracks_session_and_keeps_fresh_collections(self):
+        import hashlib
+        import json
+        from dataclasses import replace
+
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="empty-revision"))
+        broadcast = active.broadcast
+        owner = broadcast.native_delivery()
+        owner["admissions"].append({"moment_id": "private"})
+        owner["active_flow_moment_ids"].append("private")
+        for session_id in (active.session_id, "another-session"):
+            broadcast.state = replace(broadcast.state, session_id=session_id)
+            receiver = broadcast.native_delivery(include_owner_only=False)
+            revision = receiver.pop("revision")
+            self.assertEqual(receiver["admissions"], [])
+            self.assertEqual(receiver["active_flow_moment_ids"], [])
+            self.assertEqual(receiver["session_id"], session_id)
+            expected = hashlib.sha256(json.dumps(receiver, sort_keys=True).encode()).hexdigest()[:24]
+            self.assertEqual(revision, expected)
+
+    def test_playback_subscribers_cannot_mutate_another_frame(self):
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="playback-isolation"))
+        broadcast = active.broadcast
+        for card in ({"title": "Original"}, {"title": "Original", "extra": ["Private"]}):
+            with self.subTest(card=card):
+                source = {"playback": {"state": "playing", "up_next": card}}
+                owner = broadcast._safe_delivery_payload(source)
+                receiver = broadcast._safe_delivery_payload(owner, include_owner_only=False)
+                receiver["playback"]["state"] = "paused"
+                receiver["playback"]["up_next"]["title"] = "Changed"
+                if "extra" in card:
+                    receiver["playback"]["up_next"]["extra"].clear()
+                    self.assertEqual(card["extra"], ["Private"])
+                self.assertEqual(owner["playback"], source["playback"])
+                self.assertEqual(card["title"], "Original")
+                self.assertEqual(source["playback"]["state"], "playing")
+
     def test_rescoped_delivery_rebuilds_projections_and_isolates_retained_fields(self):
         manager = self.runtime.SessionRuntimeManager()
         active = asyncio.run(manager.async_start(owner_profile_id="delivery-isolation"))
@@ -1901,6 +1940,41 @@ class SessionRuntimeManagerTest(unittest.TestCase):
         self.assertEqual(
             [entry.flow.flow_revision for entry in planner.flow_change_journal], [0, 1, 2]
         )
+
+    def test_flow_publication_projects_only_changed_sections_and_fences_deletion(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="flow"))
+        broadcast = active.broadcast
+        moment = active.moment_engine.create_silence(
+            session_id=active.session_id, selected_mood=active.selected_mood,
+            persona=active.dj_persona, locale=active.locale, reason="flow_test",
+        )
+        active.publish_moment(moment)
+        self.assertIn(moment.moment_id, [item.get("moment_id") for item in
+                                       broadcast.state.session_flow.as_dict()["items"]])
+        broadcast.content_pending_moment_ids.add(moment.moment_id)
+        snapshot = broadcast.as_dict()
+        events = []
+
+        def receive(event):
+            events.append(event)
+            # Resolving the pending deletion during Planner delivery must
+            # never restore a row already excluded from this publication.
+            broadcast.content_pending_moment_ids.discard(moment.moment_id)
+
+        broadcast.register_subscription(receive)
+        cursor = broadcast.owner_recovery_cursor()
+        with patch.object(self.runtime.DJBroadcastState, "as_dict",
+                          side_effect=AssertionError("unexpected full snapshot")):
+            broadcast.publish_session_flow(broadcast.state.session_flow)
+            replay = broadcast.recover_owner(cursor)["events"]
+            broadcast.content_pending = True
+            with self.assertRaisesRegex(PermissionError, "content_delete_outcome_unknown"):
+                broadcast.publish_session_flow(broadcast.state.session_flow)
+        for frames in (events, replay):
+            self.assertEqual(len(frames), 2)
+            for frame, section in zip(frames, ("planner", "session_flow"), strict=True):
+                self.assertEqual(frame["payload"][section], snapshot[section])
 
     def test_flow_journal_is_runtime_scoped_and_broadcast_never_mutates_it(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
@@ -2063,6 +2137,22 @@ class SessionRuntimeManagerTest(unittest.TestCase):
         payload["planner"]["session_media"].clear()
         again = broadcast.recover_owner(cursor)["events"][0]["payload"]
         self.assertEqual(again["planner"]["session_media"], ["nested"])
+
+    def test_replay_rechecks_deletion_after_a_previous_delivery(self):
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="replay-redaction"))
+        broadcast = active.broadcast
+        cursor = broadcast.owner_recovery_cursor()
+        broadcast._publish(
+            self.runtime.BroadcastEventType.SESSION_FLOW_UPDATED,
+            {"session_flow": {"items": [{"moment_id": "original", "text": "Private"}]}},
+        )
+        first = broadcast.recover_owner(cursor)["events"][0]["payload"]
+        self.assertEqual(first["session_flow"]["items"][0]["text"], "Private")
+        first["session_flow"]["items"][0]["moment_id"] = "changed"
+        broadcast.deleted_moment_ids.add("original")
+        again = broadcast.recover_owner(cursor)["events"][0]["payload"]
+        self.assertEqual(again["session_flow"]["items"], [])
 
     def test_broadcast_owner_recovery_falls_back_after_replay_log_eviction(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
@@ -2339,6 +2429,39 @@ class SessionRuntimeManagerTest(unittest.TestCase):
                 )
             )
         )
+
+    def test_audience_reply_is_independent_and_rechecks_pending_after_callbacks(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="audience"))
+        broadcast = active.broadcast
+
+        def submit():
+            return asyncio.run(manager.async_submit_audience_signal_with_broadcast_token(
+                session_id=active.session_id, broadcast_token=broadcast.broadcast_token,
+                signal="more_energy",
+            ))
+
+        events = []
+
+        def receive(event):
+            events.append(event)
+            broadcast.content_pending = True
+
+        with patch.object(self.runtime.DJBroadcastState, "as_dict",
+                          side_effect=AssertionError("unexpected full snapshot")):
+            reply = submit()
+            reply["signal_totals"].clear()
+            reply["recent_activity"].clear()
+            self.assertEqual(broadcast.audience_snapshot(), {
+                "signal_totals": {"more_energy": 1}, "recent_activity": ["more_energy"],
+            })
+            broadcast.register_subscription(receive)
+            with self.assertRaisesRegex(PermissionError, "content_delete_outcome_unknown"):
+                submit()
+            with self.assertRaisesRegex(PermissionError, "content_delete_outcome_unknown"):
+                submit()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["payload"]["audience"]["signal_totals"], {"more_energy": 2})
 
     def test_audience_signals_aggregate_in_planner_and_republish_broadcast_state(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
@@ -3672,6 +3795,31 @@ class SessionRuntimeManagerTest(unittest.TestCase):
         )
         self.assertEqual(second.performance_memory.recent_moment_ids, ())
 
+    def test_direction_publication_scopes_planner_without_full_snapshot(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="direction"))
+        broadcast = active.broadcast
+        direction = self.runtime.SessionDirection(
+            self.runtime.SessionDirectionType.COOLING_DOWN,
+            active.session_direction.initialized_at, "later", active.session_direction.start_strategy,
+        )
+        events = []
+        broadcast.register_subscription(events.append)
+        cursor = broadcast.owner_recovery_cursor()
+        with patch.object(self.runtime.DJBroadcastState, "as_dict",
+                          side_effect=AssertionError("unexpected full snapshot")):
+            broadcast.update_session_direction(direction)
+            replay = broadcast.recover_owner(cursor)["events"]
+        planner = broadcast.as_dict()["planner"]
+        self.assertEqual(planner["session_direction"], direction.as_dict())
+        broadcast.content_pending = True
+        with self.assertRaisesRegex(PermissionError, "content_delete_outcome_unknown"):
+            broadcast.update_session_direction(active.session_direction)
+        for frames in (events, replay):
+            self.assertEqual(len(frames), 1)
+            self.assertEqual(frames[0]["event_type"], "planner_updated")
+            self.assertEqual(frames[0]["payload"]["planner"], planner)
+
     def test_direction_change_is_runtime_owned_and_generates_session_update(self) -> None:
         manager = self.runtime.SessionRuntimeManager()
         created = asyncio.run(
@@ -3957,6 +4105,28 @@ class SessionRuntimeManagerTest(unittest.TestCase):
         assert next_moment is not None
         self.assertNotEqual(next_moment.moment_type, self.runtime.DJMomentType.SESSION)
         self.assertEqual(calls, 2)
+
+    def test_settings_events_match_current_revisions_without_a_full_snapshot(self) -> None:
+        manager = self.runtime.SessionRuntimeManager()
+        active = asyncio.run(manager.async_start(owner_profile_id="settings", selected_mood="deep"))
+        broadcast = active.broadcast
+        events = []
+        broadcast.register_subscription(events.append)
+        target = {"owner_profile_id": "settings", "session_id": active.session_id}
+        for event, update, changes in (
+            ("mood_changed", manager.async_update_mood, {"selected_mood": "energy"}),
+            ("persona_changed", manager.async_update_persona, {"dj_persona": self.runtime.DJPersona.CLUB_DJ}),
+            ("presence_changed", manager.async_update_presence, {"selected_presence": "music_only"}),
+        ):
+            events.clear()
+            with patch.object(self.runtime.DJBroadcastState, "as_dict",
+                              side_effect=AssertionError("unexpected full snapshot")):
+                asyncio.run(update(**target, **changes))
+            frames = [e["payload"]["session"] for e in events if e["event_type"] == event]
+            self.assertEqual(frames, [broadcast.as_dict()["session"]])
+        broadcast.content_pending = True
+        with self.assertRaisesRegex(PermissionError, "content_delete_outcome_unknown"):
+            broadcast._publish_session(self.runtime.BroadcastEventType.MOOD_CHANGED)
 
     def test_later_mood_and_persona_changes_do_not_mutate_existing_moment(self) -> None:
         manager = self.runtime.SessionRuntimeManager()

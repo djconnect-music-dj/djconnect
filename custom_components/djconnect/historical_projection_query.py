@@ -5,6 +5,7 @@ import json
 
 from contextvars import ContextVar
 
+from . import historical_playback, session_history_projection
 from .persistence.history import (
     HistoricalDJMomentProjection,
     HistoricalProjectionRepository,
@@ -121,24 +122,21 @@ class HistoricalProjectionQueryService:
         return True
 
     async def _project_entry(self, owner: str, row: dict) -> dict | None:
-        from .session_history_projection import project_entry
-
         if self._source_validator is not None and not await self._source_validator(owner, row):
+            # Only a withdrawn Moment can still produce a publication receipt.
+            if row["kind"] != "dj_moment":
+                return None
             try:
                 body = json.loads(row['body'])
             except (TypeError,ValueError):
                 return None
-            if not isinstance(body,dict):
+            if not isinstance(body, dict) or body.get("archive_basis") != "owner_metadata_narration_v1":
                 return None
-            if row['kind'] != 'dj_moment' or body.get('archive_basis') != 'owner_metadata_narration_v1':
-                return None
-            from .session_history_projection import publication_receipt
-            row = {**row,'kind':'dj_publication',
-                   'body':json.dumps(publication_receipt(body,'source_withdrawn'))}
-        entry = project_entry(row)
+            receipt = session_history_projection.publication_receipt(body, "source_withdrawn")
+            row = {**row, "kind": "dj_publication", "body": json.dumps(receipt)}
+        entry = session_history_projection.project_entry(row)
         if entry is not None:
-            from .historical_playback import offer
-            entry = offer(row, entry)
+            entry = historical_playback.offer(row, entry)
         if entry is not None and self.media_projector is not None:
             entry = self.media_projector(owner, row, entry)
         if entry is None or "conversation_reference" not in entry:
@@ -277,8 +275,7 @@ class HistoricalProjectionQueryService:
     async def _session(self, owner: str, session_id: str) -> dict:
         from .session_history_projection import session_retained
         fence = self._repository.retention_fence
-        session = await self._repository.async_session_record(session_id)
-        retention, retention_revision = await self._repository.async_retention_policy()
+        session, (retention, retention_revision) = await self._repository.async_session_with_retention(session_id)
         if not session or session["owner_profile_id"] != owner or not session_retained(session, retention_days=retention):
             raise HistoricalProjectionAccessDenied("session_unavailable")
         session['retention_revision'] = retention_revision
@@ -287,10 +284,10 @@ class HistoricalProjectionQueryService:
         result = await self._revision_session(owner, session)
         # Store/grant awaits may cross an intent commit. Never return the header
         # captured before that commit, even if its renderer revision is stable.
-        fresh = await self._repository.async_session_record(session_id)
-        if not fresh:
+        revision = await self._repository.async_visible_session_revision(owner, session_id)
+        if revision is None:
             raise HistoricalProjectionAccessDenied("session_unavailable")
-        if fresh['revision'] != session['revision']:
+        if revision != session['revision']:
             from .session_history_projection import HistoryQueryError
             raise HistoryQueryError('invalid_history_cursor')
         return result

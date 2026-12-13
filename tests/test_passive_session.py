@@ -347,7 +347,14 @@ class PassiveOwnerGrantTests(unittest.IsolatedAsyncioTestCase):
                 read = {**base, 'grant_id': authorized['grant_id']}
                 before = authorized['passive_session']
                 await asyncio.sleep(.002)
-                self.assertFalse(await fixture.manager.async_update_playback_projection(**values))
+                events = []
+                subscription = broadcast.register_subscription(events.append)
+                with patch.object(type(broadcast.state), 'as_dict',
+                                  side_effect=AssertionError('unexpected full snapshot')):
+                    self.assertFalse(await fixture.manager.async_update_playback_projection(**values))
+                broadcast.unsubscribe(subscription)
+                self.assertEqual([event['event_type'] for event in events], ['playback_changed'])
+                self.assertEqual(events[0]['payload']['playback'], broadcast.state.playback.as_dict())
                 reply, status = await passive.handle(hass, read, headers=headers)
                 self.assertEqual(status, 200, reply)
                 after = reply['passive_session']

@@ -194,9 +194,18 @@ class PairedHistoryDeleteTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(await self.query._repository.async_session_record(self.target.session_id))
 
     async def test_same_pending_operation_resumes_after_lost_ack_without_process_restart(self):
+        revision = self.query._repository.async_visible_session_revision
+        self.assertEqual(await revision('profile-a', self.target.session_id), self.before['_sql_revision'])
+        self.assertIsNone(await revision('other-owner', self.target.session_id))
+        entries = self.query._repository.async_entry_records
+        self.assertTrue(await entries('profile-a', self.target.session_id))
+        self.assertEqual(await entries('other-owner', self.target.session_id), [])
         self.store.raise_after_save = True
         result, status = await self.delete()
         self.assertEqual((status, result['error']), (503, 'history_delete_outcome_unknown'))
+        self.assertIsNone(await revision('profile-a', self.target.session_id))
+        for descending in (False, True):
+            self.assertEqual(await entries('profile-a', self.target.session_id, descending=descending), [])
         self.store.raise_after_save = False
         result, status = await self.delete()
         self.assertEqual(status, 200, result)
@@ -233,7 +242,7 @@ class PairedHistoryDeleteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hashlib.sha256(historical.read_bytes()).hexdigest(),
                          '79fac1e077a157df0851797c84de2f1f61bc14be08f3048c703ba9acec9f2a67')
         fixture = json.loads((root / 'examples/client_contracts/session_conversation_history/archive-deletion-v1-core-consolidation-20261022-live-impression-20261119-requested-moments-20261120.json').read_text())
-        current = json.loads((root / 'examples/client_contracts/session_conversation_history/core-4131-widget-20261213-04cf842e.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/session_conversation_history/core-4132-perf-20261213-04cf842e.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(len(current['source_pins']), 405)
         self.assertEqual(hashlib.sha256((root / current['harness']).read_bytes()).hexdigest(), current['harness_sha256'])

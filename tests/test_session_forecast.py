@@ -313,6 +313,27 @@ class SessionForecastTests(unittest.TestCase):
                 self.assertNotIn('session_forecast',event['payload'])
         asyncio.run(scenario())
 
+    def test_snapshot_isolates_nested_imagery_sections_and_anchor(self):
+        from custom_components.djconnect.session_forecast import ForecastProjection, timestamp
+
+        projection = ForecastProjection('session', clock=lambda: 10, wall_clock=lambda: 100)
+        projection.accept_observation()
+        projection.update(
+            {'has_current': True, 'title': 'Track', 'artist': 'Artist', 'guidance': 'quiet',
+             'source_url': 'https://open.spotify.com/track/exact'},
+            locale='en', persona='home_dj', current_item_id='track',
+            imagery=({'url': 'art', 'expires_at': timestamp(150),
+                      'subject': {'name': 'Artist'}, 'attribution': {'provider': 'Spotify'}},),
+        )
+        expected = copy.deepcopy(projection.value)
+        snapshot = projection.as_dict()
+        snapshot['sections'][0]['text'] = 'Changed'
+        snapshot['current_anchor']['item_id'] = 'Changed'
+        snapshot['imagery'][0]['subject'].clear()
+        snapshot['imagery'][0]['attribution'].clear()
+        snapshot['imagery'].clear()
+        self.assertEqual(projection.as_dict(), expected)
+
     def test_projection_imagery_invalidation_preserves_lease_and_fails_closed(self):
         from custom_components.djconnect.session_forecast import ForecastProjection, _valid_wall_deadline
         from datetime import UTC, datetime

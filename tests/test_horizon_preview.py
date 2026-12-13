@@ -147,6 +147,20 @@ class HorizonPreviewTests(unittest.TestCase):
                 self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
         asyncio.run(scenario())
 
+    def test_invalid_last_genre_rejects_the_whole_preview(self):
+        async def scenario():
+            _, active = await self.prepared()
+            forecast = active.broadcast.forecast
+            item_id = active.broadcast.state.playback.item_id
+            self.queue['items'].append({
+                'title': 'Later', 'artist': 'Artist', 'genres': ['pop', 'jazz', 'bad\x00genre'],
+            })
+            forecast.accept_queue(self.queue, item_id, lambda: self.source_live)
+            self.assertIsNone(forecast.queue_head(item_id))
+            self.assertIsNone(active.broadcast.as_dict()['horizon_moment'])
+
+        asyncio.run(scenario())
+
     def test_continuous_queue_replacement_never_blanks_owner_preview(self):
         async def scenario():
             manager, active = await self.prepared()

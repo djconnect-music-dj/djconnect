@@ -1,3 +1,8 @@
+## 4.1.32
+
+- Reduce repeated work when delivering playback, session settings and audience updates or replaying missed events.
+- Speed up session history searches and Horizon previews while preserving access checks, expiry times and Unicode highlighting.
+
 ## 4.1.31
 
 - Refresh a registered Live Activity when playback details change, a long track continues or a new DJ contribution becomes available. Retry a deferred registration challenge when a fresh playback sample arrives.

@@ -147,7 +147,7 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         fixture = _basis_fixture()
         build_connected, ROOT = fixture.build_connected, fixture.ROOT
         # The builder's earlier default receipt remains frozen.
-        FIXTURE = Path("examples/client_contracts/session_conversation_history/retention-bases-v2-core-4131-widget-successor.json")
+        FIXTURE = Path("examples/client_contracts/session_conversation_history/retention-bases-v2-core-4132-perf-successor.json")
         original = ROOT/'examples/client_contracts/session_conversation_history/retention-bases-v1.json'
         self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(),
             '600e6c68e26b798ddb5dd73daf8b801464d8647ca68764766e37297f13ce3916')
@@ -424,6 +424,36 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
             with self.subTest(query=query):
                 self.assertEqual(text_highlights(text, query), [{"start_utf16": 2, "length_utf16": 2}])
         self.assertEqual(text_highlights(text, "s"), [{"start_utf16": 4, "length_utf16": 1}])
+
+    def test_one_to_one_casefold_preserves_full_utf16_clusters(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        # The leading marks form a cluster. The final emoji and both trailing
+        # marks cover four UTF-16 units, even for a single matching accent.
+        text = "\u0301\u0301東京🎵\u0301\u0301"
+        self.assertEqual(text_highlights(text, "\u0301"), [
+            {"start_utf16": 0, "length_utf16": 2},
+            {"start_utf16": 4, "length_utf16": 4},
+        ])
+        self.assertEqual(text_highlights(text, "京🎵"), [
+            {"start_utf16": 3, "length_utf16": 5},
+        ])
+
+    def test_direct_unicode_offsets_require_single_unit_clusters(self):
+        from custom_components.djconnect.session_history_projection import text_highlights
+
+        for text, query, start, length in [
+            ("東京Σς", "σσ", 2, 2),
+            ("東京Q\u0301", "q", 2, 2),
+            ("東京🎵曲", "曲", 4, 1),
+            ("東京İ曲", "曲", 3, 1),
+        ]:
+            with self.subTest(text=text, query=query):
+                self.assertEqual(
+                    text_highlights(text, query), [{"start_utf16": start, "length_utf16": length}]
+                )
+        with self.assertRaises(UnicodeEncodeError):
+            text_highlights("東京\ud800", "東京")
 
     def test_unicode_miss_preserves_invalid_utf16_error(self):
         from custom_components.djconnect.session_history_projection import text_highlights
@@ -1640,6 +1670,7 @@ class SessionConversationHistoryTest(unittest.IsolatedAsyncioTestCase):
         page = await self.queries.async_timeline_page("profile-a", session.session_id)
         tracks = [e for e in page["entries"] if e["kind"] == "playback_observed"]
         self.assertEqual(len(tracks), 1)
+        self.assertNotIn("source_context", tracks[0]["playback"])
         self.assertEqual(tracks[0]["playback"]["artist"], "Metallica")
         self.assertEqual(tracks[0]["playback"]["coverage"], "observed_playing_not_full_listen")
 
