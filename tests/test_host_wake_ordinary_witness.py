@@ -436,6 +436,43 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
     async def test_retained_session_wakes_after_enrollment_window_and_never_resends(self):
         await self.assert_track_changes_wake_once(retain_session=True)
 
+    async def test_rich_refresh_uses_qualified_publication_without_forwarding_event_body(self):
+        from unittest.mock import patch
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        wake = owner.originals[operation].target.wake
+        self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
+        event = {"session_id": wake.context.session_id, "event_type": "dj_moment_published",
+                 "payload": {"text": "never sent"}}
+        wake.changed(event)
+        self.assertIsNone(wake.pending)
+        with patch.object(wake, "_contribution_id", return_value="new-publication"):
+            wake.changed({**event, "session_id": "other"})
+            self.assertIsNone(wake.pending)
+            wake.changed(event)
+            original = wake.pending
+            self.assertEqual(original["event"], "direct_rich_refresh")
+            self.assertNotIn("new-publication", str(original))
+            self.assertNotIn("never sent", str(original))
+            wake.changed(event)
+            self.assertIs(wake.pending, original)
+        wake.close()
+
+    async def test_late_cover_changes_the_wake_identity_but_ticks_do_not(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        wake = owner.originals[operation].target.wake
+        self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
+        playback = wake.broadcast.state.playback
+        wake.broadcast.update_playback(replace(playback, position_ms=123))
+        self.assertIsNone(wake.pending)
+        wake.broadcast.update_playback(replace(playback, artwork_url="https://example.invalid/late-cover"))
+        self.assertEqual(wake.pending["event"], "direct_rich_refresh")
+        self.assertNotIn("late-cover", str(wake.pending))
+        wake.close()
+
     async def assert_track_changes_wake_once(self, *, retain_session):
         owner, operation = await self.paired_target_inputs()
         self.assertEqual((await self.paired_target_challenge(operation, retain_session=retain_session)).status, 200)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 import uuid
 
@@ -32,6 +33,7 @@ class OrdinaryLiveActivityWake:
         if not self.retained_session:
             self.deadline = min(self.witness.deadline, self.deadline)
         self.playback = self._playback()
+        self.contribution_id = self._contribution_id()
         self.pending = self.task = None
         self.closed = False
         self.subscription = self.broadcast.register_subscription(self.changed)
@@ -40,7 +42,20 @@ class OrdinaryLiveActivityWake:
 
     def _playback(self):
         playback = self.broadcast.state.playback
-        return (playback.state, playback.item_id, playback.target_name)
+        # Do not keep artwork URLs or send metadata in the wake command.
+        # Position and observation time are clock samples, not display changes.
+        return hashlib.sha256(canonical([
+            playback.state, playback.item_id, playback.target_name, playback.title,
+            playback.artist, playback.album, playback.artwork_url, playback.duration_ms,
+        ])).digest()
+
+    def _contribution_id(self):
+        # Resolve only the same eligible copy as the registered rich read.
+        # An event payload cannot authorize a private or stale contribution.
+        from .direct_rich_frame import _qualified_rich_fields
+        text, _, _, _ = _qualified_rich_fields(
+            self.broadcast, self.owner.service.monotonic(), self.wall_end)
+        return text["moment_id"] if text is not None else None
 
     def close(self):
         if self.closed:
@@ -68,12 +83,17 @@ class OrdinaryLiveActivityWake:
         if kind in ENDED:
             self.close()
             return
-        if kind not in {"playback_changed", "track_changed"}:
+        if kind not in {"playback_changed", "track_changed", "dj_moment_published",
+                        "presence_changed", "presentation_published"}:
             return
-        current = self._playback()
-        if current == self.playback:
+        try:
+            current = self._playback()
+            publication = self._contribution_id()
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             return
-        self.playback = current
+        if current == self.playback and publication == self.contribution_id:
+            return
+        self.playback, self.contribution_id = current, publication
         self.pending = wire.request("wake", {
             "version": wire.VERSION,
             "purpose_id": self.original["core_purpose_id"],
