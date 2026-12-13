@@ -178,7 +178,8 @@ class SurfacePushService:
         result = self.registry.read(registration_id, credential, watch_widget=True, online=online)
         row = self.registry._entries[registration_id]
         frame = result["passive_session"]
-        require(frame.get("scope") == "paired_watch_widget_v1"
+        require((frame.get("schema_version"), frame.get("scope")) in {
+            (1, "paired_watch_widget_v1"), (2, "paired_watch_widget_v2")}
             and row.metadata["consent"]["locked_display"], "surface_read_withdrawn", 403)
         active = row.admission.active_session()
         require(active is not None, "surface_read_withdrawn", 403)
@@ -269,7 +270,7 @@ class SurfacePushService:
                 and policy["target"] == {"app_bundle_id": "dev.djconnect.ios.watch",
                     "extension_bundle_id": "dev.djconnect.ios.watch.complications",
                     "widget_kind": "DJConnectComplication"}
-                and watch_grant is not None and watch_grant.projection_version == 1
+                and watch_grant is not None and watch_grant.projection_version in (1, 2)
                 and watch_grant.locked_display and watch_grant.authority(),
                 "surface_watch_consent_required", 403)
         withdrawn = False

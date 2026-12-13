@@ -42,6 +42,8 @@ def capability():
             'background_delivery': False, 'watch_replication': False,
             'retained_latest': {'surface': 'widget', 'projection_version': 4,
                 'consent_field': 'retained_latest', 'maximum_publication_seconds': 1800},
+            'watch_widget_details': {'scope': 'paired_watch_widget_v2', 'projection_version': 2,
+                'consent_field': 'watch_details', 'locked_display_required': True},
             'watch_widget': {'scope': 'paired_watch_widget_v1', 'surface': 'watch_widget',
                 'client_type': 'watchos', 'contract_version': 1, 'projection_version': 1,
                 'explicit_consent_required': True, 'locked_display_required': True,
@@ -243,7 +245,9 @@ def _watch_projection(active, grant, *, registry=None, owner=''):
     """Own paired Watch consent and minimal DTO; never a replicated phone view."""
     broadcast = active.broadcast
     now, wall = time.monotonic(), time.time()
-    result = {'schema_version': 1, 'scope': 'paired_watch_widget_v1',
+    detailed = grant.projection_version == 2
+    result = {'schema_version': 2 if detailed else 1,
+              'scope': 'paired_watch_widget_v2' if detailed else 'paired_watch_widget_v1',
               'surface': 'watch_widget', 'binding_id': grant.binding_id,
               'generation': grant.generation, 'session_id': active.session_id,
               'delivery_sequence': broadcast.delivery_sequence, 'as_of': stamp(wall),
@@ -268,10 +272,18 @@ def _watch_projection(active, grant, *, registry=None, owner=''):
         result['now_playing_status'] = status('original_snapshot_expired', 'stale')
         result['artwork_status'] = status('original_snapshot_expired', 'stale')
     else:
-        music, result['now_playing_status'] = _music(broadcast, now)
+        music, result['now_playing_status'] = _music(broadcast, now, projection_version=3 if detailed else 1)
+        if detailed:
+            # Only original short-lived copy. Research needing extended credit
+            # and retained phone-widget publications cannot enter this card.
+            text, _ = contribution(broadcast, now, projection_version=1)
+            if text and text['usage_basis'] in {'runtime_authored_direction', 'cc0_facts_authored_expression'}:
+                result['contribution'] = text
         if music is not None:
             allowed = {'item_id', 'subject_uri', 'track', 'observed_at', 'expires_at',
                        'source_url', 'attribution', 'usage_basis'}
+            if detailed:
+                allowed.update({'artist', 'album', 'progress'})
             result['now_playing'] = {key: value for key, value in music.items() if key in allowed}
         covers, result['artwork_status'] = _covers(registry, owner, active.session_id, None, music, now)
         result['artwork'] = covers[:1]
@@ -348,6 +360,8 @@ def _surface_request_fields(payload, authorize):
     if isinstance(payload, dict) and 'projection_version' in payload:
         fields.add('projection_version')
     if authorize and isinstance(payload, dict):
+        if payload.get('surface') == 'watch_widget' and payload.get('projection_version') == 2:
+            fields.add('watch_details')
         if payload.get('projection_version') == 4:
             fields.add('retained_latest')
         if ('expected_grant_id' in payload and payload.get('surface') == 'watch_widget'
@@ -361,7 +375,7 @@ def _valid_surface_fields(payload, fields):
             and type(payload.get('contract_version')) is int and payload['contract_version'] == VERSION
             and not any(type(payload[k]) is not str or not 0 < len(payload[k]) <= 128
                 for k in fields - {'contract_version', 'projection_version', 'enabled',
-                                  'os_snapshot_cache', 'locked_display', 'retained_latest'}))
+                                  'os_snapshot_cache', 'locked_display', 'retained_latest', 'watch_details'}))
 
 
 def _valid_surface_version(payload):
@@ -373,12 +387,14 @@ def _valid_surface_client(payload):
     return (payload['surface'] in SURFACES
             and (payload.get('projection_version', 1) != 4 or payload['surface'] == 'widget')
             and (payload['surface'] != 'watch_widget' or
-                 (payload['client_type'] == 'watchos' and payload.get('projection_version', 1) == 1))
+                 (payload['client_type'] == 'watchos' and payload.get('projection_version', 1) in (1, 2)))
             and (payload['surface'] == 'watch_widget' or payload['client_type'] in {'ios', 'macos'}))
 
 
 def _valid_surface_consent(payload, authorize):
     if authorize and any(type(payload[k]) is not bool for k in ('enabled', 'os_snapshot_cache', 'locked_display')):
+        return False
+    if authorize and 'watch_details' in payload and payload['watch_details'] is not payload['enabled']:
         return False
     if authorize and payload.get('projection_version') == 4 and type(payload.get('retained_latest')) is not bool:
         return False
