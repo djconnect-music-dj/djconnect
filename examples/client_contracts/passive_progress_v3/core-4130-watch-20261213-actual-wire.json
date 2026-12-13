@@ -1,44 +1,50 @@
 {
   "capabilities": {
+    "version": 1,
+    "owner_only": true,
     "authentication": "paired_device_bearer",
     "authorize_path": "/api/djconnect/v1/session/surface/authorize",
-    "background_delivery": false,
-    "default_projection_version": 1,
+    "read_path": "/api/djconnect/v1/session/surface/read",
+    "surfaces": [
+      "live_activity",
+      "watch_widget",
+      "widget"
+    ],
     "explicit_consent_required": true,
-    "live_invalidation": "existing_owner_broadcast_events",
     "max_cache_seconds": 120,
-    "owner_only": true,
+    "read_side_effects": false,
+    "live_invalidation": "existing_owner_broadcast_events",
     "projection_versions": [
       1,
       2,
       3,
       4
     ],
-    "read_path": "/api/djconnect/v1/session/surface/read",
-    "read_side_effects": false,
-    "retained_latest": {
-      "consent_field": "retained_latest",
-      "maximum_publication_seconds": 1800,
-      "projection_version": 4,
-      "surface": "widget"
-    },
-    "surfaces": [
-      "live_activity",
-      "watch_widget",
-      "widget"
-    ],
-    "version": 1,
+    "default_projection_version": 1,
+    "background_delivery": false,
     "watch_replication": false,
+    "retained_latest": {
+      "surface": "widget",
+      "projection_version": 4,
+      "consent_field": "retained_latest",
+      "maximum_publication_seconds": 1800
+    },
+    "watch_widget_details": {
+      "scope": "paired_watch_widget_v2",
+      "projection_version": 2,
+      "consent_field": "watch_details",
+      "locked_display_required": true
+    },
     "watch_widget": {
-      "background_delivery": false,
+      "scope": "paired_watch_widget_v1",
+      "surface": "watch_widget",
       "client_type": "watchos",
-      "conditional_disable": true,
       "contract_version": 1,
+      "projection_version": 1,
       "explicit_consent_required": true,
       "locked_display_required": true,
-      "projection_version": 1,
-      "scope": "paired_watch_widget_v1",
-      "surface": "watch_widget"
+      "conditional_disable": true,
+      "background_delivery": false
     }
   },
   "examples": [
