@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.29 on HA Dev
+
+Core 4.1.29 is running on HA Dev with improved session history searches and playback delivery. [Installation record](docs/history/prompts/2026-12-13-core-4129-ha-dev-finalization.md)
+
+---
+
 ## 12 December 2026 — Samsung artwork preview
 
 Core 4.1.28 supplies the last confirmed artwork to compatible Apple clients
