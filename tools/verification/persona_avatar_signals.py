@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / 'examples/client_contracts/persona_living_avatar_v1/existing-signals-core-performance-sql27-20261212.json'
+FIXTURE = ROOT / 'examples/client_contracts/persona_living_avatar_v1/existing-signals-core-4129-performance-20261213.json'
 
 
 async def build(core):
