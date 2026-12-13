@@ -47,7 +47,7 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
             "extension_bundle_id": "dev.djconnect.ios.watch.complications", "widget_kind": "DJConnectComplication"}
         policy = {**json.loads(fixture.purpose.policy_json), "platform": "watchos", "target": target}
         purpose = replace(fixture.purpose, policy_json=canonical(policy))
-        frame = {"scope": "paired_watch_widget_v1", "surface": "watch_widget",
+        frame = {"schema_version": 1, "scope": "paired_watch_widget_v1", "surface": "watch_widget",
             "artwork": [{"asset_id": "track-cover", "media_revision": "cover-rev"}],
             "revision": "original-revision", "mood": {"value": "groove"}}
         admission = replace(fixture.admission, purpose=purpose, active_session=lambda: active,
@@ -71,6 +71,11 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
             self.service.read_watch_widget(registration, "ordinary-watch-token")
         read = self.service.read_watch_widget(registration, credential)
         self.assertEqual(read["passive_session"], frame)
+        frame["schema_version"] = 2
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_withdrawn"):
+            self.service.read_watch_widget(registration, credential)
+        frame["scope"] = "paired_watch_widget_v2"
+        self.assertEqual(self.service.read_watch_widget(registration, credential)["passive_session"], frame)
         self.assertEqual(base64.b64decode(read["artwork_b64"]), body)
         self.assertEqual(read["cache_policy"], "private,no-store")
         asset = self.hass.data["djconnect"]["session_images"].assets[

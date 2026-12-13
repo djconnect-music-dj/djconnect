@@ -15,10 +15,36 @@ class WatchWidgetProjectionTests(unittest.TestCase):
     prepare = progress.PassiveProgressTests.prepare
     sample = progress.PassiveProgressTests.sample
 
-    def watch_frame(self, elapsed=1):
-        grant = replace(self.grant, surface='watch_widget', projection_version=1, locked_display=True)
+    def watch_frame(self, elapsed=1, version=1):
+        grant = replace(self.grant, surface='watch_widget', projection_version=version, locked_display=True)
         with patch('time.monotonic', return_value=100+elapsed), patch('time.time', return_value=self.wall+elapsed):
             return self.passive.projection(self.session, grant)
+
+    def test_detailed_watch_grant_preserves_original_progress_and_expires(self):
+        self.sample()
+        frame = self.watch_frame(version=2)
+        self.assertEqual((frame['schema_version'], frame['scope']), (2, 'paired_watch_widget_v2'))
+        music = frame['now_playing']
+        self.assertIn('artist', music)
+        self.assertIn('album', music)
+        self.assertEqual(music['progress']['position_ms'], 12000)
+        self.assertEqual(music, self.watch_frame(8, version=2)['now_playing'])
+        self.assertNotIn('artist', self.watch_frame()['now_playing'])
+        self.assertIsNone(self.watch_frame(121, version=2)['now_playing'])
+        self.grant = replace(self.grant, authority=lambda: False)
+        result = self.watch_frame(version=2)
+        self.assertIsNone(result['now_playing'])
+        self.assertNotIn('contribution', result)
+
+    def test_detailed_watch_requires_new_explicit_consent(self):
+        body = dict(contract_version=1, device_id='device', session_id='session', surface='watch_widget',
+                    client_type='watchos', enabled=True, os_snapshot_cache=True, locked_display=True,
+                    projection_version=2)
+        self.assertFalse(self.passive._surface_contract(body, True))
+        for value in (False, 1, 'true', None):
+            self.assertFalse(self.passive._surface_contract(dict(body, watch_details=value), True))
+        self.assertTrue(self.passive._surface_contract(dict(body, watch_details=True), True))
+        self.assertFalse(self.passive._surface_contract(dict(body, watch_details=True, projection_version=1), True))
 
     def test_watch_contains_only_selected_track_mood_and_original_source_bindings(self):
         self.sample()

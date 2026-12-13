@@ -1,3 +1,8 @@
+## 4.1.30
+
+- Let a paired Watch request the current artist, album, playback progress and eligible DJ contribution for Smart Stack after explicit consent. Existing title and cover permissions retain their original scope.
+- Signal Smart Stack when playback pauses or resumes. Each displayed item keeps its original expiry time.
+
 ## 4.1.29
 
 - Reduce CPU use when delivering playback updates and searching session history. Recent playback lookups use an owner-scoped SQLite index.

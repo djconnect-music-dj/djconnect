@@ -9,6 +9,19 @@ from custom_components.djconnect.surface_push_contract import SurfacePushError
 from custom_components.djconnect.surface_push_wire import canonical
 
 
+class WatchDisplayChangeTests(unittest.TestCase):
+    def test_watch_signals_pause_but_not_elapsed_ticks(self):
+        from custom_components.djconnect.surface_push_events import fingerprint
+
+        def sample(state, position):
+            return fingerprint({'schema_version': 2, 'scope': 'paired_watch_widget_v2',
+                'now_playing': {'track': 'Original', 'progress': {'playback_state': state,
+                                'position_ms': position, 'duration_ms': 180000}}})
+
+        self.assertEqual(sample('playing', 100), sample('playing', 500))
+        self.assertNotEqual(sample('playing', 500), sample('paused', 500))
+
+
 class SurfaceEventTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.f = fixture.SurfaceRegistryTests()

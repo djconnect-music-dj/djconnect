@@ -20,9 +20,11 @@ ENDED = frozenset({'runtime_ended','broadcast_stopped'})
 def fingerprint(frame):
     """Only meaningful display values; observation ticks never create content."""
     music = frame.get('now_playing') or {}
+    progress = music.get('progress') or {}
     contribution_key = 'latest_contribution' if frame.get('schema_version') == 4 else 'contribution'
     contribution = frame.get(contribution_key) or {}
-    value = {'state':frame.get('state'),'playback_state':frame.get('playback_state'),
+    value = {'state':frame.get('state'),'playback_state':frame.get('playback_state') or progress.get('playback_state'),
+        'duration_ms':progress.get('duration_ms'),
         'mood':frame.get('mood'),
         'presence':frame.get('presence'),'persona':frame.get('persona'),
         'music':{k:music.get(k) for k in ('item_id','track','artist','album')},
