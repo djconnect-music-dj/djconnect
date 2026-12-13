@@ -1,3 +1,8 @@
+## 4.1.29
+
+- Reduce CPU use when delivering playback updates and searching session history. Recent playback lookups use an owner-scoped SQLite index.
+- Create the current SQLite schema in one transaction on clean installations. Existing databases upgrade to schema v27.
+
 ## 4.1.28
 
 - Show the last confirmed Samsung Music Canvas artwork when the paired Frame returns a matching thumbnail while reporting Art Mode off.
