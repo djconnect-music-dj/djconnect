@@ -94,7 +94,7 @@ class NativePairEnrollmentView(HomeAssistantView):
             if "bootstrap_proof" in payload:
                 require(type(payload["bootstrap_proof"]) is str, "invalid_request")
             if "project_release_platform" in payload:
-                require(payload["project_release_platform"] in ("ios", "ipados")
+                require(payload["project_release_platform"] in ("ios", "ipados", "watchos")
                         and "apns_environment" in payload and "project_release_build" in payload, "invalid_request")
             if "project_release_build" in payload:
                 from .native_widget_project_role import validate_locator

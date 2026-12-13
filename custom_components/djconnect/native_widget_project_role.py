@@ -35,9 +35,10 @@ def validate_locator(client_type, apns_environment, build, platform=None):
     if client_type == "macos":
         require(platform is None and apns_environment == "sandbox", ERROR, 400)
         return dict(COORDINATES)
-    require(client_type == "ios" and platform in ("ios", "ipados")
+    watch = client_type == "watchos" and platform == "watchos"
+    require((watch or (client_type == "ios" and platform in ("ios", "ipados")))
             and apns_environment in ("sandbox", "production"), ERROR, 400)
-    return {"role": "widgetkit", "platform": platform, "apns_environment": apns_environment,
+    return {"role": "watch_smart_stack" if watch else "widgetkit", "platform": platform, "apns_environment": apns_environment,
             "app_attest_environment": "development" if apns_environment == "sandbox" else "production"}
 
 
@@ -70,7 +71,7 @@ class WidgetSelection:
 
     def wire(self, publication):
         coordinates = validate_locator("macos", self.realm, self.build) if self.platform == "macos" else (
-            validate_locator("ios", self.realm, self.build, self.platform))
+            validate_locator("watchos" if self.platform == "watchos" else "ios", self.realm, self.build, self.platform))
         return {**coordinates, "project_release_build": self.build,
                 "publication_operation_id": publication}
 
@@ -93,7 +94,7 @@ async def read_selection(service, token, receipt, publication, build, sign, *, g
             and type(token) is str and re.fullmatch(r"djci_[A-Za-z0-9_-]{43}", token),
             ERROR, 503)
     mobile = platform != "macos"
-    coordinates = (validate_locator("ios", realm, build, platform) if mobile else
+    coordinates = (validate_locator("watchos" if platform == "watchos" else "ios", realm, build, platform) if mobile else
                    validate_locator("macos", realm, build))
     validate_publication(publication)
     wall, monotonic = service.wall, service.monotonic

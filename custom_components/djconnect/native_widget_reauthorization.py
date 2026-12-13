@@ -128,7 +128,7 @@ class NativeWidgetReauthorization:
         apns_environment = payload.get("apns_environment", "sandbox")
         require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
         if "project_release_platform" in payload:
-            require(payload["project_release_platform"] in ("ios", "ipados") and "apns_environment" in payload
+            require(payload["project_release_platform"] in ("ios", "ipados", "watchos") and "apns_environment" in payload
                     and "project_release_build" in payload, _ERROR, 400)
         has_project = "project_release_build" in payload or "current_publication_operation_id" in payload
         if has_project:

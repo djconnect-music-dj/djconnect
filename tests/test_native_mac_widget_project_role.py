@@ -33,7 +33,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
     realm = "sandbox"
 
     async def asyncSetUp(self):
-        self.client = "macos" if self.platform == "macos" else "ios"
+        self.client = "ios" if self.platform == "ipados" else self.platform
         self.locator = {} if self.client == "macos" else {
             "project_release_platform": self.platform, "apns_environment": self.realm}
 
@@ -79,7 +79,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         self.first_spki = None
         self.identity = {"device_id": f.runtime.pairing_device_id, "client_type": self.client}
         # The paired iOS fixture already completed its explicit first consent.
-        if self.client == "macos":
+        if self.client != "ios":
             await self.native.consent(f.headers, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
 
     async def asyncTearDown(self):
@@ -107,7 +107,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
             equals = publication == (self.current_publication if self.role_exists else receipt["operation_id"])
             if not equals or build not in self.builds or (not self.role_exists and build != "40601"):
                 return IssuerHTTPReply(403, {"error": "MODEL-unqualified"})
-            result = {"contract_version": 1, "platform": self.platform, "role": "widgetkit",
+            result = {"contract_version": 1, "platform": self.platform, "role": "watch_smart_stack" if self.client == "watchos" else "widgetkit",
                       "apns_environment": self.realm,
                       "app_attest_environment": "development" if self.locator and self.realm == "sandbox" else "production", "project_release_build": build,
                 "publication_operation_id": publication, "nonce": nonce,
@@ -118,7 +118,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
             return IssuerHTTPReply(200, self.modify_status(result))
         if path == issuer._ENROL or path.startswith(reauth._PREFIX):
             receipt, d = body["first_key_receipt"], body["delegation"]
-            self.assertEqual(d["policy"]["target"]["extension_bundle_id"], "dev.djconnect.mac.track-insight-widget" if self.client == "macos" else "dev.djconnect.ios.track-insight-widget")
+            self.assertEqual(d["policy"]["target"]["extension_bundle_id"], "dev.djconnect.mac.track-insight-widget" if self.client == "macos" else "dev.djconnect.ios.watch.complications" if self.client == "watchos" else "dev.djconnect.ios.track-insight-widget")
             self.assertEqual(d["policy"]["original_grant_expires_at_ms"], now+900000)
             self.assertEqual(d["policy"]["apns_environment"], self.realm)
             if path == issuer._ENROL:
@@ -312,4 +312,21 @@ class NativePhoneProductionWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTe
 
 
 class NativeTabletProductionWidgetProjectRoleTests(NativeTabletWidgetProjectRoleTests):
+    realm = "production"
+
+
+class NativeWatchWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTests):
+    platform = "watchos"
+
+    async def test_watch_needs_its_own_role_and_pair(self):
+        for client, platform in (("ios", "watchos"), ("watchos", "ios"), ("watchos", "ipados")):
+            with self.assertRaises(SurfacePushError):
+                project.validate_locator(client, self.realm, "40625", platform)
+        self.modify_status = lambda result: {**result, "role": "widgetkit"}
+        with self.assertRaises(SurfacePushError):
+            await self.enrol()
+        self.assertNotIn(issuer._ENROL, self.calls)
+
+
+class NativeWatchProductionWidgetProjectRoleTests(NativeWatchWidgetProjectRoleTests):
     realm = "production"
