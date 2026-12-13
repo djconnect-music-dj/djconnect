@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.29 on HA Dev
+
+PR #1990 merged as `0a46085e63cb04ebc08fba00887cf61a24afdadd`. The qualified Core 4.1.29 artifact is installed on HA Dev. [Installation record](docs/history/prompts/2026-12-13-core-4129-ha-dev-finalization.md)
+
+---
+
 ## 12 December 2026 — Samsung Music Canvas preview finalization
 
 Core PR #1986 merged as `764a5d4f741011445982c6563c40980a7c87098a` and published qualified Core 4.1.28.

@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.29 on HA Dev
+
+The HA Dev database upgraded to v27. The installed playback index, both SQLite integrity checks and all 405 package files passed independent verification. [Installation record](docs/history/prompts/2026-12-13-core-4129-ha-dev-finalization.md)
+
+---
+
 ## 12 December 2026 — Samsung Music Canvas preview
 
 The protected Core source adds a separate profile-bound revision for the last

@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.29 on HA Dev
+
+The source release, installation checks and rollback verification are recorded together. [Installation record](docs/history/prompts/2026-12-13-core-4129-ha-dev-finalization.md)
+
+---
+
 ## 12 December 2026 — Samsung Music Canvas preview finalization
 
 [Core source and release finalization](docs/history/prompts/2026-12-12-samsung-preview-finalization.md). This record covers
