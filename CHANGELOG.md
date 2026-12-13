@@ -1,3 +1,8 @@
+## 4.1.31
+
+- Refresh a registered Live Activity when playback details change, a long track continues or a new DJ contribution becomes available. Retry a deferred registration challenge when a fresh playback sample arrives.
+- Check the signed release, device platform and notification environment when registering or renewing widgets on iPhone, iPad and Mac. Smart Stack uses the paired Watch’s own registration and consent.
+
 ## 4.1.30
 
 - Let a paired Watch request the current artist, album, playback progress and eligible DJ contribution for Smart Stack after explicit consent. Existing title and cover permissions retain their original scope.

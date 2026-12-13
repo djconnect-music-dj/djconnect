@@ -198,3 +198,9 @@ GPU/STT/physical acceptance and human visual judgment remain owning-client work.
 A paired Watch may request the scoped `paired_watch_widget_v2` projection for its own rectangular placement. The existing Smart Stack control explains locked display of the current track, artist, album, cover, progress and current DJ contribution. A new enabled request requires projection version 2 and explicit `watch_details: true`. Existing v1 choices retain title and cover only. A matching original session, binding, generation, grant and owner remain required on every read. Withdrawing the grant stops background reads.
 
 The extension reads the original short-lived projection independently of the foreground host. Track and contribution expire separately. The displayed progress uses the accepted playback sample and clock. Pausing and resuming can signal a refresh without sending a notification for every elapsed tick. No retained phone publication, replicated phone grant or unrestricted research excerpt is included. This source contract does not establish a deployed Watch provider or a physical delivery.
+
+### Apple widget enrollment and Live Activity updates
+
+Core checks the signed extension role for each paired device and its current consent on registration and renewal. The iPhone and iPad share a widget bundle and retain distinct platform identities. The Mac widget and the Watch complication each require their own signed role. A development push token cannot select a production destination.
+
+An existing Live Activity and its Dynamic Island presentation share one registered activity and one permission. Fresh playback observations may refresh that activity during a long track or after metadata changes. A contribution can trigger a scoped refresh. These capabilities require an eligible recipient and do not establish remote start, artwork availability or delivery.
