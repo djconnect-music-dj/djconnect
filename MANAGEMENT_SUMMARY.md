@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.30 on HA Dev
+
+HA Dev now serves the consented Smart Stack projection. A physical Watch update remains unverified. [Installation record](docs/history/prompts/2026-12-13-core-4130-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.29 on HA Dev
 
 Core 4.1.29 is running on HA Dev with improved session history searches and playback delivery. [Installation record](docs/history/prompts/2026-12-13-core-4129-ha-dev-finalization.md)

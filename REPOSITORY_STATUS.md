@@ -1,3 +1,9 @@
+## 13 December 2026 — Core 4.1.30 on HA Dev
+
+PR #1993 merged as `afe0bb9c60dacdcb1435b19056c0421f8d73dae9`. HA Dev runs the qualified Core 4.1.30 package. [Installation record](docs/history/prompts/2026-12-13-core-4130-ha-dev-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.29 on HA Dev
 
 PR #1990 merged as `0a46085e63cb04ebc08fba00887cf61a24afdadd`. The qualified Core 4.1.29 artifact is installed on HA Dev. [Installation record](docs/history/prompts/2026-12-13-core-4129-ha-dev-finalization.md)
