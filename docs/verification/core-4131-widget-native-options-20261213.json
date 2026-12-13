@@ -1,0 +1,29 @@
+{
+  "baseline_fixture": "scripts/verification/verify_music_canvas_http.py",
+  "baseline_fixture_sha256": "41967fcf23557bba3d6bbc71ebdf28b43fb04c36aae1779ce3b17daf1d2e4864",
+  "fixture": "scripts/verification/verify_switchbot_profile_options_actual_ha.py",
+  "fixture_sha256": "1aaac881b5fc308ad6bc40fdc17ade8d243e913fb3f8da45d169e7754c68a1ae",
+  "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
+  "log_sha256": "6c220fd07f173b2d124043fdad7a3327f1bae3cae26e222e1ff661771081d136",
+  "native_ha_sdk_version": "2026.11.1",
+  "observations": {
+    "active_exact_frame_only": true,
+    "active_profile_and_other_devices_preserved": true,
+    "deletion_default_disabled": true,
+    "external_https_prefilled_confirmed_and_reused_in_frame_setup": true,
+    "owner_or_active_admin_required": true,
+    "physical_device_calls": 0,
+    "same_target_busy_before_reservation": true,
+    "unrelated_samsung_does_not_block_metadata_commit": true
+  },
+  "predecessor": {
+    "path": "docs/verification/core-4130-watch-native-options-20261213.json",
+    "sha256": "67c80539076a85b9a02e534892f1baa1f13c5b0dab681336d031922f90ee4c81"
+  },
+  "raw_receipt_sha256": "9d7a0a8f78443be561f044376d3d3f8d73899bbf26dcc15840284a7ce3e1f538",
+  "real_model_calls": 0,
+  "schema_version": 1,
+  "scope": "Native Home Assistant options and SQLite with synthetic SwitchBot registry; no installation, provider calls, or physical device",
+  "source_commit": "f195cf1c09f131040859fa4c71f49dd3a8839a28",
+  "source_tree": "f4b221d207ebac887b016c2b9757dc5994af351d"
+}

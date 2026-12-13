@@ -88,15 +88,18 @@ class NativePairEnrollmentView(HomeAssistantView):
             if self.operation == "register":
                 fields.add("apple_proof")
             optional_fields = {"bootstrap_proof"} if self.operation == "bootstrap" else (
-                {"apns_environment", "project_release_build"} if self.operation == "register" else frozenset())
+                {"apns_environment", "project_release_platform", "project_release_build"} if self.operation == "register" else frozenset())
             payload = await _payload(request, limit=32_768 if self.operation == "register" else 1024,
                                      fields=fields, optional_fields=optional_fields)
             if "bootstrap_proof" in payload:
                 require(type(payload["bootstrap_proof"]) is str, "invalid_request")
+            if "project_release_platform" in payload:
+                require(payload["project_release_platform"] in ("ios", "ipados", "watchos")
+                        and "apns_environment" in payload and "project_release_build" in payload, "invalid_request")
             if "project_release_build" in payload:
                 from .native_widget_project_role import validate_locator
                 validate_locator(payload["client_type"], payload.get("apns_environment", "sandbox"),
-                                 payload["project_release_build"])
+                                 payload["project_release_build"], payload.get("project_release_platform"))
             result = await getattr(service, self.operation)(request.headers, **payload)
             return _response(result)
         except Exception as error:
@@ -384,7 +387,7 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
             if self.action == "register":
                 fields.add("apple_proof")
             payload = await _payload(request, limit={"register": 32768, "challenge": 8192, "status": 1024}[self.action],
-                fields=fields, optional_fields={"apns_environment", "project_release_build",
+                fields=fields, optional_fields={"apns_environment", "project_release_platform", "project_release_build",
                     "current_publication_operation_id"} if self.action == "challenge" else frozenset())
             controller = getattr(service, "_widget_reauthorization", None)
             if controller is None:

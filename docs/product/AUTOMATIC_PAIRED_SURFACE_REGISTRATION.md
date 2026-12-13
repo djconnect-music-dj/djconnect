@@ -203,7 +203,8 @@ redeploy. Each channel still checks its own consent and target before delivery.
 
 After Core verifies the relay's correlated UIKit target receipt, it may
 subscribe to playback changes on the target's original Session Broadcast.
-A changed track or playback state can trigger a content-free app wake.
+A change in track, playback state, displayed metadata, artwork URL or
+eligible contribution can trigger a content-free app wake.
 Position ticks and duplicate playback observations do not emit another wake.
 Before signing the relay's dispatch challenge, Core rechecks the original
 device pairing, Profile and Session, consent generation, and verified HA
@@ -215,6 +216,44 @@ The client must independently retain an admitted read for the same Activity.
 Provider acceptance gives no evidence that Apple scheduled the app or that
 the Activity was refreshed. This dispatch uses the existing validity bounds
 for target and role evidence.
+
+### Playback on an existing Live Activity
+
+A separate private playback registration can update the Lock Screen and
+Dynamic Island from the same ActivityKit content state. Only the original
+target with explicit playback consent may receive track metadata and position.
+The neutral registration stays status-only. When a track runs longer than
+the 120-second observation window, Core can send a new qualified observation
+after 90 seconds if it advances the source expiry. A seek of at least five
+seconds can trigger an earlier update. Neither path extends the original
+target lifetime or relies on a timer to invent a new observation.
+
+If the challenge is deferred before dispatch, Core drops the sample. After
+the cooldown a new observation of that track can qualify even when the
+position follows the expected timeline. An uncertain dispatch retires the
+updater. The independent end operation retains its own authority.
+
+## Signed mobile WidgetKit selection
+
+For a project role, an iPhone or iPad specifies its own signed build in
+`project_release_build`, its platform in `project_release_platform` (`ios` or
+`ipados`) and its explicit `apns_environment` on native pair registration and
+on the renewal challenge. Both use the paired `ios` client type. A renewal
+also supplies the prior `current_publication_operation_id`. These fields
+select evidence. They grant no rights on their own.
+
+Core signs a fresh nonce and the exact first-key receipt, publication,
+build, platform and APNs environment under
+`DJC-MOBILE-PROJECT-WIDGET-ROLE-STATUS-V1`. The Relay checks the signed host
+and extension against the unrevoked project release and the current native
+key. Internal mobile uses sandbox APNs and development App Attest. TestFlight
+uses production for both. The existing Mac status transcript remains separate.
+
+Core checks the correlated response again before accepting a successor.
+The `project_widget_role` result identifies the admitted platform, build,
+publication, role and both environments. A requested role that lacks
+authority cannot fall back to a successful first-key-only result. A WidgetKit
+token, active grant, placement and current content remain separate requirements.
 
 ## WidgetKit consent and automatic credential candidate
 

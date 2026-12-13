@@ -41,8 +41,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await pair_fixture.NativePairEnrollmentTests.asyncSetUp(self)
 
     async def production(self, *, client_type="ios"):
-        if client_type == "macos":
-            await self.prepare_mac_alert_runtime()
+        if client_type in ("macos", "watchos"):
+            await self.prepare_mac_alert_runtime(client_type)
         else:
             await self.prepare_custodian()
         self.service = create_installation_service(self.hass)
@@ -54,16 +54,16 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.service.transport._post = self.production_api
         return self.service
 
-    async def prepare_mac_alert_runtime(self):
-        """Switch the fixture to a real committed Mac journal/normal Profile, not iOS with a label."""
+    async def prepare_mac_alert_runtime(self, platform="macos"):
+        """Switch the fixture to a real committed Mac or Watch journal/normal Profile, not iOS with a label."""
         from tests import test_direct_rich_pair as pair
         previous_entry = self.entry
         self.registration.retire()
         await self.settle()
         del self.domain[previous_entry.entry_id]
         self.entry = pair_fixture.SimpleNamespace(
-            entry_id="synthetic-mac-entry", disabled_by=None, state=previous_entry.state,
-            data={"device_id": "djconnect-macos-ABCDEF123456", "client_type": "macos",
+            entry_id=f"synthetic-{platform}-entry", disabled_by=None, state=previous_entry.state,
+            data={"device_id": f"djconnect-{platform}-ABCDEF123456", "client_type": platform,
                   "device_token": "SYNTHETIC-ONLY-MAC-PAIR"}, options=dict(previous_entry.options),
         )
         self.runtime = pair.Runtime()
@@ -73,7 +73,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.runtime.surface_registration_retirement = pair.PairingRetirement()
         self.domain[self.entry.entry_id] = self.runtime
         self.headers = pair.Headers({"Authorization": "Bearer " + self.runtime.device_token,
-                                     "X-DJConnect-Client-Type": "macos",
+                                     "X-DJConnect-Client-Type": platform,
                                      "X-DJConnect-Device-ID": self.runtime.pairing_device_id})
         self.save_credential()
         pair.schedule_pair_registration(self.hass, self.runtime)
@@ -85,7 +85,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.profiles = fixture.ProfilePlatformStorage(self.hass, store=store)
         fixture.observation.publish_manager(self.hass, self.domain, self.profiles)
         await self.profiles.async_create_profile("Synthetic owner", profile_id="synthetic-owner")
-        await self.profiles.async_upsert_device(self.runtime.pairing_device_id, "macos",
+        await self.profiles.async_upsert_device(self.runtime.pairing_device_id, platform,
                                                linked_profile_id="synthetic-owner")
 
     async def production_api(self, origin, path, body, headers, *, guard, deadline):

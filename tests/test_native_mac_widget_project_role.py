@@ -29,10 +29,17 @@ def verify(spki, wire, signature):
 
 
 class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
+    platform = "macos"
+    realm = "sandbox"
+
     async def asyncSetUp(self):
+        self.client = "ios" if self.platform == "ipados" else self.platform
+        self.locator = {} if self.client == "macos" else {
+            "project_release_platform": self.platform, "apns_environment": self.realm}
+
         f = self.fixture = fixtures.NativeInstallationRuntimeTests()
         await f.asyncSetUp()
-        self.native = await f.production(client_type="macos")
+        self.native = await f.production(client_type=self.client)
         store = fixtures.fixture.PrivateStore(Path(f.temp.name) / "mac-widget-key", "mac-widget-key")
         storage = patch("custom_components.djconnect.native_installation_key_custody._store", return_value=store)
         storage.start()
@@ -44,7 +51,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         f.entry.modified_at = 1
         f.runtime.authorize_device_request = lambda headers, device, client: (
             headers.get("Authorization") == "Bearer " + f.runtime.device_token
-            and device == f.runtime.pairing_device_id and client == "macos")
+            and device == f.runtime.pairing_device_id and client == self.client)
         self.source = {"backend_id": "synthetic-backend", "music_account_id": "synthetic-account",
             "provider_entry_id": "synthetic-provider", "provider_account_id": "synthetic-provider-account"}
         self.authority = SimpleNamespace(runtime=f.runtime, context=SimpleNamespace(profile_id="synthetic-owner"),
@@ -70,8 +77,10 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         self.anchors = (None, None)
         self.modify_status = lambda reply: reply
         self.first_spki = None
-        self.identity = {"device_id": f.runtime.pairing_device_id, "client_type": "macos"}
-        await self.native.consent(f.headers, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
+        self.identity = {"device_id": f.runtime.pairing_device_id, "client_type": self.client}
+        # The paired iOS fixture already completed its explicit first consent.
+        if self.client != "ios":
+            await self.native.consent(f.headers, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=0)
 
     async def asyncTearDown(self):
         await self.surface.close()
@@ -90,12 +99,17 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         if path == project.PATH:
             receipt, publication, build, nonce = (body[x] for x in
                 ("first_key_receipt", "publication_operation_id", "project_release_build", "nonce"))
-            verify(self.first_spki, [project.DOMAIN, "POST", path, receipt, publication, build, nonce],
+            for k, v in self.locator.items():
+                self.assertEqual(body[k], v)
+            domain = "DJC-MOBILE-PROJECT-WIDGET-ROLE-STATUS-V1" if self.locator else project.DOMAIN
+            verify(self.first_spki, [domain, "POST", path, receipt, publication, build, nonce, *self.locator.values()],
                    body["core_signature_b64url"])
             equals = publication == (self.current_publication if self.role_exists else receipt["operation_id"])
             if not equals or build not in self.builds or (not self.role_exists and build != "40601"):
                 return IssuerHTTPReply(403, {"error": "MODEL-unqualified"})
-            result = {"contract_version": 1, **project.COORDINATES, "project_release_build": build,
+            result = {"contract_version": 1, "platform": self.platform, "role": "watch_smart_stack" if self.client == "watchos" else "widgetkit",
+                      "apns_environment": self.realm,
+                      "app_attest_environment": "development" if self.locator and self.realm == "sandbox" else "production", "project_release_build": build,
                 "publication_operation_id": publication, "nonce": nonce,
                 "first_key_receipt_sha256": issuer._hash(receipt),
                 "release_descriptor_sha256": self.builds[build],
@@ -104,21 +118,21 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
             return IssuerHTTPReply(200, self.modify_status(result))
         if path == issuer._ENROL or path.startswith(reauth._PREFIX):
             receipt, d = body["first_key_receipt"], body["delegation"]
-            self.assertEqual(d["policy"]["target"]["extension_bundle_id"], "dev.djconnect.mac.track-insight-widget")
+            self.assertEqual(d["policy"]["target"]["extension_bundle_id"], "dev.djconnect.mac.track-insight-widget" if self.client == "macos" else "dev.djconnect.ios.watch.complications" if self.client == "watchos" else "dev.djconnect.ios.track-insight-widget")
             self.assertEqual(d["policy"]["original_grant_expires_at_ms"], now+900000)
-            self.assertEqual(d["policy"]["apns_environment"], "sandbox")
+            self.assertEqual(d["policy"]["apns_environment"], self.realm)
             if path == issuer._ENROL:
                 self.anchors = (d["grant_binding"], d["source_binding"])
                 self.assertEqual(set(body)-{"contract_version", "first_key_receipt", "delegation", "signature"},
                     {"project_release_platform"})
-                t = [issuer._ROLE_DOMAIN, "POST", path, receipt, d, project.SUFFIX, "macos"]
+                t = [issuer._ROLE_DOMAIN, "POST", path, receipt, d, project.SUFFIX, self.platform]
             else:
                 self.assertEqual((d["grant_binding"], d["source_binding"]), self.anchors)
                 build = body["project_release_build"]
                 self.assertIn(build, self.builds)
                 if path.endswith("challenge"):
                     t = [reauth._DOMAIN, "POST", path, receipt, body["publication_operation_id"], d,
-                         project.SUFFIX, "macos", build]
+                         project.SUFFIX, self.platform, build]
                     verify(self.first_spki, t, body["signature"])
                     return IssuerHTTPReply(200, {"contract_version": 1, "api_audience": "djc-native-push/1",
                         "challenge_id": "model-role-challenge", "challenge_nonce": "A"*43,
@@ -126,7 +140,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
                         "first_key_receipt_sha256": issuer._hash(receipt), "delegation_sha256": issuer._hash(d)})
                 c = body["challenge"]
                 t = [reauth._DOMAIN, "POST", reauth._PREFIX+"challenge", receipt, c["publication_operation_id"], d,
-                     project.SUFFIX, "macos", build]
+                     project.SUFFIX, self.platform, build]
             if path == issuer._ENROL:
                 verify(self.first_spki, t, body["signature"])
             key_hash = issuer.public_key_thumbprint(d["public_key"])
@@ -152,12 +166,12 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
     async def enrol(self, build="40601"):
         challenge = await self.native.challenge(self.fixture.headers, **self.identity)
         return await self.native.register(self.fixture.headers, **self.identity, operation_id=challenge["operation_id"],
-            apple_proof=self.fixture.proof(), project_release_build=build)
+            apple_proof=self.fixture.proof(), project_release_build=build, **self.locator)
 
     async def prepare_rotation(self, receipt, build):
         self.controller = reauth.NativeWidgetReauthorization(self.native)
         self.native._widget_reauthorization = self.controller
-        payload = {**self.identity, "operation_id": issuer._operation(int(self.clock[0]*1000)),
+        payload = {**self.identity, **self.locator, "operation_id": issuer._operation(int(self.clock[0]*1000)),
                    "first_key_receipt": receipt, "project_release_build": build,
                    "current_publication_operation_id": self.current_publication}
         await self.native.consent(self.fixture.headers, enabled=False, operation_id=str(uuid.uuid4()), expected_revision=1)
@@ -171,7 +185,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         payload = await self.prepare_rotation(first, "40625")
         result = await self.controller.challenge(payload, self.fixture.headers)
         statement = [reauth._DOMAIN, "POST", reauth._PREFIX+"register", result["challenge"],
-            first, result["delegation"], project.SUFFIX, "macos", "40625"]
+            first, result["delegation"], project.SUFFIX, self.platform, "40625"]
         self.assertEqual(base64.b64decode(result["client_data_hash_b64"]), hashlib.sha256(canonical(statement).encode()).digest())
         reply = await self.controller.register({**self.identity, "operation_id": payload["operation_id"],
             "apple_proof": {"kind": "assertion", "key_id_b64": "A"*43+"=",
@@ -215,11 +229,11 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(reauth._PREFIX+"register", self.calls)
 
     async def test_real_http_project_envelope_is_not_legacy_first_key_shape(self):
-        code, result = await self.fixture.post("challenge", client_type="macos")
+        code, result = await self.fixture.post("challenge", client_type=self.client)
         self.assertEqual(code, 200, result)
         op = result["operation_id"]
-        code, result = await self.fixture.post("register", client_type="macos", operation_id=op,
-            apple_proof=self.fixture.proof(), project_release_build="40601")
+        code, result = await self.fixture.post("register", client_type=self.client, operation_id=op,
+            apple_proof=self.fixture.proof(), project_release_build="40601", **self.locator)
         self.assertEqual(code, 200, result)
         self.assertEqual(set(result), {"contract_version", "first_key_receipt", "project_widget_role"})
         self.assertEqual(result["first_key_receipt"]["operation_id"], op)
@@ -277,3 +291,42 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(SurfacePushError):
             await self.controller.challenge(payload, self.fixture.headers)
         self.assertNotIn(reauth._PREFIX+"challenge", self.calls)
+
+
+class NativePhoneWidgetProjectRoleTests(NativeMacWidgetProjectRoleTests):
+    platform = "ios"
+
+    async def test_other_platform_is_not_authority(self):
+        self.modify_status = lambda result: {**result, "platform": "ipados" if self.platform == "ios" else "ios"}
+        with self.assertRaises(SurfacePushError):
+            await self.enrol()
+        self.assertNotIn(issuer._ENROL, self.calls)
+
+
+class NativeTabletWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTests):
+    platform = "ipados"
+
+
+class NativePhoneProductionWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTests):
+    realm = "production"
+
+
+class NativeTabletProductionWidgetProjectRoleTests(NativeTabletWidgetProjectRoleTests):
+    realm = "production"
+
+
+class NativeWatchWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTests):
+    platform = "watchos"
+
+    async def test_watch_needs_its_own_role_and_pair(self):
+        for client, platform in (("ios", "watchos"), ("watchos", "ios"), ("watchos", "ipados")):
+            with self.assertRaises(SurfacePushError):
+                project.validate_locator(client, self.realm, "40625", platform)
+        self.modify_status = lambda result: {**result, "role": "widgetkit"}
+        with self.assertRaises(SurfacePushError):
+            await self.enrol()
+        self.assertNotIn(issuer._ENROL, self.calls)
+
+
+class NativeWatchProductionWidgetProjectRoleTests(NativeWatchWidgetProjectRoleTests):
+    realm = "production"

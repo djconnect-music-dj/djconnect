@@ -362,6 +362,57 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
 
+    async def test_private_long_track_requires_new_source_and_later_expiry(self):
+        from dataclasses import replace
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        await self.observe_update(position_ms=1000, item="spotify:track:" + "C" * 22)
+        await asyncio.wait_for(self.update_signal.wait(), 2)
+        if updates.task is not None:
+            await updates.task
+        sample = updates.last_playback_sample
+        def needs_update(elapsed, advance):
+            return updates._requires_playback_update(replace(sample,
+                observed_ms=sample.observed_ms + elapsed, stale_ms=sample.stale_ms + advance,
+                playback=sample.playback | {"position_ms": 1000 + elapsed}))
+        self.assertFalse(needs_update(89_999, 89_999))
+        self.assertFalse(needs_update(90_000, 0))
+        self.assertTrue(needs_update(90_000, 90_000))
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+
+    async def test_private_deferred_challenge_allows_fresh_same_track_after_cooldown(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        withheld = []
+        async def transient_once(origin, path, body, headers, *, guard, deadline):
+            if path == PLAYBACK_UPDATE_PATH + "/challenge" and not withheld:
+                guard()
+                withheld.append(body)
+                raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, 503)
+            return await self.upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+        self.transport._post = transient_once
+        uri = "spotify:track:" + "D" * 22
+        await self.observe_update(position_ms=1000, item=uri)
+        await asyncio.wait_for(updates.task, 2)
+        await self.observe_update(position_ms=1100, item=uri)
+        self.assertIsNone(updates.task)
+        self.assertNotIn(PLAYBACK_UPDATE_PATH, self.api_calls)
+        with patch.object(updates, "challenge_after", 0):
+            await asyncio.sleep(1.02)
+            self.assertIsNone(updates.task)
+            await self.observe_update(position_ms=1200, item=uri)
+        await asyncio.wait_for(self.update_signal.wait(), 2)
+        if updates.task is not None:
+            await updates.task
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        self.assertGreater(self.update_request["revision"], withheld[0]["revision"])
+        self.assertNotEqual(self.update_request["operation_id"], withheld[0]["operation_id"])
+        self.assertEqual(self.update_request["playback"]["position_ms"], 1200)
+
     async def test_private_playback_is_cancelled_at_off_before_egress(self):
         await self.direct_fixture()
         self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE

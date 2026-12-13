@@ -118,7 +118,7 @@ class ExistingActivityUpdates:
             if next_update is None:
                 return
             if self.update_scope == PLAYBACK_UPDATE_SCOPE:
-                if playback == self.last and not self._position_discontinuity(next_update):
+                if playback == self.last and not self._requires_playback_update(next_update):
                     return
                 self.last = playback
                 self.last_playback_sample = next_update
@@ -133,9 +133,15 @@ class ExistingActivityUpdates:
         except Exception:
             self.close()
 
-    def _position_discontinuity(self, update):
+    def _requires_playback_update(self, update):
         previous = self.last_playback_sample
         if previous is None:
+            return True
+        # A long track can outlast the 120s source window. Only a genuinely
+        # newer qualified observation may replace it, never a timer tick or
+        # a target-expiry cap that cannot advance.
+        if (update.observed_ms >= previous.observed_ms + 90_000
+                and update.stale_ms > previous.stale_ms):
             return True
         value = previous.playback
         elapsed = update.observed_ms - previous.observed_ms if value["is_playing"] else 0
@@ -230,6 +236,9 @@ class ExistingActivityUpdates:
                     # No dispatch was attempted; drop the original and wait
                     # for a distinct broadcast observation after backpressure.
                     self.pending = None
+                    # No dispatch occurred. A later fresh sample of the same
+                    # track must not be suppressed as already delivered.
+                    self.last_playback_sample = None
                     self.challenge_after = self.controller.service.monotonic() + _CHALLENGE_COOLDOWN_SECONDS
                     log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE,
                                       PushOutcome.WITHHELD)

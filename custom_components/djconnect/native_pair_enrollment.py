@@ -594,10 +594,10 @@ class NativePairEnrollment:
         return await self._registered_handoffs.take(operation_id)
 
     async def register(self, headers, *, device_id, client_type, operation_id, apple_proof, apns_environment="sandbox",
-                       project_release_build=None):
-        if project_release_build is not None:
+                       project_release_build=None, project_release_platform=None):
+        if project_release_build is not None or project_release_platform is not None:
             from .native_widget_project_role import validate_locator
-            validate_locator(client_type, apns_environment, project_release_build)
+            coordinates = validate_locator(client_type, apns_environment, project_release_build, project_release_platform)
             require(self._installation is not None, "native_project_widget_role_unavailable", 503)
         require(type(apns_environment) is str and apns_environment in ("sandbox", "production"), "invalid_request")
         deadline, original = self.original(headers, device_id, client_type, operation_id, recoverable=False)
@@ -627,16 +627,16 @@ class NativePairEnrollment:
                     from .transport_operations import OperationError
                     try:
                         await accept_registered_winner(self, operation_id, headers, apns_environment=apns_environment,
-                            **({"project_release_build": project_release_build} if project_release_build is not None else {}))
+                            **({"project_release_build": project_release_build} if project_release_build is not None else {}),
+                            **({"project_release_platform": project_release_platform} if project_release_platform is not None else {}))
                     except (SurfacePushError, OperationError):
                         # A genuine first key is not a role. Never report a
-                        # requested Mac project role as ready on this fallback.
+                        # requested project role as ready on this fallback.
                         if project_release_build is not None:
                             raise
                 if project_release_build is not None:
-                    from .native_widget_project_role import COORDINATES
                     return {"contract_version": 1, "first_key_receipt": receipt,
-                            "project_widget_role": {**COORDINATES, "project_release_build": project_release_build,
+                            "project_widget_role": {**coordinates, "project_release_build": project_release_build,
                                                    "publication_operation_id": operation_id}}
                 return receipt
             except (asyncio.CancelledError, SurfacePushError) as error:
