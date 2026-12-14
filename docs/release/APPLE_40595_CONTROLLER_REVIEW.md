@@ -13,7 +13,7 @@ authority. Merging this record alone cannot enable the controller.
 | Protected project-release-controller | `5f5d0db494fe5f57b148b0075b0480491ee85139` |
 | Controller tree | `d7d986a8c455d65c6ceeba75b2cbb24e09674139` |
 | Controller workflow Git blob | `a02475dda521178aef1ee2eb8216316a94d8197a` |
-| [Core signing descriptor](PLATFORM_4_1_APPLE_40595_SIGNING_DESCRIPTOR.json) SHA-256 | `23b8f7130532be04851b1a5518b4afa681d86e038d4ed2915be09d4f9dd78733` |
+| Original iPad-only descriptor SHA-256 at Core `e88db607553c58744ef4f7e236bbddc458b23c63` | `23b8f7130532be04851b1a5518b4afa681d86e038d4ed2915be09d4f9dd78733` |
 | Private distribution registry ID | `1444773078` |
 | Private review draft ID | `481281567` |
 | Review sources asset ID and bytes | `878534205` / 71689 |
@@ -50,3 +50,18 @@ not establish operational custody. The Core descriptor permits receipt-only
 review for the standalone iPad mini. A subsequent installation requires its
 own protected approval of the signed archive, signed tree, signing job,
 previous build and enrolled target. No Watch or other device is in scope.
+
+## Additional internal signing requests
+
+The [current descriptor](PLATFORM_4_1_APPLE_40595_SIGNING_DESCRIPTOR.json) preserves
+the exact iPad mini request and adds four separate requests for iPad, iPhone with
+paired Watch, Mac mini and MacBook. The standalone iPad review above applies only
+to its original scope. Each controller must resolve one approved manifest by its
+exact identifier, verify the target, signed role set, source and private asset,
+and reject missing, ambiguous or stale selections. Never pick the first entry.
+
+Approval of one target cannot authorize another. The paired iPhone request
+requires the Watch host and complication. Both Macs require separate enrollment.
+No request authorizes an installation, a push delivery or public distribution.
+Before activating the expanded selection, independently review the multi-target
+controller and any changed archive against the protected release policy.
