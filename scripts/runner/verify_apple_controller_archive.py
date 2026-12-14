@@ -4,6 +4,7 @@ Run on the private registry's hosted runner. Only its read-only GitHub token
 is used, and only for the fixed registry. No install or release credentials.
 """
 import ast
+import base64
 import hashlib
 import io
 import json
@@ -103,6 +104,45 @@ def verify(get, download, git, head):
             "byte_identical": True, "activation_authorized": False}
 
 
+INPUT_COMMIT = "36d1377777dbabfddb6c6e3b882f3e6899096fc6"
+INPUT_TREE = "bc25cc56edcb910ab24aa30b4e7d3224907bdabc"
+BLOBS = {SOURCES[1]: "8b2937346fb694e3f4c0b309e0ba1f4c0fb3240c",
+         ARCHIVE[1]: "321f33a5b2afcf5995530593ef4f2d613d122990"}
+
+
+def snapshot(get):
+    root = get("")
+    require(root["id"] == REGISTRY_ID and root["private"] is True
+            and root["full_name"] == REGISTRY)
+    commit = get("/git/commits/" + INPUT_COMMIT)
+    require(commit["sha"] == INPUT_COMMIT and commit["tree"]["sha"] == INPUT_TREE)
+    tree = get("/git/trees/" + INPUT_TREE)
+    require(tree["sha"] == INPUT_TREE and tree["truncated"] is False and len(tree["tree"]) == 2)
+    require(all(row["type"] == "blob" and row["mode"] == "100644" for row in tree["tree"]))
+    require({row["path"]: row["sha"] for row in tree["tree"]} == BLOBS)
+    result = {}
+    for spec in (SOURCES, ARCHIVE):
+        sha = BLOBS[spec[1]]
+        obj = get("/git/blobs/" + sha)
+        require(obj["sha"] == sha and obj["size"] == spec[2] and obj["encoding"] == "base64")
+        data = base64.b64decode(obj["content"].replace("\n", ""), validate=True)
+        result[spec[1]] = checked_bytes(data, spec)
+    return result
+
+
+def verify_snapshot(get, git, head):
+    require(head() == REVISION)
+    files = snapshot(get)
+    expected = rebuild(git, files[SOURCES[1]])
+    require(files[ARCHIVE[1]] == expected and head() == REVISION)
+    return {"schema": 1, "kind": "apple_controller_snapshot_rebuild",
+            "registry": REGISTRY_ID, "input_commit": INPUT_COMMIT, "input_tree": INPUT_TREE,
+            "revision": REVISION, "tree": TREE, "workflow_blob": WORKFLOW,
+            "archive_sha256": digest(expected), "adapter_sha256": ADAPTER_HASH,
+            "sources_sha256": SOURCES[3], "byte_identical": True,
+            "draft_read_by_job": False, "activation_authorized": False}
+
+
 def main():
     require(os.environ.get("GITHUB_REPOSITORY") == REGISTRY
             and os.environ.get("GITHUB_REPOSITORY_ID") == str(REGISTRY_ID)
@@ -115,8 +155,8 @@ def main():
             return subprocess.check_output(["git", *args], env=env, cwd=work,
                                            stderr=subprocess.DEVNULL, timeout=90)
 
-        def api(path, binary=False):
-            accept = "application/octet-stream" if binary else "application/vnd.github+json"
+        def api(path):
+            accept = "application/vnd.github+json"
             return subprocess.check_output(
                 ["gh", "api", "--hostname", "github.com", "repositories/" + str(REGISTRY_ID) + path,
                  "-H", "Accept: " + accept], cwd=work, stderr=subprocess.DEVNULL,
@@ -133,8 +173,7 @@ def main():
         git("init", "--bare", "--quiet")
         git("fetch", "--no-tags", "--depth=1", url, ref)
         require(git("rev-parse", "FETCH_HEAD").decode().strip() == REVISION)
-        report = verify(lambda path: json.loads(api(path)),
-                        lambda ident: api(f"/releases/assets/{ident}", True), git, head)
+        report = verify_snapshot(lambda path: json.loads(api(path)), git, head)
         with Path("controller-rebuild.json").open("x", encoding="utf-8") as output:
             json.dump(report, output, sort_keys=True)
             output.write("\n")

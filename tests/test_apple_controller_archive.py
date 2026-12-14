@@ -65,3 +65,28 @@ class ArchiveReviewTests(unittest.TestCase):
             result = v.verify(self.get, lambda _: b"x", None, lambda: v.REVISION)
         self.assertTrue(result["byte_identical"])
         self.assertFalse(result["activation_authorized"])
+
+    def test_snapshot_identity(self):
+        for key, value in (("id", 1), ("private", False), ("full_name", "wrong/name")):
+            root = self.get("")
+            root[key] = value
+            with self.assertRaises(ValueError):
+                v.snapshot(lambda _: root)
+
+    def test_snapshot_tree(self):
+        def get(path):
+            if not path:
+                return self.get("")
+            if path.startswith("/git/commits/"):
+                return dict(sha=v.INPUT_COMMIT, tree=dict(sha=v.INPUT_TREE))
+            return dict(sha=v.INPUT_TREE, truncated=False,
+                        tree=[dict(path=k, sha=h, type="blob", mode="120000") for k, h in v.BLOBS.items()])
+        with self.assertRaises(ValueError):
+            v.snapshot(get)
+
+    def test_snapshot_is_not_approval(self):
+        with patch.object(v, "snapshot", return_value={v.SOURCES[1]: b"a", v.ARCHIVE[1]: b"b"}), \
+                patch.object(v, "rebuild", return_value=b"b"):
+            result = v.verify_snapshot(None, None, lambda: v.REVISION)
+        self.assertFalse(result["draft_read_by_job"])
+        self.assertFalse(result["activation_authorized"])
