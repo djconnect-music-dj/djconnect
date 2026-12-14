@@ -1,0 +1,35 @@
+{
+  "apple_product_sha": "3855f83ada109b247f1ec7bb3a6e75b071c6fce2",
+  "build": 40603,
+  "kind": "private_apple_signing_descriptor",
+  "manifests": {
+    "release-apple-internal-4.1.35-40603-ipad": {
+      "name": "PLATFORM_4_1_APPLE_40603_IPAD_SIGNING_MANIFEST.json",
+      "sha256": "2a8fae886677a484e454e1f33ffca7aa16beeae1e6ed427e9c5c15ce5316bdf5",
+      "target": "ipad"
+    },
+    "release-apple-internal-4.1.35-40603-ipad-mini": {
+      "name": "PLATFORM_4_1_APPLE_40603_IPAD_MINI_SIGNING_MANIFEST.json",
+      "sha256": "a70848506e221f8c69027f7a211508844a6c79e9db1f7fcdc7415244d5b75440",
+      "target": "ipad-mini"
+    },
+    "release-apple-internal-4.1.35-40603-iphone-watch-moment-attest": {
+      "name": "PLATFORM_4_1_APPLE_40603_IPHONE_WATCH_MOMENT_ATTEST_SIGNING_MANIFEST.json",
+      "sha256": "7d0735fa8fd9d9a3a12ea5e9e3d073ff59a053bd85756208269978a52c8f5467",
+      "target": "iphone"
+    },
+    "release-apple-internal-4.1.35-40603-mac-mini": {
+      "name": "PLATFORM_4_1_APPLE_40603_MAC_MINI_SIGNING_MANIFEST.json",
+      "sha256": "d27d519288752af117472c331098b0d378326c5e3c063cdff5690384b184bd92",
+      "target": "macmini"
+    },
+    "release-apple-internal-4.1.35-40603-macbook": {
+      "name": "PLATFORM_4_1_APPLE_40603_MACBOOK_SIGNING_MANIFEST.json",
+      "sha256": "42bd8bc62858ab155829146c4772e5ae78561366b33b84c441cb1dd96cb5b413",
+      "target": "macbook"
+    }
+  },
+  "operation": "signed_host_receipt_only",
+  "release_version": "4.1.35",
+  "schema_version": 1
+}
