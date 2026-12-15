@@ -1,0 +1,33 @@
+{
+  "build": "40604",
+  "operation": "install_exact_existing_signed_package_only",
+  "product_sha": "799a08ba8f4b0beee3b774d147bc0f3836193590",
+  "signing_workflow_sha": "88b8730524db4068d7d11c5aceef6ba067546769",
+  "targets": {
+    "ipad-mini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "16844226993",
+          "receipt_sha256": "da959d3aebabaa7b5b63cfd1cca021dd1c3f12b415ac11edfa1562571af8a712",
+          "zip_digest": "sha256:0560a106c0ffcb337e3403d3bef53a73b12aaf4b0b909a92d52e64c864feb65b"
+        },
+        "verification": {
+          "id": "16844701806",
+          "receipt_sha256": "d4960e81089edd564e849e0df9a81100faaf8cd628e9901b5d1a0a95b6fa14f3",
+          "zip_digest": "sha256:932ba0d43b6a4a878d85533b0714705d688d91127ebfd9e2dbb0b02a5815786d"
+        }
+      },
+      "signed_tree_sha256": "5416af349631c8b5222f218a5fa31b87f87952cbcb9668d7a77832cc57ce48e4",
+      "signed_zip_bytes": 30799984,
+      "signed_zip_sha256": "555480a52be545931d81c89c94b575d9aeec5fa3fae23d77d1515fdd5c39e7fd",
+      "signing_core_sha": "f1467f0af5caf8fddffa6b56e8c47bcfddb18d05",
+      "signing_job": "152269159166",
+      "signing_run": "49464399495",
+      "signing_target": "ipad-mini",
+      "target_manifest_sha256": "46c28e496a6df2548168b3e9765c55b4aa8bcef698252fe5e341129e270758bb",
+      "unsigned_zip_sha256": "eb54a8790cba8ab78c231f483e5ffe53fc59fc102591efe5a1d061cd55956ac8"
+    }
+  },
+  "version": "4.1.36"
+}
