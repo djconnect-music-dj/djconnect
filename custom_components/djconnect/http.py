@@ -5251,9 +5251,15 @@ class DJConnectSpotifyCallbackView(HomeAssistantView):
         try:
             repair = ctx.get('profile_connection_repair')
             connection = ctx.get("profile_reauthorization")
+            first = ctx.get("profile_first_connection")
             bound_entry = hass.config_entries.async_get_entry(ctx["entry_id"])
             if bound_entry is None:
                 raise ValueError("profile_connection_unavailable")
+            if first is not None:
+                from .spotify_first_connection import async_commit_first_connection, first_connection
+
+                if first_connection(hass, bound_entry) != first:
+                    raise ValueError("profile_connection_unavailable")
             if connection:
                 from .spotify_connection_repair import reauthorization_entries
 
@@ -5277,6 +5283,25 @@ class DJConnectSpotifyCallbackView(HomeAssistantView):
             entry = hass.config_entries.async_get_entry(ctx["entry_id"])
             if entry is not bound_entry or getattr(entry, "disabled_by", None) is not None:
                 raise ValueError("profile_connection_unavailable")
+            if first is not None:
+                external_url = ctx["redirect_uri"].removesuffix(API_SPOTIFY_CALLBACK)
+                await async_commit_first_connection(hass, entry, first, {
+                    CONF_SPOTIFY_CLIENT_ID: ctx["client_id"],
+                    CONF_SPOTIFY_REFRESH_TOKEN: token["refresh_token"],
+                    CONF_SPOTIFY_MARKET: ctx["market"],
+                    CONF_SPOTIFY_SCOPES: ctx["scopes"],
+                    SCOPE_EVIDENCE_KEY: spotify_scope_evidence(
+                        token, requested=ctx["scopes"], client_id=ctx["client_id"], source="authorization_code",
+                    ),
+                }, external_url)
+                try:
+                    await hass.config_entries.options.async_configure(ctx["flow_id"], {"state": state})
+                except Exception:  # noqa: BLE001
+                    _LOGGER.debug("DJConnect first Spotify connection options flow closed")
+                return await _spotify_oauth_html_response(
+                    hass, title=_oauth_copy(hass, "linked_title"),
+                    message=_oauth_copy(hass, "linked_message"), base_url=external_url,
+                )
             if connection:
                 same_requester, owner = reauthorization_entries(hass, connection, ctx["client_id"])
                 if same_requester is not requester or owner is not bound_entry:

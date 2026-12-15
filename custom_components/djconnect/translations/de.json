@@ -466,6 +466,18 @@
         "title": "Spotify OAuth erfolgreich",
         "description": "DJConnect Spotify OAuth war erfolgreich. Du kannst dieses Fenster schließen; Home Assistant verwaltet Spotify-Wiedergabe nun selbst."
       },
+      "spotify_first_connection": {
+        "title": "Spotify Direct verbinden",
+        "description": "Verbinde Spotify Direct mit {profile} und den gekoppelten Geräten. Registriere in {developer_url} genau diese Weiterleitungs-URI: `{redirect_uri}`.",
+        "data": {
+          "spotify_client_id": "Spotify-Client-ID",
+          "ha_external_url": "Externe Home-Assistant-URL"
+        }
+      },
+      "spotify_first_authorize": {
+        "title": "DJConnect bei Spotify autorisieren",
+        "description": "Home Assistant öffnet Spotify in deinem Browser. Kehre nach der Zustimmung hierher zurück, um die Einrichtung fortzusetzen."
+      },
       "profile_platform": {
         "title": "Profile verwalten",
         "description": "Wähle eine Aktion, ein Profil und ein Gerät. Bestehende Profil- und Gerätenamen bleiben erhalten.",
@@ -527,12 +539,15 @@
       "spotify_oauth_required": "Spotify OAuth ist erforderlich, bevor Spotify Direct aktiv werden kann.",
       "backend_switch_failed": "DJConnect konnte das Musik-Backend nicht wechseln. Prüfe das ausgewählte Backend und versuche es erneut.",
       "profile_platform_failed": "Das verknüpfte Profil konnte nicht aktualisiert werden. Prüfe die Gerätekopplung und versuche es erneut.",
+      "spotify_client_id_required": "Gib die Client-ID deiner Spotify-Developer-App ein.",
+      "external_url_invalid": "Gib eine gültige externe HTTPS-URL für Home Assistant ein.",
       "profile_shared_backend_change": "Dieses Profil ist mit mehreren Geräten verknüpft. Verknüpfe dieses Gerät mit einem eigenen Profil, bevor du das Musik-Backend änderst.",
       "shared_dj_settings_required": "Dieses alte Formular hat nichts gespeichert. Ändere deine DJ-Vorlieben in einem DJConnect-Client, der gemeinsame Profileinstellungen unterstützt.",
       "profile_connection_unavailable": "Die bestehende Musikverbindung ist nicht verfügbar oder nicht eindeutig. Stelle sie wieder her oder wähle ein anderes Profil.",
       "guest_participation_unavailable": "Die Live-Freigabe, der Wunsch oder die Berechtigung hat sich geändert. Öffne die Einstellungen erneut."
     },
     "abort": {
+      "profile_connection_changed": "Das Profil oder die Musikverbindung wurde geändert. Öffne „Musik-Backend wechseln“ erneut.",
       "canvas_switchbot_admin_required": "Melde dich zur Einrichtung des SwitchBot-Bilderrahmens als Home-Assistant-Administrator an.",
       "canvas_switchbot_unavailable": "Music Canvas ist vorübergehend nicht verfügbar. Versuche es erneut.",
       "canvas_switchbot_no_devices": "Füge den AI Art Frame zuerst zu SwitchBot Cloud in Home Assistant hinzu.",

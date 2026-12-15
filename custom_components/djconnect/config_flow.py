@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import re
 import secrets
 from io import BytesIO
 from types import SimpleNamespace
@@ -121,6 +122,7 @@ from .pairing_defaults import (
 )
 from .ha_urls import async_ha_local_url
 from .spotify_oauth import build_authorize_url, build_redirect_uri, create_code_verifier, SCOPE_EVIDENCE_KEY
+from .spotify_first_connection import FirstSpotifyConnection, first_connection
 from .flow_labels import flow_label
 
 _LOGGER = logging.getLogger(__name__)
@@ -2891,6 +2893,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         self._config_entry = config_entry
         self._oauth: dict[str, str] = {}
         self._pending_backend_switch: dict[str, Any] | None = None
+        self._first_spotify_connection: FirstSpotifyConnection | None = None
 
     async def async_step_init(
         self,
@@ -3247,6 +3250,8 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                     # a linked device must not acquire its own credentials.
                     options = reconnect_reference(self.hass, connection, connection["client_id"])
                     return self.async_create_entry(title="", data=options)
+                if first_connection(self.hass, self._config_entry) is not None:
+                    return await self.async_step_spotify_first_connection()
                 merged = self._backend_switch_options(
                     {
                         CONF_MUSIC_BACKEND: selected_backend,
@@ -3504,9 +3509,56 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             errors=errors,
         )
 
+    async def async_step_spotify_first_connection(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Collect the client app for the current Profile's first Spotify grant."""
+        binding = first_connection(self.hass, self._config_entry)
+        if binding is None or (user_input is not None and binding != self._first_spotify_connection):
+            return self.async_abort(reason="profile_connection_changed")
+        self._first_spotify_connection = binding
+        current = {**self._config_entry.data, **self._config_entry.options}
+        client_id = str((user_input or {}).get(CONF_SPOTIFY_CLIENT_ID) or "").strip()
+        if user_input is None:
+            supplied_url = current.get(CONF_HA_EXTERNAL_URL) or await _async_default_external_url(self.hass)
+        else:
+            supplied_url = user_input.get(CONF_HA_EXTERNAL_URL)
+        external_url = str(supplied_url or "").strip().rstrip("/")
+        errors: dict[str, str] = {}
+        try:
+            valid_url = _is_https_url(external_url)
+        except ValueError:
+            valid_url = False
+        if user_input is not None:
+            if not re.fullmatch(r"[a-fA-F0-9]{32}", client_id):
+                errors[CONF_SPOTIFY_CLIENT_ID] = "spotify_client_id_required"
+            if not valid_url:
+                errors[CONF_HA_EXTERNAL_URL] = "external_url_invalid"
+            if not errors:
+                return await self.async_step_spotify_reauth(first=(binding, client_id, external_url))
+        return self.async_show_form(
+            step_id="spotify_first_connection",
+            data_schema=vol.Schema(_spotify_schema_with_defaults(external_url=external_url, client_id=client_id)),
+            errors=errors,
+            description_placeholders={
+                "profile": binding.profile.display_name,
+                "developer_url": "https://developer.spotify.com/dashboard",
+                "redirect_uri": build_redirect_uri(external_url) if valid_url else "",
+            },
+            last_step=False,
+        )
+
+    async def async_step_spotify_first_authorize(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Return to the options flow after authorizing the first connection."""
+        return await self.async_step_spotify_reauth(user_input)
+
     async def async_step_spotify_reauth(
         self,
         user_input: dict[str, Any] | None = None,
+        *,
+        first: tuple[FirstSpotifyConnection, str, str] | None = None,
     ) -> FlowResult:
         """Reauthorize Spotify from the options flow."""
         if user_input is not None:
@@ -3515,13 +3567,13 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         client_id = str(current.get(CONF_SPOTIFY_CLIENT_ID) or "").strip()
         from .spotify_connection_repair import reauthorization_binding, reauthorization_entries
 
-        connection = reauthorization_binding(self.hass, self._config_entry)
+        connection = reauthorization_binding(self.hass, self._config_entry) if first is None else None
         owner = self.hass.config_entries.async_get_entry(connection["owner_entry_id"]) if connection else None
         if owner is not None:
             current = {**owner.data, **owner.options}
             client_id = connection["client_id"]
         repair = None
-        if connection is None and current.get('profile_backend_entry_id'):
+        if first is None and connection is None and current.get('profile_backend_entry_id'):
             from .spotify_connection_repair import binding
 
             repair = binding(self.hass, self._config_entry)
@@ -3531,17 +3583,18 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                     errors={'base': 'profile_connection_unavailable'})
             client_id = repair['client_id']
         manager = self.hass.data.get(DOMAIN, {}).get(PROFILE_PLATFORM_STORE_KEY)
-        if (connection is None and repair is None
+        if (first is None and connection is None and repair is None
                 and isinstance(manager, ProfilePlatformStorage)
                 and self._config_entry.data.get(CONF_DEVICE_ID) in manager.household.devices):
             return self.async_show_form(step_id="init",
                 data_schema=await _voice_schema(self.hass, current, include_options_action=True),
                 errors={"base": "profile_connection_unavailable"})
-        external_url = str(
-            current.get(CONF_HA_EXTERNAL_URL)
-            or await _async_default_external_url(self.hass)
-            or ""
-        ).strip().rstrip("/")
+        if first is None:
+            external_url = str(
+                current.get(CONF_HA_EXTERNAL_URL) or await _async_default_external_url(self.hass) or ""
+            ).strip().rstrip("/")
+        else:
+            _, client_id, external_url = first
         if connection is not None:
             try:
                 _, current_owner = reauthorization_entries(self.hass, connection, client_id)
@@ -3605,18 +3658,19 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             "scopes": DEFAULT_SPOTIFY_SCOPES,
             **({'profile_connection_repair': repair} if repair else {}),
             **({'profile_reauthorization': connection} if connection else {}),
+            **({"profile_first_connection": first[0]} if first is not None else {}),
         }
         result = self.async_external_step(
-            step_id="spotify_reauth",
+            step_id="spotify_first_authorize" if first is not None else "spotify_reauth",
             url=self._oauth["authorize_url"],
             description_placeholders={
                 "redirect_uri": redirect_uri,
-                "title": _spotify_oauth_title(self.hass, reauth=True),
-                "description": _spotify_oauth_description(self.hass, reauth=True),
+                "title": _spotify_oauth_title(self.hass, reauth=first is None),
+                "description": _spotify_oauth_description(self.hass, reauth=first is None),
             },
         )
-        result["title"] = _spotify_oauth_title(self.hass, reauth=True)
-        result["description"] = _spotify_oauth_description(self.hass, reauth=True)
+        result["title"] = _spotify_oauth_title(self.hass, reauth=first is None)
+        result["description"] = _spotify_oauth_description(self.hass, reauth=first is None)
         return result
 
     async def async_step_spotify_reauth_done(

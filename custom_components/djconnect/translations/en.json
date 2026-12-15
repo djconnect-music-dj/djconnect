@@ -466,6 +466,18 @@
         "title": "Spotify OAuth succeeded",
         "description": "DJConnect Spotify OAuth succeeded. You can close this window; Home Assistant now manages Spotify playback itself."
       },
+      "spotify_first_connection": {
+        "title": "Connect Spotify Direct",
+        "description": "Connect Spotify Direct for {profile} and its paired devices. In {developer_url}, register this exact redirect URI: `{redirect_uri}`.",
+        "data": {
+          "spotify_client_id": "Spotify Client ID",
+          "ha_external_url": "Home Assistant external URL"
+        }
+      },
+      "spotify_first_authorize": {
+        "title": "Authorize DJConnect with Spotify",
+        "description": "Home Assistant opens Spotify in your browser. After approving access, return here to continue setup."
+      },
       "profile_platform": {
         "title": "Manage profiles",
         "description": "Choose an action, profile and device. Existing profile and device names are preserved.",
@@ -527,12 +539,15 @@
       "spotify_oauth_required": "Spotify OAuth is required before Spotify Direct can become active.",
       "backend_switch_failed": "DJConnect could not switch the music backend. Check the selected backend and try again.",
       "profile_platform_failed": "The linked profile could not be updated. Check device pairing and try again.",
+      "spotify_client_id_required": "Enter the Client ID of your Spotify Developer app.",
+      "external_url_invalid": "Enter a valid external HTTPS Home Assistant URL.",
       "profile_shared_backend_change": "This profile is linked to multiple devices. Link this device to its own profile before changing the music backend.",
       "shared_dj_settings_required": "This old form has saved nothing. Use a DJConnect client that supports shared Profile settings to change your DJ preferences.",
       "profile_connection_unavailable": "The existing music connection is unavailable or ambiguous. Restore that connection, or choose another profile.",
       "guest_participation_unavailable": "The live share, request or permission changed. Open these settings again."
     },
     "abort": {
+      "profile_connection_changed": "The profile or its music connection changed. Open Change music backend again.",
       "canvas_switchbot_admin_required": "Sign in as a Home Assistant administrator to set up a SwitchBot frame.",
       "canvas_switchbot_unavailable": "Music Canvas is temporarily unavailable. Try again.",
       "canvas_switchbot_no_devices": "Add the AI Art Frame to SwitchBot Cloud in Home Assistant first.",
