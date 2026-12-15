@@ -4644,6 +4644,7 @@ class DJSessionBroadcastEngine:
     _subscribers: dict[str, tuple[Callable[[dict[str, Any]], None], bool]] = field(
         default_factory=dict, init=False, repr=False
     )
+    _fresh_playback_subscriptions: set[str] = field(default_factory=set, init=False, repr=False)
     _display_invalidators: dict[str, Callable[[], None]] = field(default_factory=dict, init=False, repr=False)
     _pending_subscriptions: dict[str, list[dict[str, Any]]] = field(
         default_factory=dict, init=False, repr=False
@@ -4680,10 +4681,14 @@ class DJSessionBroadcastEngine:
         subscription_id = self.register_subscription(callback)
         return subscription_id, self.as_dict()
 
-    def register_subscription(self, callback: Callable[[dict[str, Any]], None]) -> str:
-        """Register one renderer without constructing a Broadcast snapshot."""
+    def register_subscription(
+        self, callback: Callable[[dict[str, Any]], None], *, fresh_playback: bool = False
+    ) -> str:
+        """Register one owner subscriber without constructing a Broadcast snapshot."""
         subscription_id = f"broadcast-subscription-{uuid4().hex}"
         self._subscribers[subscription_id] = (callback, True)
+        if fresh_playback:
+            self._fresh_playback_subscriptions.add(subscription_id)
         return subscription_id
 
     def register_pending_subscription(self, callback: Callable[[dict[str, Any]], None]) -> str:
@@ -4735,6 +4740,7 @@ class DJSessionBroadcastEngine:
     def unsubscribe(self, subscription_id: str) -> None:
         """Remove a renderer subscription without changing Broadcast State."""
         self._subscribers.pop(subscription_id, None)
+        self._fresh_playback_subscriptions.discard(subscription_id)
         self._pending_subscriptions.pop(subscription_id, None)
         self._owner_subscription_entries.pop(subscription_id, None)
         self._revoked_subscriptions.discard(subscription_id)
@@ -4901,6 +4907,7 @@ class DJSessionBroadcastEngine:
         self._publish(BroadcastEventType.RUNTIME_ENDED, {"session": state["session"]})
         self._publish(BroadcastEventType.BROADCAST_STOPPED, {"broadcast": state["broadcast"]})
         self._subscribers.clear()
+        self._fresh_playback_subscriptions.clear()
         self._display_invalidators.clear()
         self._pending_subscriptions.clear()
         self.replay_log = ()
@@ -8260,8 +8267,9 @@ class _PlaybackObservationAttempt:
         manager._display_admission.participation.requests.observe_playback(
             self.active, self.projection, self.occurrence
         )
-        if not self.changed and self.active.broadcast.passive_grants:
-            self.active.broadcast._publish_playback(BroadcastEventType.PLAYBACK_CHANGED)
+        broadcast = self.active.broadcast
+        if not self.changed and (broadcast.passive_grants or broadcast._fresh_playback_subscriptions):
+            broadcast._publish_playback(BroadcastEventType.PLAYBACK_CHANGED)
         manager._replace_playback_progress_clock(
             self.owner_profile_id, self.projection, self.session_id
         )
