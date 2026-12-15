@@ -27,6 +27,30 @@
       "signing_target": "ipad-mini",
       "target_manifest_sha256": "cc07899c28fbdc4c4901c3d4482fa35645efdcfd6e35e56a17a9f511367af138",
       "unsigned_zip_sha256": "6aab72986a3ae6bb21828235fede9a012802120ef19a30e17d8d12cc8287d7e7"
+    },
+    "macmini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "16920533301",
+          "receipt_sha256": "c514e554e5389d353826bfa2aa48d7375dec574fc88c23ff86294bb412a56727",
+          "zip_digest": "sha256:c3309d0c0d02a8f09b8bcb92dfc5f67a5905e0296778c9e5d5d71032fd1d1a3f"
+        },
+        "verification": {
+          "id": "16920247371",
+          "receipt_sha256": "46e7ae812b68766f4699c64e5ee841d745d0c940d9e31d4f0f92c9440d694b98",
+          "zip_digest": "sha256:52fb2d9241a1cd7cb7e34bf72ec0ba4d942ffc21d0fd1b0880b00161d3053095"
+        }
+      },
+      "signed_tree_sha256": "fd2912d66d1353eecc3590cb9071cf9399b2361b799f2472b238e1ad22ffd4d3",
+      "signed_zip_bytes": 20102797,
+      "signed_zip_sha256": "3195322a77a0af33db652e281cc7fae2b6f5fda55f4d8ca374ab4b872e9e50e0",
+      "signing_core_sha": "fd77b90c964dc8bf90d3b5ef3670c149951733d8",
+      "signing_job": "152830113875",
+      "signing_run": "49624958191",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "e9d7d71b49270b36877e791460e1c51b9bfaadd108366ab6401816b83978773c",
+      "unsigned_zip_sha256": "59947a8585948dd363609b7a8798db0dcba2c11d2d8d561c7201cc9e23233e2a"
     }
   },
   "version": "4.1.40"
