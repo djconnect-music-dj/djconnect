@@ -1,0 +1,31 @@
+{
+  "build": "40605",
+  "operation": "install_exact_existing_signed_package_only",
+  "product_sha": "d3ee5560daf4e251acc8e9fa38a77eff42f1f395",
+  "signing_workflow_sha": "88b8730524db4068d7d11c5aceef6ba067546769",
+  "targets": {
+    "iphone": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "16851973752",
+          "receipt_sha256": "5501152807752e00f96f98efcbea3d2e71dd2ba65e1d6b5c6a0e1f4fc7ea5772",
+          "zip_digest": "sha256:087e459e278c9c0d48262d2ff0bbe2cd54604574fe7e87196a7800b206011e8f"
+        },
+        "verification": {
+          "id": "16851978928",
+          "receipt_sha256": "f2d3a25ba77ceb1b5bea316e1bc9d065ad6640b5eb64d31505bca037ce9e75f4",
+          "zip_digest": "sha256:17fbd4df46eb48a13f10203f46adf28627bdd6a4608ef3adf14996926ed15529"
+        }
+      },
+      "signed_tree_sha256": "55a40d23e96a481c75c7cfd385d1c59debfef0266187d49f3a16f312f8d1c1ac",
+      "signed_zip_bytes": 68000378,
+      "signed_zip_sha256": "5b2336a96bf0b53fdd51cd8a70bc216ddb0089b58cf065c28bae3290cdccc2d8",
+      "signing_core_sha": "b6ec6dd14e0f0da5e4b4589fe7292db311d53acb",
+      "signing_job": "152324191914",
+      "signing_run": "49480998371",
+      "unsigned_zip_sha256": "daa309f9d655c0d9af84c4036b9c84d1a49b89e8a6f5416232142291fc619972"
+    }
+  },
+  "version": "4.1.37"
+}
