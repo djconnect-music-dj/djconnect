@@ -1556,6 +1556,17 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertFalse(Path(self.key_store.path).exists())
         self.assertTrue(all(path.endswith("/resolve") for path, _ in self.production_calls))
 
+    async def test_widget_release_contract_is_opt_in_after_authenticated_bootstrap(self):
+        await self.production()
+        requested = {"X-DJConnect-Widget-Release-Contract": "1"}
+        self.assertEqual(await self.post("bootstrap"), (200, {"contract_version": 1, "ready": True}))
+        self.assertEqual(await self.post("bootstrap", request_headers=requested),
+                         (200, {"contract_version": 1, "ready": True, "project_release_contract": 1}))
+        self.entry.options.pop("djconnect_install_token")
+        self.save_credential()
+        self.assertEqual(await self.post("bootstrap", request_headers=requested),
+                         (428, {"error": "native_install_proof_required"}))
+
     async def test_withdrawal_during_widget_install_exchange_prevents_local_save(self):
         await self.production()
         self.entry.options.pop("djconnect_install_token")

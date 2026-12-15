@@ -181,11 +181,11 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
                 raise SurfacePushError("surface_issuer_outcome_unknown", 502)
         return SimpleNamespace(body=reply)
 
-    async def post(self, operation, **extra):
+    async def post(self, operation, *, request_headers=None, **extra):
         view = self.views[operation]
         raw = json.dumps({"contract_version": 1, "device_id": self.runtime.pairing_device_id,
                           "client_type": "ios", **extra}).encode()
-        headers = fixtures.Headers({**self.headers, "Content-Type": "application/json"})
+        headers = fixtures.Headers({**self.headers, "Content-Type": "application/json", **(request_headers or {})})
         response = await view.post(SimpleNamespace(raw_path=view.url, headers=headers,
             content=Body(raw), content_length=len(raw)))
         return response.status, json.loads(response.body)
