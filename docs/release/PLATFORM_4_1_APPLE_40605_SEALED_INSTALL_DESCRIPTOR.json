@@ -25,6 +25,29 @@
       "signing_job": "152324191914",
       "signing_run": "49480998371",
       "unsigned_zip_sha256": "daa309f9d655c0d9af84c4036b9c84d1a49b89e8a6f5416232142291fc619972"
+    },
+    "macmini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "16858206074",
+          "receipt_sha256": "1f0a48ad3a1b666f31ad9fcbd70d4048db06f1b2e50c2a158edfb83d1093022e",
+          "zip_digest": "sha256:a935502878b160d63ba2a9918eb63eb2ab25ac64e33ee4959ac09ec154435029"
+        },
+        "verification": {
+          "id": "16857273797",
+          "receipt_sha256": "c5073d3d625f88fdd34d458b329e16f60948a65751a3176bf089271c5bdd47a9",
+          "zip_digest": "sha256:77312fba67a73deba51ae8d577cd89835655490bc27a7dc8a2c3f80eeef906ab"
+        }
+      },
+      "signed_tree_sha256": "d3a348acaf237ab35aa3577c1bef5bf7a2d1630a36f50c9f54d169b66bcefa74",
+      "signed_zip_bytes": 20101089,
+      "signed_zip_sha256": "708e76ea7b15b682b5aa47d9b91f6eb913efaeafd190d8fefa625fe54385cea1",
+      "signing_core_sha": "23b0b2c2f8478673995537fddfbe54bf9416e45b",
+      "signing_job": "152370746286",
+      "signing_run": "49495017025",
+      "signing_target": "macmini",
+      "unsigned_zip_sha256": "1ac763bc3097ec79086822ce0eb4facc4d1b5740e914b6ec0590f1696ad21e5e"
     }
   },
   "version": "4.1.37"
