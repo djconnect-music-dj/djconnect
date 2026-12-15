@@ -73,7 +73,9 @@ class ExistingActivityUpdates:
         self.last_revision, self.last_second = 0, 0
         self.challenge_after = 0
         self.closed = False
-        self.subscription = self.broadcast.register_subscription(self.changed)
+        self.subscription = self.broadcast.register_subscription(
+            self.changed, fresh_playback=self.update_scope == PLAYBACK_UPDATE_SCOPE
+        )
 
     def _playback(self):
         playback = self.broadcast.state.playback
@@ -169,9 +171,16 @@ class ExistingActivityUpdates:
         mono, wall = self.controller.service.monotonic(), self.neutral._wall_ms()
         if (mono < self.challenge_after or type(observed) is not tuple or len(observed) != 3 or not safe_integer(revision, 1)
                 or revision <= self.last_revision or revision != self.broadcast.delivery_sequence
-                or observed[2] is not self.broadcast.state.playback
                 or not math.isfinite(observed[0]) or not math.isfinite(observed[1])
                 or not 0 <= mono - observed[0] < 120):
+            return None
+        current = self.broadcast.state.playback
+        # The broadcast retains its committed projection when a genuine new
+        # provider sample has identical media and timing. Renderer progress
+        # ticks never replace passive_observation or dispatch this event.
+        if observed[2] is not current and (
+            self.update_scope != PLAYBACK_UPDATE_SCOPE or not current.same_content(observed[2])
+        ):
             return None
         observed_ms = int(observed[1] * 1000)
         if (not self.registered_ms <= observed_ms <= wall
