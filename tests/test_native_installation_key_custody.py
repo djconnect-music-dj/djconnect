@@ -125,6 +125,53 @@ class NativeInstallationCustodyTests(pair_fixture.NativePairEnrollmentTests):
             with self.assertRaises(SurfacePushError):
                 await self.service.selection.capture(self.pair, channel="widgetkit")
 
+    async def test_ordinary_challenge_completes_unpublished_claim_only_once(self):
+        await self.prepare_custodian()
+        registration = self.runtime.surface_pair_registration
+        with patch.object(custody, "_generate", side_effect=OSError("interrupted key write")):
+            self.assertEqual(await self.post("challenge"),
+                             (503, {"error": "native_installation_key_unavailable"}))
+        claim = Path(self.key_store.path + ".claim")
+        original_claim = claim.read_bytes()
+        self.assertEqual(self.calls, [])
+        self.service.selection = custody.InstallationWidgetKeyCustodian(self.service)
+        self.assertEqual((await self.post("challenge"))[0], 200)
+        self.assertEqual(self.calls, ["challenge"])
+        self.assertEqual(claim.read_bytes(), original_claim)
+        self.assertIs(self.runtime.surface_pair_registration, registration)
+        self.assertFalse(registration.retired)
+        self.assertEqual(os.stat(self.key_store.path + ".recovery").st_mode & 0o777, 0o600)
+
+        Path(self.key_store.path).unlink()  # Simulate loss after publication.
+        now = self.service.monotonic() + 121
+        self.service.monotonic = lambda: now
+        with patch.object(custody, "_generate", side_effect=AssertionError("No replacement after publication")):
+            self.assertEqual(await self.post("challenge"),
+                             (503, {"error": "native_installation_key_unavailable"}))
+        self.assertEqual(self.calls, ["challenge"])
+
+    async def test_published_ordinary_challenge_cannot_reserve_recovery(self):
+        await self.prepare_custodian()
+        self.assertEqual((await self.post("challenge"))[0], 200)
+        Path(self.key_store.path).unlink()  # Simulate loss after publication.
+        now = self.service.monotonic() + 121
+        self.service.monotonic = lambda: now
+        with patch.object(custody, "_generate", side_effect=AssertionError("No replacement after publication")):
+            self.assertEqual(await self.post("challenge"),
+                             (503, {"error": "native_installation_key_unavailable"}))
+        self.assertFalse(Path(self.key_store.path + ".recovery").exists())
+        self.assertEqual(self.calls, ["challenge"])
+
+    async def test_ordinary_interrupted_recovery_cannot_generate_a_third_time(self):
+        await self.prepare_custodian()
+        with patch.object(custody, "_generate", side_effect=OSError("interrupted key write")) as generate:
+            for _ in range(3):
+                self.service.selection = custody.InstallationWidgetKeyCustodian(self.service)
+                self.assertEqual(await self.post("challenge"),
+                                 (503, {"error": "native_installation_key_unavailable"}))
+            self.assertEqual(generate.call_count, 2)
+        self.assertEqual(self.calls, [])
+
     async def test_unpublished_widget_epoch_recovers_only_after_a_fresh_opt_in(self):
         selected = await self.prepare_custodian()
         self.registration.retire()

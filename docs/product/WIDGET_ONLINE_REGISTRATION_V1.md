@@ -33,3 +33,12 @@ track data.
 The original v3 context, registration and clock qualification stay independent.
 Native trust, credential custody and physical APNs delivery require validation
 on the signed build and its original Core and Worker releases.
+
+An authenticated WidgetKit challenge may complete local key custody once if
+the ordinary pairing has a durable first-key claim, its private key record
+is absent, and the same enabled WidgetKit consent is current. Core verifies
+that the pairing still matches and the WidgetKit publication journal has
+no entry for it. Core records a separate durable recovery reservation and
+keeps the original claim and pairing. A published attempt or a recovery
+whose outcome is uncertain stays closed. Existing Widget-only epochs retain
+their explicit re-enrollment flow.
