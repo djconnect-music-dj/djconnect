@@ -101,6 +101,13 @@ class NativePairEnrollmentView(HomeAssistantView):
                 validate_locator(payload["client_type"], payload.get("apns_environment", "sandbox"),
                                  payload["project_release_build"], payload.get("project_release_platform"))
             result = await getattr(service, self.operation)(request.headers, **payload)
+            # Older clients require the original response shape. A successful
+            # paired bootstrap may negotiate the locator format independently
+            # of relay catalog membership or Apple proof.
+            if (self.operation == "bootstrap" and service._installation is not None
+                    and request.headers.getall("X-DJConnect-Widget-Release-Contract", []) == ["1"]
+                    and result == {"contract_version": 1, "ready": True}):
+                result = {**result, "project_release_contract": 1}
             return _response(result)
         except Exception as error:
             return _failed(error)
