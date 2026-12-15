@@ -3,8 +3,9 @@
 Construction is dormant. Only the selected NativePairEnrollment service may
 request a WidgetKit key after its actual durable pair, stored installation
 credential, explicit SQLite consent and persisted profile/source qualify.
-A synced exclusive claim precedes generation. Unknown/malformed/mismatched
-state is never a new installation and never permits replacement key material.
+A synced exclusive claim precedes generation. Published or ambiguous custody
+never permits replacement key material. The ordinary WidgetKit challenge may
+complete local custody once after proving its first claim never reached publication.
 No private material leaves this service/HA private atomic store. Restoring the
 same private key does not restore a registration winner or issuer permission.
 """
@@ -19,7 +20,7 @@ from pathlib import Path
 import stat
 import uuid
 
-from .native_widget_consent import read_widget_consent
+from .native_widget_consent import read_widget_consent, read_widget_consent_in_transaction
 from .native_widget_selection import WidgetEnrollmentSelection, capture_widget_owner
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
@@ -119,17 +120,18 @@ class InstallationWidgetKeyCustodian:
         self._service = service
         self._lock = asyncio.Lock()
 
-    async def capture(self, pair, *, channel, existing_only=False):
+    async def capture(self, pair, *, channel, existing_only=False, resume_unpublished=False):
         from cryptography.exceptions import UnsupportedAlgorithm
         try:
-            return await self._capture(pair, channel=channel, existing_only=existing_only)
+            return await self._capture(pair, channel=channel, existing_only=existing_only,
+                                       resume_unpublished=resume_unpublished)
         except SurfacePushError:
             raise
         except (OSError, ValueError, TypeError, KeyError, UnsupportedAlgorithm):
             # Do not put decoder/key/store contents into HA exception logs.
             require(False, _ERROR, 503)
 
-    async def _capture(self, pair, *, channel, existing_only=False):
+    async def _capture(self, pair, *, channel, existing_only, resume_unpublished):
         from .native_pair_enrollment import KEY
         service = self._service
         require(channel == "widgetkit", _ERROR, 503)
@@ -168,7 +170,10 @@ class InstallationWidgetKeyCustodian:
             await recheck()
             if document is None:
                 if not fresh:
-                    raise InterruptedWidgetFirstKey
+                    if not resume_unpublished or pair.registration.widget_only:
+                        raise InterruptedWidgetFirstKey
+                    await _reserve_unpublished_recovery(pair, consent, store.path, claim, current)
+                    await recheck()
                 material = await pair.hass.async_add_executor_job(_generate)
                 await recheck()
                 await store.async_save({"claim": claim, **material})
@@ -181,3 +186,35 @@ class InstallationWidgetKeyCustodian:
             authority = await selection.capture(pair, channel=channel)
             await recheck()
             return authority
+
+
+async def _reserve_unpublished_recovery(pair, consent, path, claim, current):
+    """Allow one local completion of an ordinary claim that never reached egress."""
+    registration = pair.registration
+
+    def unpublished(tx):
+        saved = tx.fetchone(
+            "SELECT state FROM djconnect_surface_pairs WHERE binding=? AND entry_id=? AND auth_generation=?",
+            (registration.binding, pair.entry.entry_id, registration.generation),
+        )
+        return (saved is not None and saved[0] == "recorded"
+                and read_widget_consent_in_transaction(tx, pair) == consent
+                and not tx.fetchone(
+                    "SELECT 1 FROM djconnect_native_pair_retirements WHERE local_binding=? LIMIT 1",
+                    (registration.binding,),
+                ))
+
+    def authorized():
+        current()
+        return True
+
+    if not await pair.persistence.async_in_transaction(unpublished, authorize=authorized):
+        raise InterruptedWidgetFirstKey
+    current()
+    # The original claim stays immutable. An interrupted or uncertain recovery
+    # consumes this separate reservation, including across restart.
+    _, fresh = await pair.hass.async_add_executor_job(
+        _claim, os.fspath(path) + ".recovery", claim,
+    )
+    if not fresh:
+        raise InterruptedWidgetFirstKey

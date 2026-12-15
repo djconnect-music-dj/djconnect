@@ -495,9 +495,10 @@ class NativePairEnrollment:
 
             consent = await read_widget_consent(pair)
             require(consent.enabled and consent_current(), "native_widget_consent_required", 403)
-            from .native_installation_key_custody import InterruptedWidgetFirstKey
+            from .native_installation_key_custody import InstallationWidgetKeyCustodian, InterruptedWidgetFirstKey
+            recovery = {"resume_unpublished": True} if type(self.selection) is InstallationWidgetKeyCustodian else {}
             try:
-                authority = await self.selection.capture(pair, channel="widgetkit")
+                authority = await self.selection.capture(pair, channel="widgetkit", **recovery)
             except InterruptedWidgetFirstKey:
                 from .native_widget_reenrollment import retire_unpublished_widget_epoch
 
