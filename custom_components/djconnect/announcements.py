@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import unescape
 import logging
 from typing import Any
 
@@ -47,7 +48,7 @@ def announcement_speaker_options(hass: Any) -> dict[str, str]:
             continue
         attrs = getattr(state, "attributes", {}) or {}
         if _supports_play_media(attrs):
-            options[entity_id] = str(attrs.get("friendly_name") or entity_id)
+            options[entity_id] = unescape(str(attrs.get("friendly_name") or entity_id))
     return options
 
 

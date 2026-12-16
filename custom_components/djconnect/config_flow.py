@@ -1176,10 +1176,13 @@ def _base_voice_schema(
         vol.Optional(
             CONF_DJ_ANNOUNCEMENT_SPEAKER,
             default=defaults.get(CONF_DJ_ANNOUNCEMENT_SPEAKER, ""),
-        ): vol.In(
-            announcement_speaker_options(hass)
-            or {"": flow_label(hass, "none")}
-        ),
+        ): selector.SelectSelector(selector.SelectSelectorConfig(
+            options=[
+                selector.SelectOptionDict(value=entity_id, label=label)
+                for entity_id, label in announcement_speaker_options(hass).items()
+            ],
+            mode="dropdown",
+        )),
         vol.Optional(
             CONF_ASSIST_PIPELINE_ID,
             default=defaults.get(CONF_ASSIST_PIPELINE_ID, ""),

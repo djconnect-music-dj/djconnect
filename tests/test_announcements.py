@@ -80,6 +80,16 @@ class AnnouncementTests(unittest.TestCase):
         self.assertNotIn("media_player.display_only", options)
         self.assertNotIn("light.kitchen", options)
 
+    def test_speaker_options_show_plain_quotes_in_entity_names(self):
+        hass = self._hass()
+        hass.states = FakeStates({
+            "media_player.tv43": FakeState("idle", friendly_name="43&quot; The Frame", supported_features=512),
+            "media_player.tv55": FakeState("idle", friendly_name='55" The Frame', supported_features=512),
+        })
+        options = self.announcements.announcement_speaker_options(hass)
+        self.assertEqual(options["media_player.tv43"], '43" The Frame')
+        self.assertEqual(options["media_player.tv55"], '55" The Frame')
+
     def test_pi_supports_text_only_without_speaker(self):
         runtime = self._runtime(client_type="raspberry_pi", speaker="")
 
