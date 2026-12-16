@@ -1313,6 +1313,43 @@ def literal_group_introduction(sources, subject, question, language):
     return None
 
 
+_ARTIST_IDENTITY_LEADS = {
+    "en": r" (?:is|was) an? (?:[^\W\d_]+ ){0,3}(?:band|musical group|singer-songwriter|singer|musician|rapper|composer|record producer|DJ)",
+    "nl": r" (?:is|was) een (?:[^\W\d_]+ ){0,3}(?:(?:rock|pop|grunge|metal|jazz|punk|indie|folk)?band|muziekgroep|singer-songwriter|zangeres|zanger|muzikant|rapper|componist|muziekproducer|DJ)",
+    "de": r" (?:ist|war) ein(?:e)? (?:[^\W\d_]+ ){0,3}(?:(?:rock|pop|grunge|metal|jazz|punk|indie|folk)?band|Musikgruppe|Sängerin|Sänger|Musikerin|Musiker|Rapper|Komponist|DJ)",
+    "fr": r" (?:est|était) un(?:e)? (?:groupe (?:musical|de (?:rock|pop|jazz|metal))|chanteuse|chanteur|musicienne|musicien|rappeur|compositeur|DJ)(?: (?:américain(?:e)?|britannique|français(?:e)?))?",
+    "es": r" (?:es|fue|era) un(?:a)? (?:banda(?: de (?:rock|pop|jazz|metal))?|grupo musical|cantante|músico|música|rapero|compositor|DJ)(?: (?:estadounidense|británic[oa]|español[a]?))?",
+}
+_ARTIST_TITLE_QUALIFIER = re.compile(
+    r" \((?:band|rockband|muziekgroep|Musikgruppe|groupe|banda|singer|musician|zanger(?:es)?|musiker|chanteur|cantante)\)$",
+    re.I,
+)
+
+
+def literal_current_artist_introduction(sources, subject, language):
+    """Project a short musical identity from an exact, localized Wikipedia lead."""
+    pattern = _ARTIST_IDENTITY_LEADS.get(language)
+    if not pattern or not subject:
+        return None
+    for source in sources:
+        name = _ARTIST_TITLE_QUALIFIER.sub("", source.title)
+        if (source.provider != "Wikipedia" or source.language != language
+                or name.casefold() != subject.casefold() or not source.revision_url):
+            continue
+        lead = source.identity_lead
+        first_sentence = (_sentences(lead) or [""])[0]
+        if (lead[:len(name)].casefold() != name.casefold()
+                or NON_MUSIC_IDENTITY.search(first_sentence)
+                or UNSAFE_QUERY.search(first_sentence)):
+            continue
+        match = re.match(pattern + r"\b", first_sentence[len(name):], re.I)
+        if match:
+            identity = lead[:len(name) + match.end()]
+            if len(identity) <= 160 and source.text.startswith(identity):
+                return identity + ".", source
+    return None
+
+
 def direct_question(text):
     """Common name slots; free formulations retain the semantic interpreter.
 
@@ -1501,7 +1538,11 @@ def brief_contextual_artist_question(text):
     if type(text) is not str or not 1 <= len(text) <= 4000:
         return False
     value = text.strip().casefold().strip(' .?!¿¡')
-    return any(re.fullmatch(pattern, value) for pattern in _BRIEF_CONTEXTUAL_ARTIST_PATTERNS)
+    from .artist_story import current_artist_story_question
+
+    return current_artist_story_question(value) or any(
+        re.fullmatch(pattern, value) for pattern in _BRIEF_CONTEXTUAL_ARTIST_PATTERNS
+    )
 
 
 def documented_episode_focus(research, *, angle="", require_work=False, brief=False):

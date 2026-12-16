@@ -53,6 +53,64 @@ class SemanticReadTests(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.f.asyncTearDown()
 
+    async def test_explicit_current_artist_gives_sourced_identity_when_draft_is_rejected(self):
+        f = self.f
+        cases = (
+            ("nl", "Vertel me over de huidige artiest", "Aster Arc was een Amerikaanse grungeband."),
+            ("en", "Tell me about the current artist", "Aster Arc was an American grunge band."),
+            ("de", "Erzähl mir über den aktuellen Künstler", "Aster Arc war eine amerikanische Grungeband."),
+            ("fr", "Parle-moi de l’artiste actuel", "Aster Arc était un groupe de rock américain."),
+            ("es", "Háblame del artista actual", "Aster Arc fue una banda de rock estadounidense."),
+        )
+
+        async def status(hass, runtime, command, *args, **kwargs):
+            self.assertEqual(command, "status")
+            return {"success": True, "playback": {
+                "uri": "spotify:track:" + "N" * 22, "title": "Private current recording",
+                "artist": "Aster Arc",
+            }}
+
+        for locale, question, expected in cases:
+            with self.subTest(locale=locale):
+                f.reply = expected
+                f.prompts.clear()
+                with f.research_http(title="Aster Arc (band)", text=expected), f.grounding_agent(accepted=False), patch.object(
+                    f.core, "run_music_command", status,
+                ):
+                    reply, code = await f.request(
+                        question, identifier="current-artist-intro-" + locale, language=locale,
+                        context={"selected_entry": {"session_id": "old-session", "entry_id": "unavailable-entry"}},
+                    )
+                self.assertEqual(code, 200, reply)
+                self.assertEqual(reply["text"], expected)
+                self.assertEqual(reply["research_answer_qualification"], "literal_artist_identity_v1")
+                self.assertFalse(reply["is_generated_text"])
+                self.assertEqual(reply["sources"][-1]["revision_url"],
+                                 f"https://{locale}.wikipedia.org/w/index.php?oldid=123456")
+                self.assertEqual(reply["conversation"]["metrics"]["agent_calls"], 2)
+                self.assertEqual(f.prompts[0]["public_music_research"]["resolved_public_subject"], "Aster Arc")
+                self.assertEqual(f.effects, [])
+
+    async def test_explicit_current_artist_drops_identity_if_playback_changes_during_research(self):
+        f = self.f
+        f.reply = "Aster Arc is een Amerikaanse grungeband."
+        reads = []
+
+        async def status(hass, runtime, command, *args, **kwargs):
+            self.assertEqual(command, "status")
+            reads.append(command)
+            return {"success": True, "playback": {
+                "uri": "spotify:track:" + ("N" if len(reads) == 1 else "M") * 22,
+                "title": "A recording", "artist": "Aster Arc",
+            }}
+
+        with f.research_http(title="Aster Arc", text=f.reply), f.grounding_agent(accepted=False), patch.object(
+            f.core, "run_music_command", status,
+        ):
+            reply, code = await f.request("Vertel me over de huidige artiest", language="nl")
+        self.assertEqual(code, 409, reply)
+        self.assertEqual(reply["error"], "playback_context_changed")
+
     async def test_artist_story_paraphrases_reuse_public_research_and_assessment_in_all_locales(self):
         f = self.f
         questions = ('tell me a bit about this artist', 'vertel eens over deze artiest',

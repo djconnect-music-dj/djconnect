@@ -253,6 +253,21 @@ class _AskDjRequestAttempt:
 
         if self.action_request is None and release_question(self.text):
             return await release_read(self.hass, self.runtime, self.confirmed_entry)
+        from .artist_story import current_artist_story_question
+
+        if (
+            self.action_request is None
+            and self.turn is not None
+            and self.turn.participant_actor is None
+            and current_artist_story_question(self.text)
+        ):
+            from .semantic_reads import ReadPlan, capture_scope, execute_plan
+
+            return await execute_plan(
+                self.hass, self.runtime, self.text,
+                ReadPlan("artist_story", "current", False),
+                capture_scope(self.hass, self.turn),
+            )
         if (
             self.action_request is None
             and self.confirmed_entry is not None
@@ -4371,19 +4386,31 @@ class _InformationalAnswerAttempt:
     def _project_grounding_result(self):
         actual_sources = self.fetched_sources
         if not self.accepted:
-            literal = self.public_research.literal_group_introduction(
-                self.fetched_sources, self.turn.public_research.get("resolved_public_subject"),
-                self.text, self.turn.style.get("language", "en"),
-            )
+            from .artist_story import current_artist_story_question
+
+            subject = self.turn.public_research.get("resolved_public_subject")
+            language = self.turn.style.get("language", "en")
+            literal = None
+            qualification = "literal_group_identity"
+            if self.research_subject and current_artist_story_question(self.text):
+                literal = self.public_research.literal_current_artist_introduction(
+                    self.fetched_sources, subject, language,
+                )
+                if literal:
+                    qualification = "literal_artist_identity"
+            if not literal:
+                literal = self.public_research.literal_group_introduction(
+                    self.fetched_sources, subject, self.text, language,
+                )
             if literal:
                 self.message, source = literal
                 actual_sources = [source]
                 self.response.update(text=self.message, dj_text=self.message, message=self.message,
                     text_source="core", is_generated_text=False,
-                    research_answer_qualification="literal_group_identity_v1")
+                    research_answer_qualification=f"{qualification}_v1")
                 self.response.pop("model_processing_basis", None)
                 self.accepted = True
-                self.answer_state = "literal_group_identity"
+                self.answer_state = qualification
         if not self.accepted:
             self.message = self.public_research.unavailable_answer(
                 self.turn.style.get("language", "en"), answer_unverified=True
