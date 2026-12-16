@@ -1160,18 +1160,10 @@ def _base_voice_schema(
     defaults: dict[str, Any],
     *,
     assist_options: dict[str, str],
-    options_actions: dict[str, str] | None = None,
     readonly_local_url: str | None = None,
 ) -> dict[Any, Any]:
     """Build the non-advanced voice settings schema."""
     schema: dict[Any, Any] = {}
-    if options_actions is not None:
-        schema[
-            vol.Required(
-                OPTIONS_ACTION_FIELD,
-                default=_default_options_action(options_actions),
-            )
-        ] = vol.In(options_actions)
     if readonly_local_url is not None:
         label = readonly_local_url or flow_label(hass, "not_configured")
         schema[vol.Optional(CONF_LOCAL_URL, default=readonly_local_url)] = vol.In(
@@ -1224,7 +1216,6 @@ async def _conversation_agent_options_schema(
     defaults: dict[str, Any],
 ) -> vol.Schema:
     """Build the compact options schema used from Assist conversation agent settings."""
-    actions = _conversation_agent_options_actions(hass, defaults)
     schema: dict[Any, Any] = {
         vol.Optional(TASK_CONFIG, default=defaults.get(TASK_CONFIG, "")):
             vol.In(_structured_task_options(hass, defaults.get(TASK_CONFIG, ""))),
@@ -1237,10 +1228,6 @@ async def _conversation_agent_options_schema(
                 defaults.get(CONF_ASSIST_PIPELINE_ID, ""),
             )
         ),
-        vol.Required(
-            OPTIONS_ACTION_FIELD,
-            default=_default_options_action(actions),
-        ): vol.In(actions),
     }
     return vol.Schema(schema)
 
@@ -1299,7 +1286,6 @@ async def _voice_schema(
     hass: Any,
     defaults: dict[str, Any],
     *,
-    include_options_action: bool = False,
     include_readonly_local_url: bool = False,
 ) -> vol.Schema:
     """Build a voice/options schema with dropdowns where HA can provide choices."""
@@ -1309,11 +1295,6 @@ async def _voice_schema(
         assist_options=await _assist_pipeline_options(
             hass,
             defaults.get(CONF_ASSIST_PIPELINE_ID, ""),
-        ),
-        options_actions=(
-            _options_actions_for_status(hass, defaults)
-            if include_options_action
-            else None
         ),
         readonly_local_url=(
             str(defaults.get(CONF_LOCAL_URL) or "")
@@ -2905,7 +2886,6 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         if is_retired_entry(self._config_entry):
             return self.async_abort(reason="client_retired")
         current = {**self._config_entry.data, **self._config_entry.options}
-        errors: dict[str, str] = {}
         if user_input is not None:
             action = user_input.get(OPTIONS_ACTION_FIELD)
             if action == OPTIONS_ACTION_SPOTIFY_REAUTH:
@@ -2926,43 +2906,65 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 return await self._async_retry_pairing()
             if action == OPTIONS_ACTION_REPAIR:
                 return await self.async_step_repair_pairing()
-            errors = _voice_errors(user_input)
-            errors.update(_announcement_errors(self.hass, user_input))
-            if not errors:
-                merged = dict(current)
-                merged.update(
-                    {
-                        key: value
-                        for key, value in user_input.items()
-                        if key in VOICE_FORM_FIELDS
-                    }
-                )
-                return self.async_create_entry(
-                    title="",
-                    data=_voice_defaults_for_client(
-                        merged,
-                        client_type=merged.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE),
-                        preserve_empty=True,
-                    ),
-                )
+            if action == OPTIONS_ACTION_SAVE:
+                return await self.async_step_options_settings()
 
-        if current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT:
-            return self.async_show_form(
-                step_id="conversation_agent_init",
-                data_schema=await _conversation_agent_options_schema(self.hass, current),
-                errors=errors,
-                last_step=False,
-            )
+        return self._show_options_actions()
+
+    def _show_options_actions(self, errors: dict[str, str] | None = None) -> FlowResult:
+        current = {**self._config_entry.data, **self._config_entry.options}
+        conversation_agent = current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT
+        actions = (
+            _conversation_agent_options_actions(self.hass, current)
+            if conversation_agent
+            else _options_actions_for_status(self.hass, current)
+        )
         return self.async_show_form(
-            step_id="init",
-            data_schema=await _voice_schema(
-                self.hass,
-                current,
-                include_options_action=True,
-            ),
+            step_id="conversation_agent_init" if conversation_agent else "init",
+            data_schema=vol.Schema({
+                vol.Required(
+                    OPTIONS_ACTION_FIELD, default=_default_options_action(actions)
+                ): vol.In(actions)
+            }),
             errors=errors,
             last_step=False,
         )
+
+    async def async_step_options_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Show and save settings after that action is selected."""
+        current = {**self._config_entry.data, **self._config_entry.options}
+        client_type = current.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _voice_errors(user_input)
+            errors.update(_announcement_errors(self.hass, user_input))
+            if not errors:
+                current.update({
+                    key: value for key, value in user_input.items() if key in VOICE_FORM_FIELDS
+                })
+                return self.async_create_entry(
+                    title="",
+                    data=_voice_defaults_for_client(current, client_type=client_type, preserve_empty=True),
+                )
+        conversation_agent = client_type == CLIENT_TYPE_CONVERSATION_AGENT
+        return self.async_show_form(
+            step_id="conversation_agent_settings" if conversation_agent else "options_settings",
+            data_schema=(
+                await _conversation_agent_options_schema(self.hass, current)
+                if conversation_agent
+                else await _voice_schema(self.hass, current)
+            ),
+            errors=errors,
+            last_step=True,
+        )
+
+    async def async_step_conversation_agent_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Save the settings shown for an Assist conversation agent."""
+        return await self.async_step_options_settings(user_input)
 
     async def async_step_conversation_agent_init(
         self,
@@ -3578,17 +3580,13 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
 
             repair = binding(self.hass, self._config_entry)
             if repair is None:
-                return self.async_show_form(step_id='init',
-                    data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                    errors={'base': 'profile_connection_unavailable'})
+                return self._show_options_actions({"base": "profile_connection_unavailable"})
             client_id = repair['client_id']
         manager = self.hass.data.get(DOMAIN, {}).get(PROFILE_PLATFORM_STORE_KEY)
         if (first is None and connection is None and repair is None
                 and isinstance(manager, ProfilePlatformStorage)
                 and self._config_entry.data.get(CONF_DEVICE_ID) in manager.household.devices):
-            return self.async_show_form(step_id="init",
-                data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                errors={"base": "profile_connection_unavailable"})
+            return self._show_options_actions({"base": "profile_connection_unavailable"})
         if first is None:
             external_url = str(
                 current.get(CONF_HA_EXTERNAL_URL) or await _async_default_external_url(self.hass) or ""
@@ -3601,32 +3599,11 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 if current_owner is not owner:
                     raise ValueError("profile_connection_unavailable")
             except ValueError:
-                return self.async_show_form(step_id="init",
-                    data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                    errors={"base": "profile_connection_unavailable"})
+                return self._show_options_actions({"base": "profile_connection_unavailable"})
         if repair is not None and binding(self.hass, self._config_entry) != repair:
-            return self.async_show_form(step_id='init',
-                data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                errors={'base': 'profile_connection_unavailable'})
+            return self._show_options_actions({"base": "profile_connection_unavailable"})
         if not client_id or not external_url:
-            return self.async_show_form(
-                step_id="init",
-                data_schema=await _voice_schema(
-                    self.hass,
-                    {
-                        **current,
-                        **_voice_defaults_for_client(
-                            current,
-                            client_type=current.get(
-                                CONF_CLIENT_TYPE,
-                                DEFAULT_CLIENT_TYPE,
-                            ),
-                        ),
-                    },
-                    include_options_action=True,
-                ),
-                errors={"base": "oauth_setup_failed"},
-            )
+            return self._show_options_actions({"base": "oauth_setup_failed"})
         redirect_uri = build_redirect_uri(external_url)
         state = secrets.token_urlsafe(24)
         code_verifier = create_code_verifier()
@@ -3790,19 +3767,4 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             _LOGGER.warning("DJConnect re-pair failed: %s", exc)
             errors["base"] = "repair_pairing_failed"
 
-        current = {**self._config_entry.data, **self._config_entry.options}
-        return self.async_show_form(
-            step_id="init",
-            data_schema=await _voice_schema(
-                self.hass,
-                {
-                    **current,
-                    **_voice_defaults_for_client(
-                        current,
-                        client_type=current.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE),
-                    ),
-                },
-                include_options_action=True,
-            ),
-            errors=errors,
-        )
+        return self._show_options_actions(errors)

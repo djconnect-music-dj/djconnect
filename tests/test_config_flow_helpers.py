@@ -2218,21 +2218,6 @@ class ConfigFlowHelperTest(unittest.TestCase):
             "music_assistant_player_not_music_assistant",
         )
 
-    def test_voice_schema_can_include_options_action(self) -> None:
-        hass = types.SimpleNamespace(states=None, config=types.SimpleNamespace(language="nl-NL"))
-
-        schema = asyncio.run(
-            self.config_flow._voice_schema(
-                hass,
-                self.config_flow._voice_defaults({}),
-                include_options_action=True,
-            )
-        ).schema
-        keys = {marker.key for marker in schema}
-
-        self.assertIn(self.config_flow.OPTIONS_ACTION_FIELD, keys)
-        self.assertNotIn(self.const.CONF_VOICE_PROFILE, keys)
-
     def test_voice_schema_can_show_readonly_client_api_url(self) -> None:
         hass = types.SimpleNamespace(states=None, config=types.SimpleNamespace(language="nl-NL"))
         local_url = "http://192.168.1.104:60955"
@@ -2679,7 +2664,7 @@ class ConfigFlowHelperTest(unittest.TestCase):
         self.assertNotIn(self.const.CONF_SPOTIFY_SOURCE, keys)
         self.assertNotIn(self.const.CONF_LIKED_PROXY, keys)
         self.assertNotIn(self.const.CONF_LOCAL_URL, keys)
-        self.assertIn(self.const.CONF_ASSIST_PIPELINE_ID, keys)
+        self.assertEqual(keys, {self.config_flow.OPTIONS_ACTION_FIELD})
         self.assertNotIn(self.const.CONF_FIRMWARE_CHANNEL, keys)
         self.assertNotIn(self.const.CONF_MAX_AUDIO_BYTES, keys)
         self.assertNotIn(self.const.CONF_ALLOW_OTA_ON_BATTERY, keys)
@@ -2697,18 +2682,17 @@ class ConfigFlowHelperTest(unittest.TestCase):
         flow = self.config_flow.DJConnectOptionsFlow(entry)
         flow.hass = types.SimpleNamespace(config=types.SimpleNamespace(language="nl"))
 
-        form = asyncio.run(flow.async_step_conversation_agent_init())
-        result = asyncio.run(
-            flow.async_step_conversation_agent_init(
-                {
-                    self.const.CONF_ASSIST_PIPELINE_ID: "pipeline-2",
-                    self.config_flow.OPTIONS_ACTION_FIELD:
-                        self.config_flow.OPTIONS_ACTION_SAVE,
-                }
-            )
+        form = asyncio.run(flow.async_step_conversation_agent_init(
+            {self.config_flow.OPTIONS_ACTION_FIELD: self.config_flow.OPTIONS_ACTION_SAVE}
+        ))
+        self.assertEqual(form["step_id"], "conversation_agent_settings")
+        self.assertEqual(
+            {marker.key for marker in form["data_schema"].schema},
+            {self.const.CONF_ASSIST_PIPELINE_ID, self.config_flow.TASK_CONFIG},
         )
-
-        self.assertEqual(form["step_id"], "conversation_agent_init")
+        result = asyncio.run(flow.async_step_conversation_agent_settings(
+            {self.const.CONF_ASSIST_PIPELINE_ID: "pipeline-2"}
+        ))
         self.assertEqual(result["type"], "create_entry")
         self.assertNotIn(self.const.CONF_VOICE_PROFILE, result['data'])
         self.assertEqual(result["data"][self.const.CONF_ASSIST_PIPELINE_ID], "pipeline-2")
@@ -2734,8 +2718,16 @@ class ConfigFlowHelperTest(unittest.TestCase):
         )
 
         self.assertEqual(form["step_id"], "init")
-        self.assertIn(self.const.CONF_ASSIST_PIPELINE_ID, keys)
-        self.assertNotIn(self.const.CONF_VOICE_PROFILE, keys)
+        self.assertEqual(keys, {self.config_flow.OPTIONS_ACTION_FIELD})
+        settings = asyncio.run(flow.async_step_init(
+            {self.config_flow.OPTIONS_ACTION_FIELD: self.config_flow.OPTIONS_ACTION_SAVE}
+        ))
+        self.assertEqual(settings["step_id"], "options_settings")
+        settings_fields = {marker.key for marker in settings["data_schema"].schema}
+        self.assertIn(self.const.CONF_DJ_ANNOUNCEMENT_SPEAKER, settings_fields)
+        self.assertIn(self.const.CONF_ASSIST_PIPELINE_ID, settings_fields)
+        self.assertIn(self.config_flow.TASK_CONFIG, settings_fields)
+        self.assertNotIn(self.config_flow.OPTIONS_ACTION_FIELD, settings_fields)
         self.assertIn(
             self.config_flow.OPTIONS_ACTION_CHANGE_MUSIC_BACKEND,
             form["data_schema"].schema[action_marker],
@@ -3116,7 +3108,7 @@ class ConfigFlowHelperTest(unittest.TestCase):
             entry = types.SimpleNamespace(data={self.const.CONF_CLIENT_TYPE: self.const.CLIENT_TYPE_IOS}, options={key:allowed})
             flow = self.config_flow.DJConnectOptionsFlow(entry)
             flow.hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en"))
-            result = asyncio.run(flow.async_step_init({self.config_flow.OPTIONS_ACTION_FIELD:self.config_flow.OPTIONS_ACTION_SAVE,key:allowed}))
+            result = asyncio.run(flow.async_step_options_settings({key: allowed}))
             self.assertEqual(result["type"], "create_entry")
             self.assertNotIn(key,result["data"])
             self.assertNotIn(key,self.config_flow._voice_defaults({key:allowed}))
@@ -3135,12 +3127,7 @@ class ConfigFlowHelperTest(unittest.TestCase):
         flow.hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en"))
 
         result = asyncio.run(
-            flow.async_step_init(
-                {
-                    self.config_flow.OPTIONS_ACTION_FIELD: self.config_flow.OPTIONS_ACTION_SAVE,
-                    self.const.CONF_MAX_AUDIO_BYTES: 99999,
-                }
-            )
+            flow.async_step_options_settings({self.const.CONF_MAX_AUDIO_BYTES: 99999})
         )
 
         self.assertEqual(result["type"], "create_entry")
@@ -3164,11 +3151,7 @@ class ConfigFlowHelperTest(unittest.TestCase):
         flow.hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en"))
 
         result = asyncio.run(
-            flow.async_step_init(
-                {
-                    self.config_flow.OPTIONS_ACTION_FIELD: self.config_flow.OPTIONS_ACTION_SAVE,
-                }
-            )
+            flow.async_step_options_settings({})
         )
 
         self.assertEqual(result["type"], "create_entry")

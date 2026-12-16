@@ -372,42 +372,20 @@
         "title": "DJConnect-Optionen",
         "description": "Verwalte DJConnect-Aktionen wie Musik-Backend ändern, Spotify erneut autorisieren oder erneut koppeln. Spotify is a trademark of Spotify AB. DJConnect is not affiliated with, endorsed by, or sponsored by Spotify AB.",
         "data": {
-          "assist_pipeline_id": "Assist-Pipeline",
-          "client_type": "Client-Typ",
-          "local_url": "Client-Adresse",
-          "firmware_channel": "Firmware-Kanal",
-          "options_action": "Aktion",
-          "music_backend": "Musik-Backend",
-          "music_assistant_player": "Music Assistant-Player",
-          "dj_announcement_speaker_entity_id": "Home Assistant-Lautsprecher für DJ-Ansagen",
-          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+          "options_action": "Aktion"
         },
         "data_description": {
-          "assist_pipeline_id": "Assist-Pipeline, die DJConnect-Geräte für Spracherkennung und DJ-Ansageaudio verwenden.",
-          "client_type": "DJConnect-Clienttyp: App, lokales Gerät oder Assist-Agent.",
-          "local_url": "Konfigurierte lokale Client-Adresse für ESP32/Raspberry Pi. Schreibgeschützt; verwende erneutes Koppeln, um diese URL zu ändern.",
-          "dj_announcement_speaker_entity_id": "Optionale media_player-Entität für gesprochene DJ-Ansagen. Spotify Direct spielt weiter; DJConnect gibt die Stimme separat über diesen Lautsprecher aus.",
-          "firmware_channel": "Wähle stable für normale OTA-Updates oder beta zum Testen von Vorab-Firmware.",
-          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll.",
-          "music_backend": "Ausgewähltes Wiedergabe-Backend.",
-          "music_assistant_player": "Konfigurierter Ziel-Player von Music Assistant.",
-          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll."
         }
       },
       "conversation_agent_init": {
         "title": "DJConnect-Optionen",
         "description": "Verwalte DJConnect-Aktionen wie DJ-Sprachprofil ändern, Musik-Backend ändern oder Spotify erneut autorisieren. Spotify is a trademark of Spotify AB. DJConnect is not affiliated with, endorsed by, or sponsored by Spotify AB.",
         "data": {
-          "assist_pipeline_id": "Assist-Pipeline",
-          "options_action": "Aktion",
-          "music_backend": "Musik-Backend",
-          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+          "options_action": "Aktion"
         },
         "data_description": {
-          "assist_pipeline_id": "Assist-Pipeline, die DJConnect für Spracherkennung und DJ-Ansagen verwendet.",
-          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll.",
-          "music_backend": "Ausgewähltes Wiedergabe-Backend.",
-          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll."
         }
       },
       "music_backend": {
@@ -513,6 +491,32 @@
           "request_id": "Musikwunsch",
           "decision": "Wunschentscheidung",
           "shared_voice_endpoints": "Sprachgerät im Raum"
+        }
+      },
+      "conversation_agent_settings": {
+        "title": "Einstellungen ändern",
+        "data": {
+          "assist_pipeline_id": "Assist-Pipeline",
+          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+        },
+        "data_description": {
+          "assist_pipeline_id": "Assist-Pipeline, die DJConnect für Spracherkennung und DJ-Ansagen verwendet.",
+          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+        }
+      },
+      "options_settings": {
+        "title": "Einstellungen ändern",
+        "data": {
+          "assist_pipeline_id": "Assist-Pipeline",
+          "firmware_channel": "Firmware-Kanal",
+          "dj_announcement_speaker_entity_id": "Home Assistant-Lautsprecher für DJ-Ansagen",
+          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+        },
+        "data_description": {
+          "assist_pipeline_id": "Assist-Pipeline, die DJConnect-Geräte für Spracherkennung und DJ-Ansageaudio verwenden.",
+          "dj_announcement_speaker_entity_id": "Optionale media_player-Entität für gesprochene DJ-Ansagen. Spotify Direct spielt weiter; DJConnect gibt die Stimme separat über diesen Lautsprecher aus.",
+          "firmware_channel": "Wähle stable für normale OTA-Updates oder beta zum Testen von Vorab-Firmware.",
+          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
         }
       }
     },

@@ -362,6 +362,33 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
 
+    async def test_existing_activity_receives_fresh_unchanged_playback_without_passive_grants(self):
+        await self.direct_fixture()
+        uri = "spotify:track:" + "E" * 22
+        self.assertTrue(await self.observe_update(position_ms=1000, state="paused", item=uri))
+        broadcast = self.active.broadcast
+        playback = broadcast.state.playback
+        self.assertFalse(broadcast.passive_grants)
+
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        self.assertNotIn(PLAYBACK_UPDATE_PATH + "/challenge", self.api_calls)
+
+        self.assertFalse(await self.observe_update(position_ms=1000, state="paused", item=uri))
+        self.assertIs(broadcast.state.playback, playback)
+        self.assertIsNot(broadcast.passive_observation[2], playback)
+        self.assertIsNotNone(updates.task)
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        self.assertEqual(self.update_request["playback"]["position_ms"], 1000)
+        self.assertFalse(self.update_request["playback"]["is_playing"])
+
+        updates.close()
+        revision = broadcast.delivery_sequence
+        self.assertFalse(await self.observe_update(position_ms=1000, state="paused", item=uri))
+        self.assertEqual(broadcast.delivery_sequence, revision)
+
     async def test_private_long_track_requires_new_source_and_later_expiry(self):
         from dataclasses import replace
         await self.direct_fixture()
