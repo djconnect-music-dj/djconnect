@@ -190,6 +190,7 @@
       "voice": {
         "title": "Spraak en playback",
         "data": {
+          "ask_dj_openai_entry": "Ask DJ instellen met OpenAI",
           "assist_pipeline_id": "Assist pipeline",
           "client_type": "Clienttype",
           "local_url": "Client adres",
@@ -199,6 +200,7 @@
           "assist_structured_task_id": "AI-taak voor afspeelantwoorden (optioneel)"
         },
         "data_description": {
+          "ask_dj_openai_entry": "Kies een bestaande OpenAI-koppeling om een aparte Ask DJ-agent en Assist-pipeline in te stellen. Kies Geen om de geselecteerde Assist-pipeline te gebruiken.",
           "assist_pipeline_id": "Assist pipeline die DJConnect apparaten gebruiken voor spraakherkenning en DJ aankondiging audio.",
           "client_type": "Type DJConnect client: app, lokaal apparaat of Assist-agent.",
           "dj_announcement_speaker_entity_id": "Optionele media_player voor gesproken DJ-aankondigingen. Spotify Direct blijft gewoon doorspelen; DJConnect speelt de stem apart via deze speaker.",
@@ -301,6 +303,7 @@
       }
     },
     "error": {
+      "ask_dj_agent_setup_failed": "Ask DJ kon niet worden ingesteld. Controleer de OpenAI-koppeling of kies een bestaande Assist-pipeline.",
       "missing_pair_code": "Voer de koppelcode in die op het DJConnect apparaatscherm staat.",
       "invalid_pair_code": "Voer een 6-cijferige koppelcode in.",
       "spotify_client_id_required": "Vul de Client ID van je Spotify Developer App in.",

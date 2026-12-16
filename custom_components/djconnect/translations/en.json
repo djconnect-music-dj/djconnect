@@ -190,6 +190,7 @@
       "voice": {
         "title": "Voice and playback settings",
         "data": {
+          "ask_dj_openai_entry": "Set up Ask DJ with OpenAI",
           "assist_pipeline_id": "Assist pipeline",
           "client_type": "Client type",
           "local_url": "Client address",
@@ -199,6 +200,7 @@
           "assist_structured_task_id": "AI task for playback replies (optional)"
         },
         "data_description": {
+          "ask_dj_openai_entry": "Choose an existing OpenAI connection to set up a dedicated Ask DJ agent and Assist pipeline. Choose None to use the selected Assist pipeline.",
           "assist_pipeline_id": "Assist pipeline used by DJConnect devices for speech recognition and DJ announcement audio.",
           "client_type": "DJConnect client type: app, local device or Assist agent.",
           "dj_announcement_speaker_entity_id": "Optional media_player for spoken DJ announcements. Spotify Direct keeps playing; DJConnect plays the voice separately through this speaker.",
@@ -301,6 +303,7 @@
       }
     },
     "error": {
+      "ask_dj_agent_setup_failed": "Could not set up Ask DJ. Check the OpenAI connection or choose an existing Assist pipeline.",
       "missing_pair_code": "Enter the pairing code shown on the DJConnect device display.",
       "invalid_pair_code": "Enter a 6 digit pairing code.",
       "spotify_client_id_required": "Enter the Client ID from your Spotify Developer App.",

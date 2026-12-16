@@ -190,6 +190,7 @@
       "voice": {
         "title": "Ajustes de voz y reproducción",
         "data": {
+          "ask_dj_openai_entry": "Configurar Ask DJ con OpenAI",
           "assist_pipeline_id": "Pipeline de Assist",
           "client_type": "Tipo de cliente",
           "local_url": "Dirección del cliente",
@@ -199,6 +200,7 @@
           "assist_structured_task_id": "Tarea de IA para respuestas de reproducción (opcional)"
         },
         "data_description": {
+          "ask_dj_openai_entry": "Elige una conexión de OpenAI existente para configurar un agente de Ask DJ y una canalización de Assist específicos. Elige Ninguno para usar la canalización de Assist seleccionada.",
           "assist_pipeline_id": "Pipeline Assist usado por los dispositivos DJConnect para reconocimiento de voz y audio de anuncios DJ.",
           "client_type": "Tipo de cliente DJConnect: app, dispositivo local o agente Assist.",
           "dj_announcement_speaker_entity_id": "Entidad media_player opcional para anuncios DJ hablados. Spotify Direct sigue reproduciendo; DJConnect reproduce la voz por separado en este altavoz.",
@@ -301,6 +303,7 @@
       }
     },
     "error": {
+      "ask_dj_agent_setup_failed": "No se pudo configurar Ask DJ. Comprueba la conexión de OpenAI o elige una canalización de Assist existente.",
       "missing_pair_code": "Introduce el código de emparejamiento mostrado en la pantalla del dispositivo DJConnect.",
       "invalid_pair_code": "Introduce un código de emparejamiento de 6 dígitos.",
       "spotify_client_id_required": "Introduce el Client ID de tu app de Spotify Developer.",
