@@ -2881,6 +2881,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         self._oauth: dict[str, str] = {}
         self._profile_platform_action: str | None = None
         self._canvas_selected_device: str | None = None
+        self._canvas_screen_selection: tuple[str, str] | None = None
         self._pending_backend_switch: dict[str, Any] | None = None
         self._first_spotify_connection: FirstSpotifyConnection | None = None
 
@@ -2904,9 +2905,11 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 return await self.async_step_profile_platform()
             if action == OPTIONS_ACTION_CANVAS_SAMSUNG:
                 self._canvas_selected_device = None
+                self._canvas_screen_selection = None
                 return await self.async_step_music_canvas_samsung()
             if action == OPTIONS_ACTION_CANVAS_SWITCHBOT:
                 self._canvas_selected_device = None
+                self._canvas_screen_selection = None
                 return await self.async_step_music_canvas_switchbot()
             if action == "native_voice_access" and current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT:
                 return await self.async_step_native_voice_access()
@@ -3058,14 +3061,15 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         saved = state.get("devices", {}).get(target["id"], {}).get("screen", {})
 
         errors = {}
-        if user_input is not None and set(user_input) != {"device_id"}:
+        screen_selection = (OPTIONS_ACTION_CANVAS_SAMSUNG, device_id)
+        if user_input is not None and (set(user_input) != {"device_id"} or self._canvas_screen_selection == screen_selection):
             recover = user_input.get("recover_pending_upload", False)
             screen = {key: user_input[key] for key in ("width", "height", "orientation")
-                      if key in user_input and key not in saved and not recover}
+                      if key in user_input and (recover or key not in saved)}
             try:
                 await self.hass.services.async_call(
                     DOMAIN, "music_canvas_samsung_setup",
-                    {"device_id": device_id, **screen, "recover_pending_upload": recover},
+                    {"device_id": device_id, **screen, **({"recover_pending_upload": True} if recover else {})},
                     blocking=True, context=Context(user_id=user.id),
                 )
             except ServiceValidationError:
@@ -3079,7 +3083,9 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             target, device_id, saved, chosen, width=width, height=height,
             orientation=orientation, known_fields=False,
         )
-        schema[vol.Optional("recover_pending_upload", default=chosen.get("recover_pending_upload", False))] = bool
+        if {"width", "height", "orientation"} <= saved.keys():
+            schema[vol.Optional("recover_pending_upload")] = bool
+        self._canvas_screen_selection = screen_selection
         return self.async_show_form(
             step_id=OPTIONS_ACTION_CANVAS_SAMSUNG, data_schema=vol.Schema(schema), errors=errors, last_step=True,
         )

@@ -133,20 +133,27 @@ class SwitchBotProfileOptionsTests(unittest.IsolatedAsyncioTestCase):
         form = await self.flow.async_step_music_canvas_samsung()
         defaults = {key.key: key.default for key in form["data_schema"].schema}
         self.assertEqual(defaults, {"device_id": device.id, "width": 3840, "height": 2160,
-                                    "orientation": "landscape", "recover_pending_upload": False})
+                                    "orientation": "landscape"})
         self.service.assert_not_awaited()
-        result = await self.flow.async_step_music_canvas_samsung({**defaults, "recover_pending_upload": True})
-        self.assertEqual(result["reason"], "canvas_samsung_setup_complete")
-        self.assertEqual(self.service.await_args.args[2], {"device_id": device.id, "recover_pending_upload": True})
 
         from custom_components.djconnect.music_canvas_adapters import samsung_entry_target
 
-        self.canvas_state["devices"] = {samsung_entry_target(entry)["id"]: {
-            "screen": {"width": 1440, "orientation": "portrait"},
-        }}
+        screen = {"width": 1440, "orientation": "portrait"}
+        self.canvas_state["devices"] = {samsung_entry_target(entry)["id"]: {"screen": screen}}
         form = await self.flow.async_step_music_canvas_samsung()
         defaults = {key.key: key.default for key in form["data_schema"].schema}
-        self.assertEqual(defaults, {"device_id": device.id, "height": 3840, "recover_pending_upload": False})
+        self.assertEqual(defaults, {"device_id": device.id, "height": 3840})
+
+        screen["height"] = 1920
+        form = await self.flow.async_step_music_canvas_samsung()
+        self.assertEqual({key.key for key in form["data_schema"].schema}, {"device_id", "recover_pending_upload"})
+        result = await self.flow.async_step_music_canvas_samsung({"device_id": device.id, "recover_pending_upload": True})
+        self.assertEqual(result["reason"], "canvas_samsung_setup_complete")
+        self.assertEqual(self.service.await_args.args[2], {"device_id": device.id, "recover_pending_upload": True})
+
+        result = await self.flow.async_step_music_canvas_samsung({"device_id": device.id})
+        self.assertEqual(result["reason"], "canvas_samsung_setup_complete")
+        self.assertEqual(self.service.await_args.args[2], {"device_id": device.id})
 
     async def test_no_request_non_admin_and_revoked_admin_never_reach_service(self):
         for mode in ("no_request", "non_admin", "no_longer_stored"):
