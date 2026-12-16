@@ -511,6 +511,14 @@
           "assist_structured_task_id": "Kies een bestaande AI-taak met dezelfde aanbieder en hetzelfde model als Assist. Laat leeg om Assist te blijven gebruiken."
         }
       },
+      "profile_platform_edit": {
+        "title": "Edit profile",
+        "data": {
+          "profile_name": "Profile name",
+          "profile_type": "Profile type",
+          "profile_privacy_mode": "Privacy mode"
+        }
+      },
       "profile_platform_details": {
         "title": "Manage profiles",
         "data": {
@@ -554,6 +562,7 @@
       "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw."
     },
     "abort": {
+      "profile_edit_unavailable": "This profile is no longer available. Open Manage profiles again.",
       "profile_connection_changed": "The profile or its music connection changed. Open Change music backend again.",
       "canvas_switchbot_admin_required": "Sign in as a Home Assistant administrator to set up a SwitchBot frame.",
       "canvas_switchbot_unavailable": "Music Canvas is temporarily unavailable. Try again.",
@@ -799,6 +808,8 @@
     },
     "onboarding_profile_type": {
       "options": {
+        "room": "Room",
+        "party": "Party",
         "personal": "Personal",
         "household": "Household",
         "guest": "Guest",

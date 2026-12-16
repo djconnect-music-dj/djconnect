@@ -511,6 +511,14 @@
           "assist_structured_task_id": "Choisissez une tâche IA existante avec le même fournisseur et le même modèle qu’Assist. Laissez vide pour continuer à utiliser Assist."
         }
       },
+      "profile_platform_edit": {
+        "title": "Modifier le profil",
+        "data": {
+          "profile_name": "Nom du profil",
+          "profile_type": "Type de profil",
+          "profile_privacy_mode": "Mode de confidentialité"
+        }
+      },
       "profile_platform_details": {
         "title": "Gérer les profils",
         "data": {
@@ -554,6 +562,7 @@
       "guest_participation_unavailable": "Le partage, la demande ou l’autorisation a changé. Rouvre les réglages."
     },
     "abort": {
+      "profile_edit_unavailable": "Ce profil n’est plus disponible. Rouvrez la gestion des profils.",
       "profile_connection_changed": "Le profil ou la connexion musicale a changé. Rouvrez « Changer de service musical ».",
       "canvas_switchbot_admin_required": "Connectez-vous en tant qu’administrateur Home Assistant pour configurer le cadre SwitchBot.",
       "canvas_switchbot_unavailable": "Music Canvas est temporairement indisponible. Réessayez.",
@@ -799,6 +808,8 @@
     },
     "onboarding_profile_type": {
       "options": {
+        "room": "Pièce",
+        "party": "Fête",
         "personal": "Personnel",
         "household": "Foyer",
         "guest": "Invité",

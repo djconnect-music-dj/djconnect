@@ -511,6 +511,14 @@
           "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
         }
       },
+      "profile_platform_edit": {
+        "title": "Profil bearbeiten",
+        "data": {
+          "profile_name": "Profilname",
+          "profile_type": "Profiltyp",
+          "profile_privacy_mode": "Datenschutzmodus"
+        }
+      },
       "profile_platform_details": {
         "title": "Profile verwalten",
         "data": {
@@ -554,6 +562,7 @@
       "guest_participation_unavailable": "Die Live-Freigabe, der Wunsch oder die Berechtigung hat sich geändert. Öffne die Einstellungen erneut."
     },
     "abort": {
+      "profile_edit_unavailable": "Dieses Profil ist nicht mehr verfügbar. Öffne die Profilverwaltung erneut.",
       "profile_connection_changed": "Das Profil oder die Musikverbindung wurde geändert. Öffne „Musik-Backend wechseln“ erneut.",
       "canvas_switchbot_admin_required": "Melde dich zur Einrichtung des SwitchBot-Bilderrahmens als Home-Assistant-Administrator an.",
       "canvas_switchbot_unavailable": "Music Canvas ist vorübergehend nicht verfügbar. Versuche es erneut.",
@@ -799,6 +808,8 @@
     },
     "onboarding_profile_type": {
       "options": {
+        "room": "Raum",
+        "party": "Party",
         "personal": "Persönlich",
         "household": "Haushalt",
         "guest": "Gast",

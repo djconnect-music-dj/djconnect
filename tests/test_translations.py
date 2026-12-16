@@ -459,6 +459,9 @@ class TranslationTest(unittest.TestCase):
                     self.assertEqual(set(steps[name]["data_description"]), fields, name)
 
                 self.assertEqual(set(steps["profile_platform"]["data"]), {"profile_platform_action"})
+                self.assertEqual(set(steps["profile_platform_edit"]["data"]), {
+                    "profile_name", "profile_type", "profile_privacy_mode",
+                })
                 self.assertEqual(set(steps["profile_platform_details"]["data"]), {
                     "profile_id", "profile_name", "profile_type",
                     "profile_privacy_mode", "device_id", "require_profile",

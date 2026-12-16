@@ -649,11 +649,16 @@ def _profile_platform_schema(
     *,
     no_profile_label: str,
     current_device: dict[str, Any],
+    existing_profile_type: str | None = None,
 ) -> dict[Any, Any]:
     """Build the fields for one profile action."""
     defaults = defaults or {}
     schema: dict[Any, Any] = {}
-    if action not in {PROFILE_PLATFORM_ACTION_ADD_PROFILE, PROFILE_PLATFORM_ACTION_UNLINK_DEVICE}:
+    if action not in {
+        PROFILE_PLATFORM_ACTION_ADD_PROFILE,
+        PROFILE_PLATFORM_ACTION_EDIT_PROFILE,
+        PROFILE_PLATFORM_ACTION_UNLINK_DEVICE,
+    }:
         profiles = {key: value.display_name for key, value in household.profiles.items()}
         if action == PROFILE_PLATFORM_ACTION_SET_FALLBACK:
             profiles = {"": no_profile_label, **profiles}
@@ -668,12 +673,14 @@ def _profile_platform_schema(
         schema[marker] = vol.In(profiles)
 
     if action in {PROFILE_PLATFORM_ACTION_ADD_PROFILE, PROFILE_PLATFORM_ACTION_EDIT_PROFILE}:
-        add = action == PROFILE_PLATFORM_ACTION_ADD_PROFILE
+        profile_types = list(PROFILE_TYPE_NAMES)
+        if existing_profile_type is not None and existing_profile_type not in profile_types:
+            profile_types.append(existing_profile_type)
         profile_fields = {
             CONF_PROFILE_NAME: (str, ""),
             CONF_PROFILE_TYPE: (
                 selector.SelectSelector(selector.SelectSelectorConfig(
-                    options=list(PROFILE_TYPE_NAMES), mode="dropdown",
+                    options=profile_types, mode="dropdown",
                     translation_key="onboarding_profile_type",
                 )),
                 ProfileType.PERSONAL.value,
@@ -687,13 +694,7 @@ def _profile_platform_schema(
             ),
         }
         for field, (validator, initial) in profile_fields.items():
-            if add:
-                marker = vol.Required(field, default=defaults.get(field, initial))
-            elif field in defaults:
-                marker = vol.Optional(field, description={"suggested_value": defaults[field]})
-            else:
-                marker = vol.Optional(field)
-            schema[marker] = validator
+            schema[vol.Required(field, default=defaults.get(field, initial))] = validator
 
     if action in {PROFILE_PLATFORM_ACTION_LINK_DEVICE, PROFILE_PLATFORM_ACTION_UNLINK_DEVICE}:
         link = action == PROFILE_PLATFORM_ACTION_LINK_DEVICE
@@ -2896,6 +2897,8 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         self._profile_platform_action: str | None = None
         self._canvas_selected_device: str | None = None
         self._canvas_screen_selection: tuple[str, str] | None = None
+        self._profile_edit_id: str | None = None
+        self._profile_edit_values: dict[str, str] = {}
         self._pending_backend_switch: dict[str, Any] | None = None
         self._first_spotify_connection: FirstSpotifyConnection | None = None
 
@@ -3226,6 +3229,8 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         action = (user_input or {}).get(PROFILE_PLATFORM_ACTION_FIELD)
         if action in PROFILE_PLATFORM_ACTION_NAMES:
             self._profile_platform_action = action
+            self._profile_edit_id = None
+            self._profile_edit_values = {}
             return await self.async_step_profile_platform_details()
         return self.async_show_form(
             step_id="profile_platform",
@@ -3251,6 +3256,23 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         household = await manager.async_load()
         current_device = _configured_profile_device(self._config_entry)
         errors: dict[str, str] = {}
+        if action == PROFILE_PLATFORM_ACTION_EDIT_PROFILE:
+            if not household.profiles:
+                return self.async_abort(reason="profile_edit_unavailable")
+            if user_input is not None:
+                self._profile_edit_id = user_input.get(CONF_PROFILE_ID)
+            elif len(household.profiles) == 1:
+                self._profile_edit_id = next(iter(household.profiles))
+            if self._profile_edit_id in household.profiles:
+                self._profile_edit_values = {}
+                return await self.async_step_profile_platform_edit()
+            profiles = {key: profile.display_name for key, profile in household.profiles.items()}
+            return self.async_show_form(
+                step_id="profile_platform_details",
+                data_schema=vol.Schema({vol.Required(CONF_PROFILE_ID): vol.In(profiles)}),
+                errors={CONF_PROFILE_ID: "profile_platform_failed"} if user_input is not None else {},
+                last_step=False,
+            )
         if user_input is not None:
             profile_id = str(user_input.get(CONF_PROFILE_ID) or "").strip()
             device_id = str(user_input.get(CONF_DEVICE_ID) or "").strip()
@@ -3264,16 +3286,6 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                         privacy_mode=ProfilePrivacyMode(
                             user_input.get(CONF_PROFILE_PRIVACY_MODE) or ProfilePrivacyMode.NORMAL.value
                         ),
-                    )
-                elif action == PROFILE_PLATFORM_ACTION_EDIT_PROFILE:
-                    name = user_input.get(CONF_PROFILE_NAME)
-                    profile_type = user_input.get(CONF_PROFILE_TYPE)
-                    privacy_mode = user_input.get(CONF_PROFILE_PRIVACY_MODE)
-                    await manager.async_update_profile(
-                        profile_id,
-                        display_name=name,
-                        profile_type=ProfileType(profile_type) if profile_type else None,
-                        privacy_mode=ProfilePrivacyMode(privacy_mode) if privacy_mode else None,
                     )
                 elif action == PROFILE_PLATFORM_ACTION_DELETE_PROFILE:
                     await manager.async_delete_profile(profile_id)
@@ -3309,6 +3321,55 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 household, action, user_input,
                 no_profile_label=flow_label(self.hass, "none"),
                 current_device=current_device,
+            )),
+            errors=errors,
+            last_step=True,
+        )
+
+    async def async_step_profile_platform_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Show the selected Profile's stored values and persist only edits."""
+        manager = _profile_storage(self.hass)
+        household = await manager.async_load()
+        profile = household.profiles.get(self._profile_edit_id)
+        if profile is None:
+            return self.async_abort(reason="profile_edit_unavailable")
+        if user_input is None:
+            self._profile_edit_values = {
+                CONF_PROFILE_NAME: profile.display_name,
+                CONF_PROFILE_TYPE: profile.profile_type.value,
+                CONF_PROFILE_PRIVACY_MODE: profile.privacy_mode.value,
+            }
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            # Unedited fields must not overwrite changes made while this form was open.
+            changes = {
+                field: value for field, value in user_input.items()
+                if field in self._profile_edit_values and value != self._profile_edit_values[field]
+            }
+            try:
+                if changes:
+                    profile_type = changes.get(CONF_PROFILE_TYPE)
+                    privacy_mode = changes.get(CONF_PROFILE_PRIVACY_MODE)
+                    await manager.async_update_profile(
+                        profile.profile_id,
+                        display_name=changes.get(CONF_PROFILE_NAME),
+                        profile_type=ProfileType(profile_type) if profile_type is not None else None,
+                        privacy_mode=ProfilePrivacyMode(privacy_mode) if privacy_mode is not None else None,
+                    )
+                return self.async_create_entry(title="", data=dict(self._config_entry.options))
+            except ValueError:
+                errors["base"] = "profile_platform_failed"
+
+        return self.async_show_form(
+            step_id="profile_platform_edit",
+            data_schema=vol.Schema(_profile_platform_schema(
+                household, PROFILE_PLATFORM_ACTION_EDIT_PROFILE,
+                {**self._profile_edit_values, **(user_input or {})},
+                no_profile_label=flow_label(self.hass, "none"),
+                current_device={},
+                existing_profile_type=self._profile_edit_values[CONF_PROFILE_TYPE],
             )),
             errors=errors,
             last_step=True,

@@ -2071,9 +2071,12 @@ class ConfigFlowHelperTest(unittest.TestCase):
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
         flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))
         flow.hass = hass
+        manager = self.config_flow._profile_storage(hass)
+        first = asyncio.run(manager.async_create_profile("First"))
+        second = asyncio.run(manager.async_create_profile("Second"))
         cases = {
             "add_profile": {"profile_name", "profile_type", "profile_privacy_mode"},
-            "edit_profile": {"profile_id", "profile_name", "profile_type", "profile_privacy_mode"},
+            "edit_profile": {"profile_id"},
             "delete_profile": {"profile_id"},
             "link_device": {"profile_id", "device_id"},
             "unlink_device": {"device_id"},
@@ -2084,8 +2087,7 @@ class ConfigFlowHelperTest(unittest.TestCase):
                 result = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": action}))
                 self.assertEqual(result["step_id"], "profile_platform_details")
                 self.assertEqual({key.key for key in result["data_schema"].schema}, expected)
-        manager = hass.data[self.const.DOMAIN][self.config_flow.PROFILE_PLATFORM_STORE_KEY]
-        self.assertFalse(manager.household.profiles)
+        self.assertEqual(set(manager.household.profiles), {first.profile_id, second.profile_id})
 
     def test_options_flow_adds_profile(self) -> None:
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
@@ -2101,14 +2103,50 @@ class ConfigFlowHelperTest(unittest.TestCase):
         self.assertEqual(result["type"], "create_entry")
         profile = next(iter(manager.household.profiles.values()))
         self.assertEqual(profile.display_name, "Guest")
-        asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "edit_profile"}))
-        asyncio.run(flow.async_step_profile_platform_details(
-            {"profile_id": profile.profile_id, "profile_name": "Guest renamed"}
-        ))
+        edit = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "edit_profile"}))
+        self.assertEqual(edit["step_id"], "profile_platform_edit")
+        self.assertEqual({key.key: key.default for key in edit["data_schema"].schema}, {
+            "profile_name": "Guest", "profile_type": "guest", "profile_privacy_mode": "guest-safe",
+        })
+        asyncio.run(flow.async_step_profile_platform_edit({"profile_name": "Guest renamed"}))
         updated = manager.household.profiles[profile.profile_id]
         self.assertEqual(updated.display_name, "Guest renamed")
         self.assertEqual(updated.profile_type, profile.profile_type)
         self.assertEqual(updated.privacy_mode, profile.privacy_mode)
+
+    def test_profile_edit_loads_the_chosen_profile_and_preserves_untouched_values(self) -> None:
+        hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-NL"), data={})
+        manager = self.config_flow._profile_storage(hass)
+        first = asyncio.run(manager.async_create_profile("Default"))
+        other = asyncio.run(manager.async_create_profile(
+            "Garage", profile_type=self.config_flow.ProfileType.ROOM,
+            privacy_mode=self.config_flow.ProfilePrivacyMode.SHARED,
+        ))
+        flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))
+        flow.hass = hass
+
+        pick = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "edit_profile"}))
+        self.assertEqual(pick["step_id"], "profile_platform_details")
+        self.assertFalse(pick["last_step"])
+        self.assertEqual([key.key for key in pick["data_schema"].schema], ["profile_id"])
+        edit = asyncio.run(flow.async_step_profile_platform_details({"profile_id": other.profile_id}))
+        defaults = {key.key: key.default for key in edit["data_schema"].schema}
+        self.assertEqual(defaults, {
+            "profile_name": "Garage", "profile_type": "room", "profile_privacy_mode": "shared",
+        })
+        duplicate = asyncio.run(flow.async_step_profile_platform_edit({**defaults, "profile_name": "Default"}))
+        self.assertEqual(duplicate["errors"], {"base": "profile_platform_failed"})
+        self.assertEqual(
+            {key.key: key.default for key in duplicate["data_schema"].schema}["profile_name"], "Default"
+        )
+        asyncio.run(manager.async_update_profile(
+            other.profile_id, privacy_mode=self.config_flow.ProfilePrivacyMode.PRIVATE,
+        ))
+        saved = asyncio.run(flow.async_step_profile_platform_edit({**defaults, "profile_name": "Studio"}))
+        self.assertEqual(saved["type"], "create_entry")
+        self.assertEqual(manager.household.profiles[other.profile_id].display_name, "Studio")
+        self.assertEqual(manager.household.profiles[other.profile_id].privacy_mode.value, "private")
+        self.assertEqual(manager.household.profiles[first.profile_id].display_name, "Default")
 
     def test_options_flow_links_and_unlinks_device(self) -> None:
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
