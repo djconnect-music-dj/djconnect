@@ -238,16 +238,46 @@ def create_moment(active, identifier, text):
     )
 
 
+_ORIGINAL_DISCOVERY_QUESTIONS = frozenset({
+    "tell me about the original recording",
+    "vertel me over de originele opname",
+    "erzähl mir von der originalaufnahme",
+    "parle-moi de l'enregistrement original",
+    "háblame de la grabación original",
+})
+_DISCOVERABLE_RELATIONS = frozenset({
+    "sample", "interpolation", "cover", "remake", "remix", "earlier_performance",
+})
+
+
+def is_original_discovery_question(text):
+    """Match the exact localized prompts sent by the Music Origin card."""
+    return _question(text) in _ORIGINAL_DISCOVERY_QUESTIONS
+
+
+def original_discovery_reference(value):
+    """Resolve the earlier side of an admitted relationship in its stated direction."""
+    origin = checked(value)
+    if origin is None or origin["relation"]["kind"] not in _DISCOVERABLE_RELATIONS:
+        return None
+    relation = origin["relation"]
+    if relation["direction"] == "related_to_current":
+        return origin["subject"]
+    return relation["target"]
+
+
+def _question(value):
+    return " ".join(value.casefold().replace("’", "'").split()).strip("¿¡?!. ")
+
+
+
 def is_origin_question(text):
     from .requested_moment_inventory import FAMILIES
-
-    def question(value):
-        return " ".join(value.casefold().replace("’", "'").split()).strip("¿¡?!. ")
 
     # Menu selections use type IDs. Equivalent typed questions must recognize
     # the same owner-supplied labels, including French spacing/Spanish marks.
     labels = next(labels for kind, _, labels in FAMILIES if kind == "music_origin")
-    if question(text) in {question(label) for label in labels}:
+    if _question(text) in {_question(label) for label in labels}:
         return True
     return bool(
         re.fullmatch(
