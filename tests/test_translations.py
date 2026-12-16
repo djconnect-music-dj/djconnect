@@ -64,10 +64,9 @@ APP_DETAIL_STEPS = {
 
 VOICE_OPTION_DATA_KEYS = {
     "assist_pipeline_id",
-    "client_type",
-    "local_url",
+    "assist_structured_task_id",
+    "dj_announcement_speaker_entity_id",
     "firmware_channel",
-    "options_action",
 }
 
 ENTITY_TRANSLATION_KEYS = {
@@ -441,42 +440,23 @@ class TranslationTest(unittest.TestCase):
                         f"{path.name} {step_id} title lacks DJConnect prefix: {title}",
                     )
 
-    def test_options_flow_voice_fields_are_translated(self) -> None:
-        base = json.loads((INTEGRATION / "strings.json").read_text())
-        missing_base = VOICE_OPTION_DATA_KEYS - set(
-            base["options"]["step"]["init"]["data"]
-        )
-        missing_base_descriptions = VOICE_OPTION_DATA_KEYS - set(
-            base["options"]["step"]["init"]["data_description"]
-        )
-        self.assertNotIn("dj_response_enabled", base["options"]["step"]["init"]["data"])
-        self.assertNotIn(
-            "dj_response_enabled",
-            base["options"]["step"]["init"]["data_description"],
-        )
-        self.assertFalse(missing_base, f"Missing base option labels: {sorted(missing_base)}")
-        self.assertFalse(
-            missing_base_descriptions,
-            f"Missing base option descriptions: {sorted(missing_base_descriptions)}",
-        )
-        for language in SUPPORTED_LANGUAGES:
-            with self.subTest(language=language):
-                data = json.loads((TRANSLATIONS / f"{language}.json").read_text())
-                step = data["options"]["step"]["init"]
-                missing_labels = VOICE_OPTION_DATA_KEYS - set(step["data"])
-                missing_descriptions = VOICE_OPTION_DATA_KEYS - set(
-                    step["data_description"]
-                )
-                self.assertNotIn("dj_response_enabled", step["data"])
-                self.assertNotIn("dj_response_enabled", step["data_description"])
-                self.assertFalse(
-                    missing_labels,
-                    f"Missing {language} option labels: {sorted(missing_labels)}",
-                )
-                self.assertFalse(
-                    missing_descriptions,
-                    f"Missing {language} option descriptions: {sorted(missing_descriptions)}",
-                )
+    def test_options_flow_contextual_fields_are_translated(self) -> None:
+        files = [INTEGRATION / "strings.json", *(
+            TRANSLATIONS / f"{language}.json" for language in SUPPORTED_LANGUAGES
+        )]
+        agent_fields = {"assist_pipeline_id", "assist_structured_task_id"}
+        for path in files:
+            with self.subTest(path=path.name):
+                steps = json.loads(path.read_text())["options"]["step"]
+                for name, fields in (
+                    ("init", {"options_action"}),
+                    ("conversation_agent_init", {"options_action"}),
+                    ("options_settings", VOICE_OPTION_DATA_KEYS),
+                    ("conversation_agent_settings", agent_fields),
+                ):
+                    self.assertTrue(steps[name]["title"], name)
+                    self.assertEqual(set(steps[name]["data"]), fields, name)
+                    self.assertEqual(set(steps[name]["data_description"]), fields, name)
 
     def test_entity_translation_keys_are_translated(self) -> None:
         for language in SUPPORTED_LANGUAGES:

@@ -372,42 +372,20 @@
         "title": "DJConnect opties",
         "description": "Beheer DJConnect acties zoals de muziekbackend wijzigen, Spotify opnieuw autoriseren of opnieuw koppelen. Spotify is een handelsmerk van Spotify AB. DJConnect is niet verbonden aan, goedgekeurd door of gesponsord door Spotify AB.",
         "data": {
-          "assist_pipeline_id": "Assist pipeline",
-          "client_type": "Clienttype",
-          "local_url": "Client adres",
-          "firmware_channel": "Firmwarekanaal",
-          "dj_announcement_speaker_entity_id": "Home Assistant speaker voor DJ-aankondigingen",
-          "options_action": "Actie",
-          "music_backend": "Muziekbackend",
-          "music_assistant_player": "Music Assistant player",
-          "assist_structured_task_id": "AI-taak voor afspeelantwoorden (optioneel)"
+          "options_action": "Actie"
         },
         "data_description": {
-          "assist_pipeline_id": "Assist pipeline die DJConnect apparaten gebruiken voor spraakherkenning en DJ aankondiging audio.",
-          "client_type": "Type DJConnect client: app, lokaal apparaat of Assist-agent.",
-          "local_url": "Geconfigureerd lokaal Client adres voor ESP32/Raspberry Pi. Alleen-lezen; gebruik opnieuw koppelen om deze URL te wijzigen.",
-          "dj_announcement_speaker_entity_id": "Optionele media_player voor gesproken DJ-aankondigingen. Spotify Direct blijft gewoon doorspelen; DJConnect speelt de stem apart via deze speaker.",
-          "firmware_channel": "Kies stable voor normale OTA updates of beta om prerelease firmware te testen.",
-          "options_action": "Kies welke actie je wilt uitvoeren.",
-          "music_backend": "Gekozen playback-backend.",
-          "music_assistant_player": "Geconfigureerde Music Assistant doelplayer.",
-          "assist_structured_task_id": "Kies een bestaande AI-taak met dezelfde aanbieder en hetzelfde model als Assist. Laat leeg om Assist te blijven gebruiken."
+          "options_action": "Kies welke actie je wilt uitvoeren."
         }
       },
       "conversation_agent_init": {
         "title": "DJConnect opties",
         "description": "Beheer de Assist-pipeline, muziekbackend en Spotify-autorisatie. DJ-voorkeuren gebruiken de gedeelde profielinstellingen. Spotify is een handelsmerk van Spotify AB. DJConnect is niet verbonden aan, goedgekeurd door of gesponsord door Spotify AB.",
         "data": {
-          "assist_pipeline_id": "Assist pipeline",
-          "options_action": "Actie",
-          "music_backend": "Muziekbackend",
-          "assist_structured_task_id": "AI-taak voor afspeelantwoorden (optioneel)"
+          "options_action": "Actie"
         },
         "data_description": {
-          "assist_pipeline_id": "Assist pipeline die DJConnect gebruikt voor spraakherkenning en DJ aankondigingen.",
-          "options_action": "Kies welke actie je wilt uitvoeren.",
-          "music_backend": "Gekozen playback-backend.",
-          "assist_structured_task_id": "Kies een bestaande AI-taak met dezelfde aanbieder en hetzelfde model als Assist. Laat leeg om Assist te blijven gebruiken."
+          "options_action": "Kies welke actie je wilt uitvoeren."
         }
       },
       "music_backend": {
@@ -466,6 +444,18 @@
         "title": "Spotify OAuth gelukt",
         "description": "DJConnect Spotify OAuth is gelukt. Je kunt dit venster sluiten; Home Assistant beheert Spotify playback nu zelf."
       },
+      "spotify_first_connection": {
+        "title": "Connect Spotify Direct",
+        "description": "Connect Spotify Direct for {profile} and its paired devices. In {developer_url}, register this exact redirect URI: `{redirect_uri}`.",
+        "data": {
+          "spotify_client_id": "Spotify Client ID",
+          "ha_external_url": "Home Assistant external URL"
+        }
+      },
+      "spotify_first_authorize": {
+        "title": "DJConnect autoriseren bij Spotify",
+        "description": "Home Assistant opent Spotify in je browser. Na akkoord ga je terug naar Home Assistant."
+      },
       "profile_platform": {
         "title": "Manage profiles",
         "description": "Choose an action, profile and device. Existing profile and device names are preserved.",
@@ -502,6 +492,32 @@
           "decision": "Besluit over verzoek",
           "shared_voice_endpoints": "Spraakapparaat in de kamer"
         }
+      },
+      "conversation_agent_settings": {
+        "title": "Instellingen wijzigen",
+        "data": {
+          "assist_pipeline_id": "Assist pipeline",
+          "assist_structured_task_id": "AI-taak voor afspeelantwoorden (optioneel)"
+        },
+        "data_description": {
+          "assist_pipeline_id": "Assist pipeline die DJConnect gebruikt voor spraakherkenning en DJ aankondigingen.",
+          "assist_structured_task_id": "Kies een bestaande AI-taak met dezelfde aanbieder en hetzelfde model als Assist. Laat leeg om Assist te blijven gebruiken."
+        }
+      },
+      "options_settings": {
+        "title": "Instellingen wijzigen",
+        "data": {
+          "assist_pipeline_id": "Assist pipeline",
+          "firmware_channel": "Firmwarekanaal",
+          "dj_announcement_speaker_entity_id": "Home Assistant speaker voor DJ-aankondigingen",
+          "assist_structured_task_id": "AI-taak voor afspeelantwoorden (optioneel)"
+        },
+        "data_description": {
+          "assist_pipeline_id": "Assist pipeline die DJConnect apparaten gebruiken voor spraakherkenning en DJ aankondiging audio.",
+          "dj_announcement_speaker_entity_id": "Optionele media_player voor gesproken DJ-aankondigingen. Spotify Direct blijft gewoon doorspelen; DJConnect speelt de stem apart via deze speaker.",
+          "firmware_channel": "Kies stable voor normale OTA updates of beta om prerelease firmware te testen.",
+          "assist_structured_task_id": "Kies een bestaande AI-taak met dezelfde aanbieder en hetzelfde model als Assist. Laat leeg om Assist te blijven gebruiken."
+        }
       }
     },
     "error": {
@@ -527,12 +543,15 @@
       "spotify_oauth_required": "Spotify OAuth is vereist voordat Spotify Direct actief kan worden.",
       "backend_switch_failed": "DJConnect kon de muziekbackend niet wijzigen. Controleer de gekozen backend en probeer opnieuw.",
       "profile_platform_failed": "Het gekoppelde profiel kon niet worden bijgewerkt. Controleer de apparaatkoppeling en probeer opnieuw.",
+      "spotify_client_id_required": "Enter the Client ID of your Spotify Developer app.",
+      "external_url_invalid": "Enter a valid external HTTPS Home Assistant URL.",
       "profile_shared_backend_change": "Dit profiel is gekoppeld aan meerdere apparaten. Koppel dit apparaat aan een eigen profiel voordat je de muziekbackend wijzigt.",
       "shared_dj_settings_required": "This old form has saved nothing. Use a DJConnect client that supports shared Profile settings to change your DJ preferences.",
       "profile_connection_unavailable": "The existing music connection is unavailable or ambiguous. Restore that connection, or choose another profile.",
       "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw."
     },
     "abort": {
+      "profile_connection_changed": "The profile or its music connection changed. Open Change music backend again.",
       "canvas_switchbot_admin_required": "Sign in as a Home Assistant administrator to set up a SwitchBot frame.",
       "canvas_switchbot_unavailable": "Music Canvas is temporarily unavailable. Try again.",
       "canvas_switchbot_no_devices": "Add the AI Art Frame to SwitchBot Cloud in Home Assistant first.",

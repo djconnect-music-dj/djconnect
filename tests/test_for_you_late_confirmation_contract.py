@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ForYouLateConfirmationContractTests(unittest.TestCase):
     def test_original_source_sample_confirms_same_mix_without_second_dispatch(self):
-        wire = json.loads((ROOT / 'examples/client_contracts/for_you_late_confirmation_v1/core-live-activity-fresh-observations-20261215-8b5dc650.json').read_text())
+        wire = json.loads((ROOT / 'examples/client_contracts/for_you_late_confirmation_v1/core-contextual-spotify-options-20261215-8b5dc650.json').read_text())
         self.assertTrue(wire['source_before_after_equal'])
-        self.assertEqual(len(wire['source_pins']), 405)
+        self.assertEqual(len(wire['source_pins']), 406)
         for name, expected in {**wire['source_pins'], **wire['harness_pins']}.items():
             self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), expected, name)
         receipt = wire['receipt']

@@ -6,7 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import replace
 import re
-from typing import Any
+from typing import Any, Callable
 import uuid
 
 from ..profile_observation import manager_changed, register_manager, tracked_transition
@@ -184,7 +184,9 @@ class ProfilePlatformStorage:
                 yield
 
     @tracked_transition
-    async def async_commit_onboarding(self, before: Household, updated: Household) -> None:
+    async def async_commit_onboarding(
+        self, before: Household, updated: Household, *, validate: Callable[[], None] | None = None
+    ) -> None:
         """Commit a staged onboarding update without exposing uncommitted state."""
         intent_revision = self._write_intent_revision
         updated = _with_device_binding_generations(before, updated)
@@ -193,6 +195,8 @@ class ProfilePlatformStorage:
             if self._household != before or self._write_intent_revision != intent_revision:
                 raise ProfileStorageValidationError("profile_state_changed")
             async with self._settings_lifecycle_guard(before, updated):
+                if validate is not None:
+                    validate()
                 if self._store is not None:
                     save = asyncio.create_task(self._store.async_save(household_to_storage(updated)))
                     try:
@@ -208,6 +212,12 @@ class ProfilePlatformStorage:
                     if self._household != before or self._write_intent_revision != intent_revision:
                         await self._store.async_save(household_to_storage(self._household))
                         raise ProfileStorageValidationError("profile_state_changed")
+                    if validate is not None:
+                        try:
+                            validate()
+                        except ProfileStorageValidationError:
+                            await self._store.async_save(household_to_storage(self._household))
+                            raise
                 self._household = self._committed_household = updated
                 self._invalidate_session_images()
 

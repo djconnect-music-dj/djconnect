@@ -372,42 +372,20 @@
         "title": "DJConnect-Optionen",
         "description": "Verwalte DJConnect-Aktionen wie Musik-Backend ändern, Spotify erneut autorisieren oder erneut koppeln. Spotify is a trademark of Spotify AB. DJConnect is not affiliated with, endorsed by, or sponsored by Spotify AB.",
         "data": {
-          "assist_pipeline_id": "Assist-Pipeline",
-          "client_type": "Client-Typ",
-          "local_url": "Client-Adresse",
-          "firmware_channel": "Firmware-Kanal",
-          "options_action": "Aktion",
-          "music_backend": "Musik-Backend",
-          "music_assistant_player": "Music Assistant-Player",
-          "dj_announcement_speaker_entity_id": "Home Assistant-Lautsprecher für DJ-Ansagen",
-          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+          "options_action": "Aktion"
         },
         "data_description": {
-          "assist_pipeline_id": "Assist-Pipeline, die DJConnect-Geräte für Spracherkennung und DJ-Ansageaudio verwenden.",
-          "client_type": "DJConnect-Clienttyp: App, lokales Gerät oder Assist-Agent.",
-          "local_url": "Konfigurierte lokale Client-Adresse für ESP32/Raspberry Pi. Schreibgeschützt; verwende erneutes Koppeln, um diese URL zu ändern.",
-          "dj_announcement_speaker_entity_id": "Optionale media_player-Entität für gesprochene DJ-Ansagen. Spotify Direct spielt weiter; DJConnect gibt die Stimme separat über diesen Lautsprecher aus.",
-          "firmware_channel": "Wähle stable für normale OTA-Updates oder beta zum Testen von Vorab-Firmware.",
-          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll.",
-          "music_backend": "Ausgewähltes Wiedergabe-Backend.",
-          "music_assistant_player": "Konfigurierter Ziel-Player von Music Assistant.",
-          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll."
         }
       },
       "conversation_agent_init": {
         "title": "DJConnect-Optionen",
         "description": "Verwalte DJConnect-Aktionen wie DJ-Sprachprofil ändern, Musik-Backend ändern oder Spotify erneut autorisieren. Spotify is a trademark of Spotify AB. DJConnect is not affiliated with, endorsed by, or sponsored by Spotify AB.",
         "data": {
-          "assist_pipeline_id": "Assist-Pipeline",
-          "options_action": "Aktion",
-          "music_backend": "Musik-Backend",
-          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+          "options_action": "Aktion"
         },
         "data_description": {
-          "assist_pipeline_id": "Assist-Pipeline, die DJConnect für Spracherkennung und DJ-Ansagen verwendet.",
-          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll.",
-          "music_backend": "Ausgewähltes Wiedergabe-Backend.",
-          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+          "options_action": "Wähle die Aktion aus, die ausgeführt werden soll."
         }
       },
       "music_backend": {
@@ -466,6 +444,18 @@
         "title": "Spotify OAuth erfolgreich",
         "description": "DJConnect Spotify OAuth war erfolgreich. Du kannst dieses Fenster schließen; Home Assistant verwaltet Spotify-Wiedergabe nun selbst."
       },
+      "spotify_first_connection": {
+        "title": "Spotify Direct verbinden",
+        "description": "Verbinde Spotify Direct mit {profile} und den gekoppelten Geräten. Registriere in {developer_url} genau diese Weiterleitungs-URI: `{redirect_uri}`.",
+        "data": {
+          "spotify_client_id": "Spotify-Client-ID",
+          "ha_external_url": "Externe Home-Assistant-URL"
+        }
+      },
+      "spotify_first_authorize": {
+        "title": "DJConnect bei Spotify autorisieren",
+        "description": "Home Assistant öffnet Spotify in deinem Browser. Kehre nach der Zustimmung hierher zurück, um die Einrichtung fortzusetzen."
+      },
       "profile_platform": {
         "title": "Profile verwalten",
         "description": "Wähle eine Aktion, ein Profil und ein Gerät. Bestehende Profil- und Gerätenamen bleiben erhalten.",
@@ -502,6 +492,32 @@
           "decision": "Wunschentscheidung",
           "shared_voice_endpoints": "Sprachgerät im Raum"
         }
+      },
+      "conversation_agent_settings": {
+        "title": "Einstellungen ändern",
+        "data": {
+          "assist_pipeline_id": "Assist-Pipeline",
+          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+        },
+        "data_description": {
+          "assist_pipeline_id": "Assist-Pipeline, die DJConnect für Spracherkennung und DJ-Ansagen verwendet.",
+          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+        }
+      },
+      "options_settings": {
+        "title": "Einstellungen ändern",
+        "data": {
+          "assist_pipeline_id": "Assist-Pipeline",
+          "firmware_channel": "Firmware-Kanal",
+          "dj_announcement_speaker_entity_id": "Home Assistant-Lautsprecher für DJ-Ansagen",
+          "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
+        },
+        "data_description": {
+          "assist_pipeline_id": "Assist-Pipeline, die DJConnect-Geräte für Spracherkennung und DJ-Ansageaudio verwenden.",
+          "dj_announcement_speaker_entity_id": "Optionale media_player-Entität für gesprochene DJ-Ansagen. Spotify Direct spielt weiter; DJConnect gibt die Stimme separat über diesen Lautsprecher aus.",
+          "firmware_channel": "Wähle stable für normale OTA-Updates oder beta zum Testen von Vorab-Firmware.",
+          "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+        }
       }
     },
     "error": {
@@ -527,12 +543,15 @@
       "spotify_oauth_required": "Spotify OAuth ist erforderlich, bevor Spotify Direct aktiv werden kann.",
       "backend_switch_failed": "DJConnect konnte das Musik-Backend nicht wechseln. Prüfe das ausgewählte Backend und versuche es erneut.",
       "profile_platform_failed": "Das verknüpfte Profil konnte nicht aktualisiert werden. Prüfe die Gerätekopplung und versuche es erneut.",
+      "spotify_client_id_required": "Gib die Client-ID deiner Spotify-Developer-App ein.",
+      "external_url_invalid": "Gib eine gültige externe HTTPS-URL für Home Assistant ein.",
       "profile_shared_backend_change": "Dieses Profil ist mit mehreren Geräten verknüpft. Verknüpfe dieses Gerät mit einem eigenen Profil, bevor du das Musik-Backend änderst.",
       "shared_dj_settings_required": "Dieses alte Formular hat nichts gespeichert. Ändere deine DJ-Vorlieben in einem DJConnect-Client, der gemeinsame Profileinstellungen unterstützt.",
       "profile_connection_unavailable": "Die bestehende Musikverbindung ist nicht verfügbar oder nicht eindeutig. Stelle sie wieder her oder wähle ein anderes Profil.",
       "guest_participation_unavailable": "Die Live-Freigabe, der Wunsch oder die Berechtigung hat sich geändert. Öffne die Einstellungen erneut."
     },
     "abort": {
+      "profile_connection_changed": "Das Profil oder die Musikverbindung wurde geändert. Öffne „Musik-Backend wechseln“ erneut.",
       "canvas_switchbot_admin_required": "Melde dich zur Einrichtung des SwitchBot-Bilderrahmens als Home-Assistant-Administrator an.",
       "canvas_switchbot_unavailable": "Music Canvas ist vorübergehend nicht verfügbar. Versuche es erneut.",
       "canvas_switchbot_no_devices": "Füge den AI Art Frame zuerst zu SwitchBot Cloud in Home Assistant hinzu.",

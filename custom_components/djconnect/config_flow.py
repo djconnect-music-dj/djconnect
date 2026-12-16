@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import re
 import secrets
 from io import BytesIO
 from types import SimpleNamespace
@@ -121,6 +122,7 @@ from .pairing_defaults import (
 )
 from .ha_urls import async_ha_local_url
 from .spotify_oauth import build_authorize_url, build_redirect_uri, create_code_verifier, SCOPE_EVIDENCE_KEY
+from .spotify_first_connection import FirstSpotifyConnection, first_connection
 from .flow_labels import flow_label
 
 _LOGGER = logging.getLogger(__name__)
@@ -1158,18 +1160,10 @@ def _base_voice_schema(
     defaults: dict[str, Any],
     *,
     assist_options: dict[str, str],
-    options_actions: dict[str, str] | None = None,
     readonly_local_url: str | None = None,
 ) -> dict[Any, Any]:
     """Build the non-advanced voice settings schema."""
     schema: dict[Any, Any] = {}
-    if options_actions is not None:
-        schema[
-            vol.Required(
-                OPTIONS_ACTION_FIELD,
-                default=_default_options_action(options_actions),
-            )
-        ] = vol.In(options_actions)
     if readonly_local_url is not None:
         label = readonly_local_url or flow_label(hass, "not_configured")
         schema[vol.Optional(CONF_LOCAL_URL, default=readonly_local_url)] = vol.In(
@@ -1222,7 +1216,6 @@ async def _conversation_agent_options_schema(
     defaults: dict[str, Any],
 ) -> vol.Schema:
     """Build the compact options schema used from Assist conversation agent settings."""
-    actions = _conversation_agent_options_actions(hass, defaults)
     schema: dict[Any, Any] = {
         vol.Optional(TASK_CONFIG, default=defaults.get(TASK_CONFIG, "")):
             vol.In(_structured_task_options(hass, defaults.get(TASK_CONFIG, ""))),
@@ -1235,10 +1228,6 @@ async def _conversation_agent_options_schema(
                 defaults.get(CONF_ASSIST_PIPELINE_ID, ""),
             )
         ),
-        vol.Required(
-            OPTIONS_ACTION_FIELD,
-            default=_default_options_action(actions),
-        ): vol.In(actions),
     }
     return vol.Schema(schema)
 
@@ -1297,7 +1286,6 @@ async def _voice_schema(
     hass: Any,
     defaults: dict[str, Any],
     *,
-    include_options_action: bool = False,
     include_readonly_local_url: bool = False,
 ) -> vol.Schema:
     """Build a voice/options schema with dropdowns where HA can provide choices."""
@@ -1307,11 +1295,6 @@ async def _voice_schema(
         assist_options=await _assist_pipeline_options(
             hass,
             defaults.get(CONF_ASSIST_PIPELINE_ID, ""),
-        ),
-        options_actions=(
-            _options_actions_for_status(hass, defaults)
-            if include_options_action
-            else None
         ),
         readonly_local_url=(
             str(defaults.get(CONF_LOCAL_URL) or "")
@@ -2891,6 +2874,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         self._config_entry = config_entry
         self._oauth: dict[str, str] = {}
         self._pending_backend_switch: dict[str, Any] | None = None
+        self._first_spotify_connection: FirstSpotifyConnection | None = None
 
     async def async_step_init(
         self,
@@ -2902,7 +2886,6 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         if is_retired_entry(self._config_entry):
             return self.async_abort(reason="client_retired")
         current = {**self._config_entry.data, **self._config_entry.options}
-        errors: dict[str, str] = {}
         if user_input is not None:
             action = user_input.get(OPTIONS_ACTION_FIELD)
             if action == OPTIONS_ACTION_SPOTIFY_REAUTH:
@@ -2923,43 +2906,65 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 return await self._async_retry_pairing()
             if action == OPTIONS_ACTION_REPAIR:
                 return await self.async_step_repair_pairing()
-            errors = _voice_errors(user_input)
-            errors.update(_announcement_errors(self.hass, user_input))
-            if not errors:
-                merged = dict(current)
-                merged.update(
-                    {
-                        key: value
-                        for key, value in user_input.items()
-                        if key in VOICE_FORM_FIELDS
-                    }
-                )
-                return self.async_create_entry(
-                    title="",
-                    data=_voice_defaults_for_client(
-                        merged,
-                        client_type=merged.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE),
-                        preserve_empty=True,
-                    ),
-                )
+            if action == OPTIONS_ACTION_SAVE:
+                return await self.async_step_options_settings()
 
-        if current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT:
-            return self.async_show_form(
-                step_id="conversation_agent_init",
-                data_schema=await _conversation_agent_options_schema(self.hass, current),
-                errors=errors,
-                last_step=False,
-            )
+        return self._show_options_actions()
+
+    def _show_options_actions(self, errors: dict[str, str] | None = None) -> FlowResult:
+        current = {**self._config_entry.data, **self._config_entry.options}
+        conversation_agent = current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT
+        actions = (
+            _conversation_agent_options_actions(self.hass, current)
+            if conversation_agent
+            else _options_actions_for_status(self.hass, current)
+        )
         return self.async_show_form(
-            step_id="init",
-            data_schema=await _voice_schema(
-                self.hass,
-                current,
-                include_options_action=True,
-            ),
+            step_id="conversation_agent_init" if conversation_agent else "init",
+            data_schema=vol.Schema({
+                vol.Required(
+                    OPTIONS_ACTION_FIELD, default=_default_options_action(actions)
+                ): vol.In(actions)
+            }),
             errors=errors,
             last_step=False,
         )
+
+    async def async_step_options_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Show and save settings after that action is selected."""
+        current = {**self._config_entry.data, **self._config_entry.options}
+        client_type = current.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _voice_errors(user_input)
+            errors.update(_announcement_errors(self.hass, user_input))
+            if not errors:
+                current.update({
+                    key: value for key, value in user_input.items() if key in VOICE_FORM_FIELDS
+                })
+                return self.async_create_entry(
+                    title="",
+                    data=_voice_defaults_for_client(current, client_type=client_type, preserve_empty=True),
+                )
+        conversation_agent = client_type == CLIENT_TYPE_CONVERSATION_AGENT
+        return self.async_show_form(
+            step_id="conversation_agent_settings" if conversation_agent else "options_settings",
+            data_schema=(
+                await _conversation_agent_options_schema(self.hass, current)
+                if conversation_agent
+                else await _voice_schema(self.hass, current)
+            ),
+            errors=errors,
+            last_step=True,
+        )
+
+    async def async_step_conversation_agent_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Save the settings shown for an Assist conversation agent."""
+        return await self.async_step_options_settings(user_input)
 
     async def async_step_conversation_agent_init(
         self,
@@ -3247,6 +3252,8 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                     # a linked device must not acquire its own credentials.
                     options = reconnect_reference(self.hass, connection, connection["client_id"])
                     return self.async_create_entry(title="", data=options)
+                if first_connection(self.hass, self._config_entry) is not None:
+                    return await self.async_step_spotify_first_connection()
                 merged = self._backend_switch_options(
                     {
                         CONF_MUSIC_BACKEND: selected_backend,
@@ -3504,9 +3511,56 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             errors=errors,
         )
 
+    async def async_step_spotify_first_connection(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Collect the client app for the current Profile's first Spotify grant."""
+        binding = first_connection(self.hass, self._config_entry)
+        if binding is None or (user_input is not None and binding != self._first_spotify_connection):
+            return self.async_abort(reason="profile_connection_changed")
+        self._first_spotify_connection = binding
+        current = {**self._config_entry.data, **self._config_entry.options}
+        client_id = str((user_input or {}).get(CONF_SPOTIFY_CLIENT_ID) or "").strip()
+        if user_input is None:
+            supplied_url = current.get(CONF_HA_EXTERNAL_URL) or await _async_default_external_url(self.hass)
+        else:
+            supplied_url = user_input.get(CONF_HA_EXTERNAL_URL)
+        external_url = str(supplied_url or "").strip().rstrip("/")
+        errors: dict[str, str] = {}
+        try:
+            valid_url = _is_https_url(external_url)
+        except ValueError:
+            valid_url = False
+        if user_input is not None:
+            if not re.fullmatch(r"[a-fA-F0-9]{32}", client_id):
+                errors[CONF_SPOTIFY_CLIENT_ID] = "spotify_client_id_required"
+            if not valid_url:
+                errors[CONF_HA_EXTERNAL_URL] = "external_url_invalid"
+            if not errors:
+                return await self.async_step_spotify_reauth(first=(binding, client_id, external_url))
+        return self.async_show_form(
+            step_id="spotify_first_connection",
+            data_schema=vol.Schema(_spotify_schema_with_defaults(external_url=external_url, client_id=client_id)),
+            errors=errors,
+            description_placeholders={
+                "profile": binding.profile.display_name,
+                "developer_url": "https://developer.spotify.com/dashboard",
+                "redirect_uri": build_redirect_uri(external_url) if valid_url else "",
+            },
+            last_step=False,
+        )
+
+    async def async_step_spotify_first_authorize(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Return to the options flow after authorizing the first connection."""
+        return await self.async_step_spotify_reauth(user_input)
+
     async def async_step_spotify_reauth(
         self,
         user_input: dict[str, Any] | None = None,
+        *,
+        first: tuple[FirstSpotifyConnection, str, str] | None = None,
     ) -> FlowResult:
         """Reauthorize Spotify from the options flow."""
         if user_input is not None:
@@ -3515,65 +3569,41 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         client_id = str(current.get(CONF_SPOTIFY_CLIENT_ID) or "").strip()
         from .spotify_connection_repair import reauthorization_binding, reauthorization_entries
 
-        connection = reauthorization_binding(self.hass, self._config_entry)
+        connection = reauthorization_binding(self.hass, self._config_entry) if first is None else None
         owner = self.hass.config_entries.async_get_entry(connection["owner_entry_id"]) if connection else None
         if owner is not None:
             current = {**owner.data, **owner.options}
             client_id = connection["client_id"]
         repair = None
-        if connection is None and current.get('profile_backend_entry_id'):
+        if first is None and connection is None and current.get('profile_backend_entry_id'):
             from .spotify_connection_repair import binding
 
             repair = binding(self.hass, self._config_entry)
             if repair is None:
-                return self.async_show_form(step_id='init',
-                    data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                    errors={'base': 'profile_connection_unavailable'})
+                return self._show_options_actions({"base": "profile_connection_unavailable"})
             client_id = repair['client_id']
         manager = self.hass.data.get(DOMAIN, {}).get(PROFILE_PLATFORM_STORE_KEY)
-        if (connection is None and repair is None
+        if (first is None and connection is None and repair is None
                 and isinstance(manager, ProfilePlatformStorage)
                 and self._config_entry.data.get(CONF_DEVICE_ID) in manager.household.devices):
-            return self.async_show_form(step_id="init",
-                data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                errors={"base": "profile_connection_unavailable"})
-        external_url = str(
-            current.get(CONF_HA_EXTERNAL_URL)
-            or await _async_default_external_url(self.hass)
-            or ""
-        ).strip().rstrip("/")
+            return self._show_options_actions({"base": "profile_connection_unavailable"})
+        if first is None:
+            external_url = str(
+                current.get(CONF_HA_EXTERNAL_URL) or await _async_default_external_url(self.hass) or ""
+            ).strip().rstrip("/")
+        else:
+            _, client_id, external_url = first
         if connection is not None:
             try:
                 _, current_owner = reauthorization_entries(self.hass, connection, client_id)
                 if current_owner is not owner:
                     raise ValueError("profile_connection_unavailable")
             except ValueError:
-                return self.async_show_form(step_id="init",
-                    data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                    errors={"base": "profile_connection_unavailable"})
+                return self._show_options_actions({"base": "profile_connection_unavailable"})
         if repair is not None and binding(self.hass, self._config_entry) != repair:
-            return self.async_show_form(step_id='init',
-                data_schema=await _voice_schema(self.hass, current, include_options_action=True),
-                errors={'base': 'profile_connection_unavailable'})
+            return self._show_options_actions({"base": "profile_connection_unavailable"})
         if not client_id or not external_url:
-            return self.async_show_form(
-                step_id="init",
-                data_schema=await _voice_schema(
-                    self.hass,
-                    {
-                        **current,
-                        **_voice_defaults_for_client(
-                            current,
-                            client_type=current.get(
-                                CONF_CLIENT_TYPE,
-                                DEFAULT_CLIENT_TYPE,
-                            ),
-                        ),
-                    },
-                    include_options_action=True,
-                ),
-                errors={"base": "oauth_setup_failed"},
-            )
+            return self._show_options_actions({"base": "oauth_setup_failed"})
         redirect_uri = build_redirect_uri(external_url)
         state = secrets.token_urlsafe(24)
         code_verifier = create_code_verifier()
@@ -3605,18 +3635,19 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             "scopes": DEFAULT_SPOTIFY_SCOPES,
             **({'profile_connection_repair': repair} if repair else {}),
             **({'profile_reauthorization': connection} if connection else {}),
+            **({"profile_first_connection": first[0]} if first is not None else {}),
         }
         result = self.async_external_step(
-            step_id="spotify_reauth",
+            step_id="spotify_first_authorize" if first is not None else "spotify_reauth",
             url=self._oauth["authorize_url"],
             description_placeholders={
                 "redirect_uri": redirect_uri,
-                "title": _spotify_oauth_title(self.hass, reauth=True),
-                "description": _spotify_oauth_description(self.hass, reauth=True),
+                "title": _spotify_oauth_title(self.hass, reauth=first is None),
+                "description": _spotify_oauth_description(self.hass, reauth=first is None),
             },
         )
-        result["title"] = _spotify_oauth_title(self.hass, reauth=True)
-        result["description"] = _spotify_oauth_description(self.hass, reauth=True)
+        result["title"] = _spotify_oauth_title(self.hass, reauth=first is None)
+        result["description"] = _spotify_oauth_description(self.hass, reauth=first is None)
         return result
 
     async def async_step_spotify_reauth_done(
@@ -3736,19 +3767,4 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             _LOGGER.warning("DJConnect re-pair failed: %s", exc)
             errors["base"] = "repair_pairing_failed"
 
-        current = {**self._config_entry.data, **self._config_entry.options}
-        return self.async_show_form(
-            step_id="init",
-            data_schema=await _voice_schema(
-                self.hass,
-                {
-                    **current,
-                    **_voice_defaults_for_client(
-                        current,
-                        client_type=current.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE),
-                    ),
-                },
-                include_options_action=True,
-            ),
-            errors=errors,
-        )
+        return self._show_options_actions(errors)
