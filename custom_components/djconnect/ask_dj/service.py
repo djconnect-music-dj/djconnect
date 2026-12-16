@@ -239,9 +239,13 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
         target, live = context.get("selected_entry"), context.get("selected_moment")
         # Explicit subjects come from the current question. A stale chip cannot block them.
         from .public_research import explicit_public_subject, safe_subject
-        new_subject = explicit_public_subject(text)
+        discovering_original = intent.intent == "music_origin_discovery"
+        new_subject = None if discovering_original else explicit_public_subject(text)
         from .dialogue import requests_lookup, is_refinement
-        independent_search = requests_lookup(text) and not is_refinement(text) and not references_topic(text)
+        independent_search = (
+            not discovering_original and requests_lookup(text)
+            and not is_refinement(text) and not references_topic(text)
+        )
         selected_preview = None
         references_selected_subject = False
         if new_subject and (target or live):
@@ -261,10 +265,12 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             # A broad question grammar can capture a clause instead of a name.
             # It is not an independent public topic or authority to drop a chip.
             new_subject = None
-        detached = bool(not historical_play and (target or live) and not references_selected_subject
+        detached = bool(not historical_play and not discovering_original
+                        and (target or live) and not references_selected_subject
                         and (new_subject or (not references_topic(text) and intent.intent not in {"ask_music_info", "music_origin_story"}))
                         and not explicit_quote(text))
-        reset_topic = (detached or bool(new_subject and not references_selected_subject) or independent_search
+        reset_topic = (discovering_original or detached
+                       or bool(new_subject and not references_selected_subject) or independent_search
                        or payload.get("_setting_feedback") is True)
         if detached:
             target = live = None

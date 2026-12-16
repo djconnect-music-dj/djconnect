@@ -1927,7 +1927,9 @@ def classify_ask_dj(text: str) -> AskDjIntent:
     if not nonexecuting and (setting := spoken_setting(text)):
         axis, value = setting
         return AskDjIntent("action", f"session_{axis}_setting", f"set_session_{axis}", value)
-    from ..music_origin import is_origin_question
+    from ..music_origin import is_origin_question, is_original_discovery_question
+    if is_original_discovery_question(text):
+        return AskDjIntent("informational", "music_origin_discovery", "none")
     if is_origin_question(text):
         return AskDjIntent("informational", "music_origin_story", "none")
     from .observations import forecast_question, previous_question, current_artist_question
@@ -2869,6 +2871,27 @@ async def _handle_informational(
     ask_intent = classify_ask_dj(text)
     from .dialogue import current_turn
     turn = current_turn.get()
+    if ask_intent.intent == "music_origin_discovery":
+        from types import SimpleNamespace
+        from ..music_origin import BASIS, original_discovery_reference
+        from ..requested_moment_inventory import feedback
+
+        if turn is not None:
+            await turn.guard()
+            selected = turn.selected_read_context or {}
+            source = turn.source_context
+            if source.get("basis") == BASIS:
+                reference = original_discovery_reference(selected.get("music_origin"))
+                excerpt = source.get("qualified_excerpt")
+                if reference and excerpt:
+                    heading = " · ".join(filter(None, (reference["title"], reference["artist"])))
+                    return _core_answer(
+                        f"{heading}\n\n{excerpt}", action="none", images=[], sources=source["sources"],
+                    )
+        locale = turn.style.get("language", "en") if turn else payload.get("language", "en")
+        return _core_answer(
+            feedback(SimpleNamespace(locale=locale), "denied"), action="none", images=[],
+        )
     if ask_intent.intent in {"ask_music_info", "artist_concerts"} and turn is not None and turn.source_context:
         return await _informational_assist_response(hass, runtime, text, payload, memory_context, {}, [])
     response = await _informational_intent_response(

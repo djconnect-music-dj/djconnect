@@ -95,6 +95,10 @@
       "file": "tests/test_requested_moments.py",
       "method": "test_music_origin_equivalent_freeform_uses_same_producer_without_playback"
     },
+    "music_origin_discovery": {
+      "file": "tests/test_music_origin.py",
+      "method": "test_original_discovery_matches_apple_prompts_and_uses_relation_direction"
+    },
     "common_music_definition_answers": {
       "file": "tests/test_ask_dj_golden_conversation_chains.py",
       "method": "test_common_music_questions_answer_directly_without_provider_or_playback"

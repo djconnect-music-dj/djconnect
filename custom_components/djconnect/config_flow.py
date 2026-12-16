@@ -1151,6 +1151,121 @@ def _structured_task_selector(hass: Any, current: Any = "") -> Any:
     ))
 
 
+_ASK_DJ_OPENAI_ENTRY = "ask_dj_agent_provider_entry"
+_ASK_DJ_AGENT_NAME = "DJConnect Ask DJ"
+_ASK_DJ_AGENT_UNIQUE_ID = "djconnect_ask_dj_v1"
+
+
+def _ask_dj_openai_entries(hass: Any) -> dict[str, Any]:
+    """List loaded OpenAI accounts without reading their credentials."""
+    manager = getattr(hass, "config_entries", None)
+    entries = getattr(manager, "async_entries", None)
+    if not callable(entries):
+        return {}
+    return {
+        entry.entry_id: entry
+        for entry in entries("openai_conversation")
+        if getattr(getattr(entry, "state", None), "value", None) == "loaded"
+        and not entry.disabled_by
+    }
+
+
+async def _async_configure_ask_dj_agent(
+    hass: Any, entry_id: str, template_pipeline_id: str,
+) -> str:
+    """Create or reuse a scoped OpenAI subentry and a dedicated Assist pipeline."""
+    from homeassistant.components.assist_pipeline.pipeline import (
+        KEY_ASSIST_PIPELINE,
+        async_get_pipeline,
+        async_get_pipelines,
+    )
+    from homeassistant.components.openai_conversation.const import (
+        RECOMMENDED_CHAT_MODEL,
+        RECOMMENDED_MAX_TOKENS,
+        RECOMMENDED_REASONING_EFFORT,
+    )
+    from homeassistant.helpers import entity_registry
+    from types import MappingProxyType
+
+    from .ask_dj.dialogue import DialogueError, qualify_agent
+
+    lock = hass.data.setdefault(DOMAIN, {}).setdefault("ask_dj_agent_setup_lock", asyncio.Lock())
+    async with lock:
+        entry = _ask_dj_openai_entries(hass).get(entry_id)
+        if entry is None:
+            raise ValueError("ask_dj_agent_setup_failed")
+        template = async_get_pipeline(hass, template_pipeline_id or None)
+        # Check the template and HA pipeline store before writing a provider subentry.
+        pipeline_store = hass.data[KEY_ASSIST_PIPELINE].pipeline_store
+        pipeline_data = template.to_json()
+        pipeline_data.pop("id", None)
+        subentries = [
+            subentry for subentry in entry.subentries.values()
+            if subentry.subentry_type == "conversation"
+            and (subentry.unique_id == _ASK_DJ_AGENT_UNIQUE_ID
+                 or subentry.title.rstrip(".").casefold() == _ASK_DJ_AGENT_NAME.casefold())
+        ]
+        if len(subentries) > 1:
+            raise ValueError("ask_dj_agent_setup_failed")
+        if subentries:
+            subentry = subentries[0]
+        else:
+            subentry = config_entries.ConfigSubentry(
+                title=_ASK_DJ_AGENT_NAME, subentry_type="conversation", unique_id=_ASK_DJ_AGENT_UNIQUE_ID,
+                data=MappingProxyType({
+                    "recommended": False,
+                    "chat_model": RECOMMENDED_CHAT_MODEL,
+                    "max_tokens": RECOMMENDED_MAX_TOKENS,
+                    "reasoning_effort": RECOMMENDED_REASONING_EFFORT,
+                    "prompt": "You are the DJConnect music assistant. Answer clearly in the language of the request.",
+                    "llm_hass_api": [],
+                    "store_responses": False,
+                    "web_search": False,
+                    "code_interpreter": False,
+                }),
+            )
+            if not hass.config_entries.async_add_subentry(entry, subentry):
+                raise ValueError("ask_dj_agent_setup_failed")
+
+        registry = entity_registry.async_get(hass)
+        # OpenAI owns the reload and entity creation. A retry reuses the saved subentry.
+        try:
+            async with asyncio.timeout(15):
+                while True:
+                    entities = [registered for registered in registry.entities.values()
+                                if registered.config_entry_id == entry_id
+                                and registered.config_subentry_id == subentry.subentry_id
+                                and registered.domain == "conversation"]
+                    if len(entities) > 1 or (entities and entities[0].disabled_by):
+                        raise ValueError("ask_dj_agent_setup_failed")
+                    if entities:
+                        agent_id = entities[0].entity_id
+                        try:
+                            agent = qualify_agent(hass, agent_id)
+                        except DialogueError:
+                            pass
+                        else:
+                            if (
+                                agent is not None
+                                and agent.subentry is subentry
+                                and agent.available
+                            ):
+                                break
+                    await asyncio.sleep(0.1)
+        except TimeoutError as exc:
+            raise ValueError("ask_dj_agent_setup_failed") from exc
+        if _ask_dj_openai_entries(hass).get(entry_id) is not entry or entry.subentries.get(subentry.subentry_id) is not subentry:
+            raise ValueError("ask_dj_agent_setup_failed")
+        existing = [pipeline for pipeline in async_get_pipelines(hass)
+                    if pipeline.conversation_engine == agent_id and pipeline.prefer_local_intents is False]
+        if len(existing) > 1:
+            raise ValueError("ask_dj_agent_setup_failed")
+        if existing:
+            return existing[0].id
+        pipeline_data.update(name=_ASK_DJ_AGENT_NAME, conversation_engine=agent_id, prefer_local_intents=False)
+        return (await pipeline_store.async_create_item(pipeline_data)).id
+
+
 def _has_valid_assist_pipeline(hass: Any, pipeline_id: Any = "") -> bool:
     """Validate the selected/preferred conversation route, never require audio.
 
@@ -2790,18 +2905,41 @@ class DJConnectConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title=data.get(CONF_DEVICE_NAME, DEFAULT_DEVICE_NAME), data=data
         )
 
+    async def _async_initial_voice_schema(self, defaults: dict[str, Any]) -> vol.Schema:
+        agent_only = getattr(self, "_conversation_agent_only", False)
+        voice = (_conversation_agent_voice_schema(self.hass, defaults) if agent_only
+                 else await _voice_schema(self.hass, defaults))
+        providers = _ask_dj_openai_entries(self.hass)
+        if not providers:
+            return voice
+        choices = {"": flow_label(self.hass, "none")}
+        choices.update({entry_id: entry.title for entry_id, entry in providers.items()})
+        default_entry = ""
+        if len(providers) == 1 and not defaults.get(CONF_ASSIST_PIPELINE_ID):
+            default_entry = next(iter(providers))
+        attempted_entry = defaults.get(_ASK_DJ_OPENAI_ENTRY, default_entry)
+        return vol.Schema({
+            **voice.schema,
+            vol.Optional(
+                _ASK_DJ_OPENAI_ENTRY,
+                default=attempted_entry if attempted_entry in choices else "",
+            ): vol.In(choices),
+        })
+
     async def async_step_voice(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> FlowResult:
         """Collect optional voice settings. Empty fields are allowed."""
-        if user_input is None and getattr(self, '_conversation_agent_only', False):
+        if (user_input is None and getattr(self, '_conversation_agent_only', False)
+                and not _ask_dj_openai_entries(self.hass)):
             user_input = {}  # No empty tone-selection form after retirement.
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = _voice_errors(user_input)
-            if not _has_valid_assist_pipeline(self.hass, user_input.get(
-                    CONF_ASSIST_PIPELINE_ID, self._pairing.get(CONF_ASSIST_PIPELINE_ID, ""))):
+            openai_entry_id = user_input.get(_ASK_DJ_OPENAI_ENTRY, "")
+            template_pipeline_id = user_input.get(CONF_ASSIST_PIPELINE_ID, self._pairing.get(CONF_ASSIST_PIPELINE_ID, ""))
+            if not openai_entry_id and not _has_valid_assist_pipeline(self.hass, template_pipeline_id):
                 errors["base"] = "assist_pipeline_required"
             errors.update(_announcement_errors(self.hass, user_input))
             if not errors:
@@ -2811,6 +2949,17 @@ class DJConnectConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     if str(exc) == "profile_name_exists":
                         return await self.async_step_profile_setup(self._profile_input)
                     return await self.async_step_profile_choice(error=str(exc) if str(exc) in {"profile_unavailable", "profile_connection_unavailable"} else "profile_unavailable")
+                if openai_entry_id:
+                    try:
+                        pipeline_id = await _async_configure_ask_dj_agent(self.hass, openai_entry_id, template_pipeline_id)
+                    except Exception as exc:  # noqa: BLE001
+                        _LOGGER.debug("DJConnect Ask DJ setup unavailable: %s", type(exc).__name__)
+                        return self.async_show_form(
+                            step_id="voice",
+                            data_schema=await self._async_initial_voice_schema({**self._pairing, **user_input}),
+                            errors={"base": "ask_dj_agent_setup_failed"},
+                        )
+                    user_input = {**user_input, CONF_ASSIST_PIPELINE_ID: pipeline_id}
                 data: dict[str, Any] = {}
                 data.update(self._pairing)
                 data.update(self._backend)
@@ -2834,10 +2983,10 @@ class DJConnectConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "repair_pairing_failed"
                     return self.async_show_form(
                         step_id="voice",
-                        data_schema=await _voice_schema(
-                            self.hass,
+                        data_schema=await self._async_initial_voice_schema(
                             {
                                 **self._pairing,
+                                _ASK_DJ_OPENAI_ENTRY: openai_entry_id,
                                 **_voice_defaults_for_client(
                                     _voice_form_values(user_input),
                                     client_type=self._pairing.get(
@@ -2853,29 +3002,14 @@ class DJConnectConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="voice",
-            data_schema=(
-                _conversation_agent_voice_schema(
-                    self.hass,
-                    _voice_defaults_for_client(
-                        {},
-                        client_type=CLIENT_TYPE_CONVERSATION_AGENT,
-                    ),
-                )
-                if getattr(self, "_conversation_agent_only", False)
-                else await _voice_schema(
-                    self.hass,
-                    {
-                        **self._pairing,
-                        **_voice_defaults_for_client(
-                            {},
-                            client_type=self._pairing.get(
-                                CONF_CLIENT_TYPE,
-                                DEFAULT_CLIENT_TYPE,
-                            ),
-                        ),
-                    },
-                )
-            ),
+            data_schema=await self._async_initial_voice_schema({
+                **self._pairing,
+                **(user_input or {}),
+                **_voice_defaults_for_client(
+                    _voice_form_values(user_input or {}),
+                    client_type=self._pairing.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE),
+                ),
+            }),
             errors=errors,
         )
 

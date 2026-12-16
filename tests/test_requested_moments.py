@@ -1926,7 +1926,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/core-current-artist-intro-paired-moments-20261215.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/core-original-context-paired-moments-20261215.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
@@ -2010,6 +2010,42 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             recovered,_=await self.read_status(envelope)
             self.assertEqual(recovered["moment_id"],moment["moment_id"])
             self.assertEqual(len(calls),1)
+            from custom_components.djconnect.api_handlers import async_handle_ask_dj_message_payload
+
+            selections = {
+                "selected_moment": {"moment_id": moment["moment_id"]},
+                "selected_entry": {"entry_id": saved[0]["entry_id"]},
+            }
+            for selection, reference in selections.items():
+                with self.subTest(selection=selection):
+                    reply, reply_status = await async_handle_ask_dj_message_payload(
+                        self.hass, {
+                            **self.identity, "client_message_id": f"origin-{selection}",
+                            "text": "Vertel me over de originele opname",
+                            "language": "nl", "audio_response": "never",
+                            "conversation_context": {
+                                "session_id": self.session.session_id,
+                                selection: {"session_id": self.session.session_id, **reference},
+                            },
+                        }, headers=self.headers,
+                    )
+                    self.assertEqual(reply_status, 200, reply)
+                    self.assertTrue(reply["text"].startswith("Original Light · Sample Artist"), reply)
+                    self.assertIn("mogelijk", reply["text"])
+                    self.assertEqual(reply["sources"][0]["url"], source.url)
+                    self.assertEqual(len(calls), 1)
+            without_reference, reply_status = await async_handle_ask_dj_message_payload(
+                self.hass, {
+                    **self.identity, "client_message_id": "origin-no-reference",
+                    "text": "Vertel me over de originele opname",
+                    "language": "nl", "audio_response": "never",
+                    "conversation_context": {"session_id": self.session.session_id},
+                }, headers=self.headers,
+            )
+            self.assertEqual(reply_status, 200, without_reference)
+            self.assertIn("Open Moments opnieuw", without_reference["text"])
+            self.assertNotIn("Original Light", without_reference["text"])
+            self.assertEqual(len(calls), 1)
             self.emit("music-origin-v1",{"inventory":menu,"response":result})
             self.assertTrue(music_origin.admitted(self.manager.current_active("profile-a").moment_engine.moments[-1]))
 
