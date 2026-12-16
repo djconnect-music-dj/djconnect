@@ -1151,7 +1151,7 @@ def _structured_task_selector(hass: Any, current: Any = "") -> Any:
     ))
 
 
-_ASK_DJ_OPENAI_ENTRY = "ask_dj_openai_entry"
+_ASK_DJ_OPENAI_ENTRY = "ask_dj_agent_provider_entry"
 _ASK_DJ_AGENT_NAME = "DJConnect Ask DJ"
 _ASK_DJ_AGENT_UNIQUE_ID = "djconnect_ask_dj_v1"
 
