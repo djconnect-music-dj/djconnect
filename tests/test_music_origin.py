@@ -23,6 +23,36 @@ class MusicOriginResearchTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(is_origin_question("Speel iets anders en " + label))
                 self.assertFalse(is_origin_question("Niet: " + label))
 
+    def test_original_discovery_matches_apple_prompts_and_uses_relation_direction(self):
+        from custom_components.djconnect.ask_dj import classify_ask_dj
+        from custom_components.djconnect.music_origin import original_discovery_reference
+
+        for prompt in (
+            "Tell me about the original recording",
+            "Vertel me over de originele opname",
+            "Erzähl mir von der Originalaufnahme",
+            "Parle-moi de l’enregistrement original",
+            "Háblame de la grabación original",
+        ):
+            with self.subTest(prompt=prompt):
+                result = classify_ask_dj(prompt)
+                self.assertEqual((result.intent, result.action), ("music_origin_discovery", "none"))
+
+        origin = {
+            "schema_version": 1,
+            "subject": {"title": "First recording", "artist": "First artist"},
+            "relation": {
+                "kind": "cover", "direction": "related_to_current", "uncertainty": "likely",
+                "target": {"kind": "recording", "title": "Later version", "artist": "Other artist"},
+            },
+        }
+        self.assertEqual(original_discovery_reference(origin), origin["subject"])
+        origin["relation"]["direction"] = "current_to_related"
+        self.assertEqual(original_discovery_reference(origin), origin["relation"]["target"])
+        origin["relation"]["kind"] = "shared_source"
+        self.assertIsNone(original_discovery_reference(origin))
+        self.assertIsNone(original_discovery_reference(None))
+
     async def test_websearch_first_page_or_labelled_excerpt_one_model_call(self):
         from custom_components.djconnect.ask_dj import public_research as research
         from custom_components.djconnect import music_origin as origin
