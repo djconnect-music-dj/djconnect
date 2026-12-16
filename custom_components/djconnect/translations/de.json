@@ -190,6 +190,7 @@
       "voice": {
         "title": "Sprach- und Wiedergabeeinstellungen",
         "data": {
+          "ask_dj_agent_provider_entry": "Eigenen Ask-DJ-Agenten einrichten",
           "assist_pipeline_id": "Assist-Pipeline",
           "client_type": "Client-Typ",
           "local_url": "Client-Adresse",
@@ -199,6 +200,7 @@
           "assist_structured_task_id": "KI-Aufgabe für Wiedergabeantworten (optional)"
         },
         "data_description": {
+          "ask_dj_agent_provider_entry": "Wähle eine bestehende Verbindung zum KI-Anbieter, um einen eigenen Ask-DJ-Agenten und eine Assist-Pipeline einzurichten. Wähle Keine, um die ausgewählte Assist-Pipeline zu verwenden.",
           "assist_pipeline_id": "Assist-Pipeline, die DJConnect-Geräte für Spracherkennung und DJ-Ansageaudio verwenden.",
           "client_type": "DJConnect-Clienttyp: App, lokales Gerät oder Assist-Agent.",
           "dj_announcement_speaker_entity_id": "Optionale media_player-Entität für gesprochene DJ-Ansagen. Spotify Direct spielt weiter; DJConnect gibt die Stimme separat über diesen Lautsprecher aus.",
@@ -301,6 +303,7 @@
       }
     },
     "error": {
+      "ask_dj_agent_setup_failed": "Ask DJ konnte nicht eingerichtet werden. Prüfe die Verbindung zum KI-Anbieter oder wähle eine bestehende Assist-Pipeline.",
       "missing_pair_code": "Gib den Kopplungscode ein, der auf dem DJConnect-Gerät angezeigt wird.",
       "invalid_pair_code": "Gib einen 6-stelligen Kopplungscode ein.",
       "spotify_client_id_required": "Gib die Client ID deiner Spotify Developer App ein.",
