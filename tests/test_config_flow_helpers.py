@@ -1282,19 +1282,23 @@ class ConfigFlowHelperTest(unittest.TestCase):
         manager = types.SimpleNamespace(async_load=AsyncMock(return_value=types.SimpleNamespace(
             profiles={"phone": types.SimpleNamespace(display_name="Existing phone Profile")}, devices={})))
         with patch.object(self.config_flow, "_profile_storage", return_value=manager):
-            result = asyncio.run(flow.async_step_profile_platform())
+            action_form = asyncio.run(flow.async_step_profile_platform())
+            self.assertEqual({key.key for key in action_form["data_schema"].schema}, {"profile_platform_action"})
+            result = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "link_device"}))
         schema = result["data_schema"].schema
         marker = next(key for key in schema if key.key == "device_id")
         self.assertIn(identity, schema[marker])
         self.assertEqual(marker.default, identity)
         profile = next(key for key in schema if key.key == "profile_id")
-        self.assertEqual(profile.default, "")  # Still requires an explicit Profile choice.
+        self.assertIsNone(profile.default)  # Still requires an explicit Profile choice.
 
     def test_profile_link_labels_disambiguate_identically_named_device_rows(self):
         household = types.SimpleNamespace(profiles={}, devices={
-            key: types.SimpleNamespace(display_name="DJConnect Pi")
+            key: types.SimpleNamespace(display_name="DJConnect Pi", client_type="raspberry_pi")
             for key in ("djconnect-030549", "djconnect-raspberry-pi-A1B2C3D4E5F6")})
-        schema = self.config_flow._profile_platform_schema(household)
+        schema = self.config_flow._profile_platform_schema(
+            household, "link_device", no_profile_label="None", current_device={},
+        )
         marker = next(key for key in schema if key.key == "device_id")
         for identity in household.devices:
             self.assertIn(identity, schema[marker][identity])
@@ -1304,14 +1308,19 @@ class ConfigFlowHelperTest(unittest.TestCase):
         for identity, kind in (("djconnect-654321", "raspberry_pi"),
                                ("djconnect-windows-A1B2C3D4E5F6", "windows")):
             with self.subTest(identity=identity):
+                entry = types.SimpleNamespace(
+                    data={"device_id": identity, "client_type": kind, "profile_id": "not-implicit"},
+                    options={},
+                )
                 schema = self.config_flow._profile_platform_schema(
-                    types.SimpleNamespace(profiles={}, devices={}), current_device={
-                        "device_id": identity, "client_type": kind, "profile_id": "not-implicit"})
+                    types.SimpleNamespace(profiles={}, devices={}), "link_device",
+                    no_profile_label="None", current_device=self.config_flow._configured_profile_device(entry),
+                )
                 device = next(key for key in schema if key.key == "device_id")
                 profile = next(key for key in schema if key.key == "profile_id")
                 self.assertNotIn(identity, schema[device])
-                self.assertEqual(device.default, "")
-                self.assertEqual(profile.default, "")
+                self.assertIsNone(device.default)
+                self.assertIsNone(profile.default)
 
     def test_manual_pi_rejects_unqualified_identity_or_code_before_selection(self):
         valid = {"device_id": "djconnect-raspberry-pi-A1B2C3D4E5F6",
@@ -2058,67 +2067,70 @@ class ConfigFlowHelperTest(unittest.TestCase):
         )
         self.assertEqual(household.fallback.fallback_profile_id, profile.profile_id)
 
+    def test_profile_actions_show_only_fields_used_by_that_action(self) -> None:
+        hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
+        flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))
+        flow.hass = hass
+        cases = {
+            "add_profile": {"profile_name", "profile_type", "profile_privacy_mode"},
+            "edit_profile": {"profile_id", "profile_name", "profile_type", "profile_privacy_mode"},
+            "delete_profile": {"profile_id"},
+            "link_device": {"profile_id", "device_id"},
+            "unlink_device": {"device_id"},
+            "set_fallback_profile": {"profile_id", "require_profile"},
+        }
+        for action, expected in cases.items():
+            with self.subTest(action=action):
+                result = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": action}))
+                self.assertEqual(result["step_id"], "profile_platform_details")
+                self.assertEqual({key.key for key in result["data_schema"].schema}, expected)
+        manager = hass.data[self.const.DOMAIN][self.config_flow.PROFILE_PLATFORM_STORE_KEY]
+        self.assertFalse(manager.household.profiles)
+
     def test_options_flow_adds_profile(self) -> None:
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
-        entry = types.SimpleNamespace(data={}, options={}, entry_id="entry-1")
-        flow = self.config_flow.DJConnectOptionsFlow(entry)
+        flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))
         flow.hass = hass
 
-        result = asyncio.run(
-            flow.async_step_profile_platform(
-                {
-                    self.config_flow.PROFILE_PLATFORM_ACTION_FIELD: (
-                        self.config_flow.PROFILE_PLATFORM_ACTION_ADD_PROFILE
-                    ),
-                    self.config_flow.CONF_PROFILE_NAME: "Guest",
-                    self.config_flow.CONF_PROFILE_TYPE: "guest",
-                    self.config_flow.CONF_PROFILE_PRIVACY_MODE: "guest-safe",
-                }
-            )
-        )
+        asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "add_profile"}))
+        result = asyncio.run(flow.async_step_profile_platform_details(
+            {"profile_name": "Guest", "profile_type": "guest", "profile_privacy_mode": "guest-safe"}
+        ))
 
         manager = hass.data[self.const.DOMAIN][self.config_flow.PROFILE_PLATFORM_STORE_KEY]
         self.assertEqual(result["type"], "create_entry")
-        self.assertEqual(next(iter(manager.household.profiles.values())).display_name, "Guest")
+        profile = next(iter(manager.household.profiles.values()))
+        self.assertEqual(profile.display_name, "Guest")
+        asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "edit_profile"}))
+        asyncio.run(flow.async_step_profile_platform_details(
+            {"profile_id": profile.profile_id, "profile_name": "Guest renamed"}
+        ))
+        updated = manager.household.profiles[profile.profile_id]
+        self.assertEqual(updated.display_name, "Guest renamed")
+        self.assertEqual(updated.profile_type, profile.profile_type)
+        self.assertEqual(updated.privacy_mode, profile.privacy_mode)
 
     def test_options_flow_links_and_unlinks_device(self) -> None:
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
         manager = self.config_flow._profile_storage(hass)
         profile = asyncio.run(manager.async_create_profile("Peter"))
-        entry = types.SimpleNamespace(data={}, options={}, entry_id="entry-1")
+        identity = "djconnect-ios-ABCDEFGHIJKL"
+        entry = types.SimpleNamespace(data={
+            "device_id": identity, "client_type": "ios", "device_name": "Existing phone",
+        }, options={})
         flow = self.config_flow.DJConnectOptionsFlow(entry)
         flow.hass = hass
 
-        asyncio.run(
-            flow.async_step_profile_platform(
-                {
-                    self.config_flow.PROFILE_PLATFORM_ACTION_FIELD: (
-                        self.config_flow.PROFILE_PLATFORM_ACTION_LINK_DEVICE
-                    ),
-                    self.config_flow.CONF_PROFILE_ID: profile.profile_id,
-                    self.const.CONF_DEVICE_ID: "djconnect-windows-ABCDEFGHIJKL",
-                    self.const.CONF_CLIENT_TYPE: "windows",
-                    self.const.CONF_DEVICE_NAME: "Windows",
-                }
-            )
-        )
-        linked = manager.household.devices["djconnect-windows-ABCDEFGHIJKL"]
-        asyncio.run(
-            flow.async_step_profile_platform(
-                {
-                    self.config_flow.PROFILE_PLATFORM_ACTION_FIELD: (
-                        self.config_flow.PROFILE_PLATFORM_ACTION_UNLINK_DEVICE
-                    ),
-                    self.const.CONF_DEVICE_ID: "djconnect-windows-ABCDEFGHIJKL",
-                }
-            )
-        )
-
-        self.assertEqual(linked.linked_profile_id, profile.profile_id)
-        self.assertEqual(
-            manager.household.devices["djconnect-windows-ABCDEFGHIJKL"].linked_profile_id,
-            "",
-        )
+        asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "link_device"}))
+        linked = asyncio.run(flow.async_step_profile_platform_details(
+            {"profile_id": profile.profile_id, "device_id": identity}
+        ))
+        self.assertEqual(linked["type"], "create_entry")
+        self.assertEqual(manager.household.devices[identity].linked_profile_id, profile.profile_id)
+        self.assertEqual(manager.household.devices[identity].display_name, "Existing phone")
+        asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "unlink_device"}))
+        asyncio.run(flow.async_step_profile_platform_details({"device_id": identity}))
+        self.assertEqual(manager.household.devices[identity].linked_profile_id, "")
 
     def test_backend_step_blocks_music_assistant_when_not_installed(self) -> None:
         flow = self.config_flow.DJConnectConfigFlow()

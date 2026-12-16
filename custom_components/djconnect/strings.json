@@ -458,17 +458,9 @@
       },
       "profile_platform": {
         "title": "Manage profiles",
-        "description": "Choose an action, profile and device. Existing profile and device names are preserved.",
+        "description": "Kies een actie.",
         "data": {
-          "profile_platform_action": "Action",
-          "profile_id": "Profile",
-          "profile_name": "Profile name",
-          "profile_type": "Profile type",
-          "profile_privacy_mode": "Privacy mode",
-          "device_id": "Device",
-          "device_name": "Device name",
-          "client_type": "Device type",
-          "require_profile": "Require a profile"
+          "profile_platform_action": "Action"
         }
       },
       "native_voice_access": {
@@ -517,6 +509,17 @@
           "dj_announcement_speaker_entity_id": "Optionele media_player voor gesproken DJ-aankondigingen. Spotify Direct blijft gewoon doorspelen; DJConnect speelt de stem apart via deze speaker.",
           "firmware_channel": "Kies stable voor normale OTA updates of beta om prerelease firmware te testen.",
           "assist_structured_task_id": "Kies een bestaande AI-taak met dezelfde aanbieder en hetzelfde model als Assist. Laat leeg om Assist te blijven gebruiken."
+        }
+      },
+      "profile_platform_details": {
+        "title": "Manage profiles",
+        "data": {
+          "profile_id": "Profile",
+          "profile_name": "Profile name",
+          "profile_type": "Profile type",
+          "profile_privacy_mode": "Privacy mode",
+          "device_id": "Device",
+          "require_profile": "Require a profile"
         }
       }
     },

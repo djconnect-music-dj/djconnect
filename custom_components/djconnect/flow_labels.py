@@ -9,8 +9,8 @@ from typing import Any
 
 LABELS = {
     "en": {
-        "music_canvas_samsung": "Pair Samsung with Music Canvas",
-        "music_canvas_switchbot": "Set up a SwitchBot frame",
+        "music_canvas_samsung": "Configure Music Canvas for Samsung",
+        "music_canvas_switchbot": "Configure Music Canvas for SwitchBot",
         "canvas_landscape": "Landscape",
         "canvas_portrait": "Portrait",
         "guest_participation": "Shared DJ participation",
@@ -47,8 +47,8 @@ LABELS = {
         "repair_device_pairing": "Re-pair with new pairing code",
     },
     "nl": {
-        "music_canvas_samsung": "Samsung koppelen aan Music Canvas",
-        "music_canvas_switchbot": "SwitchBot-fotolijst instellen",
+        "music_canvas_samsung": "Music Canvas voor Samsung instellen",
+        "music_canvas_switchbot": "Music Canvas voor SwitchBot instellen",
         "canvas_landscape": "Liggend",
         "canvas_portrait": "Staand",
         "guest_participation": "Samen meedoen met de DJ",
@@ -85,8 +85,8 @@ LABELS = {
         "repair_device_pairing": "Opnieuw koppelen met nieuwe koppelcode",
     },
     "de": {
-        "music_canvas_samsung": "Samsung mit Music Canvas koppeln",
-        "music_canvas_switchbot": "SwitchBot-Bilderrahmen einrichten",
+        "music_canvas_samsung": "Music Canvas für Samsung einrichten",
+        "music_canvas_switchbot": "Music Canvas für SwitchBot einrichten",
         "canvas_landscape": "Querformat",
         "canvas_portrait": "Hochformat",
         "guest_participation": "Gemeinsam am DJ teilnehmen",
@@ -123,8 +123,8 @@ LABELS = {
         "repair_device_pairing": "Mit neuem Kopplungscode erneut koppeln",
     },
     "fr": {
-        "music_canvas_samsung": "Associer Samsung à Music Canvas",
-        "music_canvas_switchbot": "Configurer le cadre SwitchBot",
+        "music_canvas_samsung": "Configurer Music Canvas pour Samsung",
+        "music_canvas_switchbot": "Configurer Music Canvas pour SwitchBot",
         "canvas_landscape": "Paysage",
         "canvas_portrait": "Portrait",
         "guest_participation": "Participer ensemble au DJ",
@@ -161,8 +161,8 @@ LABELS = {
         "repair_device_pairing": "Associer à nouveau avec un nouveau code",
     },
     "es": {
-        "music_canvas_samsung": "Vincular Samsung con Music Canvas",
-        "music_canvas_switchbot": "Configurar el marco SwitchBot",
+        "music_canvas_samsung": "Configurar Music Canvas para Samsung",
+        "music_canvas_switchbot": "Configurar Music Canvas para SwitchBot",
         "canvas_landscape": "Horizontal",
         "canvas_portrait": "Vertical",
         "guest_participation": "Participación compartida con el DJ",

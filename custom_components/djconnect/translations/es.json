@@ -458,17 +458,9 @@
       },
       "profile_platform": {
         "title": "Gestionar perfiles",
-        "description": "Elige una acción, un perfil y un dispositivo. Se conservan los nombres existentes de perfiles y dispositivos.",
+        "description": "Elige una acción.",
         "data": {
-          "profile_platform_action": "Acción",
-          "profile_id": "Perfil",
-          "profile_name": "Nombre del perfil",
-          "profile_type": "Tipo de perfil",
-          "profile_privacy_mode": "Modo de privacidad",
-          "device_id": "Dispositivo",
-          "device_name": "Nombre del dispositivo",
-          "client_type": "Tipo de dispositivo",
-          "require_profile": "Perfil obligatorio"
+          "profile_platform_action": "Acción"
         }
       },
       "native_voice_access": {
@@ -517,6 +509,17 @@
           "dj_announcement_speaker_entity_id": "Entidad media_player opcional para anuncios DJ hablados. Spotify Direct sigue reproduciendo; DJConnect reproduce la voz por separado en este altavoz.",
           "firmware_channel": "Elige stable para actualizaciones OTA normales o beta para probar firmware preliminar.",
           "assist_structured_task_id": "Selecciona una tarea de IA existente con el mismo proveedor y modelo que Assist. Déjalo vacío para seguir usando Assist."
+        }
+      },
+      "profile_platform_details": {
+        "title": "Gestionar perfiles",
+        "data": {
+          "profile_id": "Perfil",
+          "profile_name": "Nombre del perfil",
+          "profile_type": "Tipo de perfil",
+          "profile_privacy_mode": "Modo de privacidad",
+          "device_id": "Dispositivo",
+          "require_profile": "Perfil obligatorio"
         }
       }
     },

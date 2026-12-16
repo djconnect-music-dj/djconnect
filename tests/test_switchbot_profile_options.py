@@ -92,8 +92,8 @@ class SwitchBotProfileOptionsTests(unittest.IsolatedAsyncioTestCase):
         c = self.feature
         for chooser in (c._options_actions_for_status, c._conversation_agent_options_actions):
             values = chooser(self.flow.hass, {})
-            self.assertIn(c.OPTIONS_ACTION_CANVAS_SAMSUNG, values)
-            self.assertEqual(values[c.OPTIONS_ACTION_CANVAS_SWITCHBOT], "SwitchBot-fotolijst instellen")
+            self.assertEqual(values[c.OPTIONS_ACTION_CANVAS_SAMSUNG], "Music Canvas voor Samsung instellen")
+            self.assertEqual(values[c.OPTIONS_ACTION_CANVAS_SWITCHBOT], "Music Canvas voor SwitchBot instellen")
         form = await self.flow.async_step_init({"options_action": "music_canvas_switchbot"})
         self.assertEqual(form["step_id"], "music_canvas_switchbot")
         schema = {key.key: (key, value) for key, value in form["data_schema"].schema.items()}
