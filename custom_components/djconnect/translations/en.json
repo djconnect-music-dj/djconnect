@@ -458,17 +458,9 @@
       },
       "profile_platform": {
         "title": "Manage profiles",
-        "description": "Choose an action, profile and device. Existing profile and device names are preserved.",
+        "description": "Choose an action.",
         "data": {
-          "profile_platform_action": "Action",
-          "profile_id": "Profile",
-          "profile_name": "Profile name",
-          "profile_type": "Profile type",
-          "profile_privacy_mode": "Privacy mode",
-          "device_id": "Device",
-          "device_name": "Device name",
-          "client_type": "Device type",
-          "require_profile": "Require a profile"
+          "profile_platform_action": "Action"
         }
       },
       "native_voice_access": {
@@ -517,6 +509,17 @@
           "dj_announcement_speaker_entity_id": "Optional media_player for spoken DJ announcements. Spotify Direct keeps playing; DJConnect plays the voice separately through this speaker.",
           "firmware_channel": "Choose stable for normal OTA updates or beta to test prerelease firmware.",
           "assist_structured_task_id": "Select an existing AI task using the same provider and model as Assist. Leave empty to keep using Assist."
+        }
+      },
+      "profile_platform_details": {
+        "title": "Manage profiles",
+        "data": {
+          "profile_id": "Profile",
+          "profile_name": "Profile name",
+          "profile_type": "Profile type",
+          "profile_privacy_mode": "Privacy mode",
+          "device_id": "Device",
+          "require_profile": "Require a profile"
         }
       }
     },

@@ -458,17 +458,9 @@
       },
       "profile_platform": {
         "title": "Profile verwalten",
-        "description": "Wähle eine Aktion, ein Profil und ein Gerät. Bestehende Profil- und Gerätenamen bleiben erhalten.",
+        "description": "Wähle eine Aktion aus.",
         "data": {
-          "profile_platform_action": "Aktion",
-          "profile_id": "Profil",
-          "profile_name": "Profilname",
-          "profile_type": "Profiltyp",
-          "profile_privacy_mode": "Datenschutzmodus",
-          "device_id": "Gerät",
-          "device_name": "Gerätename",
-          "client_type": "Gerätetyp",
-          "require_profile": "Profil erforderlich"
+          "profile_platform_action": "Aktion"
         }
       },
       "native_voice_access": {
@@ -517,6 +509,17 @@
           "dj_announcement_speaker_entity_id": "Optionale media_player-Entität für gesprochene DJ-Ansagen. Spotify Direct spielt weiter; DJConnect gibt die Stimme separat über diesen Lautsprecher aus.",
           "firmware_channel": "Wähle stable für normale OTA-Updates oder beta zum Testen von Vorab-Firmware.",
           "assist_structured_task_id": "Wähle eine vorhandene KI-Aufgabe mit demselben Anbieter und Modell wie Assist. Leer lassen, um Assist weiterzuverwenden."
+        }
+      },
+      "profile_platform_details": {
+        "title": "Profile verwalten",
+        "data": {
+          "profile_id": "Profil",
+          "profile_name": "Profilname",
+          "profile_type": "Profiltyp",
+          "profile_privacy_mode": "Datenschutzmodus",
+          "device_id": "Gerät",
+          "require_profile": "Profil erforderlich"
         }
       }
     },

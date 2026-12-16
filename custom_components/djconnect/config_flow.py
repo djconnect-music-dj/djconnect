@@ -625,96 +625,99 @@ def _profile_setup_schema(defaults: dict[str, Any] | None = None) -> dict[Any, A
     }
 
 
-def _profile_platform_schema(
-    household: Any,
-    defaults: dict[str, Any] | None = None,
-    *,
-    language: str = "en",
-    current_device: dict[str, Any] | None = None,
-) -> dict[Any, Any]:
-    """Build the minimum options-flow profile management schema."""
+def _configured_profile_device(entry: Any) -> dict[str, Any]:
+    """Return the existing config entry's valid, supported device identity."""
     from .client_identity import device_id_matches_client_type
 
-    current_device = current_device or {}
-    current_id = str(current_device.get(CONF_DEVICE_ID) or "").strip()
-    current_type = str(current_device.get(CONF_CLIENT_TYPE) or "").strip()
-    if (current_type not in CLIENT_TYPES
-            or not device_id_matches_client_type(current_id, current_type)):
-        current_device = {}
-        current_id = ""
-    defaults = {**{key: current_device[key] for key in (
-        CONF_DEVICE_ID, CONF_CLIENT_TYPE, CONF_DEVICE_NAME) if key in current_device}, **(defaults or {})}
-    language = language.split("-", 1)[0].lower()
-    new_profile, manual_device = {
-        "en": ("New profile", "Manual device"),
-        "nl": ("Nieuw profiel", "Handmatig apparaat"),
-        "de": ("Neues Profil", "Manuelles Gerät"),
-        "fr": ("Nouveau profil", "Appareil manuel"),
-        "es": ("Nuevo perfil", "Dispositivo manual"),
-    }.get(language, ("New profile", "Manual device"))
-    profile_options = {
-        profile_id: profile.display_name
-        for profile_id, profile in getattr(household, "profiles", {}).items()
-    }
-    device_options = {
-        device_id: (f"{device.display_name} · {device_id}"
-                    if device.display_name and device.display_name != device_id else device_id)
-        for device_id, device in getattr(household, "devices", {}).items()
-    }
-    if current_id and current_id not in device_options:
-        name = str(current_device.get(CONF_DEVICE_NAME) or current_id)
-        device_options[current_id] = f"{name} · {current_id}" if name != current_id else current_id
-    schema: dict[Any, Any] = {
-        vol.Required(
-            PROFILE_PLATFORM_ACTION_FIELD,
-            default=defaults.get(
-                PROFILE_PLATFORM_ACTION_FIELD,
-                PROFILE_PLATFORM_ACTION_ADD_PROFILE,
+    configured = {**entry.data, **entry.options}
+    device_id = str(configured.get(CONF_DEVICE_ID) or "").strip()
+    client_type = str(configured.get(CONF_CLIENT_TYPE) or "").strip()
+    if client_type in CLIENT_TYPES and device_id_matches_client_type(device_id, client_type):
+        return {
+            CONF_DEVICE_ID: device_id,
+            CONF_CLIENT_TYPE: client_type,
+            CONF_DEVICE_NAME: str(configured.get(CONF_DEVICE_NAME) or "").strip(),
+        }
+    return {}
+
+
+def _profile_platform_schema(
+    household: Any,
+    action: str,
+    defaults: dict[str, Any] | None = None,
+    *,
+    no_profile_label: str,
+    current_device: dict[str, Any],
+) -> dict[Any, Any]:
+    """Build the fields for one profile action."""
+    defaults = defaults or {}
+    schema: dict[Any, Any] = {}
+    if action not in {PROFILE_PLATFORM_ACTION_ADD_PROFILE, PROFILE_PLATFORM_ACTION_UNLINK_DEVICE}:
+        profiles = {key: value.display_name for key, value in household.profiles.items()}
+        if action == PROFILE_PLATFORM_ACTION_SET_FALLBACK:
+            profiles = {"": no_profile_label, **profiles}
+            default = defaults.get(CONF_PROFILE_ID, household.fallback.fallback_profile_id)
+        else:
+            default = defaults.get(CONF_PROFILE_ID)
+        marker = (
+            vol.Required(CONF_PROFILE_ID, default=default)
+            if default in profiles
+            else vol.Required(CONF_PROFILE_ID)
+        )
+        schema[marker] = vol.In(profiles)
+
+    if action in {PROFILE_PLATFORM_ACTION_ADD_PROFILE, PROFILE_PLATFORM_ACTION_EDIT_PROFILE}:
+        add = action == PROFILE_PLATFORM_ACTION_ADD_PROFILE
+        profile_fields = {
+            CONF_PROFILE_NAME: (str, ""),
+            CONF_PROFILE_TYPE: (
+                selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=list(PROFILE_TYPE_NAMES), mode="dropdown",
+                    translation_key="onboarding_profile_type",
+                )),
+                ProfileType.PERSONAL.value,
             ),
-        ): selector.SelectSelector(selector.SelectSelectorConfig(
-            options=list(PROFILE_PLATFORM_ACTION_NAMES), mode="dropdown",
-            translation_key="profile_platform_action",
-        )),
-        vol.Optional(CONF_PROFILE_ID, default=defaults.get(CONF_PROFILE_ID, "")): vol.In(
-            {"": new_profile, **profile_options}
-        ),
-        vol.Optional(
-            CONF_PROFILE_NAME,
-            default=defaults.get(CONF_PROFILE_NAME, ""),
-        ): str,
-        vol.Optional(
-            CONF_PROFILE_TYPE,
-            default=defaults.get(CONF_PROFILE_TYPE, ProfileType.PERSONAL.value),
-        ): selector.SelectSelector(selector.SelectSelectorConfig(
-            options=list(PROFILE_TYPE_NAMES), mode="dropdown",
-            translation_key="onboarding_profile_type",
-        )),
-        vol.Optional(
-            CONF_PROFILE_PRIVACY_MODE,
-            default=defaults.get(CONF_PROFILE_PRIVACY_MODE, ProfilePrivacyMode.NORMAL.value),
-        ): selector.SelectSelector(selector.SelectSelectorConfig(
-            options=list(PROFILE_PRIVACY_MODE_NAMES), mode="dropdown",
-            translation_key="profile_privacy_mode",
-        )),
-        vol.Optional(CONF_DEVICE_ID, default=defaults.get(CONF_DEVICE_ID, "")): vol.In(
-            {"": manual_device, **device_options}
-        ),
-        vol.Optional(
-            CONF_DEVICE_NAME,
-            default=defaults.get(CONF_DEVICE_NAME, ""),
-        ): str,
-        vol.Optional(
-            CONF_CLIENT_TYPE,
-            default=defaults.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE),
-        ): selector.SelectSelector(selector.SelectSelectorConfig(
-            options=[key for key in CLIENT_TYPE_NAMES if key != "windows"],
-            mode="dropdown", translation_key="profile_platform_client_type",
-        )),
-        vol.Optional(
+            CONF_PROFILE_PRIVACY_MODE: (
+                selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=list(PROFILE_PRIVACY_MODE_NAMES), mode="dropdown",
+                    translation_key="profile_privacy_mode",
+                )),
+                ProfilePrivacyMode.NORMAL.value,
+            ),
+        }
+        for field, (validator, initial) in profile_fields.items():
+            if add:
+                marker = vol.Required(field, default=defaults.get(field, initial))
+            elif field in defaults:
+                marker = vol.Optional(field, description={"suggested_value": defaults[field]})
+            else:
+                marker = vol.Optional(field)
+            schema[marker] = validator
+
+    if action in {PROFILE_PLATFORM_ACTION_LINK_DEVICE, PROFILE_PLATFORM_ACTION_UNLINK_DEVICE}:
+        link = action == PROFILE_PLATFORM_ACTION_LINK_DEVICE
+        devices = {
+            key: value.display_name or key
+            for key, value in household.devices.items()
+            if not link or value.client_type in CLIENT_TYPES
+        }
+        current_id = current_device.get(CONF_DEVICE_ID)
+        if current_id and link:
+            devices.setdefault(current_id, current_device[CONF_DEVICE_NAME] or current_id)
+        labels = {key: f"{name} · {key}" if name != key else key for key, name in devices.items()}
+        default_device = defaults.get(CONF_DEVICE_ID, current_id)
+        marker = (
+            vol.Required(CONF_DEVICE_ID, default=default_device)
+            if default_device in labels
+            else vol.Required(CONF_DEVICE_ID)
+        )
+        schema[marker] = vol.In(labels)
+
+    if action == PROFILE_PLATFORM_ACTION_SET_FALLBACK:
+        schema[vol.Required(
             CONF_REQUIRE_PROFILE,
-            default=defaults.get(CONF_REQUIRE_PROFILE, False),
-        ): bool,
-    }
+            default=defaults.get(CONF_REQUIRE_PROFILE, household.fallback.require_profile),
+        )] = bool
     return schema
 
 
@@ -2873,6 +2876,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._config_entry = config_entry
         self._oauth: dict[str, str] = {}
+        self._profile_platform_action: str | None = None
         self._pending_backend_switch: dict[str, Any] | None = None
         self._first_spotify_connection: FirstSpotifyConnection | None = None
 
@@ -3138,86 +3142,98 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         }))
 
     async def async_step_profile_platform(
-        self,
-        user_input: dict[str, Any] | None = None,
+        self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Manage basic Profile Platform state."""
+        """Choose a profile action before displaying any editable fields."""
+        action = (user_input or {}).get(PROFILE_PLATFORM_ACTION_FIELD)
+        if action in PROFILE_PLATFORM_ACTION_NAMES:
+            self._profile_platform_action = action
+            return await self.async_step_profile_platform_details()
+        return self.async_show_form(
+            step_id="profile_platform",
+            data_schema=vol.Schema({
+                vol.Required(
+                    PROFILE_PLATFORM_ACTION_FIELD, default=PROFILE_PLATFORM_ACTION_ADD_PROFILE,
+                ): selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=list(PROFILE_PLATFORM_ACTION_NAMES), mode="dropdown",
+                    translation_key="profile_platform_action",
+                )),
+            }),
+            last_step=False,
+        )
+
+    async def async_step_profile_platform_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Apply the previously selected profile action to its own form."""
+        action = self._profile_platform_action
+        if action is None:
+            return await self.async_step_profile_platform()
         manager = _profile_storage(self.hass)
         household = await manager.async_load()
+        current_device = _configured_profile_device(self._config_entry)
         errors: dict[str, str] = {}
         if user_input is not None:
-            action = str(
-                user_input.get(PROFILE_PLATFORM_ACTION_FIELD)
-                or PROFILE_PLATFORM_ACTION_ADD_PROFILE
-            )
+            profile_id = str(user_input.get(CONF_PROFILE_ID) or "").strip()
+            device_id = str(user_input.get(CONF_DEVICE_ID) or "").strip()
             try:
                 if action == PROFILE_PLATFORM_ACTION_ADD_PROFILE:
                     await manager.async_create_profile(
                         str(user_input.get(CONF_PROFILE_NAME) or ""),
                         profile_type=ProfileType(
-                            str(user_input.get(CONF_PROFILE_TYPE) or ProfileType.PERSONAL.value)
+                            user_input.get(CONF_PROFILE_TYPE) or ProfileType.PERSONAL.value
                         ),
                         privacy_mode=ProfilePrivacyMode(
-                            str(
-                                user_input.get(CONF_PROFILE_PRIVACY_MODE)
-                                or ProfilePrivacyMode.NORMAL.value
-                            )
+                            user_input.get(CONF_PROFILE_PRIVACY_MODE) or ProfilePrivacyMode.NORMAL.value
                         ),
                     )
                 elif action == PROFILE_PLATFORM_ACTION_EDIT_PROFILE:
-                    profile_id = str(user_input.get(CONF_PROFILE_ID) or "").strip()
-                    current_profile = household.profiles.get(profile_id)
-                    preferences = current_profile.preferences if current_profile else None
+                    name = user_input.get(CONF_PROFILE_NAME)
+                    profile_type = user_input.get(CONF_PROFILE_TYPE)
+                    privacy_mode = user_input.get(CONF_PROFILE_PRIVACY_MODE)
                     await manager.async_update_profile(
                         profile_id,
-                        display_name=str(user_input.get(CONF_PROFILE_NAME) or ""),
-                        profile_type=ProfileType(
-                            str(user_input.get(CONF_PROFILE_TYPE) or ProfileType.PERSONAL.value)
-                        ),
-                        privacy_mode=ProfilePrivacyMode(
-                            str(
-                                user_input.get(CONF_PROFILE_PRIVACY_MODE)
-                                or ProfilePrivacyMode.NORMAL.value
-                            )
-                        ),
-                        preferences=preferences,
+                        display_name=name,
+                        profile_type=ProfileType(profile_type) if profile_type else None,
+                        privacy_mode=ProfilePrivacyMode(privacy_mode) if privacy_mode else None,
                     )
                 elif action == PROFILE_PLATFORM_ACTION_DELETE_PROFILE:
-                    await manager.async_delete_profile(
-                        str(user_input.get(CONF_PROFILE_ID) or "").strip()
-                    )
+                    await manager.async_delete_profile(profile_id)
                 elif action == PROFILE_PLATFORM_ACTION_LINK_DEVICE:
+                    device = household.devices.get(device_id)
+                    if device is not None and device.client_type in CLIENT_TYPES:
+                        client_type, name = device.client_type, device.display_name
+                    elif current_device.get(CONF_DEVICE_ID) == device_id and device is None:
+                        client_type = current_device[CONF_CLIENT_TYPE]
+                        name = current_device[CONF_DEVICE_NAME]
+                    else:
+                        raise ValueError("profile device unavailable")
+                    if profile_id not in household.profiles:
+                        raise ValueError("profile unavailable")
                     await manager.async_upsert_device(
-                        str(user_input.get(CONF_DEVICE_ID) or "").strip(),
-                        str(user_input.get(CONF_CLIENT_TYPE) or DEFAULT_CLIENT_TYPE),
-                        display_name=str(user_input.get(CONF_DEVICE_NAME) or "").strip(),
-                        linked_profile_id=str(user_input.get(CONF_PROFILE_ID) or "").strip(),
+                        device_id, client_type, display_name=name, linked_profile_id=profile_id,
                     )
                 elif action == PROFILE_PLATFORM_ACTION_UNLINK_DEVICE:
-                    await manager.async_unlink_device(
-                        str(user_input.get(CONF_DEVICE_ID) or "").strip()
-                    )
+                    await manager.async_unlink_device(device_id)
                 elif action == PROFILE_PLATFORM_ACTION_SET_FALLBACK:
                     await manager.async_set_fallback_profile(
-                        str(user_input.get(CONF_PROFILE_ID) or "").strip(),
-                        require_profile=bool(user_input.get(CONF_REQUIRE_PROFILE)),
+                        profile_id, require_profile=user_input.get(CONF_REQUIRE_PROFILE),
                     )
-                return self.async_create_entry(
-                    title="",
-                    data=dict(self._config_entry.options),
-                )
+                return self.async_create_entry(title="", data=dict(self._config_entry.options))
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.debug("DJConnect profile platform options failed: %s", exc)
                 errors["base"] = "profile_platform_failed"
                 household = manager.household
 
         return self.async_show_form(
-            step_id="profile_platform",
+            step_id="profile_platform_details",
             data_schema=vol.Schema(_profile_platform_schema(
-                household, user_input, language=_ha_language(self.hass),
-                current_device={**self._config_entry.data, **self._config_entry.options})),
+                household, action, user_input,
+                no_profile_label=flow_label(self.hass, "none"),
+                current_device=current_device,
+            )),
             errors=errors,
-            last_step=False,
+            last_step=True,
         )
 
     async def async_step_music_backend(
