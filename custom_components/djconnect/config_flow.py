@@ -2880,6 +2880,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         self._config_entry = config_entry
         self._oauth: dict[str, str] = {}
         self._profile_platform_action: str | None = None
+        self._canvas_selected_device: str | None = None
         self._pending_backend_switch: dict[str, Any] | None = None
         self._first_spotify_connection: FirstSpotifyConnection | None = None
 
@@ -2902,8 +2903,10 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             if action == OPTIONS_ACTION_PROFILE_PLATFORM:
                 return await self.async_step_profile_platform()
             if action == OPTIONS_ACTION_CANVAS_SAMSUNG:
+                self._canvas_selected_device = None
                 return await self.async_step_music_canvas_samsung()
             if action == OPTIONS_ACTION_CANVAS_SWITCHBOT:
+                self._canvas_selected_device = None
                 return await self.async_step_music_canvas_switchbot()
             if action == "native_voice_access" and current.get(CONF_CLIENT_TYPE) == CLIENT_TYPE_CONVERSATION_AGENT:
                 return await self.async_step_native_voice_access()
@@ -2980,6 +2983,41 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         """Manage compact options for Assist conversation agent entries."""
         return await self.async_step_init(user_input)
 
+    def _canvas_device_form(self, step_id, devices, user_input):
+        """Select the target before showing settings tied to its screen."""
+        if user_input is None:
+            if self._canvas_selected_device in devices:
+                return None, {"device_id": self._canvas_selected_device}
+            if len(devices) == 1:
+                self._canvas_selected_device = next(iter(devices))
+                return None, {"device_id": self._canvas_selected_device}
+        elif user_input.get("device_id") in devices:
+            self._canvas_selected_device = user_input["device_id"]
+            return None, user_input
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema({vol.Required("device_id"): vol.In(
+                {device_id: target["name"] for device_id, target in devices.items()}
+            )}),
+            errors={"base": f"canvas_{step_id.removeprefix('music_canvas_')}_setup_failed"} if user_input else {},
+            last_step=False,
+        ), None
+
+    def _canvas_screen_schema(self, target, device_id, saved, submitted, *, width, height, orientation, known_fields):
+        """Fill only absent values, using the exact selected device's stored geometry."""
+        sides = {side: flow_label(self.hass, "canvas_" + side) for side in ("landscape", "portrait")}
+        defaults = {"width": width, "height": height, "orientation": orientation}
+        schema = {vol.Required("device_id", default=device_id): vol.In({device_id: target["name"]})}
+        for field, validator in (
+            ("width", vol.All(int, vol.Range(min=256, max=8192))),
+            ("height", vol.All(int, vol.Range(min=256, max=8192))),
+            ("orientation", vol.In(sides)),
+        ):
+            if known_fields or field not in saved:
+                default = saved.get(field, submitted.get(field, defaults[field]))
+                schema[vol.Required(field, default=default)] = validator
+        return schema
+
     async def async_step_music_canvas_samsung(self, user_input=None):
         """Set up a registered Samsung in the authenticated HA Options Flow."""
         from homeassistant.components.http import KEY_HASS_USER
@@ -2990,6 +3028,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
 
         from .music_canvas_adapters import samsung_entry_target
         from .music_canvas_http import current_admin
+        from .music_canvas_runtime import KEY
 
         request = current_request.get()
         user = request.get(KEY_HASS_USER) if request is not None else None
@@ -3002,36 +3041,47 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             target = samsung_entry_target(entry)
             if target is not None:
                 for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
-                    devices[device.id] = device.name_by_user or target["name"]
+                    devices[device.id] = {**target, "name": device.name_by_user or target["name"]}
         if not devices:
             return self.async_abort(reason="canvas_samsung_no_devices")
 
+        selection, chosen = self._canvas_device_form(OPTIONS_ACTION_CANVAS_SAMSUNG, devices, user_input)
+        if selection is not None:
+            return selection
+        device_id = chosen["device_id"]
+        target = devices[device_id]
+        runtime = self.hass.data.get(DOMAIN, {}).get(KEY)
+        try:
+            state = await runtime.repository.read(lambda: current_admin(self.hass, user)) if runtime and not runtime.stopped else {}
+        except PermissionError:
+            return self.async_abort(reason="canvas_samsung_admin_required")
+        saved = state.get("devices", {}).get(target["id"], {}).get("screen", {})
+
         errors = {}
-        if user_input is not None:
-            if user_input["device_id"] not in devices:
+        if user_input is not None and set(user_input) != {"device_id"}:
+            recover = user_input.get("recover_pending_upload", False)
+            screen = {key: user_input[key] for key in ("width", "height", "orientation")
+                      if key in user_input and key not in saved and not recover}
+            try:
+                await self.hass.services.async_call(
+                    DOMAIN, "music_canvas_samsung_setup",
+                    {"device_id": device_id, **screen, "recover_pending_upload": recover},
+                    blocking=True, context=Context(user_id=user.id),
+                )
+            except ServiceValidationError:
                 errors["base"] = "canvas_samsung_setup_failed"
             else:
-                try:
-                    await self.hass.services.async_call(
-                        DOMAIN, "music_canvas_samsung_setup", user_input,
-                        blocking=True, context=Context(user_id=user.id),
-                    )
-                except ServiceValidationError:
-                    errors["base"] = "canvas_samsung_setup_failed"
-                else:
-                    return self.async_abort(reason="canvas_samsung_setup_complete")
+                return self.async_abort(reason="canvas_samsung_setup_complete")
 
-        sides = {side: flow_label(self.hass, "canvas_" + side) for side in ("landscape", "portrait")}
+        orientation = saved.get("orientation", "landscape")
+        width, height = (2160, 3840) if orientation == "portrait" else (3840, 2160)
+        schema = self._canvas_screen_schema(
+            target, device_id, saved, chosen, width=width, height=height,
+            orientation=orientation, known_fields=False,
+        )
+        schema[vol.Optional("recover_pending_upload", default=chosen.get("recover_pending_upload", False))] = bool
         return self.async_show_form(
-            step_id=OPTIONS_ACTION_CANVAS_SAMSUNG,
-            data_schema=vol.Schema({
-                vol.Required("device_id"): vol.In(devices),
-                vol.Optional("width"): vol.All(int, vol.Range(min=256, max=8192)),
-                vol.Optional("height"): vol.All(int, vol.Range(min=256, max=8192)),
-                vol.Optional("orientation"): vol.In(sides),
-                vol.Optional("recover_pending_upload"): bool,
-            }),
-            errors=errors,
+            step_id=OPTIONS_ACTION_CANVAS_SAMSUNG, data_schema=vol.Schema(schema), errors=errors, last_step=True,
         )
 
     async def async_step_music_canvas_switchbot(self, user_input=None):
@@ -3062,10 +3112,15 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                     continue
                 target = switchbot_device_target(self.hass, device)
                 if target is not None:
-                    devices[device.id] = target["name"]
+                    devices[device.id] = target
         if not devices:
             return self.async_abort(reason="canvas_switchbot_no_devices")
 
+        selection, chosen = self._canvas_device_form(OPTIONS_ACTION_CANVAS_SWITCHBOT, devices, user_input)
+        if selection is not None:
+            return selection
+        device_id = chosen["device_id"]
+        target = devices[device_id]
         runtime = self.hass.data.get(DOMAIN, {}).get(KEY)
         if runtime is None or runtime.stopped:
             return self.async_abort(reason="canvas_switchbot_unavailable")
@@ -3076,35 +3131,33 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         needs_origin = not state.get("asset_origin")
 
         errors = {}
-        if user_input is not None:
-            if user_input["device_id"] not in devices:
-                errors["base"] = "canvas_switchbot_setup_failed"
-            else:
-                try:
-                    await self.hass.services.async_call(
-                        DOMAIN, "music_canvas_switchbot_setup",
-                        {**user_input, "https_origin": user_input.get("https_origin", "") if needs_origin else ""},
-                        blocking=True, context=Context(user_id=user.id),
-                    )
-                except ServiceValidationError as error:
-                    error_key = getattr(error, "translation_key", "")
-                    if error_key == "canvas_https_origin_required":
-                        errors["https_origin"] = error_key
-                        needs_origin = True
-                    elif error_key == "canvas_ha_switchbot_setup_busy":
-                        errors["base"] = error_key
-                    else:
-                        errors["base"] = "canvas_switchbot_setup_failed"
+        if user_input is not None and set(user_input) != {"device_id"}:
+            try:
+                await self.hass.services.async_call(
+                    DOMAIN, "music_canvas_switchbot_setup",
+                    {**user_input, "https_origin": user_input.get("https_origin", "") if needs_origin else ""},
+                    blocking=True, context=Context(user_id=user.id),
+                )
+            except ServiceValidationError as error:
+                error_key = getattr(error, "translation_key", "")
+                if error_key == "canvas_https_origin_required":
+                    errors["https_origin"] = error_key
+                    needs_origin = True
+                elif error_key == "canvas_ha_switchbot_setup_busy":
+                    errors["base"] = error_key
                 else:
-                    return self.async_abort(reason="canvas_switchbot_setup_complete")
+                    errors["base"] = "canvas_switchbot_setup_failed"
+            else:
+                return self.async_abort(reason="canvas_switchbot_setup_complete")
 
-        sides = {side: flow_label(self.hass, "canvas_" + side) for side in ("landscape", "portrait")}
-        schema = {
-            vol.Required("device_id"): vol.In(devices),
-            vol.Required("width"): vol.All(int, vol.Range(min=256, max=8192)),
-            vol.Required("height"): vol.All(int, vol.Range(min=256, max=8192)),
-            vol.Required("orientation"): vol.In(sides),
-        }
+        stored = state.get("devices", {}).get(target["id"], {})
+        saved = stored.get("screen", {})
+        orientation = saved.get("orientation", "portrait")
+        width, height = (1600, 1200) if orientation == "landscape" else (1200, 1600)
+        schema = self._canvas_screen_schema(
+            target, device_id, saved, chosen, width=width, height=height,
+            orientation=orientation, known_fields=True,
+        )
         if needs_origin:
             if user_input is not None and "https_origin" in user_input:
                 origin = user_input["https_origin"]
@@ -3114,9 +3167,11 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
                 except CanvasError:
                     origin = ""
             schema[vol.Required("https_origin", default=origin)] = str
-        schema[vol.Optional("replace_oldest", default=False)] = bool
+        schema[vol.Optional("replace_oldest", default=chosen.get(
+            "replace_oldest", stored.get("switchbot_replace_oldest", False)
+        ))] = bool
         return self.async_show_form(
-            step_id=OPTIONS_ACTION_CANVAS_SWITCHBOT, data_schema=vol.Schema(schema), errors=errors,
+            step_id=OPTIONS_ACTION_CANVAS_SWITCHBOT, data_schema=vol.Schema(schema), errors=errors, last_step=True,
         )
 
     async def async_step_native_voice_access(self, user_input=None):

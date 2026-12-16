@@ -99,8 +99,54 @@ class SwitchBotProfileOptionsTests(unittest.IsolatedAsyncioTestCase):
         schema = {key.key: (key, value) for key, value in form["data_schema"].schema.items()}
         self.assertEqual(schema["device_id"][1], {self.legit.id: self.legit.name})
         self.assertIs(schema["replace_oldest"][0].default, False)
+        self.assertEqual({field: schema[field][0].default for field in ("width", "height", "orientation")},
+                         {"width": 1200, "height": 1600, "orientation": "portrait"})
         self.assertNotIn("https_origin", schema)
         self.service.assert_not_awaited()
+
+    async def test_switchbot_prefills_the_selected_frames_stored_values(self):
+        second = self.make_device("second-frame")
+        self.devices.append(second)
+        self.canvas_state["devices"] = {
+            "switchbot:" + second.id: {
+                "screen": {"width": 1920, "height": 1080, "orientation": "landscape"},
+                "switchbot_replace_oldest": True,
+            }
+        }
+        pick = await self.flow.async_step_music_canvas_switchbot()
+        self.assertFalse(pick["last_step"])
+        self.assertEqual({key.key for key in pick["data_schema"].schema}, {"device_id"})
+        form = await self.flow.async_step_music_canvas_switchbot({"device_id": second.id})
+        defaults = {key.key: key.default for key in form["data_schema"].schema}
+        self.assertEqual(defaults, {"device_id": second.id, "width": 1920, "height": 1080,
+                                    "orientation": "landscape", "replace_oldest": True})
+        self.service.assert_not_awaited()
+
+    async def test_samsung_prefills_4k_and_keeps_recovery_geometry_free(self):
+        device = SimpleNamespace(id="test-tv", name_by_user=None)
+        entry = SimpleNamespace(entry_id="tv-entry", unique_id="00000000-0000-4000-8000-000000000001",
+                                title="Test Frame", state=self.loaded.state, data={"host": "192.0.2.10"})
+        self.flow.hass.config_entries.async_entries = lambda domain: [entry] if domain == "samsungtv" else []
+        sys.modules["homeassistant.helpers"].device_registry.async_entries_for_config_entry = (
+            lambda registry, entry_id: [device] if entry_id == entry.entry_id else []
+        )
+        form = await self.flow.async_step_music_canvas_samsung()
+        defaults = {key.key: key.default for key in form["data_schema"].schema}
+        self.assertEqual(defaults, {"device_id": device.id, "width": 3840, "height": 2160,
+                                    "orientation": "landscape", "recover_pending_upload": False})
+        self.service.assert_not_awaited()
+        result = await self.flow.async_step_music_canvas_samsung({**defaults, "recover_pending_upload": True})
+        self.assertEqual(result["reason"], "canvas_samsung_setup_complete")
+        self.assertEqual(self.service.await_args.args[2], {"device_id": device.id, "recover_pending_upload": True})
+
+        from custom_components.djconnect.music_canvas_adapters import samsung_entry_target
+
+        self.canvas_state["devices"] = {samsung_entry_target(entry)["id"]: {
+            "screen": {"width": 1440, "orientation": "portrait"},
+        }}
+        form = await self.flow.async_step_music_canvas_samsung()
+        defaults = {key.key: key.default for key in form["data_schema"].schema}
+        self.assertEqual(defaults, {"device_id": device.id, "height": 3840, "recover_pending_upload": False})
 
     async def test_no_request_non_admin_and_revoked_admin_never_reach_service(self):
         for mode in ("no_request", "non_admin", "no_longer_stored"):
