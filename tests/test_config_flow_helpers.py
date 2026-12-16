@@ -2710,6 +2710,46 @@ class ConfigFlowHelperTest(unittest.TestCase):
         self.assertEqual(result["data"][self.const.CONF_ASSIST_PIPELINE_ID], "pipeline-2")
         self.assertNotIn(self.const.CONF_LOCAL_URL, result["data"])
 
+    def test_ai_task_options_serialize_display_names_and_store_entity_ids(self) -> None:
+        c = self.config_flow
+
+        def task(object_id, *, name=None, original_name=None, platform="openai_conversation", disabled_by=None):
+            return types.SimpleNamespace(entity_id=f"ai_task.{object_id}", domain="ai_task",
+                                         platform=platform, disabled_by=disabled_by,
+                                         name=name, original_name=original_name)
+
+        named = task("openai_ai_task", name="Mijn afspeeltaak")
+        friendly = task("openai_evaluation", original_name="Provider default")
+        original = task("unloaded", original_name="Offline taak")
+        disabled = task("hidden", disabled_by="user")
+        other = task("unrelated", platform="different")
+        entries = {item.entity_id: item for item in (named, friendly, original, disabled, other)}
+        current = "ai_task.previously_configured"
+        hass = types.SimpleNamespace(
+            config=types.SimpleNamespace(language="nl"),
+            entity_registry=types.SimpleNamespace(entities=entries),
+            states={
+                named.entity_id: types.SimpleNamespace(attributes={"friendly_name": "Provider default"}),
+                friendly.entity_id: types.SimpleNamespace(attributes={"friendly_name": "OpenAI &amp; evaluatie"}),
+            },
+        )
+        defaults = {c.TASK_CONFIG: current}
+        schemas = (
+            c._base_voice_schema(hass, defaults, assist_options={"": "Standaard"}),
+            asyncio.run(c._conversation_agent_options_schema(hass, defaults)).schema,
+        )
+        for schema in schemas:
+            marker, task_selector = next((key, value) for key, value in schema.items() if key.key == c.TASK_CONFIG)
+            self.assertEqual(marker.default, current)
+            self.assertEqual(task_selector.config.kwargs["mode"], "list")
+            self.assertEqual(task_selector.config.kwargs["options"], [
+                {"value": "", "label": "Geen"},
+                {"value": named.entity_id, "label": "Mijn afspeeltaak"},
+                {"value": friendly.entity_id, "label": "OpenAI & evaluatie"},
+                {"value": original.entity_id, "label": "Offline taak"},
+                {"value": current, "label": "previously configured"},
+            ])
+
     def test_options_flow_init_shows_change_music_backend_action(self) -> None:
         entry = types.SimpleNamespace(
             data={

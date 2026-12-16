@@ -7,6 +7,7 @@ import inspect
 import logging
 import re
 import secrets
+from html import unescape
 from io import BytesIO
 from types import SimpleNamespace
 from typing import Any
@@ -1119,21 +1120,34 @@ async def _assist_pipeline_options(hass: Any, current: Any = "") -> dict[str, st
     return _options_with_current(options, current)
 
 
-def _structured_task_options(hass: Any, current: Any = "") -> dict[str, str]:
-    """Show existing official tasks only; choosing one does not qualify it."""
+def _structured_task_selector(hass: Any, current: Any = "") -> Any:
+    """Show HA display names and submit the exact selected entity ID."""
+    current_id = _clean(current, "")
     options = {"": flow_label(hass, "none")}
+
+    def label(entity_id: str, registered_name: str | None = None, original_name: str | None = None) -> str:
+        fallback = entity_id.split(".", 1)[-1].replace("_", " ")
+        return unescape(str(registered_name or _state_attributes(hass, entity_id).get("friendly_name")
+                            or original_name or fallback))
+
     try:
         from homeassistant.helpers import entity_registry
+
         registry = entity_registry.async_get(hass)
         for entity in registry.entities.values():
-            if (entity.domain == "ai_task" and entity.platform == "openai_conversation"
-                    and entity.disabled_by is None):
-                options[entity.entity_id] = entity.name or entity.original_name or entity.entity_id
+            if entity.entity_id == current_id or (
+                entity.domain == "ai_task" and entity.platform == "openai_conversation" and entity.disabled_by is None
+            ):
+                options[entity.entity_id] = label(entity.entity_id, entity.name, entity.original_name)
     except (AttributeError, KeyError, TypeError):
         pass
-    # Keep a retired explicit choice visible for removal. Runtime denies it;
-    # the form must never silently replace it with a preferred/default task.
-    return _options_with_current(options, current)
+    # Keep a retired explicit choice visible for removal without selecting a replacement.
+    if current_id not in options:
+        options[current_id] = label(current_id)
+    return selector.SelectSelector(selector.SelectSelectorConfig(
+        options=[selector.SelectOptionDict(value=entity_id, label=name) for entity_id, name in options.items()],
+        mode="list",
+    ))
 
 
 def _has_valid_assist_pipeline(hass: Any, pipeline_id: Any = "") -> bool:
@@ -1188,7 +1202,7 @@ def _base_voice_schema(
             default=defaults.get(CONF_ASSIST_PIPELINE_ID, ""),
         ): vol.In(assist_options),
         vol.Optional(TASK_CONFIG, default=defaults.get(TASK_CONFIG, "")):
-            vol.In(_structured_task_options(hass, defaults.get(TASK_CONFIG, ""))),
+            _structured_task_selector(hass, defaults.get(TASK_CONFIG, "")),
     })
     if defaults.get(CONF_CLIENT_TYPE, DEFAULT_CLIENT_TYPE) == CLIENT_TYPE_ESP32:
         schema[
@@ -1224,7 +1238,7 @@ async def _conversation_agent_options_schema(
     """Build the compact options schema used from Assist conversation agent settings."""
     schema: dict[Any, Any] = {
         vol.Optional(TASK_CONFIG, default=defaults.get(TASK_CONFIG, "")):
-            vol.In(_structured_task_options(hass, defaults.get(TASK_CONFIG, ""))),
+            _structured_task_selector(hass, defaults.get(TASK_CONFIG, "")),
         vol.Optional(
             CONF_ASSIST_PIPELINE_ID,
             default=defaults.get(CONF_ASSIST_PIPELINE_ID, ""),
