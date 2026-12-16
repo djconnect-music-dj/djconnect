@@ -190,6 +190,7 @@
       "voice": {
         "title": "Paramètres voix et lecture",
         "data": {
+          "ask_dj_agent_provider_entry": "Configurer un agent Ask DJ dédié",
           "assist_pipeline_id": "Pipeline Assist",
           "client_type": "Type de client",
           "local_url": "Adresse du client",
@@ -199,6 +200,7 @@
           "assist_structured_task_id": "Tâche IA pour les réponses de lecture (facultatif)"
         },
         "data_description": {
+          "ask_dj_agent_provider_entry": "Choisissez une connexion au fournisseur d’IA existante pour configurer un agent Ask DJ et un pipeline Assist dédiés. Choisissez Aucun pour utiliser le pipeline Assist sélectionné.",
           "assist_pipeline_id": "Pipeline Assist utilisé par les appareils DJConnect pour la reconnaissance vocale et l’audio des annonces DJ.",
           "client_type": "Type de client DJConnect : app, appareil local ou agent Assist.",
           "dj_announcement_speaker_entity_id": "Entité media_player optionnelle pour les annonces DJ parlées. Spotify Direct continue la lecture ; DJConnect lit la voix séparément via cette enceinte.",
@@ -301,6 +303,7 @@
       }
     },
     "error": {
+      "ask_dj_agent_setup_failed": "Impossible de configurer Ask DJ. Vérifiez la connexion au fournisseur d’IA ou choisissez un pipeline Assist existant.",
       "missing_pair_code": "Saisis le code d’association affiché sur l’appareil DJConnect.",
       "invalid_pair_code": "Saisis un code d’association à 6 chiffres.",
       "spotify_client_id_required": "Saisis le Client ID de ton application Spotify Developer.",
