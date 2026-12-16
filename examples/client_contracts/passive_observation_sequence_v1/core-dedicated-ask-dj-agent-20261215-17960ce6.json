@@ -80,7 +80,7 @@
       "custom_components/djconnect/ci_qualification_report.py": "a45c358669fea9cfb57a601a109443c722e10d91b067eacbb550a11cd264229b",
       "custom_components/djconnect/client_identity.py": "ba6385f45a6c6e588884a9fa5a08c937b405304ce017ce8c55f66ea46e75808a",
       "custom_components/djconnect/client_retirement.py": "42bb54178f5c1655e600b21a6ccc954811d37e2a1f91f5318f7b97da6d69bca3",
-      "custom_components/djconnect/config_flow.py": "56d053a4d89ad8afe3a5a61bc53252cc195389490f61cabc94d2142ff2815f5a",
+      "custom_components/djconnect/config_flow.py": "79d0851c2e280b9a42682acac7dd1d7c1fe71e43e684b38a84107967527f3558",
       "custom_components/djconnect/const.py": "0cf5ad2089105c66028c423894f2ea11de98499687d92daea7a678893b3ccb14",
       "custom_components/djconnect/content_deletion.py": "e3c2e016101e4758b4b07704c7be7eac289c5314b839fc3976d485638f5cbe26",
       "custom_components/djconnect/content_deletion_api.py": "e743cbfdaa79d0db99d9f7c4221c0f72f156d744dd7a8e18bc5e6a7b5b551ea2",
@@ -337,7 +337,7 @@
       "custom_components/djconnect/spotify_connection_repair.py": "558a9b550599776bd88a2d94bc082d6fb4b45afc6882e04e9011a41b53ca9ef3",
       "custom_components/djconnect/spotify_first_connection.py": "e15f34031452b9edd2e9b5d9bafc248b300702301f59230bd55f324dc2fd957f",
       "custom_components/djconnect/spotify_oauth.py": "38a28235e9bff336fb5ae3406ed591cd742a699c65673017ca5aaeb01f1db3ff",
-      "custom_components/djconnect/strings.json": "15793aeae1ab77e3749b5279210af6eccf6b489bb6def421f40f020311bf7fe5",
+      "custom_components/djconnect/strings.json": "a7e1b7a582d1b8686da00589017ee3f76f41de6a0085a7722232b86eadbd6856",
       "custom_components/djconnect/structural_invariant_validator.py": "f993a1acd9b13818c9a3d1da64b2e3ef41f9935f538ca4f970a7a9042875fba2",
       "custom_components/djconnect/structured_artist.py": "77668b23c65addc4734458b032166b206268dc52ca1ff24205fb3a2ef8f91a27",
       "custom_components/djconnect/structured_playback.py": "b6e6fee928fab801845a4254cc963cd294959f711282b3fc411bab51f831dd89",
@@ -371,11 +371,11 @@
       "custom_components/djconnect/track_insight.py": "17c62321fc4a4e3af8a411fcf85855a84e597e6f7d435d5751695d3ae7b1b0a3",
       "custom_components/djconnect/track_insight_target.py": "c74959290c40ee0a8ac838e0a472cdb461c11fa9acfa41eaceb2e3129f98b562",
       "custom_components/djconnect/track_start_announcement.py": "1bc00d7f18d2f8f0d5d15996032742164111a6e4c41d1d9f89dba5b6efaea0e7",
-      "custom_components/djconnect/translations/de.json": "98b765736b20b08fbba7901cb2b2e3508a0dca313bde5748cadcdc2a736a19c6",
-      "custom_components/djconnect/translations/en.json": "6e76e0004704307e19851d1691811b77bc85e01e5b385d4e22a5f5a3ee5beede",
-      "custom_components/djconnect/translations/es.json": "336e771d8cc67a1bbb06d5c784ec6eb4a1452ead5506af5f05259114ec0d698f",
-      "custom_components/djconnect/translations/fr.json": "c1c6a344a2f4bf976e25a8f0227a6f30edbf3717d253a81bf63f7dcf3ee07421",
-      "custom_components/djconnect/translations/nl.json": "06303525379438e3a4c0783452440970211ea0f72beb19c26e218888aee8ba13",
+      "custom_components/djconnect/translations/de.json": "bb667383d47178997699ccbd65814d1e908af30fb53c22b473099e1354cc107a",
+      "custom_components/djconnect/translations/en.json": "fcd66f07c5aeb54a8ba849949beeb3e8766b9887e7d4f578b56607f16ae7b706",
+      "custom_components/djconnect/translations/es.json": "599ac7086302da5cf96f61d7e306368f3f8c35d4147f28d2e400936e5932133a",
+      "custom_components/djconnect/translations/fr.json": "756d43a982e6378987ceb769af622d3d7a59864f681db584b1364a061721b178",
+      "custom_components/djconnect/translations/nl.json": "63f8d2734cd24c4516e9ea2cefd376469a46e3393417d8967801e6246cdf6eac",
       "custom_components/djconnect/transport_capabilities.py": "bf7d7dd57b6f3c967852cf97ed843ab13fa2615a77521acdb36115e7727fa59a",
       "custom_components/djconnect/transport_delivery.py": "70b45afe6e25f960973affd39ae6d77e8a695db41df8919e749ca6885aedd8af",
       "custom_components/djconnect/transport_operations.py": "a62e88ab68d3115a5f1cc0d1d99b4b13c5ecdb75ec2267ae5211e4282e2c1a50",
@@ -429,17 +429,17 @@
         "before": {
           "success": true,
           "contract_version": 1,
-          "grant_id": "H_Wd7UwOmR2uwKEwk1ci4C-LP5s4cOWK",
+          "grant_id": "FqCgo1h-7CNwGqxVSGM3uuXzGbpx9fbF",
           "passive_session": {
             "schema_version": 3,
             "surface": "widget",
-            "binding_id": "68b88ec3a9325850a6aed61b82daf53c",
-            "generation": "524d086bc9d12e53f9c55a74414b5473",
-            "session_id": "session-4c101a6d7e8c49d69e6433bddb541440",
+            "binding_id": "b5e291be4295cc198abf72fca20859fd",
+            "generation": "51e39721aa4100942adb580593d89bae",
+            "session_id": "session-8afbd9a769a942718554573bdaa3a96b",
             "delivery_sequence": 13,
-            "as_of": "2026-12-16T14:20:58.475439+00:00",
-            "observed_at": "2026-12-16T14:20:58.474452+00:00",
-            "expires_at": "2026-12-16T14:22:58.474452+00:00",
+            "as_of": "2026-12-16T14:44:35.191485+00:00",
+            "observed_at": "2026-12-16T14:44:35.189701+00:00",
+            "expires_at": "2026-12-16T14:46:35.189701+00:00",
             "state": "active",
             "playback_state": "idle",
             "cache_policy": {
@@ -457,17 +457,17 @@
             "persona": "home_dj",
             "navigation": {
               "kind": "open_session",
-              "session_id": "session-4c101a6d7e8c49d69e6433bddb541440"
+              "session_id": "session-8afbd9a769a942718554573bdaa3a96b"
             },
-            "revision": "161873c3408e6c8621486a56ec618409",
+            "revision": "bae3c82f4bb9ee46782abb79b7d5fc2e",
             "contribution": {
-              "moment_id": "moment-f3e938e6382ca3178445e864a20d3f2e",
-              "published_at": "2026-12-16T14:20:58.327184+00:00",
+              "moment_id": "moment-e0eb6e4fdda6c663f08d980fa7984219",
+              "published_at": "2026-12-16T14:44:34.998845+00:00",
               "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
               "persona": "home_dj",
               "source_attribution": {},
               "usage_basis": "runtime_authored_direction",
-              "expires_at": "2026-12-16T14:21:23.327184+00:00",
+              "expires_at": "2026-12-16T14:44:59.998845+00:00",
               "rights": {
                 "passive_cache": true,
                 "os_snapshot": true,
@@ -494,17 +494,17 @@
         "after": {
           "success": true,
           "contract_version": 1,
-          "grant_id": "H_Wd7UwOmR2uwKEwk1ci4C-LP5s4cOWK",
+          "grant_id": "FqCgo1h-7CNwGqxVSGM3uuXzGbpx9fbF",
           "passive_session": {
             "schema_version": 3,
             "surface": "widget",
-            "binding_id": "68b88ec3a9325850a6aed61b82daf53c",
-            "generation": "524d086bc9d12e53f9c55a74414b5473",
-            "session_id": "session-4c101a6d7e8c49d69e6433bddb541440",
+            "binding_id": "b5e291be4295cc198abf72fca20859fd",
+            "generation": "51e39721aa4100942adb580593d89bae",
+            "session_id": "session-8afbd9a769a942718554573bdaa3a96b",
             "delivery_sequence": 14,
-            "as_of": "2026-12-16T14:20:58.490340+00:00",
-            "observed_at": "2026-12-16T14:20:58.489879+00:00",
-            "expires_at": "2026-12-16T14:22:58.489879+00:00",
+            "as_of": "2026-12-16T14:44:35.204518+00:00",
+            "observed_at": "2026-12-16T14:44:35.203682+00:00",
+            "expires_at": "2026-12-16T14:46:35.203682+00:00",
             "state": "active",
             "playback_state": "idle",
             "cache_policy": {
@@ -522,17 +522,17 @@
             "persona": "home_dj",
             "navigation": {
               "kind": "open_session",
-              "session_id": "session-4c101a6d7e8c49d69e6433bddb541440"
+              "session_id": "session-8afbd9a769a942718554573bdaa3a96b"
             },
-            "revision": "807db22452a9975b43854327467e2054",
+            "revision": "47ee2bd5717f53551dbebd2e9c868550",
             "contribution": {
-              "moment_id": "moment-f3e938e6382ca3178445e864a20d3f2e",
-              "published_at": "2026-12-16T14:20:58.327184+00:00",
+              "moment_id": "moment-e0eb6e4fdda6c663f08d980fa7984219",
+              "published_at": "2026-12-16T14:44:34.998845+00:00",
               "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
               "persona": "home_dj",
               "source_attribution": {},
               "usage_basis": "runtime_authored_direction",
-              "expires_at": "2026-12-16T14:21:23.327184+00:00",
+              "expires_at": "2026-12-16T14:44:59.998845+00:00",
               "rights": {
                 "passive_cache": true,
                 "os_snapshot": true,
@@ -559,17 +559,17 @@
         "read_only_repeat": {
           "success": true,
           "contract_version": 1,
-          "grant_id": "H_Wd7UwOmR2uwKEwk1ci4C-LP5s4cOWK",
+          "grant_id": "FqCgo1h-7CNwGqxVSGM3uuXzGbpx9fbF",
           "passive_session": {
             "schema_version": 3,
             "surface": "widget",
-            "binding_id": "68b88ec3a9325850a6aed61b82daf53c",
-            "generation": "524d086bc9d12e53f9c55a74414b5473",
-            "session_id": "session-4c101a6d7e8c49d69e6433bddb541440",
+            "binding_id": "b5e291be4295cc198abf72fca20859fd",
+            "generation": "51e39721aa4100942adb580593d89bae",
+            "session_id": "session-8afbd9a769a942718554573bdaa3a96b",
             "delivery_sequence": 14,
-            "as_of": "2026-12-16T14:20:58.490717+00:00",
-            "observed_at": "2026-12-16T14:20:58.489879+00:00",
-            "expires_at": "2026-12-16T14:22:58.489879+00:00",
+            "as_of": "2026-12-16T14:44:35.205136+00:00",
+            "observed_at": "2026-12-16T14:44:35.203682+00:00",
+            "expires_at": "2026-12-16T14:46:35.203682+00:00",
             "state": "active",
             "playback_state": "idle",
             "cache_policy": {
@@ -587,17 +587,17 @@
             "persona": "home_dj",
             "navigation": {
               "kind": "open_session",
-              "session_id": "session-4c101a6d7e8c49d69e6433bddb541440"
+              "session_id": "session-8afbd9a769a942718554573bdaa3a96b"
             },
-            "revision": "807db22452a9975b43854327467e2054",
+            "revision": "47ee2bd5717f53551dbebd2e9c868550",
             "contribution": {
-              "moment_id": "moment-f3e938e6382ca3178445e864a20d3f2e",
-              "published_at": "2026-12-16T14:20:58.327184+00:00",
+              "moment_id": "moment-e0eb6e4fdda6c663f08d980fa7984219",
+              "published_at": "2026-12-16T14:44:34.998845+00:00",
               "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
               "persona": "home_dj",
               "source_attribution": {},
               "usage_basis": "runtime_authored_direction",
-              "expires_at": "2026-12-16T14:21:23.327184+00:00",
+              "expires_at": "2026-12-16T14:44:59.998845+00:00",
               "rights": {
                 "passive_cache": true,
                 "os_snapshot": true,
@@ -626,17 +626,17 @@
         "before": {
           "success": true,
           "contract_version": 1,
-          "grant_id": "PZx8UA2-v52VSxK_QuFSxa9c4gsLmL6p",
+          "grant_id": "0wxmyvqA9sOkTVclBN_5aRH0LZ_1XtqO",
           "passive_session": {
             "schema_version": 3,
             "surface": "widget",
-            "binding_id": "2c48b56a868c0169b53cdc24337d7a1d",
-            "generation": "6dea865ed237650208da2084f1255163",
-            "session_id": "session-4c101a6d7e8c49d69e6433bddb541440",
+            "binding_id": "1bda19294676920f4708843eb9c1e9d5",
+            "generation": "5e08228414161c743b4b4465ab14f330",
+            "session_id": "session-8afbd9a769a942718554573bdaa3a96b",
             "delivery_sequence": 16,
-            "as_of": "2026-12-16T14:20:58.491928+00:00",
-            "observed_at": "2026-12-16T14:20:58.491307+00:00",
-            "expires_at": "2026-12-16T14:22:58.491307+00:00",
+            "as_of": "2026-12-16T14:44:35.207137+00:00",
+            "observed_at": "2026-12-16T14:44:35.206110+00:00",
+            "expires_at": "2026-12-16T14:46:35.206110+00:00",
             "state": "active",
             "playback_state": "paused",
             "cache_policy": {
@@ -654,17 +654,17 @@
             "persona": "home_dj",
             "navigation": {
               "kind": "open_session",
-              "session_id": "session-4c101a6d7e8c49d69e6433bddb541440"
+              "session_id": "session-8afbd9a769a942718554573bdaa3a96b"
             },
-            "revision": "16c9c297c36c5ca2d423fc8f21694524",
+            "revision": "9cb5375f85f2a7a7f7500e3ba5faddb5",
             "contribution": {
-              "moment_id": "moment-f3e938e6382ca3178445e864a20d3f2e",
-              "published_at": "2026-12-16T14:20:58.327184+00:00",
+              "moment_id": "moment-e0eb6e4fdda6c663f08d980fa7984219",
+              "published_at": "2026-12-16T14:44:34.998845+00:00",
               "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
               "persona": "home_dj",
               "source_attribution": {},
               "usage_basis": "runtime_authored_direction",
-              "expires_at": "2026-12-16T14:21:23.327184+00:00",
+              "expires_at": "2026-12-16T14:44:59.998845+00:00",
               "rights": {
                 "passive_cache": true,
                 "os_snapshot": true,
@@ -678,8 +678,8 @@
               "track": "Fixture track",
               "artist": "Northline",
               "album": "Fixture album",
-              "observed_at": "2026-12-16T14:20:58.491141+00:00",
-              "expires_at": "2026-12-16T14:22:58.491141+00:00",
+              "observed_at": "2026-12-16T14:44:35.205825+00:00",
+              "expires_at": "2026-12-16T14:46:35.205825+00:00",
               "source_url": "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
               "attribution": {
                 "provider": "Spotify",
@@ -689,17 +689,17 @@
               "usage_basis": "spotify_temporary_passive_metadata",
               "progress": {
                 "schema_version": 1,
-                "position_ms": 20747,
+                "position_ms": 20917,
                 "duration_ms": 240000,
                 "playback_state": "paused",
-                "observed_at": "2026-12-16T14:20:58.491141+00:00",
-                "expires_at": "2026-12-16T14:22:58.491141+00:00"
+                "observed_at": "2026-12-16T14:44:35.205825+00:00",
+                "expires_at": "2026-12-16T14:46:35.205825+00:00"
               }
             },
             "artwork": [
               {
                 "slot": "now_playing",
-                "asset_id": "sayLPj46qvXBbVTNggwvRHPHksg4R4e_",
+                "asset_id": "cdFyadNnOxdeIOXi-5ssQL3EEtMiUqnp",
                 "subject": {
                   "provider": "spotify",
                   "uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
@@ -707,9 +707,9 @@
                   "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB"
                 },
                 "role": "current_cover",
-                "media_revision": "2e0037ef6bacc1c334fb041a",
-                "captured_at": "2026-12-16T14:20:58.430542+00:00",
-                "expires_at": "2026-12-16T14:22:58.430542+00:00",
+                "media_revision": "755c1b15845ec6c0e530ec8d",
+                "captured_at": "2026-12-16T14:44:35.109620+00:00",
+                "expires_at": "2026-12-16T14:46:35.109620+00:00",
                 "source_url": "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
                 "attribution": {
                   "provider": "Spotify",
@@ -727,7 +727,7 @@
                 "height": 64,
                 "crop_allowed": false,
                 "usage_basis": "spotify_temporary_passive_cover",
-                "image_path": "/api/djconnect/v1/session/surface/image/session-4c101a6d7e8c49d69e6433bddb541440/sayLPj46qvXBbVTNggwvRHPHksg4R4e_",
+                "image_path": "/api/djconnect/v1/session/surface/image/session-8afbd9a769a942718554573bdaa3a96b/cdFyadNnOxdeIOXi-5ssQL3EEtMiUqnp",
                 "rights": {
                   "passive_cache": true,
                   "os_snapshot": true,
@@ -753,17 +753,17 @@
         "after": {
           "success": true,
           "contract_version": 1,
-          "grant_id": "PZx8UA2-v52VSxK_QuFSxa9c4gsLmL6p",
+          "grant_id": "0wxmyvqA9sOkTVclBN_5aRH0LZ_1XtqO",
           "passive_session": {
             "schema_version": 3,
             "surface": "widget",
-            "binding_id": "2c48b56a868c0169b53cdc24337d7a1d",
-            "generation": "6dea865ed237650208da2084f1255163",
-            "session_id": "session-4c101a6d7e8c49d69e6433bddb541440",
+            "binding_id": "1bda19294676920f4708843eb9c1e9d5",
+            "generation": "5e08228414161c743b4b4465ab14f330",
+            "session_id": "session-8afbd9a769a942718554573bdaa3a96b",
             "delivery_sequence": 17,
-            "as_of": "2026-12-16T14:20:58.503260+00:00",
-            "observed_at": "2026-12-16T14:20:58.502915+00:00",
-            "expires_at": "2026-12-16T14:22:58.502915+00:00",
+            "as_of": "2026-12-16T14:44:35.220403+00:00",
+            "observed_at": "2026-12-16T14:44:35.219685+00:00",
+            "expires_at": "2026-12-16T14:46:35.219685+00:00",
             "state": "active",
             "playback_state": "paused",
             "cache_policy": {
@@ -781,17 +781,17 @@
             "persona": "home_dj",
             "navigation": {
               "kind": "open_session",
-              "session_id": "session-4c101a6d7e8c49d69e6433bddb541440"
+              "session_id": "session-8afbd9a769a942718554573bdaa3a96b"
             },
-            "revision": "4a0faed3fa9a560efa97a1c69b2ad239",
+            "revision": "4770c3e0d67077f647f825bb3e487419",
             "contribution": {
-              "moment_id": "moment-f3e938e6382ca3178445e864a20d3f2e",
-              "published_at": "2026-12-16T14:20:58.327184+00:00",
+              "moment_id": "moment-e0eb6e4fdda6c663f08d980fa7984219",
+              "published_at": "2026-12-16T14:44:34.998845+00:00",
               "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
               "persona": "home_dj",
               "source_attribution": {},
               "usage_basis": "runtime_authored_direction",
-              "expires_at": "2026-12-16T14:21:23.327184+00:00",
+              "expires_at": "2026-12-16T14:44:59.998845+00:00",
               "rights": {
                 "passive_cache": true,
                 "os_snapshot": true,
@@ -805,8 +805,8 @@
               "track": "Fixture track",
               "artist": "Northline",
               "album": "Fixture album",
-              "observed_at": "2026-12-16T14:20:58.502888+00:00",
-              "expires_at": "2026-12-16T14:22:58.502888+00:00",
+              "observed_at": "2026-12-16T14:44:35.219621+00:00",
+              "expires_at": "2026-12-16T14:46:35.219621+00:00",
               "source_url": "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
               "attribution": {
                 "provider": "Spotify",
@@ -816,17 +816,17 @@
               "usage_basis": "spotify_temporary_passive_metadata",
               "progress": {
                 "schema_version": 1,
-                "position_ms": 20747,
+                "position_ms": 20917,
                 "duration_ms": 240000,
                 "playback_state": "paused",
-                "observed_at": "2026-12-16T14:20:58.502888+00:00",
-                "expires_at": "2026-12-16T14:22:58.502888+00:00"
+                "observed_at": "2026-12-16T14:44:35.219621+00:00",
+                "expires_at": "2026-12-16T14:46:35.219621+00:00"
               }
             },
             "artwork": [
               {
                 "slot": "now_playing",
-                "asset_id": "sayLPj46qvXBbVTNggwvRHPHksg4R4e_",
+                "asset_id": "cdFyadNnOxdeIOXi-5ssQL3EEtMiUqnp",
                 "subject": {
                   "provider": "spotify",
                   "uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
@@ -834,9 +834,9 @@
                   "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB"
                 },
                 "role": "current_cover",
-                "media_revision": "2e0037ef6bacc1c334fb041a",
-                "captured_at": "2026-12-16T14:20:58.430542+00:00",
-                "expires_at": "2026-12-16T14:22:58.430542+00:00",
+                "media_revision": "755c1b15845ec6c0e530ec8d",
+                "captured_at": "2026-12-16T14:44:35.109620+00:00",
+                "expires_at": "2026-12-16T14:46:35.109620+00:00",
                 "source_url": "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
                 "attribution": {
                   "provider": "Spotify",
@@ -854,7 +854,7 @@
                 "height": 64,
                 "crop_allowed": false,
                 "usage_basis": "spotify_temporary_passive_cover",
-                "image_path": "/api/djconnect/v1/session/surface/image/session-4c101a6d7e8c49d69e6433bddb541440/sayLPj46qvXBbVTNggwvRHPHksg4R4e_",
+                "image_path": "/api/djconnect/v1/session/surface/image/session-8afbd9a769a942718554573bdaa3a96b/cdFyadNnOxdeIOXi-5ssQL3EEtMiUqnp",
                 "rights": {
                   "passive_cache": true,
                   "os_snapshot": true,
@@ -880,17 +880,17 @@
         "read_only_repeat": {
           "success": true,
           "contract_version": 1,
-          "grant_id": "PZx8UA2-v52VSxK_QuFSxa9c4gsLmL6p",
+          "grant_id": "0wxmyvqA9sOkTVclBN_5aRH0LZ_1XtqO",
           "passive_session": {
             "schema_version": 3,
             "surface": "widget",
-            "binding_id": "2c48b56a868c0169b53cdc24337d7a1d",
-            "generation": "6dea865ed237650208da2084f1255163",
-            "session_id": "session-4c101a6d7e8c49d69e6433bddb541440",
+            "binding_id": "1bda19294676920f4708843eb9c1e9d5",
+            "generation": "5e08228414161c743b4b4465ab14f330",
+            "session_id": "session-8afbd9a769a942718554573bdaa3a96b",
             "delivery_sequence": 17,
-            "as_of": "2026-12-16T14:20:58.503621+00:00",
-            "observed_at": "2026-12-16T14:20:58.502915+00:00",
-            "expires_at": "2026-12-16T14:22:58.502915+00:00",
+            "as_of": "2026-12-16T14:44:35.220945+00:00",
+            "observed_at": "2026-12-16T14:44:35.219685+00:00",
+            "expires_at": "2026-12-16T14:46:35.219685+00:00",
             "state": "active",
             "playback_state": "paused",
             "cache_policy": {
@@ -908,17 +908,17 @@
             "persona": "home_dj",
             "navigation": {
               "kind": "open_session",
-              "session_id": "session-4c101a6d7e8c49d69e6433bddb541440"
+              "session_id": "session-8afbd9a769a942718554573bdaa3a96b"
             },
-            "revision": "4a0faed3fa9a560efa97a1c69b2ad239",
+            "revision": "4770c3e0d67077f647f825bb3e487419",
             "contribution": {
-              "moment_id": "moment-f3e938e6382ca3178445e864a20d3f2e",
-              "published_at": "2026-12-16T14:20:58.327184+00:00",
+              "moment_id": "moment-e0eb6e4fdda6c663f08d980fa7984219",
+              "published_at": "2026-12-16T14:44:34.998845+00:00",
               "text": "Welkom, fijn dat je er bent! Ik ben je Home DJ: warm en nieuwsgierig gezelschap. Met Groove houd ik mijn bijdragen ontspannen en vloeiend. Je koos Gebalanceerd: ik wissel bijdragen af met ruimte voor de muziek. Veel luisterplezier!",
               "persona": "home_dj",
               "source_attribution": {},
               "usage_basis": "runtime_authored_direction",
-              "expires_at": "2026-12-16T14:21:23.327184+00:00",
+              "expires_at": "2026-12-16T14:44:59.998845+00:00",
               "rights": {
                 "passive_cache": true,
                 "os_snapshot": true,
@@ -932,8 +932,8 @@
               "track": "Fixture track",
               "artist": "Northline",
               "album": "Fixture album",
-              "observed_at": "2026-12-16T14:20:58.502888+00:00",
-              "expires_at": "2026-12-16T14:22:58.502888+00:00",
+              "observed_at": "2026-12-16T14:44:35.219621+00:00",
+              "expires_at": "2026-12-16T14:46:35.219621+00:00",
               "source_url": "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
               "attribution": {
                 "provider": "Spotify",
@@ -943,17 +943,17 @@
               "usage_basis": "spotify_temporary_passive_metadata",
               "progress": {
                 "schema_version": 1,
-                "position_ms": 20747,
+                "position_ms": 20917,
                 "duration_ms": 240000,
                 "playback_state": "paused",
-                "observed_at": "2026-12-16T14:20:58.502888+00:00",
-                "expires_at": "2026-12-16T14:22:58.502888+00:00"
+                "observed_at": "2026-12-16T14:44:35.219621+00:00",
+                "expires_at": "2026-12-16T14:46:35.219621+00:00"
               }
             },
             "artwork": [
               {
                 "slot": "now_playing",
-                "asset_id": "sayLPj46qvXBbVTNggwvRHPHksg4R4e_",
+                "asset_id": "cdFyadNnOxdeIOXi-5ssQL3EEtMiUqnp",
                 "subject": {
                   "provider": "spotify",
                   "uri": "spotify:track:AAAAAAAAAAAAAAAAAAAAAA",
@@ -961,9 +961,9 @@
                   "album_uri": "spotify:album:BBBBBBBBBBBBBBBBBBBBBB"
                 },
                 "role": "current_cover",
-                "media_revision": "2e0037ef6bacc1c334fb041a",
-                "captured_at": "2026-12-16T14:20:58.430542+00:00",
-                "expires_at": "2026-12-16T14:22:58.430542+00:00",
+                "media_revision": "755c1b15845ec6c0e530ec8d",
+                "captured_at": "2026-12-16T14:44:35.109620+00:00",
+                "expires_at": "2026-12-16T14:46:35.109620+00:00",
                 "source_url": "https://open.spotify.com/track/AAAAAAAAAAAAAAAAAAAAAA",
                 "attribution": {
                   "provider": "Spotify",
@@ -981,7 +981,7 @@
                 "height": 64,
                 "crop_allowed": false,
                 "usage_basis": "spotify_temporary_passive_cover",
-                "image_path": "/api/djconnect/v1/session/surface/image/session-4c101a6d7e8c49d69e6433bddb541440/sayLPj46qvXBbVTNggwvRHPHksg4R4e_",
+                "image_path": "/api/djconnect/v1/session/surface/image/session-8afbd9a769a942718554573bdaa3a96b/cdFyadNnOxdeIOXi-5ssQL3EEtMiUqnp",
                 "rights": {
                   "passive_cache": true,
                   "os_snapshot": true,
@@ -1084,7 +1084,7 @@
     "custom_components/djconnect/ci_qualification_report.py": "a45c358669fea9cfb57a601a109443c722e10d91b067eacbb550a11cd264229b",
     "custom_components/djconnect/client_identity.py": "ba6385f45a6c6e588884a9fa5a08c937b405304ce017ce8c55f66ea46e75808a",
     "custom_components/djconnect/client_retirement.py": "42bb54178f5c1655e600b21a6ccc954811d37e2a1f91f5318f7b97da6d69bca3",
-    "custom_components/djconnect/config_flow.py": "56d053a4d89ad8afe3a5a61bc53252cc195389490f61cabc94d2142ff2815f5a",
+    "custom_components/djconnect/config_flow.py": "79d0851c2e280b9a42682acac7dd1d7c1fe71e43e684b38a84107967527f3558",
     "custom_components/djconnect/const.py": "0cf5ad2089105c66028c423894f2ea11de98499687d92daea7a678893b3ccb14",
     "custom_components/djconnect/content_deletion.py": "e3c2e016101e4758b4b07704c7be7eac289c5314b839fc3976d485638f5cbe26",
     "custom_components/djconnect/content_deletion_api.py": "e743cbfdaa79d0db99d9f7c4221c0f72f156d744dd7a8e18bc5e6a7b5b551ea2",
@@ -1341,7 +1341,7 @@
     "custom_components/djconnect/spotify_connection_repair.py": "558a9b550599776bd88a2d94bc082d6fb4b45afc6882e04e9011a41b53ca9ef3",
     "custom_components/djconnect/spotify_first_connection.py": "e15f34031452b9edd2e9b5d9bafc248b300702301f59230bd55f324dc2fd957f",
     "custom_components/djconnect/spotify_oauth.py": "38a28235e9bff336fb5ae3406ed591cd742a699c65673017ca5aaeb01f1db3ff",
-    "custom_components/djconnect/strings.json": "15793aeae1ab77e3749b5279210af6eccf6b489bb6def421f40f020311bf7fe5",
+    "custom_components/djconnect/strings.json": "a7e1b7a582d1b8686da00589017ee3f76f41de6a0085a7722232b86eadbd6856",
     "custom_components/djconnect/structural_invariant_validator.py": "f993a1acd9b13818c9a3d1da64b2e3ef41f9935f538ca4f970a7a9042875fba2",
     "custom_components/djconnect/structured_artist.py": "77668b23c65addc4734458b032166b206268dc52ca1ff24205fb3a2ef8f91a27",
     "custom_components/djconnect/structured_playback.py": "b6e6fee928fab801845a4254cc963cd294959f711282b3fc411bab51f831dd89",
@@ -1375,11 +1375,11 @@
     "custom_components/djconnect/track_insight.py": "17c62321fc4a4e3af8a411fcf85855a84e597e6f7d435d5751695d3ae7b1b0a3",
     "custom_components/djconnect/track_insight_target.py": "c74959290c40ee0a8ac838e0a472cdb461c11fa9acfa41eaceb2e3129f98b562",
     "custom_components/djconnect/track_start_announcement.py": "1bc00d7f18d2f8f0d5d15996032742164111a6e4c41d1d9f89dba5b6efaea0e7",
-    "custom_components/djconnect/translations/de.json": "98b765736b20b08fbba7901cb2b2e3508a0dca313bde5748cadcdc2a736a19c6",
-    "custom_components/djconnect/translations/en.json": "6e76e0004704307e19851d1691811b77bc85e01e5b385d4e22a5f5a3ee5beede",
-    "custom_components/djconnect/translations/es.json": "336e771d8cc67a1bbb06d5c784ec6eb4a1452ead5506af5f05259114ec0d698f",
-    "custom_components/djconnect/translations/fr.json": "c1c6a344a2f4bf976e25a8f0227a6f30edbf3717d253a81bf63f7dcf3ee07421",
-    "custom_components/djconnect/translations/nl.json": "06303525379438e3a4c0783452440970211ea0f72beb19c26e218888aee8ba13",
+    "custom_components/djconnect/translations/de.json": "bb667383d47178997699ccbd65814d1e908af30fb53c22b473099e1354cc107a",
+    "custom_components/djconnect/translations/en.json": "fcd66f07c5aeb54a8ba849949beeb3e8766b9887e7d4f578b56607f16ae7b706",
+    "custom_components/djconnect/translations/es.json": "599ac7086302da5cf96f61d7e306368f3f8c35d4147f28d2e400936e5932133a",
+    "custom_components/djconnect/translations/fr.json": "756d43a982e6378987ceb769af622d3d7a59864f681db584b1364a061721b178",
+    "custom_components/djconnect/translations/nl.json": "63f8d2734cd24c4516e9ea2cefd376469a46e3393417d8967801e6246cdf6eac",
     "custom_components/djconnect/transport_capabilities.py": "bf7d7dd57b6f3c967852cf97ed843ab13fa2615a77521acdb36115e7727fa59a",
     "custom_components/djconnect/transport_delivery.py": "70b45afe6e25f960973affd39ae6d77e8a695db41df8919e749ca6885aedd8af",
     "custom_components/djconnect/transport_operations.py": "a62e88ab68d3115a5f1cc0d1d99b4b13c5ecdb75ec2267ae5211e4282e2c1a50",
@@ -1424,14 +1424,14 @@
   },
   "source_requalification": {
     "matrix": "docs/verification/core-dedicated-ask-dj-agent-matrix-20261215.json",
-    "matrix_sha256": "4e7d01537a2dfd9c7815684f7831447f8f8b493b24bb031a8df67f14ad442865",
+    "matrix_sha256": "3346319fc901ca2d1ae0f4ef357bfb0470ace5eea10bd239487dff26958251ab",
     "executions": [
       {
         "harness": "scripts/verification/verify_passive_observation_http.py",
         "harness_sha256": "89a31758fb00a768ca0812e182fdfb4428f70567d99a43a8b7711aa3539990ff",
         "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "exit_code": 0,
-        "raw_receipt_sha256": "a2bfc2c1e37305dd6063f00425f74ee3c7151fd1989bb4652002b4ab4af38704",
+        "raw_receipt_sha256": "bd8d3e0c5e5fccd84a7d7fa19e52e8591a4bfd1ea7f6100f479c28289bba66b2",
         "run_log_sha256": "315c74871790da0ee3e56789826c3fa40176e80a45f16e9b772ae8004bca288f"
       }
     ]

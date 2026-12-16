@@ -33,7 +33,7 @@
   "schema_version": 27,
   "source_requalification": {
     "matrix": "docs/verification/core-dedicated-ask-dj-agent-matrix-20261215.json",
-    "matrix_sha256": "4e7d01537a2dfd9c7815684f7831447f8f8b493b24bb031a8df67f14ad442865",
+    "matrix_sha256": "3346319fc901ca2d1ae0f4ef357bfb0470ace5eea10bd239487dff26958251ab",
     "executions": [
       {
         "harness": "scripts/verification/verify_host_wake_management_actual_ha.py",
@@ -41,7 +41,7 @@
         "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
         "exit_code": 0,
         "run_log_sha256": "2e4acdcb9e2eb3d686bee87582de08ffb6b9aecdb6c39e23b160f9d055609d82",
-        "raw_receipt_sha256": "992dd98c572c64f844f12c3c0ff8278ee0c9e38ed8cf8d88b7f13da500208dff"
+        "raw_receipt_sha256": "93bd9d51e9be572794de9763076578e5a0500cf696a91ae8afcecfd154c69cee"
       }
     ]
   },
@@ -115,7 +115,7 @@
     "custom_components/djconnect/ci_qualification_report.py": "a45c358669fea9cfb57a601a109443c722e10d91b067eacbb550a11cd264229b",
     "custom_components/djconnect/client_identity.py": "ba6385f45a6c6e588884a9fa5a08c937b405304ce017ce8c55f66ea46e75808a",
     "custom_components/djconnect/client_retirement.py": "42bb54178f5c1655e600b21a6ccc954811d37e2a1f91f5318f7b97da6d69bca3",
-    "custom_components/djconnect/config_flow.py": "56d053a4d89ad8afe3a5a61bc53252cc195389490f61cabc94d2142ff2815f5a",
+    "custom_components/djconnect/config_flow.py": "79d0851c2e280b9a42682acac7dd1d7c1fe71e43e684b38a84107967527f3558",
     "custom_components/djconnect/const.py": "0cf5ad2089105c66028c423894f2ea11de98499687d92daea7a678893b3ccb14",
     "custom_components/djconnect/content_deletion.py": "e3c2e016101e4758b4b07704c7be7eac289c5314b839fc3976d485638f5cbe26",
     "custom_components/djconnect/content_deletion_api.py": "e743cbfdaa79d0db99d9f7c4221c0f72f156d744dd7a8e18bc5e6a7b5b551ea2",
@@ -372,7 +372,7 @@
     "custom_components/djconnect/spotify_connection_repair.py": "558a9b550599776bd88a2d94bc082d6fb4b45afc6882e04e9011a41b53ca9ef3",
     "custom_components/djconnect/spotify_first_connection.py": "e15f34031452b9edd2e9b5d9bafc248b300702301f59230bd55f324dc2fd957f",
     "custom_components/djconnect/spotify_oauth.py": "38a28235e9bff336fb5ae3406ed591cd742a699c65673017ca5aaeb01f1db3ff",
-    "custom_components/djconnect/strings.json": "15793aeae1ab77e3749b5279210af6eccf6b489bb6def421f40f020311bf7fe5",
+    "custom_components/djconnect/strings.json": "a7e1b7a582d1b8686da00589017ee3f76f41de6a0085a7722232b86eadbd6856",
     "custom_components/djconnect/structural_invariant_validator.py": "f993a1acd9b13818c9a3d1da64b2e3ef41f9935f538ca4f970a7a9042875fba2",
     "custom_components/djconnect/structured_artist.py": "77668b23c65addc4734458b032166b206268dc52ca1ff24205fb3a2ef8f91a27",
     "custom_components/djconnect/structured_playback.py": "b6e6fee928fab801845a4254cc963cd294959f711282b3fc411bab51f831dd89",
@@ -406,11 +406,11 @@
     "custom_components/djconnect/track_insight.py": "17c62321fc4a4e3af8a411fcf85855a84e597e6f7d435d5751695d3ae7b1b0a3",
     "custom_components/djconnect/track_insight_target.py": "c74959290c40ee0a8ac838e0a472cdb461c11fa9acfa41eaceb2e3129f98b562",
     "custom_components/djconnect/track_start_announcement.py": "1bc00d7f18d2f8f0d5d15996032742164111a6e4c41d1d9f89dba5b6efaea0e7",
-    "custom_components/djconnect/translations/de.json": "98b765736b20b08fbba7901cb2b2e3508a0dca313bde5748cadcdc2a736a19c6",
-    "custom_components/djconnect/translations/en.json": "6e76e0004704307e19851d1691811b77bc85e01e5b385d4e22a5f5a3ee5beede",
-    "custom_components/djconnect/translations/es.json": "336e771d8cc67a1bbb06d5c784ec6eb4a1452ead5506af5f05259114ec0d698f",
-    "custom_components/djconnect/translations/fr.json": "c1c6a344a2f4bf976e25a8f0227a6f30edbf3717d253a81bf63f7dcf3ee07421",
-    "custom_components/djconnect/translations/nl.json": "06303525379438e3a4c0783452440970211ea0f72beb19c26e218888aee8ba13",
+    "custom_components/djconnect/translations/de.json": "bb667383d47178997699ccbd65814d1e908af30fb53c22b473099e1354cc107a",
+    "custom_components/djconnect/translations/en.json": "fcd66f07c5aeb54a8ba849949beeb3e8766b9887e7d4f578b56607f16ae7b706",
+    "custom_components/djconnect/translations/es.json": "599ac7086302da5cf96f61d7e306368f3f8c35d4147f28d2e400936e5932133a",
+    "custom_components/djconnect/translations/fr.json": "756d43a982e6378987ceb769af622d3d7a59864f681db584b1364a061721b178",
+    "custom_components/djconnect/translations/nl.json": "63f8d2734cd24c4516e9ea2cefd376469a46e3393417d8967801e6246cdf6eac",
     "custom_components/djconnect/transport_capabilities.py": "bf7d7dd57b6f3c967852cf97ed843ab13fa2615a77521acdb36115e7727fa59a",
     "custom_components/djconnect/transport_delivery.py": "70b45afe6e25f960973affd39ae6d77e8a695db41df8919e749ca6885aedd8af",
     "custom_components/djconnect/transport_operations.py": "a62e88ab68d3115a5f1cc0d1d99b4b13c5ecdb75ec2267ae5211e4282e2c1a50",
