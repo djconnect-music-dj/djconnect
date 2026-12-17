@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import re
 
 from aiohttp import web
@@ -12,6 +13,8 @@ from .direct_rich_wire import RichError, canonical, one_header
 from .native_pair_enrollment import KEY, NativePairEnrollment
 from .native_widget_consent_epoch import WidgetEpochRetired, contract_version
 from .surface_push_contract import SurfacePushError, require
+
+_LOGGER = logging.getLogger(__name__)
 
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff"}
@@ -79,6 +82,7 @@ class NativePairEnrollmentView(HomeAssistantView):
         self.name = "api:djconnect:native-pair-witness:" + operation
 
     async def post(self, request):
+        phase = "request_validation"
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
@@ -100,6 +104,7 @@ class NativePairEnrollmentView(HomeAssistantView):
                 from .native_widget_project_role import validate_locator
                 validate_locator(payload["client_type"], payload.get("apns_environment", "sandbox"),
                                  payload["project_release_build"], payload.get("project_release_platform"))
+            phase = "local_enrollment"
             result = await getattr(service, self.operation)(request.headers, **payload)
             # Older clients require the original response shape. A successful
             # paired bootstrap may negotiate the locator format independently
@@ -110,7 +115,11 @@ class NativePairEnrollmentView(HomeAssistantView):
                 result = {**result, "project_release_contract": 1}
             return _response(result)
         except Exception as error:
-            return _failed(error)
+            response = _failed(error)
+            if self.operation == "register":
+                _LOGGER.debug("Native push registration failed lane=widget_first_key phase=%s http_status=%s",
+                              phase, response.status)
+            return response
 
 
 class PushChannelStatusView(HomeAssistantView):
@@ -354,6 +363,7 @@ class NativePairedTransportView(HomeAssistantView):
     async def post(self, request):
         from .native_paired_transport import NativePairedTransport
 
+        phase = "request_validation"
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
@@ -368,11 +378,16 @@ class NativePairedTransportView(HomeAssistantView):
                 {"attestation_profile"} if self.action in ("challenge", "status") else frozenset())
             payload = await _payload(request, limit=16_384 if self.action in ("register", "restore-evidence") else 1024,
                 fields=fields, optional_fields=optional, version_key="version")
+            phase = "local_enrollment"
             if self.action == "status" and request.headers.get("X-DJConnect-Paired-Transport-Status") == "2":
                 return _response(await controller.status(request.headers, **payload, confirmed_expiry=True))
             return _response(await getattr(controller, self.action.replace("-", "_"))(request.headers, **payload))
         except Exception as error:
-            return _failed(error)
+            response = _failed(error)
+            if self.action == "register":
+                _LOGGER.debug("Native push registration failed lane=paired_transport phase=%s http_status=%s",
+                              phase, response.status)
+            return response
 
 
 class NativeWidgetReauthorizationView(HomeAssistantView):
