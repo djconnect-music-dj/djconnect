@@ -559,31 +559,45 @@ async def main():
             "uri": album_item["uri"],
             "provider_boundary": "SYNTHETIC_LEGACY_STORE_INPUT_NO_PLAYBACK",
         }
-        exported_response = await client.post(
-            "/api/djconnect/v1/music_dna/export", json=ident, headers=headers
-        )
-        exported = await exported_response.json()
-        assert exported_response.status == 200
+        from custom_components.djconnect.ask_dj_history import AskDJHistoryManager
+        from custom_components.djconnect.persistence import async_initialize_persistence, async_shutdown_persistence
+        from custom_components.djconnect.profile_archive import decode_archive, encode_archive
+
+        hass.data["djconnect"].update(memory_manager=rt.memory, ask_dj_history_manager=AskDJHistoryManager(hass))
+        await async_initialize_persistence(hass)
+        try:
+            exported_response = await client.post(
+                "/api/djconnect/v1/profile/export", json={**ident, "archive_version": 1}, headers=headers
+            )
+            assert exported_response.status == 200 and exported_response.content_type == "application/zip"
+            exported = decode_archive(await exported_response.read())
+        finally:
+            await async_shutdown_persistence(hass)
         assert "asset_id" not in json.dumps(exported) and "image_proxy" not in json.dumps(exported)
-        legacy = deepcopy(exported["profile"])
-        legacy["profile"]["listening_profile"] = {
+        legacy = deepcopy(exported["music_dna"])
+        legacy["listening_profile"] = {
             "top_tracks_by_range": {"short_term": [deepcopy(_normalize_profile_track(TRACK))]},
             "last_profile_refresh": __import__("datetime")
             .datetime.now(__import__("datetime").timezone.utc)
             .isoformat(),
             "artwork_reference_version": 1,
         }
-        legacy["profile"]["listening_profile"]["top_tracks_by_range"]["short_term"][0][
-            "image_url"
-        ] = "http://127.0.0.1/forbidden-import"
+        track = legacy["listening_profile"]["top_tracks_by_range"]["short_term"][0]
+        track["image_url"] = "http://127.0.0.1/forbidden-import"
+        try:
+            decode_archive(encode_archive({**exported, "music_dna": legacy}))
+        except ValueError as exc:
+            assert str(exc) == "unsafe_archive"
+        else:
+            raise AssertionError("Imported an untrusted artwork reference")
         imported = await client.post(
             "/api/djconnect/v1/music_dna/import", json={**ident, "profile": legacy}, headers=headers
         )
-        import_body = await imported.json()
-        assert imported.status == 200, import_body
-        assert "asset_id" not in json.dumps(import_body) and "forbidden-import" not in json.dumps(
-            import_body
-        )
+        assert imported.status in (404, 405)
+        # Reproduce an old store without artwork separately from the rejected device import.
+        del track["image_url"]
+        del legacy["listening_profile"]["artwork_reference_version"]
+        rt.memory.data["memories"][record_key]["listening_profile"] = legacy["listening_profile"]
         await rt.memory.async_save()
         rt.memory = MusicDNAManager(hass)
         await rt.memory.async_load()

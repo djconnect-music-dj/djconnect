@@ -145,7 +145,7 @@ def plan_archive(raw):
             not isinstance(parts[key], list) for key in FILES[3:]):
         raise ValueError("invalid_sections")
     json.dumps(parts, allow_nan=False)
-    if portable(parts) != parts:
+    if portable(strip_artwork(parts)) != parts:
         raise ValueError("unsafe_archive")
     return ArchivePlan(parts, release, tuple(skipped))
 

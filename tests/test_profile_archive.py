@@ -9,8 +9,6 @@ import unittest
 from zipfile import ZipFile
 
 from tests.test_http_voice_helpers import install_http_stubs
-install_http_stubs()
-
 from tests.test_profile_storage import MemoryStore, ProfilePlatformStorage
 from custom_components.djconnect.ask_dj_history import AskDJHistoryManager
 from custom_components.djconnect.music_dna import MusicDNAManager
@@ -24,6 +22,7 @@ from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProv
 
 class ProfileArchiveTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        install_http_stubs()
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         db = PersistenceService(Path(temp.name) / "profile.sqlite", SQLitePersistenceProvider())

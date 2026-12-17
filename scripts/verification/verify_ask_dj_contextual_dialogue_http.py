@@ -738,12 +738,15 @@ async def main(*, qualification_profile='legacy_low'):
         runtime.device_status.update(device_id=device, client_type="ios")
         history = AskDJHistoryManager(h)
         runtime.ask_dj_history = history
+        from custom_components.djconnect.music_dna import MusicDNAManager
+        runtime.memory = MusicDNAManager(h)
         storage = ProfilePlatformStorage(h)
         h.data["djconnect"] = {
             "owner-entry": runtime,
             "runtime": runtime,
             "djconnect_profile_platform": storage,
             "ask_dj_history_manager": history,
+            "memory_manager": runtime.memory,
         }
         await storage.async_upsert_music_backend(
             "spotify_direct", BackendProvider.SPOTIFY_DIRECT, display_name="Provider fixture"
@@ -1110,7 +1113,13 @@ async def main(*, qualification_profile='legacy_low'):
                     response = await client.post(
                         "/api/djconnect/v1/" + path, headers=headers, json={**identity, **data}
                     )
-                    body = await response.json()
+                    if path.endswith("profile/export") and response.status == 200:
+                        from custom_components.djconnect.profile_archive import decode_archive
+                        assert response.content_type == "application/zip"
+                        assert response.headers.get("Cache-Control") == "private, no-store"
+                        body = decode_archive(await response.read())
+                    else:
+                        body = await response.json()
                     receipts.append(
                         {
                             "case": label,
@@ -1130,7 +1139,7 @@ async def main(*, qualification_profile='legacy_low'):
                             "model_calls": model_receipts, "paid_model_calls":len(model_receipts), "safe_failures": failures,
                         }, ensure_ascii=False, indent=2) + "\n")
                         print(jsonlib({"case": label, "status": response.status, "error": body.get("error")}), flush=True)
-                    assert response.headers.get("Cache-Control") == "no-store", label
+                    assert response.headers.get("Cache-Control") == ("private, no-store" if path == "profile/export" else "no-store"), label
                     assert response.status == expected, (label, response.status, body.get("error"))
                     for threads in history.dialogue.owners.values():
                         for frame in threads.values():
@@ -2667,7 +2676,7 @@ async def main(*, qualification_profile='legacy_low'):
                 state["provider_unavailable"] = False
 
                 await call("ask_dj/history_state", {}, label="profile-history-state")
-                await call("ask_dj/history/export", {}, label="profile-history-export")
+                await call("profile/export", {"archive_version": 1}, label="profile-history-export")
 
                 listing = await client.get("/api/djconnect/v1/ask_dj/history", headers=headers)
                 saved = await listing.json()
