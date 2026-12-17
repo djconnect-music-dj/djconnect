@@ -7,6 +7,7 @@ import subprocess
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ class ClientContractSnapshotsTest(unittest.TestCase):
             self.assertLessEqual({"id", "file", "transport", "contract"}, set(entry))
             self.assertTrue((SNAPSHOT_DIR / entry["file"]).is_file())
 
+    @patch.dict(sys.modules)
     def test_capabilities_snapshot_matches_websocket_contract(self) -> None:
         websocket_api = _load_websocket_api()
         snapshot = _load_snapshot("capabilities.websocket.json")
@@ -297,19 +299,24 @@ def _load_websocket_api():
         sys.path.insert(0, str(ROOT))
     package = types.ModuleType("custom_components.djconnect")
     package.__path__ = [str(ROOT / "custom_components" / "djconnect")]
-    sys.modules.setdefault("custom_components.djconnect", package)
-    voluptuous = sys.modules.setdefault("voluptuous", types.ModuleType("voluptuous"))
+    voluptuous = types.ModuleType("voluptuous")
     voluptuous.Required = lambda key: key
     voluptuous.Optional = lambda key, default=None: key
     websocket_stub = types.ModuleType("homeassistant.components.websocket_api")
     websocket_stub.async_register_command = lambda hass, command: None
     websocket_stub.websocket_command = lambda schema: lambda func: func
     websocket_stub.async_response = lambda func: func
-    homeassistant = sys.modules.setdefault("homeassistant", types.ModuleType("homeassistant"))
-    components = sys.modules.setdefault("homeassistant.components", types.ModuleType("homeassistant.components"))
+    homeassistant = types.ModuleType("homeassistant")
+    components = types.ModuleType("homeassistant.components")
     components.websocket_api = websocket_stub
     homeassistant.components = components
-    sys.modules["homeassistant.components.websocket_api"] = websocket_stub
+    sys.modules.update({
+        "custom_components.djconnect": package,
+        "voluptuous": voluptuous,
+        "homeassistant": homeassistant,
+        "homeassistant.components": components,
+        "homeassistant.components.websocket_api": websocket_stub,
+    })
     sys.modules.pop("custom_components.djconnect.websocket_api", None)
     return importlib.import_module("custom_components.djconnect.websocket_api")
 

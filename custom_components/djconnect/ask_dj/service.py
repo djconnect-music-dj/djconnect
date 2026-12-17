@@ -222,6 +222,11 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             context = {**context, "session_id": session_id}
         if setting_axis:
             context = {key: value for key, value in context.items() if key in {"thread_id", "session_id"}}
+        from .artist_story import current_artist_story_question
+        current_artist_intro = actor is None and current_artist_story_question(text)
+        if current_artist_intro:
+            context = {key: value for key, value in context.items()
+                       if key not in {"selected_entry", "selected_moment"}}
         if session_id and (active is None or active.session_id != session_id):
             raise SessionConversationError("session_context_changed")
         if session_id:
@@ -283,7 +288,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             actor is None and bool(session_id) and payload.get("input_type") == "voice"
             and intent.intent == "conversation_stop" and not target and not live
         )
-        reset_topic = reset_topic or current_music_origin or session_voice_stop or bool(setting_axis)
+        reset_topic = reset_topic or current_artist_intro or current_music_origin or session_voice_stop or bool(setting_axis)
         if context.get("selected_moment"):
             persist_history = False
         # Body archiveability is per turn. A live reference and its next question
@@ -323,7 +328,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             return result
         if actor is not None:
             await actor.before_turn()
-        if intent.intent in {"current_artist_information", "current_release_information", "album_tracks_information"}:
+        if current_artist_intro or intent.intent in {"current_artist_information", "current_release_information", "album_tracks_information"}:
             # Even a subsequently rejected read is not consent to retry older music.
             frame.retry = None
         selected = selected_preview if references_selected_subject else None
@@ -352,7 +357,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             actor.require_shared_dependencies(dependencies)
         captured = playback.item_id if playback else ""
         # Only genuinely current-playback questions bind to a playback item.
-        captures_current_subject = current_music_origin or intent.intent in {
+        captures_current_subject = current_artist_intro or current_music_origin or intent.intent in {
             "current_artist_information", "current_release_information", "album_tracks_information",
         }
         track_bound = not setting_axis and not target and not live and (captures_current_subject or intent.intent in {"current_track_reference", "track_insight", "dj_announcement"}

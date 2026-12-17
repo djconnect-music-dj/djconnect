@@ -17,7 +17,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 # Exact source snapshot for the cost-free setup probe only. This does not
 # replace release manifests or qualify a packaged/deployed artifact.
-PRODUCT_QUALIFICATION_MATRIX = 'docs/verification/core-original-context-matrix-20261215.json'
+PRODUCT_QUALIFICATION_MATRIX = 'docs/verification/core-current-artist-matrix-20261215.json'
 PRODUCT_FILE_COUNT = 406
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402

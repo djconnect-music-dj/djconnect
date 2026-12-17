@@ -17,6 +17,19 @@ from .public_research import safe_subject, unavailable_answer
 from .responses import _core_answer
 
 
+def current_artist_story_question(text):
+    """Recognize a brief, explicit request about the currently playing performer."""
+    return bool(re.fullmatch(
+        r"(?:tell me (?:more )?about the current (?:artist|band|performer)|"
+        r"vertel (?:me |mij )?(?:meer |iets )?over de huidige (?:artiest|band|uitvoerder)|"
+        r"erzähl(?:e)? (?:mir )?(?:etwas )?(?:über|von) den aktuellen (?:künstler|musiker|interpreten)|"
+        r"parle(?:-moi)? (?:de|sur) l['’]artiste (?:actuel|en cours)|"
+        r"(?:cu[eé]ntame (?:algo )?sobre|h[aá]blame de) el artista actual|"
+        r"(?:cu[eé]ntame (?:algo )?sobre|h[aá]blame) del artista actual)",
+        " ".join(text.casefold().split()).strip(" .?!¿¡"),
+    ))
+
+
 async def response(hass, runtime, text, selected, *, recording=False, expected_recording_uri=None):
     from . import run_music_command, _informational_assist_response
     from ..spotify_backend import SpotifyBackendError

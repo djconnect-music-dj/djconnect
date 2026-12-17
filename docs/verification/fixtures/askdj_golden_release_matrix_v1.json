@@ -1000,6 +1000,14 @@
         {
           "file": "tests/test_ask_dj_current_artist_words.py",
           "method": "test_explicit_current_artist_uses_fresh_music_context_in_all_five_languages"
+        },
+        {
+          "file": "tests/test_ask_dj_semantic_reads.py",
+          "method": "test_explicit_current_artist_gives_sourced_identity_when_draft_is_rejected"
+        },
+        {
+          "file": "tests/test_ask_dj_semantic_reads.py",
+          "method": "test_explicit_current_artist_drops_identity_if_playback_changes_during_research"
         }
       ],
       "real_ha_profile": "previous",
