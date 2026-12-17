@@ -46,7 +46,8 @@ is preserved; remote main446ff156 is distinct. Apple consumer admission is separ
 | Ask DJ history/clear / history owner | HTTP | HTTPS | KEEP revision/clear rights; nonrepeatable clear cannot fall back after rejection/uncertain send. |
 | Playback/result/output choices / command/shared exchange | Limited paired action, same HTTP operation | HTTPS operation | REUSE actual command handler; relative/toggle/queue actions require one immutable operation identity per deliberate action. Selection never implies Play. |
 | Track Insight/drilldown / TrackInsightService | Paired action or HTTP operation | HTTPS operation | REUSE exact target; generation is not a harmless read. Never substitute B for target A. |
-| Music DNA/profile/settings/clear/export/import | HTTP-only | HTTPS | KEEP opt-in, retention, revision and export/import scopes. No new management product; no automatic uncertain mutation retry. |
+| Music DNA/profile/settings/clear | Existing profile routes | HTTPS | Preserve opt-in and retention. |
+| [Profile ZIP](PROFILE_ARCHIVE_V1.md) | HTTP-only | HTTPS | Paired export only. Import in HA profile management. |
 | Discover/feed/refresh/play/feedback | HTTP-only | HTTPS | KEEP generation/source/rights boundaries; refresh may cost, play mutates; never automatic after-send replay. |
 | Images/TTS/audio/art/export files | HTTP-only original managed resources | HTTPS | KEEP grants/provenance/expiry; no private grant copied into Broadcast or VibeCast. |
 | Optional native HA action adapter | Existing HA auth only | No new dependency | RETAIN compatibility, same domain handlers; old broad catch→HTTP rule RETIRED. |

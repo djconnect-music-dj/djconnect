@@ -532,6 +532,25 @@
           "device_id": "Apparaat",
           "require_profile": "Profiel verplicht"
         }
+      },
+      "profile_archive_export": {
+        "title": "Profiel exporteren (ZIP)",
+        "data": {
+          "profile_id": "Profiel"
+        }
+      },
+      "profile_archive_download": {
+        "title": "Profiel exporteren (ZIP)",
+        "description": "[Profiel downloaden]({url})\n\nDe link verloopt na vijf minuten."
+      },
+      "profile_archive_import": {
+        "title": "Profiel importeren (ZIP)",
+        "description": "Maakt een nieuw profiel aan. Koppel daarna je apparaten en muziekaccounts opnieuw.",
+        "data": {
+          "archive": "DJConnect ZIP",
+          "profile_name": "Nieuwe profielnaam",
+          "enable_dna": "Music DNA inschakelen als dit in het archief actief was"
+        }
       }
     },
     "error": {
@@ -562,7 +581,8 @@
       "profile_shared_backend_change": "Dit profiel is gekoppeld aan meerdere apparaten. Koppel dit apparaat aan een eigen profiel voordat je de muziekbackend wijzigt.",
       "shared_dj_settings_required": "Dit oude formulier heeft niets opgeslagen. Wijzig je DJ-voorkeuren in een DJConnect-client die gedeelde profielinstellingen ondersteunt.",
       "profile_connection_unavailable": "De bestaande muziekverbinding is niet beschikbaar of niet eenduidig. Herstel die verbinding of kies een ander profiel.",
-      "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw."
+      "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw.",
+      "profile_archive_failed": "Importeren mislukt. Controleer het DJConnect-zipbestand en kies een vrije profielnaam."
     },
     "abort": {
       "profile_edit_unavailable": "Dit profiel is niet meer beschikbaar. Open Profielen beheren opnieuw.",
@@ -826,7 +846,9 @@
         "delete_profile": "Profiel verwijderen",
         "link_device": "Apparaat aan profiel koppelen",
         "unlink_device": "Apparaat ontkoppelen",
-        "set_fallback_profile": "Terugvalprofiel instellen"
+        "set_fallback_profile": "Terugvalprofiel instellen",
+        "export_archive": "Profiel exporteren (ZIP)",
+        "import_archive": "Profiel importeren (ZIP)"
       }
     },
     "profile_privacy_mode": {
@@ -1507,70 +1529,6 @@
         }
       }
     },
-    "music_dna_export": {
-      "name": "Music DNA exporteren",
-      "description": "Exporteer het bestaande profiel als importeerbare djconnect.music_dna.export voor de juiste HA-gebruiker/client.",
-      "fields": {
-        "music_dna_key": {
-          "name": "Music DNA-sleutel",
-          "description": "Optionele Music DNA-contextsleutel; Home Assistant mag deze normaliseren. Verleent geen extra toegang."
-        },
-        "client_type": {
-          "name": "Clienttype",
-          "description": "Optioneel ondersteund DJConnect-clienttype. Laat leeg om het gekoppelde clienttype te gebruiken; Windows is beëindigd."
-        },
-        "client_id": {
-          "name": "Client-ID",
-          "description": "Optionele installatie-ID als clientmetadata."
-        },
-        "device_id": {
-          "name": "Apparaat-ID",
-          "description": "Optioneel DJConnect-apparaat-ID. Laat leeg om het gekoppelde apparaat te gebruiken."
-        },
-        "device_name": {
-          "name": "Apparaatnaam",
-          "description": "Optionele weergavenaam van de aanvragende client."
-        },
-        "app_version": {
-          "name": "Appversie",
-          "description": "Optionele versie van de aanvragende app."
-        }
-      }
-    },
-    "music_dna_import": {
-      "name": "Music DNA importeren",
-      "description": "Importeer een Music DNA-export via de bestaande route. Vereist reeds ingeschakelde Music DNA voor de juiste gebruiker/client.",
-      "fields": {
-        "profile": {
-          "name": "Profiel",
-          "description": "Music DNA-export of profielgegevens die moeten worden geïmporteerd."
-        },
-        "music_dna_key": {
-          "name": "Music DNA-sleutel",
-          "description": "Optionele Music DNA-contextsleutel; Home Assistant mag deze normaliseren. Verleent geen extra toegang."
-        },
-        "client_type": {
-          "name": "Clienttype",
-          "description": "Optioneel ondersteund DJConnect-clienttype. Laat leeg om het gekoppelde clienttype te gebruiken; Windows is beëindigd."
-        },
-        "client_id": {
-          "name": "Client-ID",
-          "description": "Optionele installatie-ID als clientmetadata."
-        },
-        "device_id": {
-          "name": "Apparaat-ID",
-          "description": "Optioneel DJConnect-apparaat-ID. Laat leeg om het gekoppelde apparaat te gebruiken."
-        },
-        "device_name": {
-          "name": "Apparaatnaam",
-          "description": "Optionele weergavenaam van de aanvragende client."
-        },
-        "app_version": {
-          "name": "Appversie",
-          "description": "Optionele versie van de aanvragende app."
-        }
-      }
-    },
     "clear_ask_dj_history": {
       "name": "Ask DJ-geschiedenis wissen",
       "description": "Wis alleen de Ask DJ-servergeschiedenis van de aangemelde HA-gebruiker. Verhoog clear_revision en history_revision voor clientsynchronisatie.",
@@ -1789,20 +1747,6 @@
       "name": "Apparaatkoppeling vergeten",
       "description": "Wis de lokale koppeling op het apparaat via /api/device/forget. Koppel het apparaat daarna opnieuw."
     },
-    "profile_export": {
-      "name": "Profiel exporteren",
-      "description": "Exporteer het gekozen DJConnect-profiel zonder OAuth-, provider-, HA-, APNs- of apparaattokens.",
-      "fields": {
-        "profile_id": {
-          "name": "Profiel",
-          "description": "Optioneel profiel-ID voor resolutie en autorisatie. Zonder ID gelden de bestaande apparaat-, HA-gebruiker- en terugvalregels."
-        },
-        "include_personal_data": {
-          "name": "Persoonlijke gegevens opnemen",
-          "description": "Neem toegestane Music DNA-, sfeer- en voorkeursgegevens op. Privé- en gastveilige exports blijven persoonlijke gegevens afschermen."
-        }
-      }
-    },
     "household_export": {
       "name": "Huishouden exporteren",
       "description": "Exporteer niet-geheime huishouden-, profiel-, koppelings- en accountmetadata. Providercredentials moeten na import opnieuw worden gekoppeld.",
@@ -1820,38 +1764,6 @@
         "profile_id": {
           "name": "Profiel",
           "description": "Optioneel profiel-ID voor resolutie en autorisatie. Zonder ID gelden de bestaande apparaat-, HA-gebruiker- en terugvalregels."
-        }
-      }
-    },
-    "profile_import": {
-      "name": "Profiel importeren",
-      "description": "Importeer één profiel. Geheimachtige velden worden geweigerd; ontbrekende providercredentials vereisen opnieuw koppelen.",
-      "fields": {
-        "export": {
-          "name": "Exportbestand",
-          "description": "Bestaande exportgegevens die moeten worden geïmporteerd."
-        },
-        "overwrite": {
-          "name": "Overschrijven",
-          "description": "Sta expliciet toe dat bestaande gegevens door deze import worden vervangen."
-        },
-        "reassign_id": {
-          "name": "Nieuw profiel-ID maken",
-          "description": "Maak bij een bestaand export-ID een nieuw ID voor het geïmporteerde profiel."
-        }
-      }
-    },
-    "household_import": {
-      "name": "Huishouden importeren",
-      "description": "Importeer een huishouden of niet-geheime integratie-export. Bestaande profielen worden alleen bij expliciet overschrijven vervangen.",
-      "fields": {
-        "export": {
-          "name": "Exportbestand",
-          "description": "Bestaande exportgegevens die moeten worden geïmporteerd."
-        },
-        "overwrite": {
-          "name": "Overschrijven",
-          "description": "Sta expliciet toe dat bestaande gegevens door deze import worden vervangen."
         }
       }
     },

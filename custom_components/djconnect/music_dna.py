@@ -1581,8 +1581,8 @@ def _profile_privacy_dashboard(memory: dict[str, Any], listening: dict[str, Any]
         },
         "controls": {
             "clear_supported": True,
-            "export_supported": True,
-            "import_supported": True,
+            "export_supported": False,
+            "import_supported": False,
             "opt_out_preserves_clear": True,
         },
     }

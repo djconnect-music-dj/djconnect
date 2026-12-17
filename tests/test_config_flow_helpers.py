@@ -2089,6 +2089,27 @@ class ConfigFlowHelperTest(unittest.TestCase):
                 self.assertEqual({key.key for key in result["data_schema"].schema}, expected)
         self.assertEqual(set(manager.household.profiles), {first.profile_id, second.profile_id})
 
+    def test_archive_steps_only_offer_profile_management_fields(self):
+        flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))
+        flow.hass = types.SimpleNamespace(data={})
+        manager = self.config_flow._profile_storage(flow.hass)
+        owner = asyncio.run(manager.async_create_profile("DJ")).profile_id
+        auth = types.SimpleNamespace(async_sign_path=lambda hass, path, ttl: path + "?signed")
+        with patch.dict("sys.modules", {"homeassistant.components.http.auth": auth}):
+            result = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "export_archive"}))
+            self.assertEqual(result["step_id"], "profile_archive_export")
+            self.assertEqual({field.key for field in result["data_schema"].schema}, {"profile_id"})
+            result = asyncio.run(flow.async_step_profile_archive_export({"profile_id": owner}))
+            self.assertEqual(result["description_placeholders"]["url"],
+                             "/api/djconnect/v1/profile/download/" + owner + "?signed")
+        selector = self.config_flow.selector
+        with patch.object(selector, "FileSelectorConfig", dict, create=True), \
+                patch.object(selector, "FileSelector", lambda value: value, create=True):
+            result = asyncio.run(flow.async_step_profile_platform({"profile_platform_action": "import_archive"}))
+            self.assertEqual(result["step_id"], "profile_archive_import")
+            self.assertEqual({field.key for field in result["data_schema"].schema},
+                             {"archive", "profile_name", "enable_dna"})
+
     def test_options_flow_adds_profile(self) -> None:
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
         flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))

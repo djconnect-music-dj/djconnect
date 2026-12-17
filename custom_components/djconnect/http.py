@@ -4294,56 +4294,6 @@ class DJConnectMusicDnaClearView(HomeAssistantView):
         return self.json(result, status_code=status_code)
 
 
-class DJConnectMusicDnaImportView(HomeAssistantView):
-    url = API_MUSIC_DNA_IMPORT
-    name = "api:djconnect:music_dna_import"
-    requires_auth = False
-
-    def __init__(self, hass):
-        self.hass = hass
-
-    async def post(self, request):
-        hass = request.app["hass"]
-        try:
-            data = await request.json()
-        except Exception:  # noqa: BLE001
-            return _json_error(self, "invalid_json", 400)
-        from .api_handlers import async_handle_music_dna_import_payload
-
-        result, status_code = await async_handle_music_dna_import_payload(
-            hass,
-            data,
-            headers=request.headers,
-            user_id=_request_user_id(request),
-        )
-        return self.json(result, status_code=status_code)
-
-
-class DJConnectMusicDnaExportView(HomeAssistantView):
-    url = API_MUSIC_DNA_EXPORT
-    name = "api:djconnect:music_dna_export"
-    requires_auth = False
-
-    def __init__(self, hass):
-        self.hass = hass
-
-    async def post(self, request):
-        hass = request.app["hass"]
-        try:
-            data = await request.json()
-        except Exception:  # noqa: BLE001
-            return _json_error(self, "invalid_json", 400)
-        from .api_handlers import async_handle_music_dna_export_payload
-
-        result, status_code = await async_handle_music_dna_export_payload(
-            hass,
-            data,
-            headers=request.headers,
-            user_id=_request_user_id(request),
-        )
-        return self.json(result, status_code=status_code)
-
-
 class DJConnectPushRegisterView(HomeAssistantView):
     url = API_PUSH_REGISTER
     name = "api:djconnect:push_register"
@@ -4579,29 +4529,60 @@ class DJConnectAskDjHistoryView(_DJConnectSessionView):
         return self.json(result, status_code=status_code)
 
 
-class DJConnectAskDjHistoryExportView(_DJConnectSessionView):
-    url = API_ASK_DJ_HISTORY_EXPORT
-    name = "api:djconnect:ask_dj_history_export"
-    requires_auth = False
+def _archive_response(data):
+    return web.Response(body=data, content_type="application/zip", headers={
+        "Content-Disposition": 'attachment; filename="DJConnect-profile.zip"',
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    })
 
-    def __init__(self, hass):
-        self.hass = hass
+
+class DJConnectProfileArchiveView(_DJConnectSessionView):
+    url = "/api/djconnect/v1/profile/export"
+    name = "api:djconnect:profile_archive"
 
     async def post(self, request):
-        hass = request.app["hass"]
-        try:
-            data = await request.json()
-        except Exception:  # noqa: BLE001
-            return _json_error(self, "invalid_json", 400)
-        from .api_handlers import async_handle_ask_dj_history_export_payload
+        from .api_handlers import _conversation_profile_fence, _session_profile_context
+        from .profile_archive import export_archive
+        from .session_conversation import SessionConversationError
 
-        result, status_code = await async_handle_ask_dj_history_export_payload(
-            hass,
-            data,
-            headers=request.headers,
-            user_id=_request_user_id(request),
-        )
-        return self.json(result, status_code=status_code)
+        data = await self._payload(request)
+        if not data:
+            return self.json({"error": "invalid_request"}, 400)
+        runtime, context, error, status = await _session_profile_context(
+            self.hass, data, headers=request.headers, user_id=None, source="profile_export")
+        if error is not None:
+            return self.json(error, status)
+        if not context.privacy_policy.allow_profile_export:
+            return self.json({"error": "profile_export_denied"}, 403)
+        try:
+            _conversation_profile_fence(self.hass, runtime, data, request.headers, context)
+            raw = await export_archive(self.hass, context.profile_id)
+            _conversation_profile_fence(self.hass, runtime, data, request.headers, context)
+        except (PermissionError, SessionConversationError):
+            return self.json({"error": "profile_export_denied"}, 403)
+        except (ValueError, KeyError, RuntimeError):
+            return self.json({"error": "profile_archive_unavailable"}, 409)
+        return _archive_response(raw)
+
+
+class DJConnectProfileDownloadView(HomeAssistantView):
+    url = "/api/djconnect/v1/profile/download/{profile_id}"
+    name = "api:djconnect:profile_download"
+    requires_auth = True
+
+    async def get(self, request, profile_id):
+        from homeassistant.components.http import KEY_HASS_USER
+        from .profile_archive import export_archive
+
+        if not request[KEY_HASS_USER].is_admin:
+            raise web.HTTPForbidden
+        try:
+            raw = await export_archive(request.app["hass"], profile_id)
+        except (ValueError, KeyError, RuntimeError, PermissionError):
+            raise web.HTTPConflict from None
+        return _archive_response(raw)
 
 
 class DJConnectAskDjHistoryClearView(_DJConnectSessionView):

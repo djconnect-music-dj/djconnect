@@ -1189,113 +1189,6 @@ clear_music_dna:
         text:
           multiline: false
 
-music_dna_export:
-  name: Music DNA export
-  description: >
-    Export the current Music DNA profile through the same backend path as
-    /api/djconnect/v1/music_dna/export. The response is an importable
-    djconnect.music_dna.export envelope for the resolved Home Assistant
-    user/client context.
-  fields:
-    music_dna_key:
-      name: Music DNA key
-      description: Optional Music DNA key to export.
-      required: false
-      selector:
-        text:
-          multiline: false
-    client_type:
-      name: Client type
-      description: Optional DJConnect client type used when resolving Music DNA.
-      required: false
-      selector:
-        text:
-          multiline: false
-    client_id:
-      name: Client ID
-      description: Optional app/client install id metadata.
-      required: false
-      selector:
-        text:
-          multiline: false
-    device_id:
-      name: Device ID
-      description: Optional DJConnect device/client id.
-      required: false
-      selector:
-        text:
-          multiline: false
-    device_name:
-      name: Device name
-      description: Optional display name for the requesting client.
-      required: false
-      selector:
-        text:
-          multiline: false
-    app_version:
-      name: App version
-      description: Optional requesting app version metadata included in the export envelope.
-      required: false
-      selector:
-        text:
-          multiline: false
-
-music_dna_import:
-  name: Music DNA import
-  description: >
-    Import a Music DNA export envelope through the same backend path as
-    /api/djconnect/v1/music_dna/import. Music DNA must already be enabled for
-    the resolved Home Assistant user/client context.
-  fields:
-    profile:
-      name: Profile
-      description: Music DNA export envelope or profile payload to import.
-      required: true
-      selector:
-        object:
-    music_dna_key:
-      name: Music DNA key
-      description: Optional Music DNA key to import into.
-      required: false
-      selector:
-        text:
-          multiline: false
-    client_type:
-      name: Client type
-      description: Optional DJConnect client type used when resolving Music DNA.
-      required: false
-      selector:
-        text:
-          multiline: false
-    client_id:
-      name: Client ID
-      description: Optional app/client install id metadata.
-      required: false
-      selector:
-        text:
-          multiline: false
-    device_id:
-      name: Device ID
-      description: Optional DJConnect device/client id.
-      required: false
-      selector:
-        text:
-          multiline: false
-    device_name:
-      name: Device name
-      description: Optional display name for the requesting client.
-      required: false
-      selector:
-        text:
-          multiline: false
-    app_version:
-      name: App version
-      description: Optional requesting app version metadata.
-      required: false
-      selector:
-        text:
-          multiline: false
-
 clear_ask_dj_history:
   name: Clear Ask DJ history
   description: >
@@ -1693,27 +1586,6 @@ forget_device:
     through /api/device/forget. Re-pair the device afterwards.
   fields: {}
 
-profile_export:
-  name: Export profile
-  description: >
-    Export the resolved DJConnect Profile without OAuth tokens, provider secrets,
-    Home Assistant tokens, APNs tokens or device tokens.
-  fields:
-    profile_id:
-      name: Profile ID
-      description: Optional explicit Profile ID. Device, HA user and fallback resolution are used when omitted.
-      required: false
-      selector:
-        text:
-          multiline: false
-    include_personal_data:
-      name: Include personal data
-      description: Include allowed personal references such as Music DNA, mood and likes. Guest-safe/private exports still redact personal state.
-      required: false
-      default: true
-      selector:
-        boolean:
-
 household_export:
   name: Export household
   description: >
@@ -1741,53 +1613,6 @@ integration_export:
       selector:
         text:
           multiline: false
-
-profile_import:
-  name: Import profile
-  description: >
-    Import a single DJConnect Profile export. Secret-like fields are rejected and
-    provider accounts must be re-linked where credentials are missing.
-  fields:
-    export:
-      name: Export
-      description: Profile export envelope.
-      required: true
-      selector:
-        object:
-    overwrite:
-      name: Overwrite
-      description: Allow replacing an existing profile with the same ID.
-      required: false
-      default: false
-      selector:
-        boolean:
-    reassign_id:
-      name: Reassign ID
-      description: Create a new imported Profile ID when the export ID already exists.
-      required: false
-      default: false
-      selector:
-        boolean:
-
-household_import:
-  name: Import household
-  description: >
-    Import a household or full non-secret integration export. Existing profiles
-    are not overwritten unless overwrite is true.
-  fields:
-    export:
-      name: Export
-      description: Household or integration export envelope.
-      required: true
-      selector:
-        object:
-    overwrite:
-      name: Overwrite
-      description: Allow replacing the existing Profile Platform household state.
-      required: false
-      default: false
-      selector:
-        boolean:
 
 clear_profile_state:
   name: Clear profile state

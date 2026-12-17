@@ -1,3 +1,10 @@
+## 2026-12-17 — Profile archive v1
+
+[Profile transfer](docs/product/PROFILE_ARCHIVE_V1.md) uses one Core-generated ZIP.
+Home Assistant profile management owns import and export. Paired Apple and Pi
+settings can download the bound profile, including when Music DNA is disabled.
+Retire standalone chat and listening-profile file transfers.
+
 ## HA-native conversation implementation — 22 November 2026
 
 ## 2026-11-23 shared HA and browser participation candidate

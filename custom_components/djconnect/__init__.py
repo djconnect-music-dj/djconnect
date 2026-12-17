@@ -90,7 +90,8 @@ from .http import (
     DJConnectCommandView,
     DJConnectTransportCapabilitiesView,
     DJConnectAskDjHistoryClearView,
-    DJConnectAskDjHistoryExportView,
+    DJConnectProfileArchiveView,
+    DJConnectProfileDownloadView,
     DJConnectAskDjHistoryStateView,
     DJConnectAskDjHistoryView,
     DJConnectAskDjPrivateReplyView,
@@ -104,8 +105,6 @@ from .http import (
     DJConnectMusicDiscoveryRefreshView,
     DJConnectMusicDiscoveryView,
     DJConnectMusicDnaClearView,
-    DJConnectMusicDnaExportView,
-    DJConnectMusicDnaImportView,
     DJConnectMusicDnaProfileView,
     DJConnectMusicDnaSettingsView,
     DJConnectPairView,
@@ -1629,33 +1628,6 @@ DEVELOPER_SERVICE_SCHEMAS = {
             vol.Optional("timezone"): str,
         }
     ),
-    "music_dna_export": _developer_service_schema(
-        {
-            vol.Optional("music_dna_key"): str,
-            vol.Optional("profile_id"): str,
-            vol.Optional("client_type"): str,
-            vol.Optional("client_id"): str,
-            vol.Optional("device_id"): str,
-            vol.Optional("device_name"): str,
-            vol.Optional("app_version"): str,
-            vol.Optional("locale"): str,
-            vol.Optional("timezone"): str,
-        }
-    ),
-    "music_dna_import": _developer_service_schema(
-        {
-            vol.Required("profile"): object,
-            vol.Optional("music_dna_key"): str,
-            vol.Optional("profile_id"): str,
-            vol.Optional("client_type"): str,
-            vol.Optional("client_id"): str,
-            vol.Optional("device_id"): str,
-            vol.Optional("device_name"): str,
-            vol.Optional("app_version"): str,
-            vol.Optional("locale"): str,
-            vol.Optional("timezone"): str,
-        }
-    ),
     "clear_ask_dj_history": _developer_service_schema(
         {
             vol.Optional("music_dna_key"): str,
@@ -1679,14 +1651,6 @@ DEVELOPER_SERVICE_SCHEMAS = {
             vol.Optional("generation"): int,
         }
     ),
-    "profile_export": _developer_service_schema(
-        {
-            vol.Optional("profile_id"): str,
-            vol.Optional("device_id"): str,
-            vol.Optional("client_type"): str,
-            vol.Optional("include_personal_data", default=True): bool,
-        }
-    ),
     "household_export": _developer_service_schema(
         {
             vol.Optional("profile_id"): str,
@@ -1697,23 +1661,6 @@ DEVELOPER_SERVICE_SCHEMAS = {
     "integration_export": _developer_service_schema(
         {
             vol.Optional("profile_id"): str,
-            vol.Optional("device_id"): str,
-            vol.Optional("client_type"): str,
-        }
-    ),
-    "profile_import": _developer_service_schema(
-        {
-            vol.Required("export"): object,
-            vol.Optional("overwrite", default=False): bool,
-            vol.Optional("reassign_id", default=False): bool,
-            vol.Optional("device_id"): str,
-            vol.Optional("client_type"): str,
-        }
-    ),
-    "household_import": _developer_service_schema(
-        {
-            vol.Required("export"): object,
-            vol.Optional("overwrite", default=False): bool,
             vol.Optional("device_id"): str,
             vol.Optional("client_type"): str,
         }
@@ -1897,7 +1844,8 @@ def register_http_views(hass: HomeAssistant) -> None:
             DJConnectAskDjIdleSuggestionView(hass),
             DJConnectAskDjHistoryView(hass),
             DJConnectAskDjPrivateReplyView(hass),
-            DJConnectAskDjHistoryExportView(hass),
+            DJConnectProfileArchiveView(hass),
+            DJConnectProfileDownloadView(),
             DJConnectAskDjHistoryStateView(hass),
             DJConnectAskDjHistoryClearView(hass),
             DJConnectCommandView(hass),
@@ -1955,8 +1903,6 @@ def register_http_views(hass: HomeAssistant) -> None:
             DJConnectMusicDnaProfileView(hass),
             DJConnectMusicDnaSettingsView(hass),
             DJConnectMusicDnaClearView(hass),
-            DJConnectMusicDnaExportView(hass),
-            DJConnectMusicDnaImportView(hass),
             DJConnectEventView(hass),
             DJConnectTtsView(hass),
             DJConnectImageProxyView(hass),
@@ -2803,39 +2749,6 @@ def _register_developer_services(
         )
         return result
 
-    async def handle_music_dna_export(call: ServiceCall) -> dict[str, Any]:
-        from .api_handlers import async_handle_music_dna_export_payload
-
-        payload = ask_dj_service_payload(call)
-        _LOGGER.debug(
-            "DJConnect Music DNA export service request client_type=%s",
-            payload.get(CONF_CLIENT_TYPE),
-        )
-        result, _status = await async_handle_music_dna_export_payload(
-            hass,
-            payload,
-            headers=ask_dj_service_headers(payload),
-            user_id=ask_dj_service_user_id(call),
-        )
-        return result
-
-    async def handle_music_dna_import(call: ServiceCall) -> dict[str, Any]:
-        from .api_handlers import async_handle_music_dna_import_payload
-
-        payload = ask_dj_service_payload(call)
-        _LOGGER.debug(
-            "DJConnect Music DNA import service request client_type=%s profile_present=%s",
-            payload.get(CONF_CLIENT_TYPE),
-            "profile" in payload,
-        )
-        result, _status = await async_handle_music_dna_import_payload(
-            hass,
-            payload,
-            headers=ask_dj_service_headers(payload),
-            user_id=ask_dj_service_user_id(call),
-        )
-        return result
-
     async def handle_clear_ask_dj_history(call: ServiceCall) -> dict[str, Any]:
         from .api_handlers import async_handle_ask_dj_history_clear_payload
 
@@ -2872,18 +2785,6 @@ def _register_developer_services(
         )
         return result
 
-    async def handle_profile_export(call: ServiceCall) -> dict[str, Any]:
-        from .api_handlers import async_handle_profile_export_payload
-
-        payload = ask_dj_service_payload(call)
-        result, _status = await async_handle_profile_export_payload(
-            hass,
-            payload,
-            headers=ask_dj_service_headers(payload),
-            user_id=ask_dj_service_user_id(call),
-        )
-        return result
-
     async def handle_household_export(call: ServiceCall) -> dict[str, Any]:
         from .api_handlers import async_handle_household_export_payload
 
@@ -2901,30 +2802,6 @@ def _register_developer_services(
 
         payload = ask_dj_service_payload(call)
         result, _status = await async_handle_integration_export_payload(
-            hass,
-            payload,
-            headers=ask_dj_service_headers(payload),
-            user_id=ask_dj_service_user_id(call),
-        )
-        return result
-
-    async def handle_profile_import(call: ServiceCall) -> dict[str, Any]:
-        from .api_handlers import async_handle_profile_import_payload
-
-        payload = ask_dj_service_payload(call)
-        result, _status = await async_handle_profile_import_payload(
-            hass,
-            payload,
-            headers=ask_dj_service_headers(payload),
-            user_id=ask_dj_service_user_id(call),
-        )
-        return result
-
-    async def handle_household_import(call: ServiceCall) -> dict[str, Any]:
-        from .api_handlers import async_handle_household_import_payload
-
-        payload = ask_dj_service_payload(call)
-        result, _status = await async_handle_household_import_payload(
             hass,
             payload,
             headers=ask_dj_service_headers(payload),
@@ -3071,15 +2948,10 @@ def _register_developer_services(
         "music_dna_profile": (handle_music_dna_profile, "optional"),
         "set_music_dna_enabled": (handle_set_music_dna_enabled, "optional"),
         "clear_music_dna": (handle_clear_music_dna, "optional"),
-        "music_dna_export": (handle_music_dna_export, "optional"),
-        "music_dna_import": (handle_music_dna_import, "optional"),
         "clear_ask_dj_history": (handle_clear_ask_dj_history, "optional"),
         "ask_dj_history_state": (handle_ask_dj_history_state, "optional"),
-        "profile_export": (handle_profile_export, "optional"),
         "household_export": (handle_household_export, "optional"),
         "integration_export": (handle_integration_export, "optional"),
-        "profile_import": (handle_profile_import, "optional"),
-        "household_import": (handle_household_import, "optional"),
         "clear_profile_state": (handle_clear_profile_state, "optional"),
         "start_session": (handle_start_session, "optional"),
         "end_session": (handle_end_session, "optional"),

@@ -532,6 +532,25 @@
           "device_id": "Device",
           "require_profile": "Require a profile"
         }
+      },
+      "profile_archive_export": {
+        "title": "Export profile (ZIP)",
+        "data": {
+          "profile_id": "Profile"
+        }
+      },
+      "profile_archive_download": {
+        "title": "Export profile (ZIP)",
+        "description": "[Download profile]({url})\n\nLink expires in five minutes."
+      },
+      "profile_archive_import": {
+        "title": "Import profile (ZIP)",
+        "description": "Creates a new profile. Reconnect devices and music accounts afterwards.",
+        "data": {
+          "archive": "DJConnect ZIP",
+          "profile_name": "New profile name",
+          "enable_dna": "Enable Music DNA if enabled in the archive"
+        }
       }
     },
     "error": {
@@ -562,7 +581,8 @@
       "profile_shared_backend_change": "Dit profiel is gekoppeld aan meerdere apparaten. Koppel dit apparaat aan een eigen profiel voordat je de muziekbackend wijzigt.",
       "shared_dj_settings_required": "This old form has saved nothing. Use a DJConnect client that supports shared Profile settings to change your DJ preferences.",
       "profile_connection_unavailable": "The existing music connection is unavailable or ambiguous. Restore that connection, or choose another profile.",
-      "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw."
+      "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw.",
+      "profile_archive_failed": "Import failed. Check the DJConnect ZIP file and choose an unused profile name."
     },
     "abort": {
       "profile_edit_unavailable": "This profile is no longer available. Open Manage profiles again.",
@@ -826,7 +846,9 @@
         "delete_profile": "Delete profile",
         "link_device": "Link device to profile",
         "unlink_device": "Unlink device",
-        "set_fallback_profile": "Set fallback profile"
+        "set_fallback_profile": "Set fallback profile",
+        "export_archive": "Export profile (ZIP)",
+        "import_archive": "Import profile (ZIP)"
       }
     },
     "profile_privacy_mode": {
@@ -1507,70 +1529,6 @@
         }
       }
     },
-    "music_dna_export": {
-      "name": "Music DNA export",
-      "description": "Export the current Music DNA profile through the same backend path as /api/djconnect/v1/music_dna/export. The response is an importable djconnect.music_dna.export envelope for the resolved Home Assistant user/client context.",
-      "fields": {
-        "music_dna_key": {
-          "name": "Music DNA key",
-          "description": "Optional Music DNA key to export."
-        },
-        "client_type": {
-          "name": "Client type",
-          "description": "Optional DJConnect client type used when resolving Music DNA."
-        },
-        "client_id": {
-          "name": "Client ID",
-          "description": "Optional app/client install id metadata."
-        },
-        "device_id": {
-          "name": "Device ID",
-          "description": "Optional DJConnect device/client id."
-        },
-        "device_name": {
-          "name": "Device name",
-          "description": "Optional display name for the requesting client."
-        },
-        "app_version": {
-          "name": "App version",
-          "description": "Optional requesting app version metadata included in the export envelope."
-        }
-      }
-    },
-    "music_dna_import": {
-      "name": "Music DNA import",
-      "description": "Import a Music DNA export envelope through the same backend path as /api/djconnect/v1/music_dna/import. Music DNA must already be enabled for the resolved Home Assistant user/client context.",
-      "fields": {
-        "profile": {
-          "name": "Profile",
-          "description": "Music DNA export envelope or profile payload to import."
-        },
-        "music_dna_key": {
-          "name": "Music DNA key",
-          "description": "Optional Music DNA key to import into."
-        },
-        "client_type": {
-          "name": "Client type",
-          "description": "Optional DJConnect client type used when resolving Music DNA."
-        },
-        "client_id": {
-          "name": "Client ID",
-          "description": "Optional app/client install id metadata."
-        },
-        "device_id": {
-          "name": "Device ID",
-          "description": "Optional DJConnect device/client id."
-        },
-        "device_name": {
-          "name": "Device name",
-          "description": "Optional display name for the requesting client."
-        },
-        "app_version": {
-          "name": "App version",
-          "description": "Optional requesting app version metadata."
-        }
-      }
-    },
     "clear_ask_dj_history": {
       "name": "Clear Ask DJ history",
       "description": "Clear server-side Ask DJ history for the authenticated Home Assistant user. The backend increases clear_revision and history_revision so clients know they must clear local chat cache.",
@@ -1789,20 +1747,6 @@
       "name": "Forget device pairing",
       "description": "Developer helper: ask the paired DJConnect device to forget its local pairing through /api/device/forget. Re-pair the device afterwards."
     },
-    "profile_export": {
-      "name": "Export profile",
-      "description": "Export the resolved DJConnect Profile without OAuth tokens, provider secrets, Home Assistant tokens, APNs tokens or device tokens.",
-      "fields": {
-        "profile_id": {
-          "name": "Profile ID",
-          "description": "Optional explicit Profile ID. Device, HA user and fallback resolution are used when omitted."
-        },
-        "include_personal_data": {
-          "name": "Include personal data",
-          "description": "Include allowed personal references such as Music DNA, mood and likes. Guest-safe/private exports still redact personal state."
-        }
-      }
-    },
     "household_export": {
       "name": "Export household",
       "description": "Export household Profile Platform metadata, mappings, backend/account metadata and non-secret configuration. Provider credentials must be re-linked after import.",
@@ -1820,38 +1764,6 @@
         "profile_id": {
           "name": "Profile ID",
           "description": "Optional Profile ID used only for profile resolution/authorization context."
-        }
-      }
-    },
-    "profile_import": {
-      "name": "Import profile",
-      "description": "Import a single DJConnect Profile export. Secret-like fields are rejected and provider accounts must be re-linked where credentials are missing.",
-      "fields": {
-        "export": {
-          "name": "Export",
-          "description": "Profile export envelope."
-        },
-        "overwrite": {
-          "name": "Overwrite",
-          "description": "Allow replacing an existing profile with the same ID."
-        },
-        "reassign_id": {
-          "name": "Reassign ID",
-          "description": "Create a new imported Profile ID when the export ID already exists."
-        }
-      }
-    },
-    "household_import": {
-      "name": "Import household",
-      "description": "Import a household or full non-secret integration export. Existing profiles are not overwritten unless overwrite is true.",
-      "fields": {
-        "export": {
-          "name": "Export",
-          "description": "Household or integration export envelope."
-        },
-        "overwrite": {
-          "name": "Overwrite",
-          "description": "Allow replacing the existing Profile Platform household state."
         }
       }
     },

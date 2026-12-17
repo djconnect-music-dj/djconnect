@@ -532,6 +532,25 @@
           "device_id": "Gerät",
           "require_profile": "Profil erforderlich"
         }
+      },
+      "profile_archive_export": {
+        "title": "Profil exportieren (ZIP)",
+        "data": {
+          "profile_id": "Profil"
+        }
+      },
+      "profile_archive_download": {
+        "title": "Profil exportieren (ZIP)",
+        "description": "[Profil herunterladen]({url})\n\nDer Link ist fünf Minuten gültig."
+      },
+      "profile_archive_import": {
+        "title": "Profil importieren (ZIP)",
+        "description": "Erstellt ein neues Profil. Verbinde danach Geräte und Musikkonten erneut.",
+        "data": {
+          "archive": "DJConnect ZIP",
+          "profile_name": "Neuer Profilname",
+          "enable_dna": "Music DNA aktivieren, falls im Archiv aktiv"
+        }
       }
     },
     "error": {
@@ -562,7 +581,8 @@
       "profile_shared_backend_change": "Dieses Profil ist mit mehreren Geräten verknüpft. Verknüpfe dieses Gerät mit einem eigenen Profil, bevor du das Musik-Backend änderst.",
       "shared_dj_settings_required": "Dieses alte Formular hat nichts gespeichert. Ändere deine DJ-Vorlieben in einem DJConnect-Client, der gemeinsame Profileinstellungen unterstützt.",
       "profile_connection_unavailable": "Die bestehende Musikverbindung ist nicht verfügbar oder nicht eindeutig. Stelle sie wieder her oder wähle ein anderes Profil.",
-      "guest_participation_unavailable": "Die Live-Freigabe, der Wunsch oder die Berechtigung hat sich geändert. Öffne die Einstellungen erneut."
+      "guest_participation_unavailable": "Die Live-Freigabe, der Wunsch oder die Berechtigung hat sich geändert. Öffne die Einstellungen erneut.",
+      "profile_archive_failed": "Import fehlgeschlagen. Prüfe die DJConnect-ZIP-Datei und wähle einen freien Profilnamen."
     },
     "abort": {
       "profile_edit_unavailable": "Dieses Profil ist nicht mehr verfügbar. Öffne die Profilverwaltung erneut.",
@@ -826,7 +846,9 @@
         "delete_profile": "Profil löschen",
         "link_device": "Gerät mit Profil verknüpfen",
         "unlink_device": "Gerät trennen",
-        "set_fallback_profile": "Fallback-Profil festlegen"
+        "set_fallback_profile": "Fallback-Profil festlegen",
+        "export_archive": "Profil exportieren (ZIP)",
+        "import_archive": "Profil importieren (ZIP)"
       }
     },
     "profile_privacy_mode": {
@@ -1507,70 +1529,6 @@
         }
       }
     },
-    "music_dna_export": {
-      "name": "Music DNA exportieren",
-      "description": "Exportiert das bestehende Profil als importierbares djconnect.music_dna.export für den zugehörigen HA-Nutzer/Client.",
-      "fields": {
-        "music_dna_key": {
-          "name": "Music DNA-Schlüssel",
-          "description": "Optionaler Music DNA-Kontextschlüssel; Home Assistant darf ihn normalisieren. Gewährt keinen zusätzlichen Zugriff."
-        },
-        "client_type": {
-          "name": "Clienttyp",
-          "description": "Optionaler unterstützter DJConnect-Clienttyp. Leer lassen, um den gekoppelten Typ zu verwenden; Windows wurde eingestellt."
-        },
-        "client_id": {
-          "name": "Client-ID",
-          "description": "Optionale Installations-ID als Clientmetadaten."
-        },
-        "device_id": {
-          "name": "Geräte-ID",
-          "description": "Optionale DJConnect-Geräte-ID. Leer lassen, um das gekoppelte Gerät zu verwenden."
-        },
-        "device_name": {
-          "name": "Gerätename",
-          "description": "Optionaler Anzeigename des anfragenden Clients."
-        },
-        "app_version": {
-          "name": "App-Version",
-          "description": "Optionale Version der anfragenden App."
-        }
-      }
-    },
-    "music_dna_import": {
-      "name": "Music DNA importieren",
-      "description": "Importiert einen Music DNA-Export über den bestehenden Weg. Music DNA muss für den zugehörigen Nutzer/Client bereits aktiviert sein.",
-      "fields": {
-        "profile": {
-          "name": "Profil",
-          "description": "Zu importierender Music DNA-Export oder Profildaten."
-        },
-        "music_dna_key": {
-          "name": "Music DNA-Schlüssel",
-          "description": "Optionaler Music DNA-Kontextschlüssel; Home Assistant darf ihn normalisieren. Gewährt keinen zusätzlichen Zugriff."
-        },
-        "client_type": {
-          "name": "Clienttyp",
-          "description": "Optionaler unterstützter DJConnect-Clienttyp. Leer lassen, um den gekoppelten Typ zu verwenden; Windows wurde eingestellt."
-        },
-        "client_id": {
-          "name": "Client-ID",
-          "description": "Optionale Installations-ID als Clientmetadaten."
-        },
-        "device_id": {
-          "name": "Geräte-ID",
-          "description": "Optionale DJConnect-Geräte-ID. Leer lassen, um das gekoppelte Gerät zu verwenden."
-        },
-        "device_name": {
-          "name": "Gerätename",
-          "description": "Optionaler Anzeigename des anfragenden Clients."
-        },
-        "app_version": {
-          "name": "App-Version",
-          "description": "Optionale Version der anfragenden App."
-        }
-      }
-    },
     "clear_ask_dj_history": {
       "name": "Ask DJ-Verlauf löschen",
       "description": "Löscht nur den Ask DJ-Serververlauf des angemeldeten HA-Nutzers. Erhöht clear_revision und history_revision zur Client-Synchronisierung.",
@@ -1789,20 +1747,6 @@
       "name": "Gerätekopplung vergessen",
       "description": "Löscht die lokale Gerätekopplung über /api/device/forget. Danach das Gerät erneut koppeln."
     },
-    "profile_export": {
-      "name": "Profil exportieren",
-      "description": "Exportiert das gewählte DJConnect-Profil ohne OAuth-, Anbieter-, HA-, APNs- oder Gerätetoken.",
-      "fields": {
-        "profile_id": {
-          "name": "Profil",
-          "description": "Optionale Profil-ID zur Auflösung und Autorisierung. Ohne ID gelten die bestehenden Geräte-, HA-Nutzer- und Rückfallregeln."
-        },
-        "include_personal_data": {
-          "name": "Persönliche Daten einschließen",
-          "description": "Schließt erlaubte Music DNA-, Stimmungs- und Präferenzdaten ein. Private und gastsichere Exporte schützen persönliche Daten weiterhin."
-        }
-      }
-    },
     "household_export": {
       "name": "Haushalt exportieren",
       "description": "Exportiert nicht geheime Haushalts-, Profil-, Zuordnungs- und Kontometadaten. Anbieterzugänge müssen nach dem Import erneut verknüpft werden.",
@@ -1820,38 +1764,6 @@
         "profile_id": {
           "name": "Profil",
           "description": "Optionale Profil-ID zur Auflösung und Autorisierung. Ohne ID gelten die bestehenden Geräte-, HA-Nutzer- und Rückfallregeln."
-        }
-      }
-    },
-    "profile_import": {
-      "name": "Profil importieren",
-      "description": "Importiert ein Profil. Geheimnisähnliche Felder werden abgelehnt; fehlende Anbieterzugänge erfordern erneute Verknüpfung.",
-      "fields": {
-        "export": {
-          "name": "Exportdatei",
-          "description": "Zu importierende bestehende Exportdaten."
-        },
-        "overwrite": {
-          "name": "Überschreiben",
-          "description": "Erlaubt ausdrücklich das Ersetzen bestehender Daten durch diesen Import."
-        },
-        "reassign_id": {
-          "name": "Neue Profil-ID erstellen",
-          "description": "Erstellt bei bereits vorhandener Export-ID eine neue ID für das importierte Profil."
-        }
-      }
-    },
-    "household_import": {
-      "name": "Haushalt importieren",
-      "description": "Importiert einen Haushalt oder nicht geheimen Integrationsexport. Bestehende Profile werden nur bei ausdrücklicher Überschreibfreigabe ersetzt.",
-      "fields": {
-        "export": {
-          "name": "Exportdatei",
-          "description": "Zu importierende bestehende Exportdaten."
-        },
-        "overwrite": {
-          "name": "Überschreiben",
-          "description": "Erlaubt ausdrücklich das Ersetzen bestehender Daten durch diesen Import."
         }
       }
     },

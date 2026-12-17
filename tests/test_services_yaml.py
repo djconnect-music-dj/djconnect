@@ -41,8 +41,6 @@ class ServicesYamlTest(unittest.TestCase):
             "music_dna_profile",
             "set_music_dna_enabled",
             "clear_music_dna",
-            "music_dna_export",
-            "music_dna_import",
             "clear_ask_dj_history",
             "ask_dj_history_state",
             "start_session",
@@ -93,10 +91,8 @@ class ServicesYamlTest(unittest.TestCase):
         self.assertIn("/api/djconnect/v1/music_dna/profile", text)
         self.assertIn("/api/djconnect/v1/music_dna/settings", text)
         self.assertIn("/api/djconnect/v1/music_dna/clear", text)
-        self.assertIn("Music DNA export", text)
-        self.assertIn("/api/djconnect/v1/music_dna/export", text)
-        self.assertIn("Music DNA import", text)
-        self.assertIn("/api/djconnect/v1/music_dna/import", text)
+        self.assertNotIn("music_dna_export:", text)
+        self.assertNotIn("music_dna_import:", text)
         self.assertIn("clear local chat cache", compact_text)
         self.assertIn("/api/djconnect/v1/spotify/callback", text)
         self.assertNotIn("/api/djconnect/v1/spotify_callback", text)

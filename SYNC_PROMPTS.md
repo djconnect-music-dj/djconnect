@@ -1,3 +1,10 @@
+## 2026-12-17 — Profile archive v1
+
+[Profile transfer](docs/product/PROFILE_ARCHIVE_V1.md) uses one Core-generated ZIP.
+Home Assistant profile management owns import and export. Paired Apple and Pi
+settings can download the bound profile, including when Music DNA is disabled.
+Retire standalone chat and listening-profile file transfers.
+
 ## 2026-12-12 — Last confirmed Samsung Music Canvas preview
 
 When the paired Samsung reports Art Mode off, Core can offer the same
