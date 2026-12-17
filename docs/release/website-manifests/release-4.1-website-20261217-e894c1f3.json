@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_TARGET_DEPLOYMENT_OPERATIONAL",
+  "manifest_id": "release-4.1-website-20261217-e894c1f3",
+  "platform_version": "4.1",
+  "release_version": "4.1.0",
+  "release_profile": "INTERNAL_RELEASE",
+  "action": "deployment",
+  "execution_mode": "execute",
+  "target": "cloudflare_pages_production",
+  "repository": "djconnect-music-dj/djconnect-website",
+  "candidate_sha": "e894c1f33e5d1708bbdfb95d3a6f8d46c281c1ee",
+  "artifact_id": "17139807500",
+  "artifact_sha256": "c9991b1684c112f2e987e5be02907a19ec29aaac9b7e624c1214c8d27aad6309",
+  "artifact_run": "50104581289",
+  "validation_run": "50104081064",
+  "finalization_run": "50104582828",
+  "readiness_run": "50106528569",
+  "readiness_artifact": "17141456789",
+  "production_rollback": {
+    "deployment_id": "94250abe-bd44-409a-9a20-4ed34b21b153",
+    "commit": "6f38d0b2fc730de04ec6b3222caacc8de9dd6d8d",
+    "branch": "main"
+  },
+  "approval": {
+    "state": "APPROVED",
+    "approved_at": "2026-12-17",
+    "approved_statement": "The owner approved publishing the complete qualified website artifact 17139807500 at e894c1f33e5d1708bbdfb95d3a6f8d46c281c1ee to djconnect.dev, including the iOS and macOS release notes for 4.1.46."
+  },
+  "required_targets": [
+    {
+      "target": "cloudflare_pages_production",
+      "required": true
+    }
+  ]
+}

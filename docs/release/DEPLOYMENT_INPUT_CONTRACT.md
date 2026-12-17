@@ -66,13 +66,25 @@ The manifest binds `candidate_sha`, `platform_version`, `manifest_id`,
 `execution_mode=execute`.
 
 
-## Proposed Website manifest binding
+## Website manifest binding
 
-This section proposes a Website-specific convention for review; it does not
-authorize a manifest, change a consumer, or permit a deployment or rollback.
-The proposed canonical location is
-`docs/release/website-manifests/<manifest_id>.json` in Core. This is a new
-proposed location, not a claim that existing Website manifests use it.
+The canonical location is `docs/release/website-manifests/<manifest_id>.json`
+in Core. `docs/release/website-manifests/production.json` selects the one
+active Website production approval and records the exact manifest SHA-256.
+The manifest and production pointer are protected release paths. Publishing,
+changing or removing the pointer requires the high-risk Owner Authorization
+for the exact Core pull request. Supersede an approval by replacing the
+pointer in a protected merge, or revoke it by removing the pointer. The
+historical manifest remains intact.
+
+The Website workflow resolves the pointer on protected Core main, pins the
+immutable Core snapshot and verifies the owner authorization of the pull
+request that published the pointer. The manifest must match both the pointer
+digest and the immutable approved bytes. A change to unrelated Core files
+does not supersede the approval. Deploy repeats the verification immediately
+before publication and verifies the approved rollback target against live
+production. Smoke verifies the deployed manifest digest and approval commit
+against the currently valid binding.
 
 Before a Website deployment consumer performs any production mutation, it
 must resolve one approved manifest from a verified Core repository identity

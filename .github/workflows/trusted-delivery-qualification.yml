@@ -47,6 +47,7 @@ jobs:
               "docs/verification/", "tools/verification/", "software_assurance/policy/",
               "software_assurance/schema/", "software_assurance/templates/",
               "tools/software_assurance/", "prompts/deferred/software_assurance/",
+              "docs/release/website-manifests/",
             ];
             const protectedName = /^(ARCHITECTURE_|DESIGN_|SOFTWARE_ASSURANCE_IMPLEMENTATION)/;
             const workflowOnlyPins = (patch = "") => patch.split("\n")
