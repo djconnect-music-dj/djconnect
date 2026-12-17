@@ -232,8 +232,17 @@ async def main(*, qualification_extension=None, extension_only=False):
                 kwargs["params"] = {**identity, **(data or {})}
             else:
                 kwargs["json"] = {**identity, **(data or {})}
+            if path.endswith("profile/export") and "memory_manager" not in hass.data["djconnect"]:
+                from custom_components.djconnect.music_dna import MusicDNAManager
+                hass.data["djconnect"]["memory_manager"] = MusicDNAManager(hass)
             response = await client.request(method, path, **kwargs)
-            body = await response.json()
+            if path.endswith("profile/export") and response.status == 200:
+                from custom_components.djconnect.profile_archive import decode_archive
+                assert response.content_type == "application/zip"
+                assert response.headers.get("Cache-Control") == "private, no-store"
+                body = decode_archive(await response.read())
+            else:
+                body = await response.json()
             if "session/history" in path or "ask_dj" in path:
                 assert response.headers.get("Cache-Control") == "no-store"
             receipts.append(

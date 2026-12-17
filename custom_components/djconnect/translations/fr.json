@@ -532,6 +532,32 @@
           "device_id": "Appareil",
           "require_profile": "Profil obligatoire"
         }
+      },
+      "profile_archive_export": {
+        "title": "Exporter le profil (ZIP)",
+        "data": {
+          "profile_id": "Profil"
+        }
+      },
+      "profile_archive_download": {
+        "title": "Exporter le profil (ZIP)",
+        "description": "[Télécharger le profil]({url})\n\nLe lien expire dans cinq minutes."
+      },
+      "profile_archive_import": {
+        "title": "Importer un profil (ZIP)",
+        "description": "Crée un profil. Reconnectez ensuite les appareils et les comptes musicaux.",
+        "data": {
+          "archive": "DJConnect ZIP",
+          "profile_name": "Nouveau nom du profil",
+          "enable_dna": "Activer Music DNA si cette option était active dans l’archive"
+        }
+      },
+      "profile_archive_review": {
+        "title": "Vérifier la version du profil",
+        "description": "Ce profil provient de DJConnect {source}. Vous utilisez {target}. Les versions ou les sections diffèrent.\n\nImporter — {included}\n\nIgnorer — {skipped}\n\nAucun import sans confirmation.",
+        "data": {
+          "continue_import": "Continuer avec les sections compatibles"
+        }
       }
     },
     "error": {
@@ -562,7 +588,9 @@
       "profile_shared_backend_change": "Ce profil est associé à plusieurs appareils. Associe cet appareil à son propre profil avant de changer de backend musical.",
       "shared_dj_settings_required": "Cet ancien formulaire n’a rien enregistré. Modifie tes préférences DJ dans un client DJConnect compatible avec les réglages partagés du profil.",
       "profile_connection_unavailable": "La connexion musicale existante est indisponible ou ambiguë. Rétablissez-la ou choisissez un autre profil.",
-      "guest_participation_unavailable": "Le partage, la demande ou l’autorisation a changé. Rouvre les réglages."
+      "guest_participation_unavailable": "Le partage, la demande ou l’autorisation a changé. Rouvre les réglages.",
+      "profile_archive_failed": "Échec de l’importation. Vérifiez le ZIP DJConnect et choisissez un nom disponible.",
+      "profile_archive_incompatible": "Archive incompatible. Version manquante ou format de profil non pris en charge."
     },
     "abort": {
       "profile_edit_unavailable": "Ce profil n’est plus disponible. Rouvrez la gestion des profils.",
@@ -826,7 +854,9 @@
         "delete_profile": "Supprimer le profil",
         "link_device": "Associer l’appareil au profil",
         "unlink_device": "Dissocier l’appareil",
-        "set_fallback_profile": "Définir le profil de repli"
+        "set_fallback_profile": "Définir le profil de repli",
+        "export_archive": "Exporter le profil (ZIP)",
+        "import_archive": "Importer un profil (ZIP)"
       }
     },
     "profile_privacy_mode": {
@@ -1507,70 +1537,6 @@
         }
       }
     },
-    "music_dna_export": {
-      "name": "Exporter Music DNA",
-      "description": "Exporte le profil existant au format importable djconnect.music_dna.export pour l’utilisateur/client HA concerné.",
-      "fields": {
-        "music_dna_key": {
-          "name": "Clé Music DNA",
-          "description": "Clé de contexte Music DNA facultative ; Home Assistant peut la normaliser. Ne donne aucun accès supplémentaire."
-        },
-        "client_type": {
-          "name": "Type de client",
-          "description": "Type de client DJConnect pris en charge, facultatif. Sinon, utilise le type associé ; Windows a été abandonné."
-        },
-        "client_id": {
-          "name": "Identifiant du client",
-          "description": "Identifiant d’installation facultatif comme métadonnée du client."
-        },
-        "device_id": {
-          "name": "Identifiant de l’appareil",
-          "description": "Identifiant DJConnect facultatif. Laissez vide pour utiliser l’appareil associé."
-        },
-        "device_name": {
-          "name": "Nom de l’appareil",
-          "description": "Nom affiché facultatif du client à l’origine de la demande."
-        },
-        "app_version": {
-          "name": "Version de l’app",
-          "description": "Version facultative de l’app à l’origine de la demande."
-        }
-      }
-    },
-    "music_dna_import": {
-      "name": "Importer Music DNA",
-      "description": "Importe une exportation Music DNA via le parcours existant. Music DNA doit déjà être activé pour l’utilisateur/client concerné.",
-      "fields": {
-        "profile": {
-          "name": "Profil",
-          "description": "Exportation Music DNA ou données de profil à importer."
-        },
-        "music_dna_key": {
-          "name": "Clé Music DNA",
-          "description": "Clé de contexte Music DNA facultative ; Home Assistant peut la normaliser. Ne donne aucun accès supplémentaire."
-        },
-        "client_type": {
-          "name": "Type de client",
-          "description": "Type de client DJConnect pris en charge, facultatif. Sinon, utilise le type associé ; Windows a été abandonné."
-        },
-        "client_id": {
-          "name": "Identifiant du client",
-          "description": "Identifiant d’installation facultatif comme métadonnée du client."
-        },
-        "device_id": {
-          "name": "Identifiant de l’appareil",
-          "description": "Identifiant DJConnect facultatif. Laissez vide pour utiliser l’appareil associé."
-        },
-        "device_name": {
-          "name": "Nom de l’appareil",
-          "description": "Nom affiché facultatif du client à l’origine de la demande."
-        },
-        "app_version": {
-          "name": "Version de l’app",
-          "description": "Version facultative de l’app à l’origine de la demande."
-        }
-      }
-    },
     "clear_ask_dj_history": {
       "name": "Effacer l’historique Ask DJ",
       "description": "Efface uniquement l’historique Ask DJ du serveur pour l’utilisateur HA authentifié. Incrémente clear_revision et history_revision pour la synchronisation.",
@@ -1789,20 +1755,6 @@
       "name": "Oublier l’association de l’appareil",
       "description": "Efface l’association locale de l’appareil via /api/device/forget. Associez ensuite l’appareil à nouveau."
     },
-    "profile_export": {
-      "name": "Exporter le profil",
-      "description": "Exporte le profil DJConnect choisi sans jetons OAuth, fournisseur, HA, APNs ou appareil.",
-      "fields": {
-        "profile_id": {
-          "name": "Profil",
-          "description": "Identifiant de profil facultatif pour résolution et autorisation. Sinon, les règles existantes appareil, utilisateur HA et repli s’appliquent."
-        },
-        "include_personal_data": {
-          "name": "Inclure les données personnelles",
-          "description": "Inclut les données autorisées Music DNA, d’ambiance et de préférences. Les exportations privées ou sûres pour invités masquent toujours les données personnelles."
-        }
-      }
-    },
     "household_export": {
       "name": "Exporter le foyer",
       "description": "Exporte les métadonnées non secrètes du foyer, des profils, des associations et des comptes. Les accès fournisseur doivent être associés à nouveau après import.",
@@ -1820,38 +1772,6 @@
         "profile_id": {
           "name": "Profil",
           "description": "Identifiant de profil facultatif pour résolution et autorisation. Sinon, les règles existantes appareil, utilisateur HA et repli s’appliquent."
-        }
-      }
-    },
-    "profile_import": {
-      "name": "Importer le profil",
-      "description": "Importe un profil. Les champs ressemblant à des secrets sont refusés ; les accès fournisseur manquants doivent être associés à nouveau.",
-      "fields": {
-        "export": {
-          "name": "Fichier d’exportation",
-          "description": "Données exportées existantes à importer."
-        },
-        "overwrite": {
-          "name": "Écraser",
-          "description": "Autorise explicitement le remplacement des données existantes par cette importation."
-        },
-        "reassign_id": {
-          "name": "Créer un nouvel identifiant de profil",
-          "description": "Crée un nouvel identifiant pour le profil importé si celui de l’exportation existe déjà."
-        }
-      }
-    },
-    "household_import": {
-      "name": "Importer le foyer",
-      "description": "Importe un foyer ou une exportation non secrète de l’intégration. Les profils existants ne sont remplacés qu’avec écrasement explicite.",
-      "fields": {
-        "export": {
-          "name": "Fichier d’exportation",
-          "description": "Données exportées existantes à importer."
-        },
-        "overwrite": {
-          "name": "Écraser",
-          "description": "Autorise explicitement le remplacement des données existantes par cette importation."
         }
       }
     },

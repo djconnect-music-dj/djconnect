@@ -323,7 +323,7 @@ async def qualify(hass, manager, history, request, client):
     cases["captured_reply_original_subject_edition_no_current_or_flow_grant"] = "PASS"
     examples["reply_media"] = image
     exported, status = await request(
-        "POST", "/api/djconnect/v1/ask_dj/history/export", {"conversation_scope": "profile"}
+        "POST", "/api/djconnect/v1/profile/export", {"archive_version": 1}
     )
     assert status == 200 and "reply_media_reference" not in json.dumps(exported), exported
     cases["private_reply_reference_omitted_from_export"] = "PASS"

@@ -110,7 +110,7 @@ class ProfilePlatformStorage:
             return self._household
 
     @tracked_transition
-    async def async_save(self, household: Household | None = None, *, rotate_bindings=False, replacing_profiles=()) -> Household:
+    async def async_save(self, household: Household | None = None, *, rotate_bindings=False, replacing_profiles=(), archive_restore=None) -> Household:
         """Validate and persist Household state."""
         staged = household if household is not None else self._household
         before = self._committed_household
@@ -123,7 +123,14 @@ class ProfilePlatformStorage:
                 raise ProfileStorageValidationError("profile_state_changed")
             staged = _with_device_binding_generations(before, staged, force=rotate_bindings)
             self.validate_household(staged)
-            async with self._settings_lifecycle_guard(before, staged, replacing_profiles):
+            from contextlib import AsyncExitStack
+            async with self._settings_lifecycle_guard(before, staged, replacing_profiles), AsyncExitStack() as stack:
+                if archive_restore is not None:
+                    from ..profile_restore import staged_data
+                    owner, parts = archive_restore
+                    if set(staged.profiles) - set(before.profiles) != {owner}:
+                        raise ProfileStorageValidationError("invalid_archive_owner")
+                    await stack.enter_async_context(staged_data(self.hass, owner, parts))
                 if self._store is not None:
                     save = asyncio.create_task(self._store.async_save(household_to_storage(staged)))
                     while True:

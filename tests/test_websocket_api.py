@@ -96,8 +96,6 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
                 "websocket_music_dna_profile",
                 "websocket_music_dna_settings",
                 "websocket_music_dna_clear",
-                "websocket_music_dna_import",
-                "websocket_music_dna_export",
                 "websocket_music_discovery_feed",
                 "websocket_music_discovery_refresh",
                 "websocket_music_discovery_play",
@@ -145,8 +143,8 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
         self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DNA_PROFILE, result["commands"])
         self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DNA_SETTINGS, result["commands"])
         self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DNA_CLEAR, result["commands"])
-        self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DNA_IMPORT, result["commands"])
-        self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DNA_EXPORT, result["commands"])
+        self.assertNotIn("djconnect/music_dna/import", result["commands"])
+        self.assertNotIn("djconnect/music_dna/export", result["commands"])
         self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DISCOVERY_FEED, result["commands"])
         self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DISCOVERY_REFRESH, result["commands"])
         self.assertIn(self.websocket_api.WS_TYPE_MUSIC_DISCOVERY_PLAY, result["commands"])
@@ -158,14 +156,8 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
             result["fallbacks"]["music_discovery"]["http_paths"]["feed"],
             "/api/djconnect/v1/music_discovery",
         )
-        self.assertEqual(
-            result["fallbacks"]["music_dna"]["http_paths"]["import"],
-            "/api/djconnect/v1/music_dna/import",
-        )
-        self.assertEqual(
-            result["fallbacks"]["music_dna"]["http_paths"]["export"],
-            "/api/djconnect/v1/music_dna/export",
-        )
+        self.assertNotIn("import", result["fallbacks"]["music_dna"]["http_paths"])
+        self.assertNotIn("export", result["fallbacks"]["music_dna"]["http_paths"])
         self.assertEqual(
             result["fallbacks"]["music_discovery_feedback"]["missing_behavior"],
             "hide_negative_feedback_controls",
@@ -1064,89 +1056,6 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
         self.assertEqual(user_id, "user-dna")
         self.assertEqual(connection.results, [(20, {"success": True, "enabled": False, "profile": {}})])
 
-    def test_music_dna_import_route_uses_import_handler(self) -> None:
-        calls = []
-
-        async def handler(hass, payload, *, headers=None, user_id=None):
-            calls.append((payload, headers, user_id))
-            return {"success": True, "imported": True, "enabled": True}, 200
-
-        connection = _Connection(user_id="user-dna")
-        original = self.websocket_api.async_handle_music_dna_import_payload
-        self.websocket_api.async_handle_music_dna_import_payload = handler
-        try:
-            asyncio.run(
-                self.websocket_api.websocket_music_dna_import(
-                    types.SimpleNamespace(data={}),
-                    connection,
-                    {
-                        "id": 24,
-                        "type": self.websocket_api.WS_TYPE_MUSIC_DNA_IMPORT,
-                        "device_id": "djconnect-ios-ABCDEF123456",
-                        "client_type": "ios",
-                        "device_token": "device-secret",
-                        "music_dna_key": "user:ha-user",
-                        "profile": {
-                            "format": "djconnect.music_dna.export",
-                            "profile": {"enabled": True},
-                        },
-                    },
-                )
-            )
-        finally:
-            self.websocket_api.async_handle_music_dna_import_payload = original
-        payload, headers, user_id = calls[0]
-        self.assertEqual(payload["music_dna_key"], "user:ha-user")
-        self.assertEqual(payload["profile"]["format"], "djconnect.music_dna.export")
-        self.assertEqual(headers["Authorization"], "Bearer device-secret")
-        self.assertEqual(headers["X-DJConnect-Device-ID"], "djconnect-ios-ABCDEF123456")
-        self.assertEqual(user_id, "user-dna")
-        self.assertEqual(connection.results, [(24, {"success": True, "imported": True, "enabled": True})])
-
-    def test_music_dna_export_route_uses_export_handler(self) -> None:
-        calls = []
-
-        async def handler(hass, payload, *, headers=None, user_id=None):
-            calls.append((payload, headers, user_id))
-            return {
-                "success": True,
-                "format": "djconnect.music_dna.export",
-                "schema_version": 1,
-            }, 200
-
-        connection = _Connection(user_id="user-dna")
-        original = self.websocket_api.async_handle_music_dna_export_payload
-        self.websocket_api.async_handle_music_dna_export_payload = handler
-        try:
-            asyncio.run(
-                self.websocket_api.websocket_music_dna_export(
-                    types.SimpleNamespace(data={}),
-                    connection,
-                    {
-                        "id": 25,
-                        "type": self.websocket_api.WS_TYPE_MUSIC_DNA_EXPORT,
-                        "payload": {
-                            "device_id": "djconnect-macos-ABCDEF123456",
-                            "client_type": "macos",
-                            "music_dna_key": "user:ha-user",
-                        },
-                        "device_token": "device-secret",
-                    },
-                )
-            )
-        finally:
-            self.websocket_api.async_handle_music_dna_export_payload = original
-        payload, headers, user_id = calls[0]
-        self.assertEqual(payload["client_type"], "macos")
-        self.assertEqual(payload["music_dna_key"], "user:ha-user")
-        self.assertEqual(headers["Authorization"], "Bearer device-secret")
-        self.assertEqual(headers["X-DJConnect-Device-ID"], "djconnect-macos-ABCDEF123456")
-        self.assertEqual(user_id, "user-dna")
-        self.assertEqual(
-            connection.results,
-            [(25, {"success": True, "format": "djconnect.music_dna.export", "schema_version": 1})],
-        )
-
     def test_music_dna_profile_http_and_websocket_payloads_have_parity(self) -> None:
         calls = []
 
@@ -1200,95 +1109,6 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
         self.assertEqual(connection.errors, [])
         self.assertEqual(connection.results, [(31, http_result)])
         self.assertEqual(calls[0], calls[1])
-
-    def test_music_dna_import_export_http_and_websocket_payloads_have_parity(self) -> None:
-        calls = []
-
-        async def import_handler(hass, payload, *, headers=None, user_id=None):
-            calls.append(("import", payload, headers, user_id))
-            return {"success": True, "imported": True, "profile_keys": sorted(payload["profile"])}, 200
-
-        async def export_handler(hass, payload, *, headers=None, user_id=None):
-            calls.append(("export", payload, headers, user_id))
-            return {"success": True, "format": "djconnect.music_dna.export", "music_dna_key": payload["music_dna_key"]}, 200
-
-        hass = types.SimpleNamespace(data={})
-        base_payload = {
-            "device_id": "djconnect-macos-ABCDEF123456",
-            "client_type": "macos",
-            "music_dna_key": "user:ha-user",
-        }
-        headers = {
-            "Authorization": "Bearer device-secret",
-            "X-DJConnect-Device-ID": "djconnect-macos-ABCDEF123456",
-        }
-        import_payload = {
-            **base_payload,
-            "profile": {
-                "format": "djconnect.music_dna.export",
-                "schema_version": 1,
-            },
-        }
-        originals = (
-            self.websocket_api.async_handle_music_dna_import_payload,
-            self.websocket_api.async_handle_music_dna_export_payload,
-        )
-        self.websocket_api.async_handle_music_dna_import_payload = import_handler
-        self.websocket_api.async_handle_music_dna_export_payload = export_handler
-        try:
-            http_import, import_status = asyncio.run(
-                self.websocket_api.async_handle_music_dna_import_payload(
-                    hass,
-                    dict(import_payload),
-                    headers=dict(headers),
-                    user_id="user-dna",
-                )
-            )
-            http_export, export_status = asyncio.run(
-                self.websocket_api.async_handle_music_dna_export_payload(
-                    hass,
-                    dict(base_payload),
-                    headers=dict(headers),
-                    user_id="user-dna",
-                )
-            )
-            connection = _Connection(user_id="user-dna")
-            asyncio.run(
-                self.websocket_api.websocket_music_dna_import(
-                    hass,
-                    connection,
-                    {
-                        "id": 32,
-                        "type": self.websocket_api.WS_TYPE_MUSIC_DNA_IMPORT,
-                        **import_payload,
-                        "device_token": "device-secret",
-                    },
-                )
-            )
-            asyncio.run(
-                self.websocket_api.websocket_music_dna_export(
-                    hass,
-                    connection,
-                    {
-                        "id": 33,
-                        "type": self.websocket_api.WS_TYPE_MUSIC_DNA_EXPORT,
-                        "payload": dict(base_payload),
-                        "device_token": "device-secret",
-                    },
-                )
-            )
-        finally:
-            (
-                self.websocket_api.async_handle_music_dna_import_payload,
-                self.websocket_api.async_handle_music_dna_export_payload,
-            ) = originals
-
-        self.assertEqual(import_status, 200)
-        self.assertEqual(export_status, 200)
-        self.assertEqual(connection.errors, [])
-        self.assertEqual(connection.results, [(32, http_import), (33, http_export)])
-        self.assertEqual(calls[0], calls[2])
-        self.assertEqual(calls[1], calls[3])
 
     def test_music_discovery_http_and_websocket_payloads_have_parity(self) -> None:
         calls = []
@@ -1409,63 +1229,6 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
         self.assertEqual(calls[0], calls[3])
         self.assertEqual(calls[1], calls[4])
         self.assertEqual(calls[2], calls[5])
-
-    def test_music_dna_import_export_websocket_errors_do_not_send_success_results(self) -> None:
-        calls = []
-
-        async def import_handler(hass, payload, *, headers=None, user_id=None):
-            calls.append(("import", payload, headers, user_id))
-            return {"success": False, "error": "unauthorized", "message": "No import."}, 401
-
-        async def export_handler(hass, payload, *, headers=None, user_id=None):
-            calls.append(("export", payload, headers, user_id))
-            return {"success": False, "error": "unauthorized", "message": "No export."}, 401
-
-        originals = (
-            self.websocket_api.async_handle_music_dna_import_payload,
-            self.websocket_api.async_handle_music_dna_export_payload,
-        )
-        self.websocket_api.async_handle_music_dna_import_payload = import_handler
-        self.websocket_api.async_handle_music_dna_export_payload = export_handler
-        try:
-            connection = _Connection(user_id="user-dna")
-            base = {
-                "device_id": "djconnect-ios-ABCDEF123456",
-                "client_type": "ios",
-                "music_dna_key": "user:ha-user",
-                "device_token": "wrong-token",
-            }
-            asyncio.run(
-                self.websocket_api.websocket_music_dna_import(
-                    types.SimpleNamespace(data={}),
-                    connection,
-                    {
-                        "id": 41,
-                        "type": self.websocket_api.WS_TYPE_MUSIC_DNA_IMPORT,
-                        **base,
-                        "profile": {"format": "djconnect.music_dna.export"},
-                    },
-                )
-            )
-            asyncio.run(
-                self.websocket_api.websocket_music_dna_export(
-                    types.SimpleNamespace(data={}),
-                    connection,
-                    {"id": 42, "type": self.websocket_api.WS_TYPE_MUSIC_DNA_EXPORT, **base},
-                )
-            )
-        finally:
-            (
-                self.websocket_api.async_handle_music_dna_import_payload,
-                self.websocket_api.async_handle_music_dna_export_payload,
-            ) = originals
-
-        self.assertEqual(connection.results, [])
-        self.assertEqual(
-            connection.errors,
-            [(41, "unauthorized", "No import."), (42, "unauthorized", "No export.")],
-        )
-        self.assertEqual([call[0] for call in calls], ["import", "export"])
 
     def test_music_dna_settings_websocket_missing_enabled_returns_error(self) -> None:
         calls = []

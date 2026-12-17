@@ -184,6 +184,8 @@ OPTIONS_ACTION_KEYS = (
 )
 
 PROFILE_PLATFORM_ACTION_NAMES = {
+    "export_archive": "Export profile (ZIP)",
+    "import_archive": "Import profile (ZIP)",
     PROFILE_PLATFORM_ACTION_ADD_PROFILE: "Add profile",
     PROFILE_PLATFORM_ACTION_EDIT_PROFILE: "Edit profile",
     PROFILE_PLATFORM_ACTION_DELETE_PROFILE: "Delete profile",
@@ -3029,6 +3031,7 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
         self._config_entry = config_entry
         self._oauth: dict[str, str] = {}
         self._profile_platform_action: str | None = None
+        self._pending_profile_archive = None
         self._canvas_selected_device: str | None = None
         self._canvas_screen_selection: tuple[str, str] | None = None
         self._profile_edit_id: str | None = None
@@ -3379,11 +3382,101 @@ class DJConnectOptionsFlow(config_entries.OptionsFlow):
             last_step=False,
         )
 
+    async def async_step_profile_archive_export(self, user_input=None):
+        from datetime import timedelta
+        from urllib.parse import quote
+        from homeassistant.components.http.auth import async_sign_path
+        from .profile_privacy import resolve_profile_privacy_policy
+
+        household = await _profile_storage(self.hass).async_load()
+        profiles = {}
+        for profile in household.profiles.values():
+            policy = resolve_profile_privacy_policy(profile)
+            if policy.allow_profile_export and policy.allow_personal_read:
+                profiles[profile.profile_id] = profile.display_name
+        if not profiles:
+            return self.async_abort(reason="profile_edit_unavailable")
+        owner = (user_input or {}).get(CONF_PROFILE_ID)
+        if owner in profiles:
+            path = "/api/djconnect/v1/profile/download/" + quote(owner, safe="")
+            link = async_sign_path(self.hass, path, timedelta(minutes=5))
+            return self.async_show_form(
+                step_id="profile_archive_download", data_schema=vol.Schema({}),
+                description_placeholders={"url": link}, last_step=True,
+            )
+        return self.async_show_form(
+            step_id="profile_archive_export",
+            data_schema=vol.Schema({vol.Required(CONF_PROFILE_ID): vol.In(profiles)}),
+            last_step=False,
+        )
+
+    async def async_step_profile_archive_download(self, user_input=None):
+        return self.async_create_entry(title="", data=dict(self._config_entry.options))
+
+    async def async_step_profile_archive_import(self, user_input=None):
+        from .profile_archive import IncompatibleArchive, read_upload
+
+        errors = {}
+        self._pending_profile_archive = None
+        if user_input is not None:
+            try:
+                plan = await self.hass.async_add_executor_job(
+                    read_upload, self.hass, user_input["archive"])
+            except IncompatibleArchive:
+                errors["base"] = "profile_archive_incompatible"
+            except Exception:
+                errors["base"] = "profile_archive_failed"
+            else:
+                self._pending_profile_archive = (
+                    plan, user_input[CONF_PROFILE_NAME], user_input.get("enable_dna", False))
+                return await self.async_step_profile_archive_review()
+        return self._archive_import_form(errors)
+
+    def _archive_import_form(self, errors):
+        return self.async_show_form(
+            step_id="profile_archive_import",
+            data_schema=vol.Schema({
+                vol.Required("archive"): selector.FileSelector(selector.FileSelectorConfig(accept=".zip")),
+                vol.Required(CONF_PROFILE_NAME): str,
+                vol.Optional("enable_dna", default=False): bool,
+            }), errors=errors, last_step=False,
+        )
+
+    async def async_step_profile_archive_review(self, user_input=None):
+        from .profile_archive import FILES, VERSION
+        from .profile_restore import restore_profile
+
+        if self._pending_profile_archive is None:
+            return self._archive_import_form({"base": "profile_archive_failed"})
+        plan, name, enable_dna = self._pending_profile_archive
+        if plan.needs_confirmation and user_input is None:
+            return self.async_show_form(
+                step_id="profile_archive_review",
+                data_schema=vol.Schema({vol.Required("continue_import", default=False): bool}),
+                description_placeholders={
+                    "source": plan.release, "target": VERSION,
+                    "included": ", ".join(k + ".json" for k in FILES if k not in plan.skipped),
+                    "skipped": ", ".join(k + ".json" for k in plan.skipped) or "—",
+                }, last_step=True,
+            )
+        self._pending_profile_archive = None
+        if plan.needs_confirmation and user_input.get("continue_import") is not True:
+            return self._archive_import_form({})
+        try:
+            await restore_profile(_profile_storage(self.hass), plan.parts, name, enable_dna)
+        except Exception:
+            return self._archive_import_form({"base": "profile_archive_failed"})
+        return self.async_create_entry(title="", data=dict(self._config_entry.options))
+
     async def async_step_profile_platform_details(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Apply the previously selected profile action to its own form."""
         action = self._profile_platform_action
+        if action == "export_archive":
+            return await self.async_step_profile_archive_export()
+        if action == "import_archive":
+            return await self.async_step_profile_archive_import()
         if action is None:
             return await self.async_step_profile_platform()
         manager = _profile_storage(self.hass)

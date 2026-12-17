@@ -120,9 +120,9 @@ async def qualify(hass, manager, history, request, client):
     assert status == 200, page
     closed_entry = next(e for e in page["entries"] if e["entry_id"] == original_entry["entry_id"])
     assert key not in closed_entry and closed_entry["state"] == "source_withdrawn"
-    exported, status = await request("POST", "/api/djconnect/v1/ask_dj/history/export", {"conversation_scope": "profile"})
+    exported, status = await request("POST", "/api/djconnect/v1/profile/export", {"archive_version": 1})
     assert status == 200, exported
-    assert not any(m.get(key) for m in exported["messages"])
+    assert not any(m.get(key) for m in exported["chat"])
     assert calls and all(c in {"status", "recently_played"} for c in calls)
     return {"qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_STORE_SQL_SYNTHETIC_PROVIDER_READS",
         "cases": {name: "PASS" for name in (

@@ -13,8 +13,6 @@
     "djconnect/music_dna/profile",
     "djconnect/music_dna/settings",
     "djconnect/music_dna/clear",
-    "djconnect/music_dna/import",
-    "djconnect/music_dna/export",
     "djconnect/music_discovery/feed",
     "djconnect/music_discovery/refresh",
     "djconnect/music_discovery/play",
@@ -40,9 +38,7 @@
       "http_paths": {
         "profile": "/api/djconnect/v1/music_dna/profile",
         "settings": "/api/djconnect/v1/music_dna/settings",
-        "clear": "/api/djconnect/v1/music_dna/clear",
-        "import": "/api/djconnect/v1/music_dna/import",
-        "export": "/api/djconnect/v1/music_dna/export"
+        "clear": "/api/djconnect/v1/music_dna/clear"
       },
       "missing_behavior": "use_http_or_hide_feature"
     },

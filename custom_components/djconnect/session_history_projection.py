@@ -197,7 +197,12 @@ def project_entry(row: dict) -> dict | None:
     }
     result["historical_view_only"] = True
     result["current_display_allowed"] = False
-    if row["kind"] == "playback_observed":
+    if row["kind"] == "imported_snapshot":
+        # Imported text is a historical record with no source or playback authority.
+        result.update(text=body.get("text"), speech_available=False, imported=True)
+        if isinstance(body.get("playback"), dict):
+            result["playback"] = {key: body["playback"].get(key) for key in ("title", "artist", "album")}
+    elif row["kind"] == "playback_observed":
         if body.get("coverage") != "observed_playing_not_full_listen":
             return None
         # json.loads created a private body for this projection.

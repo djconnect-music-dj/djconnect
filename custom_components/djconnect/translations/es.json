@@ -532,6 +532,32 @@
           "device_id": "Dispositivo",
           "require_profile": "Perfil obligatorio"
         }
+      },
+      "profile_archive_export": {
+        "title": "Exportar perfil (ZIP)",
+        "data": {
+          "profile_id": "Perfil"
+        }
+      },
+      "profile_archive_download": {
+        "title": "Exportar perfil (ZIP)",
+        "description": "[Descargar perfil]({url})\n\nEl enlace caduca en cinco minutos."
+      },
+      "profile_archive_import": {
+        "title": "Importar perfil (ZIP)",
+        "description": "Crea un perfil nuevo. Vuelve a vincular los dispositivos y las cuentas de música.",
+        "data": {
+          "archive": "DJConnect ZIP",
+          "profile_name": "Nombre del nuevo perfil",
+          "enable_dna": "Activar Music DNA si estaba activo en el archivo"
+        }
+      },
+      "profile_archive_review": {
+        "title": "Comprobar versión del perfil",
+        "description": "Este perfil procede de DJConnect {source}. Usas {target}. Las versiones o secciones difieren.\n\nImportar — {included}\n\nOmitir — {skipped}\n\nNo se importará nada sin confirmación.",
+        "data": {
+          "continue_import": "Continuar con las secciones compatibles"
+        }
       }
     },
     "error": {
@@ -562,7 +588,9 @@
       "profile_shared_backend_change": "Este perfil está vinculado a varios dispositivos. Vincula este dispositivo a su propio perfil antes de cambiar el backend de música.",
       "shared_dj_settings_required": "Este formulario antiguo no ha guardado nada. Cambia tus preferencias de DJ en un cliente DJConnect compatible con los ajustes compartidos del perfil.",
       "profile_connection_unavailable": "La conexión musical existente no está disponible o es ambigua. Restablécela o elige otro perfil.",
-      "guest_participation_unavailable": "La sesión, la petición o el permiso ha cambiado. Abre de nuevo los ajustes."
+      "guest_participation_unavailable": "La sesión, la petición o el permiso ha cambiado. Abre de nuevo los ajustes.",
+      "profile_archive_failed": "Error al importar. Comprueba el ZIP de DJConnect y elige un nombre disponible.",
+      "profile_archive_incompatible": "Archivo incompatible. Falta la versión o el formato del perfil no es compatible."
     },
     "abort": {
       "profile_edit_unavailable": "Este perfil ya no está disponible. Vuelve a abrir la gestión de perfiles.",
@@ -826,7 +854,9 @@
         "delete_profile": "Eliminar perfil",
         "link_device": "Vincular dispositivo al perfil",
         "unlink_device": "Desvincular dispositivo",
-        "set_fallback_profile": "Establecer perfil alternativo"
+        "set_fallback_profile": "Establecer perfil alternativo",
+        "export_archive": "Exportar perfil (ZIP)",
+        "import_archive": "Importar perfil (ZIP)"
       }
     },
     "profile_privacy_mode": {
@@ -1507,70 +1537,6 @@
         }
       }
     },
-    "music_dna_export": {
-      "name": "Exportar Music DNA",
-      "description": "Exporta el perfil existente como djconnect.music_dna.export importable para el usuario/cliente HA correspondiente.",
-      "fields": {
-        "music_dna_key": {
-          "name": "Clave Music DNA",
-          "description": "Clave de contexto Music DNA opcional; Home Assistant puede normalizarla. No otorga acceso adicional."
-        },
-        "client_type": {
-          "name": "Tipo de cliente",
-          "description": "Tipo de cliente DJConnect compatible, opcional. En blanco usa el tipo emparejado; Windows está retirado."
-        },
-        "client_id": {
-          "name": "ID del cliente",
-          "description": "ID de instalación opcional como metadato del cliente."
-        },
-        "device_id": {
-          "name": "ID del dispositivo",
-          "description": "ID de dispositivo DJConnect opcional. Déjelo vacío para usar el dispositivo emparejado."
-        },
-        "device_name": {
-          "name": "Nombre del dispositivo",
-          "description": "Nombre visible opcional del cliente solicitante."
-        },
-        "app_version": {
-          "name": "Versión de la app",
-          "description": "Versión opcional de la app solicitante."
-        }
-      }
-    },
-    "music_dna_import": {
-      "name": "Importar Music DNA",
-      "description": "Importa una exportación Music DNA mediante la ruta existente. Music DNA ya debe estar activado para el usuario/cliente correspondiente.",
-      "fields": {
-        "profile": {
-          "name": "Perfil",
-          "description": "Exportación Music DNA o datos de perfil que se importarán."
-        },
-        "music_dna_key": {
-          "name": "Clave Music DNA",
-          "description": "Clave de contexto Music DNA opcional; Home Assistant puede normalizarla. No otorga acceso adicional."
-        },
-        "client_type": {
-          "name": "Tipo de cliente",
-          "description": "Tipo de cliente DJConnect compatible, opcional. En blanco usa el tipo emparejado; Windows está retirado."
-        },
-        "client_id": {
-          "name": "ID del cliente",
-          "description": "ID de instalación opcional como metadato del cliente."
-        },
-        "device_id": {
-          "name": "ID del dispositivo",
-          "description": "ID de dispositivo DJConnect opcional. Déjelo vacío para usar el dispositivo emparejado."
-        },
-        "device_name": {
-          "name": "Nombre del dispositivo",
-          "description": "Nombre visible opcional del cliente solicitante."
-        },
-        "app_version": {
-          "name": "Versión de la app",
-          "description": "Versión opcional de la app solicitante."
-        }
-      }
-    },
     "clear_ask_dj_history": {
       "name": "Borrar historial Ask DJ",
       "description": "Borra solo el historial Ask DJ del servidor del usuario HA autenticado. Incrementa clear_revision e history_revision para sincronización.",
@@ -1789,20 +1755,6 @@
       "name": "Olvidar emparejamiento del dispositivo",
       "description": "Borra el emparejamiento local del dispositivo mediante /api/device/forget. Después, vuelva a emparejarlo."
     },
-    "profile_export": {
-      "name": "Exportar perfil",
-      "description": "Exporta el perfil DJConnect elegido sin tokens OAuth, del proveedor, HA, APNs ni del dispositivo.",
-      "fields": {
-        "profile_id": {
-          "name": "Perfil",
-          "description": "ID de perfil opcional para resolución y autorización. Sin él se aplican las reglas existentes de dispositivo, usuario HA y respaldo."
-        },
-        "include_personal_data": {
-          "name": "Incluir datos personales",
-          "description": "Incluye datos permitidos de Music DNA, ambiente y preferencias. Las exportaciones privadas o seguras para invitados siguen ocultando datos personales."
-        }
-      }
-    },
     "household_export": {
       "name": "Exportar hogar",
       "description": "Exporta metadatos no secretos del hogar, perfiles, asociaciones y cuentas. Los accesos al proveedor deben vincularse de nuevo tras importar.",
@@ -1820,38 +1772,6 @@
         "profile_id": {
           "name": "Perfil",
           "description": "ID de perfil opcional para resolución y autorización. Sin él se aplican las reglas existentes de dispositivo, usuario HA y respaldo."
-        }
-      }
-    },
-    "profile_import": {
-      "name": "Importar perfil",
-      "description": "Importa un perfil. Se rechazan campos similares a secretos; los accesos al proveedor que falten deben vincularse de nuevo.",
-      "fields": {
-        "export": {
-          "name": "Archivo de exportación",
-          "description": "Datos exportados existentes que se importarán."
-        },
-        "overwrite": {
-          "name": "Sobrescribir",
-          "description": "Permite explícitamente sustituir datos existentes con esta importación."
-        },
-        "reassign_id": {
-          "name": "Crear nuevo ID de perfil",
-          "description": "Crea un ID nuevo para el perfil importado si el ID de la exportación ya existe."
-        }
-      }
-    },
-    "household_import": {
-      "name": "Importar hogar",
-      "description": "Importa un hogar o una exportación no secreta de la integración. Solo sustituye perfiles existentes si se permite sobrescribir explícitamente.",
-      "fields": {
-        "export": {
-          "name": "Archivo de exportación",
-          "description": "Datos exportados existentes que se importarán."
-        },
-        "overwrite": {
-          "name": "Sobrescribir",
-          "description": "Permite explícitamente sustituir datos existentes con esta importación."
         }
       }
     },
