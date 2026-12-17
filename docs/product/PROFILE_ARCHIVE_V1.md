@@ -14,12 +14,27 @@ Link accounts and devices again after import.
 ## Transport
 
 Paired clients POST JSON to `/api/djconnect/v1/profile/export` with the usual
-bearer and top-level device_id and client_type. A profile_id hint must match
+bearer and top-level device_id, client_type and integer archive_version 1. A profile_id hint must match
 the bound profile. Core checks ownership again after assembling the archive.
 The administrative flow offers a five-minute signed HA download path. Both
 responses are application/zip and no-store. There is no paired import, public
 upload route, WebSocket file transfer or standalone chat or DNA download.
 Older clients using the retired routes need updating.
+
+## Release compatibility
+
+The manifest records the DJConnect Core writer release in `release_version`,
+the container schema in `version` and an integer schema per file in
+`section_versions`. Core is the writer even when Apple or Pi saves the bytes.
+An app build number or transport protocol alone cannot establish compatibility.
+
+Patch differences within a major.minor line are accepted automatically only when
+all schemas are supported. A different release line or unsupported optional
+section requires explicit confirmation in HA, listing included and skipped
+files first. Unknown optional schemas are never passed to their readers.
+The DJ settings contract is checked separately. No supported profile reader,
+missing release information or an unknown container format stops the import.
+An unconfirmed plan is held only in the options flow and cannot be replayed.
 
 ## Files
 
@@ -35,7 +50,7 @@ format `djconnect.profile`, integer version 1 and the five data filenames.
 | sessions.json | Saved sessions and paginated visible timeline entries, including the current snapshot |
 
 Core enforces a 32 MiB limit on both ZIP and combined JSON. It rejects duplicate
-members, unexpected paths, unsupported versions and duplicate JSON keys.
+members, unexpected paths, unsupported container versions and duplicate JSON keys.
 Files are read in memory without extraction. Legacy single JSON files are not
 accepted. The archive is a portable data export, not a backup of HA credentials,
 unavailable or deleted content, local media grants, playback actions or device state.

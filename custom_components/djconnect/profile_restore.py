@@ -154,6 +154,8 @@ async def restore_profile(manager, parts, name, enable_dna):
         source.pop(key, None)
     for key in ("default_backend_id", "default_music_account_id", "fallback_playback_zone_id"):
         source["preferences"].pop(key, None)
+    if not parts["dj_settings"]:
+        source.get("metadata", {}).pop("dj_settings_version", None)
     source.update(profile_id=owner, display_name=name)
     profile = _profile_from_storage(source)
     policy = resolve_profile_privacy_policy(profile)

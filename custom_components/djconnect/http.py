@@ -4544,7 +4544,7 @@ class DJConnectProfileArchiveView(_DJConnectSessionView):
 
     async def post(self, request):
         from .api_handlers import _conversation_profile_fence, _session_profile_context
-        from .profile_archive import export_archive
+        from .profile_archive import SCHEMA_VERSION, export_archive
         from .session_conversation import SessionConversationError
 
         data = await self._payload(request)
@@ -4554,6 +4554,8 @@ class DJConnectProfileArchiveView(_DJConnectSessionView):
             self.hass, data, headers=request.headers, user_id=None, source="profile_export")
         if error is not None:
             return self.json(error, status)
+        if type(data.get("archive_version")) is not int or data["archive_version"] != SCHEMA_VERSION:
+            return self.json({"error": "profile_archive_incompatible"}, 409)
         if not context.privacy_policy.allow_profile_export:
             return self.json({"error": "profile_export_denied"}, 403)
         try:

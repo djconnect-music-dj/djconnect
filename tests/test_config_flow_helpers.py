@@ -2110,6 +2110,32 @@ class ConfigFlowHelperTest(unittest.TestCase):
             self.assertEqual({field.key for field in result["data_schema"].schema},
                              {"archive", "profile_name", "enable_dna"})
 
+    def test_partial_archive_needs_explicit_confirmation_before_writing(self):
+        from custom_components.djconnect.profile_archive import ArchivePlan
+        flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))
+        flow.hass = types.SimpleNamespace(data={})
+        plan = ArchivePlan({"profile": {}, "sessions": []}, "3.9.4", ("sessions",))
+        selector = self.config_flow.selector
+        with patch.object(selector, "FileSelectorConfig", dict, create=True), \
+                patch.object(selector, "FileSelector", lambda value: value, create=True), \
+                patch("custom_components.djconnect.profile_restore.restore_profile", new_callable=AsyncMock) as save:
+            flow._pending_profile_archive = (plan, "Copy", False)
+            review = asyncio.run(flow.async_step_profile_archive_review())
+            self.assertEqual(review["description_placeholders"]["skipped"], "sessions.json")
+            self.assertIn("chat.json", review["description_placeholders"]["included"])
+            self.assertEqual(review["step_id"], "profile_archive_review")
+            save.assert_not_called()
+            cancelled = asyncio.run(flow.async_step_profile_archive_review({"continue_import": False}))
+            self.assertEqual(cancelled["step_id"], "profile_archive_import")
+            save.assert_not_called()
+            flow._pending_profile_archive = (plan, "Copy", False)
+            accepted = asyncio.run(flow.async_step_profile_archive_review({"continue_import": True}))
+            self.assertEqual(accepted["type"], "create_entry")
+            save.assert_awaited_once()
+            self.assertIsNone(flow._pending_profile_archive)
+            asyncio.run(flow.async_step_profile_archive_review({"continue_import": True}))
+            save.assert_awaited_once()
+
     def test_options_flow_adds_profile(self) -> None:
         hass = types.SimpleNamespace(config=types.SimpleNamespace(language="en-US"), data={})
         flow = self.config_flow.DJConnectOptionsFlow(types.SimpleNamespace(data={}, options={}))

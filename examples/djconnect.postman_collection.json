@@ -1010,7 +1010,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"device_id\": \"{{device_id}}\",\n  \"client_type\": \"{{client_type}}\"\n}"
+              "raw": "{\n  \"device_id\": \"{{device_id}}\",\n  \"client_type\": \"{{client_type}}\",\n  \"archive_version\": 1\n}"
             },
             "url": {
               "raw": "{{ha_base_url}}/api/djconnect/v1/profile/export",

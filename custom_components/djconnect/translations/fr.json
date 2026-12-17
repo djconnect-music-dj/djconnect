@@ -551,6 +551,13 @@
           "profile_name": "Nouveau nom du profil",
           "enable_dna": "Activer Music DNA si cette option était active dans l’archive"
         }
+      },
+      "profile_archive_review": {
+        "title": "Vérifier la version du profil",
+        "description": "Ce profil provient de DJConnect {source}. Vous utilisez {target}. Les versions ou les sections diffèrent.\n\nImporter — {included}\n\nIgnorer — {skipped}\n\nAucun import sans confirmation.",
+        "data": {
+          "continue_import": "Continuer avec les sections compatibles"
+        }
       }
     },
     "error": {
@@ -582,7 +589,8 @@
       "shared_dj_settings_required": "Cet ancien formulaire n’a rien enregistré. Modifie tes préférences DJ dans un client DJConnect compatible avec les réglages partagés du profil.",
       "profile_connection_unavailable": "La connexion musicale existante est indisponible ou ambiguë. Rétablissez-la ou choisissez un autre profil.",
       "guest_participation_unavailable": "Le partage, la demande ou l’autorisation a changé. Rouvre les réglages.",
-      "profile_archive_failed": "Échec de l’importation. Vérifiez le ZIP DJConnect et choisissez un nom disponible."
+      "profile_archive_failed": "Échec de l’importation. Vérifiez le ZIP DJConnect et choisissez un nom disponible.",
+      "profile_archive_incompatible": "Archive incompatible. Version manquante ou format de profil non pris en charge."
     },
     "abort": {
       "profile_edit_unavailable": "Ce profil n’est plus disponible. Rouvrez la gestion des profils.",

@@ -107,6 +107,8 @@ class ProfileArchiveTest(unittest.IsolatedAsyncioTestCase):
         with patch.object(api_handlers, "_session_profile_context", AsyncMock(return_value=(object(), context, None, None))), \
                 patch.object(api_handlers, "_conversation_profile_fence") as fence:
             view = http.DJConnectProfileArchiveView(self.hass)
+            self.assertEqual((await view.post(request)).status, 409)
+            request.json.return_value["archive_version"] = 1
             paired = await view.post(request)
             self.assertEqual(paired.content_type, "application/zip")
             self.assertIn("no-store", paired.headers["Cache-Control"])
@@ -138,3 +140,33 @@ class ProfileArchiveTest(unittest.IsolatedAsyncioTestCase):
                 out.writestr(name, b'{"a":1,"a":2}' if name == "profile.json" else source.read(name))
         with self.assertRaisesRegex(ValueError, "duplicate_field"):
             decode_archive(buffer.getvalue())
+
+    async def test_archive_version_policy(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        from custom_components.djconnect import profile_archive as archive
+
+        parts = decode_archive(await export_archive(self.hass, self.owner))
+        parts["music_dna"] = {"enabled": True}
+        def encoded(release, **versions):
+            manifest = deepcopy(archive.MANIFEST)
+            manifest["release_version"] = release
+            manifest["section_versions"].update(versions)
+            with patch.object(archive, "MANIFEST", manifest):
+                return encode_archive(parts)
+
+        major, minor, _ = archive.VERSION.split(".")
+        self.assertEqual(decode_archive(encoded(f"{major}.{minor}.999")), parts)
+        for release in (f"{major}.{int(minor)+1}.0", f"{int(major)+1}.0.0"):
+            raw = encoded(release)
+            self.assertTrue(archive.plan_archive(raw).needs_confirmation)
+            with self.assertRaises(archive.IncompatibleArchive):
+                decode_archive(raw)
+        partial = archive.plan_archive(encoded(archive.VERSION, music_dna=2, sessions=4))
+        self.assertTrue(partial.needs_confirmation)
+        self.assertEqual(partial.skipped, ("music_dna", "sessions"))
+        self.assertEqual(partial.parts["music_dna"], {})
+        self.assertEqual(partial.parts["profile"], parts["profile"])
+        for raw in (encoded(""), encoded("4.1"), encoded(archive.VERSION, profile=True), encoded(archive.VERSION, profile=2)):
+            with self.assertRaises(archive.IncompatibleArchive):
+                archive.plan_archive(raw)

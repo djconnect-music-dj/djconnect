@@ -551,6 +551,13 @@
           "profile_name": "Nieuwe profielnaam",
           "enable_dna": "Music DNA inschakelen als dit in het archief actief was"
         }
+      },
+      "profile_archive_review": {
+        "title": "Controleer de profielversie",
+        "description": "Dit profiel komt uit DJConnect {source}. Je gebruikt {target}. De versies of onderdelen verschillen.\n\nOvernemen — {included}\n\nOverslaan — {skipped}\n\nZonder bevestiging wordt niets geïmporteerd.",
+        "data": {
+          "continue_import": "Doorgaan met de compatibele onderdelen"
+        }
       }
     },
     "error": {
@@ -582,7 +589,8 @@
       "shared_dj_settings_required": "Dit oude formulier heeft niets opgeslagen. Wijzig je DJ-voorkeuren in een DJConnect-client die gedeelde profielinstellingen ondersteunt.",
       "profile_connection_unavailable": "De bestaande muziekverbinding is niet beschikbaar of niet eenduidig. Herstel die verbinding of kies een ander profiel.",
       "guest_participation_unavailable": "De live deelsessie, het verzoek of de toestemming is gewijzigd. Open deze instellingen opnieuw.",
-      "profile_archive_failed": "Importeren mislukt. Controleer het DJConnect-zipbestand en kies een vrije profielnaam."
+      "profile_archive_failed": "Importeren mislukt. Controleer het DJConnect-zipbestand en kies een vrije profielnaam.",
+      "profile_archive_incompatible": "Dit profielbestand is niet compatibel. De versie ontbreekt of de profielindeling wordt niet ondersteund."
     },
     "abort": {
       "profile_edit_unavailable": "Dit profiel is niet meer beschikbaar. Open Profielen beheren opnieuw.",

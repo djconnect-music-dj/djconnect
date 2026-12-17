@@ -2,17 +2,29 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from io import BytesIO
 import json
+import re
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
+from .const import VERSION
+from .domain.profile.dj_settings import SETTINGS_VERSION
 from .discovery_artwork import strip_artwork
 from .profile_export import _is_secret_key
 from .profile_privacy import resolve_profile_privacy_policy
 
 MAX_BYTES = 32 * 1024 * 1024
 FILES = ("profile", "dj_settings", "music_dna", "chat", "sessions")
-MANIFEST = {"format": "djconnect.profile", "version": 1, "files": [f"{key}.json" for key in FILES]}
+SCHEMA_VERSION = 1
+SECTION_VERSIONS = {key: 1 for key in FILES}
+MANIFEST = {
+    "format": "djconnect.profile",
+    "version": SCHEMA_VERSION,
+    "release_version": VERSION,
+    "section_versions": SECTION_VERSIONS,
+    "files": [f"{key}.json" for key in FILES],
+}
 LOCAL_FIELDS = {
     "device_id", "client_id", "device_name", "preferred_device_id", "user_id",
     "pending_followup", "source_context", "source_binding", "audio_url", "images",
@@ -63,7 +75,30 @@ def _unique(pairs):
     return result
 
 
+class IncompatibleArchive(ValueError):
+    """No known safe reader for the profile itself."""
+
+
+@dataclass(frozen=True)
+class ArchivePlan:
+    parts: dict
+    release: str
+    skipped: tuple[str, ...]
+
+    @property
+    def needs_confirmation(self):
+        return bool(self.skipped) or self.release.split(".")[:2] != VERSION.split(".")[:2]
+
+
 def decode_archive(raw):
+    """Only compatible archives may be used without the HA warning step."""
+    plan = plan_archive(raw)
+    if plan.needs_confirmation:
+        raise IncompatibleArchive("confirmation_required")
+    return plan.parts
+
+
+def plan_archive(raw):
     if len(raw) > MAX_BYTES:
         raise ValueError("archive_too_large")
     with ZipFile(BytesIO(raw)) as archive:
@@ -84,15 +119,35 @@ def decode_archive(raw):
                 raise ValueError("invalid_size")
             parts[name[:-5]] = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
     manifest = parts.pop("manifest")
-    if manifest != MANIFEST or type(manifest["version"]) is not int:
-        raise ValueError("unsupported_archive")
+    if (not isinstance(manifest, dict) or manifest.get("format") != MANIFEST["format"]
+            or type(manifest.get("version")) is not int or manifest["version"] != SCHEMA_VERSION
+            or manifest.get("files") != MANIFEST["files"]):
+        raise IncompatibleArchive("unsupported_archive")
+    release = manifest.get("release_version")
+    versions = manifest.get("section_versions")
+    if (not isinstance(release, str) or not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", release)
+            or not isinstance(versions, dict)):
+        raise IncompatibleArchive("missing_versions")
+    skipped = []
+    for key in FILES:
+        version = versions.get(key)
+        if type(version) is not int or version != SECTION_VERSIONS[key]:
+            if key == "profile":
+                raise IncompatibleArchive("unsupported_profile")
+            skipped.append(key)
+            parts[key] = [] if key in ("chat", "sessions") else {}
+    defaults = parts["dj_settings"]
+    if isinstance(defaults, dict) and defaults and (
+            type(defaults.get("contract_version")) is not int or defaults["contract_version"] != SETTINGS_VERSION):
+        skipped.append("dj_settings")
+        parts["dj_settings"] = {}
     if any(not isinstance(parts[key], dict) for key in FILES[:3]) or any(
             not isinstance(parts[key], list) for key in FILES[3:]):
         raise ValueError("invalid_sections")
     json.dumps(parts, allow_nan=False)
     if portable(parts) != parts:
         raise ValueError("unsafe_archive")
-    return parts
+    return ArchivePlan(parts, release, tuple(skipped))
 
 
 async def _sessions(query, owner):
@@ -168,4 +223,4 @@ def read_upload(hass, upload_id):
 
     with process_uploaded_file(hass, upload_id) as path:
         with path.open("rb") as stream:
-            return decode_archive(stream.read(MAX_BYTES + 1))
+            return plan_archive(stream.read(MAX_BYTES + 1))
