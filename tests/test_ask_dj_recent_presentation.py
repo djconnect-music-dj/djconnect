@@ -30,14 +30,16 @@ class RecentDisplayHistoryTests(unittest.IsolatedAsyncioTestCase):
         root = Path(__file__).resolve().parents[1]
         fixture = json.loads((root/'examples/client_contracts/ask_dj_recent_list_presentation_v1/actual-ha-wire-live-impression-20261119-requested-moments-20261120.json').read_bytes())
         self.assertEqual(fixture['classification'], 'ACTUAL_ISOLATED_HA_SOURCE_ONLY_NOT_INSTALLED_OR_NATIVE')
-        current = json.loads((root / 'examples/client_contracts/ask_dj_recent_list_presentation_v1/core-surface-readiness-20261217-7c51686a.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/ask_dj_recent_list_presentation_v1/core-profile-archive-20261217-7c51686a.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(current['harness'], fixture['harness'])
-        self.assertEqual(current['harness_sha256'], fixture['harness_sha256'])
-        self.assertEqual(len(current['source_pins']), 406)
+        execution, = current["source_requalification"]["executions"]
+        self.assertEqual(execution["harness"], current["harness"])
+        self.assertEqual(current["harness_sha256"], execution["harness_sha256"])
+        self.assertEqual(len(current['source_pins']), 408)
         for name, digest in current['source_pins'].items():
             self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(), digest, name)
-        self.assertEqual(hashlib.sha256((root/fixture['harness']).read_bytes()).hexdigest(), fixture['harness_sha256'])
+        self.assertEqual(hashlib.sha256((root/current['harness']).read_bytes()).hexdigest(), current['harness_sha256'])
         extension = current['receipt']['extension']
         self.assertTrue(all(v == 'PASS' for v in extension['cases'].values()))
         self.assertEqual(extension['effect_count'], 0)
