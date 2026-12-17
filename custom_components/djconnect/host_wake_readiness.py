@@ -1,6 +1,7 @@
 """Read-only availability of the production ordinary Live Activity authority."""
 
 import asyncio
+import logging
 
 import aiohttp
 
@@ -11,12 +12,13 @@ from .host_wake_api import _loaded
 from .host_wake_proxy_wire import decode_json
 from .native_live_activity_consent import live_activity_consent_generation
 from .native_pair_enrollment import _durable_pair
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 
 _AUTHORITY_ROUTE = "/v1/push/host-app-wake/enrollment/readiness"
 _DIRECT_ACTIVITY_READINESS = "/v1/push/live-activity/ordinary/readiness"
 _MAXIMUM_REPLY = 512
 _UNAVAILABLE = "native_live_activity_readiness_unavailable"
+_LOGGER = logging.getLogger(__name__)
 
 
 async def _authority_readiness(entry, *, platform, apns_environment, current, transport_operation_id=None):
@@ -39,6 +41,9 @@ async def _authority_readiness(entry, *, platform, apns_environment, current, tr
         require(current() and _loaded(entry) == selected, _UNAVAILABLE, 503)
 
     guard()
+    lane = "live_activity_target" if transport_operation_id is not None else "host_wake"
+    phase = "transport"
+    relay_status = None
     try:
         async with aiohttp.ClientSession(
             cookie_jar=aiohttp.DummyCookieJar(), trust_env=False, auto_decompress=False
@@ -51,7 +56,10 @@ async def _authority_readiness(entry, *, platform, apns_environment, current, tr
                 allow_redirects=False,
                 timeout=aiohttp.ClientTimeout(total=5),
             ) as response:
+                relay_status = response.status
+                phase = "owner_readback"
                 guard()
+                phase = "relay_headers"
                 media = response.headers.getall("Content-Type", [])
                 cache = response.headers.getall("Cache-Control", [])
                 require(
@@ -60,21 +68,28 @@ async def _authority_readiness(entry, *, platform, apns_environment, current, tr
                     and cache == ["no-store"] and "Content-Encoding" not in response.headers,
                     _UNAVAILABLE, 503,
                 )
+                phase = "relay_body"
                 raw = bytearray()
                 async for chunk in response.content.iter_chunked(_MAXIMUM_REPLY):
                     guard()
                     raw.extend(chunk)
                     require(len(raw) <= _MAXIMUM_REPLY, _UNAVAILABLE, 503)
                 guard()
+        phase = "relay_contract"
         value = decode_json(bytes(raw))
         require(
             type(value) is dict and value == expected and type(value[version_key]) is int
             and value["ready"] is True and (transport_operation_id is None or value["terminal_end_only"] is True),
             _UNAVAILABLE, 503,
         )
+        phase = "owner_readback"
         guard()
         return selected
-    except (aiohttp.ClientError, RichError, TimeoutError):
+    except (aiohttp.ClientError, RichError, SurfacePushError, TimeoutError) as error:
+        _LOGGER.debug(
+            "Native push readiness failed lane=%s phase=%s relay_http_status=%s error_type=%s",
+            lane, phase, relay_status, type(error).__name__,
+        )
         require(False, _UNAVAILABLE, 503)
 
 
