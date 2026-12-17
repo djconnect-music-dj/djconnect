@@ -16,6 +16,25 @@ from .surface_push_contract import SurfacePushError, require
 
 _LOGGER = logging.getLogger(__name__)
 
+_BOOTSTRAP_FAILURE_CODES = frozenset({
+    "native_pair_changed", "native_widget_consent_required", "native_install_proof_required",
+    "native_install_credential_unavailable", "native_install_bootstrap_rejected",
+    "native_install_bootstrap_expired", "native_publisher_unavailable",
+})
+
+
+_ACTIVITY_READINESS_FAILURE_CODES = frozenset({
+    "native_live_activity_platform_unsupported", "native_live_activity_consent_required",
+    "native_live_activity_target_unavailable", "native_live_activity_readiness_unavailable",
+    "native_pair_changed", "native_transport_unavailable", "invalid_request",
+})
+
+
+def _readiness_failure_code(error, allowed):
+    if isinstance(error, (SurfacePushError, RichError)) and error.code in allowed:
+        return error.code
+    return "other"
+
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff"}
 
@@ -119,6 +138,11 @@ class NativePairEnrollmentView(HomeAssistantView):
             if self.operation == "register":
                 _LOGGER.debug("Native push registration failed lane=widget_first_key phase=%s http_status=%s",
                               phase, response.status)
+            elif self.operation == "bootstrap":
+                _LOGGER.debug(
+                    "Native push readiness failed lane=widget_first_key phase=%s http_status=%s reason=%s",
+                    phase, response.status, _readiness_failure_code(error, _BOOTSTRAP_FAILURE_CODES),
+                )
             return response
 
 
@@ -253,7 +277,13 @@ class NativeLiveActivityReadinessView(HomeAssistantView):
                 self.hass, request.headers, **payload, service_current=service_current,
             ))
         except Exception as error:
-            return _failed(error)
+            response = _failed(error)
+            _LOGGER.debug(
+                "Native push readiness failed lane=%s http_status=%s reason=%s",
+                "live_activity_target" if self.direct else "host_wake",
+                response.status, _readiness_failure_code(error, _ACTIVITY_READINESS_FAILURE_CODES),
+            )
+            return response
 
 
 class NativeLiveActivityTargetView(HomeAssistantView):
