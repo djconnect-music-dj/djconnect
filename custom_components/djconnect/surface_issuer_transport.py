@@ -67,6 +67,11 @@ _REGISTRATION_LANES = {
     _FIRST_KEY_REGISTER: "widget_first_key",
     "/v1/push/native/installation/transport/register": "paired_transport",
 }
+_REGISTRATION_DIAGNOSTIC_HEADER = "X-DJConnect-Registration-Diagnostic"
+_REGISTRATION_DIAGNOSTICS = frozenset({
+    "apple_attestation", "apple_certificate_status", "release_policy", "signed_release",
+    "registration_store", "registration_outcome", "request_aborted", "relay_internal",
+})
 ACTIVITY_CHALLENGE_DEFERRED = "activity_update_challenge_temporarily_unavailable"
 _ACTIVITY_CHALLENGE_BACKPRESSURE = frozenset({429, 502, 503, 504})
 _ACTIVITY_CHALLENGE_PATHS = frozenset({UPDATE_PATH + "/challenge", PLAYBACK_UPDATE_PATH + "/challenge"})
@@ -103,7 +108,8 @@ class IssuerHTTPS(IssuerTransport):
         remaining = min(10.0, deadline - self.monotonic())
         require(0 < remaining <= 10, 'surface_issuer_reply_expired')
         lane = _REGISTRATION_LANES.get(path)
-        phase, status, response_format, relay_ray = "connect", None, None, None
+        phase, status, response_format, relay_ray, relay_diagnostic = "connect", None, None, None, None
+        registration_headers = {_REGISTRATION_DIAGNOSTIC_HEADER: "1"} if lane else {}
         try:
             async with asyncio.timeout(remaining):
                 # A per-attempt session has no persistent connection to retry,
@@ -115,7 +121,7 @@ class IssuerHTTPS(IssuerTransport):
                     guard()
                     async with session.post(origin + path, data=encoded,
                             headers={'Content-Type': 'application/json', 'Accept': 'application/json',
-                                'Accept-Encoding': 'identity', **auth_headers},
+                                'Accept-Encoding': 'identity', **registration_headers, **auth_headers},
                             allow_redirects=False, proxy=None, auth=None) as response:
                         phase, status = "response_status", response.status
                         guard()
@@ -132,6 +138,10 @@ class IssuerHTTPS(IssuerTransport):
                             media = response.headers.getall('Content-Type', [])
                             response_format = ("json" if len(media) == 1
                                 and media[0].partition(";")[0].strip().lower() == "application/json" else "other")
+                            if type(status) is int and status >= 500 and response_format == "json":
+                                diagnostics = response.headers.getall(_REGISTRATION_DIAGNOSTIC_HEADER, [])
+                                if len(diagnostics) == 1 and diagnostics[0] in _REGISTRATION_DIAGNOSTICS:
+                                    relay_diagnostic = diagnostics[0]
                         require(type(response.status) is int and response.status in (200, 202),
                             'surface_issuer_outcome_unknown', 502)
                         phase = "response_headers"
@@ -170,7 +180,8 @@ class IssuerHTTPS(IssuerTransport):
         except SurfacePushError:
             if lane:
                 _LOGGER.warning("Native push relay registration failed lane=%s phase=%s http_status=%s "
-                              "response_format=%s relay_ray=%s", lane, phase, status, response_format, relay_ray)
+                              "response_format=%s relay_ray=%s relay_diagnostic=%s",
+                              lane, phase, status, response_format, relay_ray, relay_diagnostic)
             raise
         except Exception as error:
             if lane:

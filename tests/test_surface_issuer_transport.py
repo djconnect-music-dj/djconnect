@@ -141,6 +141,24 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("lane=widget_first_key phase=response_body http_status=200 failure=timeout", logs.output[0])
         self.assertNotIn("fixture-private", logs.output[0])
 
+    async def test_registration_reads_only_one_allowlisted_relay_diagnostic(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        self.status = 503
+        header = "X-DJConnect-Registration-Diagnostic"
+        for value, expected in (("apple_certificate_status", "apple_certificate_status"),
+                (["signed_release", "registration_store"], None), ("fixture-secret", None)):
+            with self.subTest(value=value):
+                self.headers[header] = value
+                with self.assertLogs("custom_components.djconnect.surface_issuer_transport", "WARNING") as logs:
+                    with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown") as error:
+                        await transport.post_paired_transport("register", {}, "djci_example",
+                            guard=self.guard, deadline=110.0)
+                self.assertEqual(error.exception.status, 502)
+                self.assertIn(f"relay_diagnostic={expected}", logs.output[0])
+                self.assertNotIn("fixture-secret", logs.output[0])
+                self.assertEqual(self.calls[-1][1]["headers"][header], "1")
+        self.assertEqual(self.reads, 0)
+
     async def test_first_key_register_can_send_maximum_attestation(self):
         proof = base64.b64encode(bytes(16_384)).decode("ascii")
         body = {"apple_proof": {"kind": "attestation", "proof_b64": proof}}
