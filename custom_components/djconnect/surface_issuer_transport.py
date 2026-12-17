@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 import asyncio
 from dataclasses import dataclass, field
 import json
+import logging
 import re
 import time
 
@@ -56,10 +57,16 @@ def strict_body(raw):
         raise SurfacePushError('surface_issuer_response_invalid', 502) from None
 
 
+_LOGGER = logging.getLogger(__name__)
+
 _FIRST_KEY_PREFIX = "/v1/push/native/key/"
 _FIRST_KEY_REGISTER = _FIRST_KEY_PREFIX + "register"
 _DEFAULT_REQUEST_LIMIT = 16_384
 _FIRST_KEY_REGISTER_LIMIT = 32_768
+_REGISTRATION_LANES = {
+    _FIRST_KEY_REGISTER: "widget_first_key",
+    "/v1/push/native/installation/transport/register": "paired_transport",
+}
 ACTIVITY_CHALLENGE_DEFERRED = "activity_update_challenge_temporarily_unavailable"
 _ACTIVITY_CHALLENGE_BACKPRESSURE = frozenset({429, 502, 503, 504})
 _ACTIVITY_CHALLENGE_PATHS = frozenset({UPDATE_PATH + "/challenge", PLAYBACK_UPDATE_PATH + "/challenge"})
@@ -95,6 +102,8 @@ class IssuerHTTPS(IssuerTransport):
         guard()
         remaining = min(10.0, deadline - self.monotonic())
         require(0 < remaining <= 10, 'surface_issuer_reply_expired')
+        lane = _REGISTRATION_LANES.get(path)
+        phase, status, response_format, relay_ray = "connect", None, None, None
         try:
             async with asyncio.timeout(remaining):
                 # A per-attempt session has no persistent connection to retry,
@@ -108,14 +117,24 @@ class IssuerHTTPS(IssuerTransport):
                             headers={'Content-Type': 'application/json', 'Accept': 'application/json',
                                 'Accept-Encoding': 'identity', **auth_headers},
                             allow_redirects=False, proxy=None, auth=None) as response:
+                        phase, status = "response_status", response.status
                         guard()
                         if (path in _ACTIVITY_CHALLENGE_PATHS and type(response.status) is int
                                 and response.status in _ACTIVITY_CHALLENGE_BACKPRESSURE):
                             # This exact endpoint cannot submit an APNs effect. Don't
                             # read upstream prose or generalize to a dispatch route.
                             raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, response.status)
+                        if lane:
+                            rays = response.headers.getall("CF-Ray", [])
+                            if len(rays) == 1 and re.fullmatch(r"[a-f0-9]{16,32}(?:-[A-Z]{3})?", rays[0]):
+                                relay_ray = rays[0]
+                        if lane and status not in (200, 202):
+                            media = response.headers.getall('Content-Type', [])
+                            response_format = ("json" if len(media) == 1
+                                and media[0].partition(";")[0].strip().lower() == "application/json" else "other")
                         require(type(response.status) is int and response.status in (200, 202),
                             'surface_issuer_outcome_unknown', 502)
+                        phase = "response_headers"
                         encodings = response.headers.getall('Content-Encoding', [])
                         media = response.headers.getall('Content-Type', [])
                         require((not encodings or (len(encodings) == 1
@@ -124,6 +143,7 @@ class IssuerHTTPS(IssuerTransport):
                                 r'application/json(?:\s*;\s*charset=(?:utf-8|"utf-8"))?',
                                 media[0].strip().lower()) is not None,
                             'surface_issuer_response_invalid', 502)
+                        phase = "response_body"
                         raw = bytearray()
                         while True:
                             guard()
@@ -141,12 +161,28 @@ class IssuerHTTPS(IssuerTransport):
                             require(len(values) == 1 and re.fullmatch(r"[a-f0-9]{64}", values[0]),
                                 'surface_issuer_response_invalid', 502)
                             correlation = values[0]
+                        if lane:
+                            _LOGGER.debug("Native push relay registration response lane=%s http_status=%s relay_ray=%s",
+                                          lane, status, relay_ray)
                         return IssuerHTTPReply(response.status, body, correlation)
         except asyncio.CancelledError:
             raise
         except SurfacePushError:
+            if lane:
+                _LOGGER.warning("Native push relay registration failed lane=%s phase=%s http_status=%s "
+                              "response_format=%s relay_ray=%s", lane, phase, status, response_format, relay_ray)
             raise
         except Exception as error:
+            if lane:
+                failure = "unexpected"
+                if isinstance(error, TimeoutError):
+                    failure = "timeout"
+                elif isinstance(error, getattr(aiohttp, "ClientSSLError", ())):
+                    failure = "tls"
+                elif isinstance(error, getattr(aiohttp, "ClientConnectionError", ())):
+                    failure = "connection"
+                _LOGGER.warning("Native push relay registration failed lane=%s phase=%s http_status=%s "
+                              "failure=%s relay_ray=%s", lane, phase, status, failure, relay_ray)
             if path in _ACTIVITY_CHALLENGE_PATHS and (
                     isinstance(error, (TimeoutError, OSError))
                     or isinstance(error, getattr(aiohttp, "ClientConnectionError", ()))):

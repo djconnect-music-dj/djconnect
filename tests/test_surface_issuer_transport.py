@@ -111,6 +111,36 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone((await transport.post_host_wake_target("challenge", {}, "djci_example",
             guard=self.guard, deadline=110.0)).target_request_sha256)
 
+    async def test_registration_diagnostics_distinguish_relay_response_and_timeout(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        self.status = 403
+        self.headers["Content-Type"] = "text/html"
+        self.headers["CF-Ray"] = "1234567890abcdef-AMS"
+        self.raw = b"fixture-private-response"
+        with self.assertLogs("custom_components.djconnect.surface_issuer_transport", "DEBUG") as logs:
+            with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown") as error:
+                await transport.post_paired_transport("register", {"proof": "fixture-private-proof"},
+                    "fixture-private-token", guard=self.guard, deadline=110.0)
+            self.assertEqual(error.exception.status, 502)
+        self.assertIn("lane=paired_transport phase=response_status http_status=403 response_format=other "
+                      "relay_ray=1234567890abcdef-AMS", logs.output[0])
+        self.assertNotIn("fixture-private", logs.output[0])
+        self.assertEqual(self.reads, 0)
+        self.status = 200
+        self.headers["Content-Type"] = "application/json"
+        self.headers["CF-Ray"] = "fixture-private-ray"
+
+        async def timeout():
+            raise TimeoutError("fixture-private-timeout")
+
+        self.on_read = timeout
+        with self.assertLogs("custom_components.djconnect.surface_issuer_transport", "DEBUG") as logs:
+            with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown"):
+                await transport.post_first_key("register", {}, "fixture-private-token",
+                    currentness={}, guard=self.guard, deadline=110.0)
+        self.assertIn("lane=widget_first_key phase=response_body http_status=200 failure=timeout", logs.output[0])
+        self.assertNotIn("fixture-private", logs.output[0])
+
     async def test_first_key_register_can_send_maximum_attestation(self):
         proof = base64.b64encode(bytes(16_384)).decode("ascii")
         body = {"apple_proof": {"kind": "attestation", "proof_b64": proof}}
