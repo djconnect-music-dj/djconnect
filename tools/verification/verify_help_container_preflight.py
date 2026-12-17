@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Exact source snapshot for the cost-free setup probe only. This does not
 # replace release manifests or qualify a packaged/deployed artifact.
 PRODUCT_QUALIFICATION_MATRIX = 'docs/verification/core-current-artist-matrix-20261215.json'
+PRODUCT_SETUP_SOURCE_DELTA = 'docs/verification/core-native-push-diagnostics-setup-source-delta.json'
 PRODUCT_FILE_COUNT = 406
 sys.path.insert(0, str(ROOT))
 from tools.verification.run_help_catalogue_qualification_20261023 import (  # noqa: E402
@@ -113,6 +114,11 @@ def run(source: Path, directory: Path):
     lab.mkdir(mode=0o700)
     before = product_hashes(source)
     manifest = json.loads((source / PRODUCT_QUALIFICATION_MATRIX).read_text(), object_pairs_hook=unique)['source_pins']
+    delta = json.loads((source / PRODUCT_SETUP_SOURCE_DELTA).read_text(), object_pairs_hook=unique)
+    for name, hashes in delta.items():
+        if set(hashes) != {'before', 'after'} or manifest.get(name) != hashes['before'] or hashes['after'] == hashes['before']:
+            raise ValueError('preflight_source_delta_invalid')
+        manifest[name] = hashes['after']
     if len(before) != PRODUCT_FILE_COUNT or before != manifest or lab.stat().st_uid != os.getuid():
         raise ValueError('preflight_source_or_owner_invalid')
     expected = profile_source_hashes(source)
