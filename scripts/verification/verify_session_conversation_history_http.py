@@ -183,15 +183,12 @@ async def main(*, qualification_extension=None, extension_only=False):
     runtime.device_status.update(device_id=device_id, client_type=client_type)
     history = AskDJHistoryManager(hass)
     runtime.ask_dj_history = history
-    from custom_components.djconnect.music_dna import MusicDNAManager
-    runtime.memory = MusicDNAManager(hass)
     storage = ProfilePlatformStorage(hass)
     hass.data["djconnect"] = {
         "owner-entry": runtime,
         "runtime": runtime,
         "djconnect_profile_platform": storage,
         "ask_dj_history_manager": history,
-        "memory_manager": runtime.memory,
     }
     await storage.async_upsert_music_backend(
         "later_manual", BackendProvider.FUTURE_PROVIDER, display_name="Synthetic manual"
@@ -235,6 +232,9 @@ async def main(*, qualification_extension=None, extension_only=False):
                 kwargs["params"] = {**identity, **(data or {})}
             else:
                 kwargs["json"] = {**identity, **(data or {})}
+            if path.endswith("profile/export") and "memory_manager" not in hass.data["djconnect"]:
+                from custom_components.djconnect.music_dna import MusicDNAManager
+                hass.data["djconnect"]["memory_manager"] = MusicDNAManager(hass)
             response = await client.request(method, path, **kwargs)
             if path.endswith("profile/export") and response.status == 200:
                 from custom_components.djconnect.profile_archive import decode_archive
