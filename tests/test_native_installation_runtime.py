@@ -1567,6 +1567,52 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(await self.post("bootstrap", request_headers=requested),
                          (428, {"error": "native_install_proof_required"}))
 
+    async def test_widget_bootstrap_retries_after_ordinary_status_cache_write(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.production()
+        original = self.service.transport._post
+
+        def update_entry(entry, *, data):
+            entry.data = data
+            self.save_credential()
+
+        async def cache_write(*args, **kwargs):
+            response = await original(*args, **kwargs)
+            if len(self.production_calls) == 1:
+                persist_pair_cache(self.runtime, update_entry, field=CONF_LAST_DEVICE_STATUS,
+                                   value={"success": True})
+            return response
+
+        self.service.transport._post = cache_write
+        self.assertEqual(await self.post("bootstrap"), (200, {"contract_version": 1, "ready": True}))
+        self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"] * 2)
+        self.assertFalse(Path(self.key_store.path).exists())
+
+    async def test_widget_bootstrap_does_not_retry_across_cache_and_credential_change(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.production()
+        original = self.service.transport._post
+
+        def update_entry(entry, *, data):
+            entry.data = data
+            self.save_credential()
+
+        async def cache_and_credential_change(*args, **kwargs):
+            response = await original(*args, **kwargs)
+            persist_pair_cache(self.runtime, update_entry, field=CONF_LAST_DEVICE_STATUS,
+                               value={"success": True})
+            self.entry.options["djconnect_install_token"] = "djci_" + "Z" * 43
+            return response
+
+        self.service.transport._post = cache_and_credential_change
+        self.assertEqual(await self.post("bootstrap"), (403, {"error": "native_installation_unavailable"}))
+        self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"])
+        self.assertFalse(Path(self.key_store.path).exists())
+
     async def test_widget_bootstrap_logs_durable_credential_mismatch(self):
         await self.production()
         with patch("custom_components.djconnect.native_installation_runtime._persisted", return_value=False):
