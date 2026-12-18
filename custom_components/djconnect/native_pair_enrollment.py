@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from functools import partial
 import hashlib
 import json
+import logging
 from pathlib import Path
 import re
 import time
@@ -28,6 +29,8 @@ from .native_widget_consent_epoch import require_epoch
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceError, PersistenceService
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
+
+_LOGGER = logging.getLogger(__name__)
 
 KEY = "native_pair_enrollment"
 _AUDIENCE = "djc-native-push-ha-dev/1"
@@ -258,6 +261,33 @@ class NativePairEnrollment:
         require(token is not None, "native_install_credential_unavailable", 503)
         return token
 
+    async def _read_existing_widget_installation(self, pair, headers):
+        """Retry one proof-free read across a known ordinary status-cache write."""
+        installation = self._installation
+        registration = pair.registration
+        device_id, client_type = pair.device_id, pair.client_type
+        original = {**pair.data, **pair.options}
+        try:
+            await self.credential(pair)
+        except SurfacePushError as error:
+            if (error.code != "native_installation_unavailable" or error.status != 403
+                    or self._installation is not installation or registration.retired
+                    or registration.runtime.surface_pair_registration is registration):
+                raise
+            successor = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+            current = successor.registration
+            settings = {**successor.data, **successor.options}
+            # Only persist_pair_cache carries the generation and exact ACK into
+            # a new registration. A restore or re-pair creates a fresh generation.
+            if (current.entry is not registration.entry or current.runtime is not registration.runtime
+                    or current.generation != registration.generation or current.fence is not registration.fence
+                    or current.acknowledgement is not registration.acknowledgement
+                    or current.options is not registration.options
+                    or settings.get(CONF_DJCONNECT_INSTALL_TOKEN) != original.get(CONF_DJCONNECT_INSTALL_TOKEN)):
+                raise
+            await self.credential(successor)
+            _LOGGER.debug("WidgetKit bootstrap resumed after ordinary device status cache write")
+
     async def bootstrap(self, headers, *, device_id, client_type, bootstrap_proof=None):
         """Provision an origin-bound credential after the ordinary pair settles."""
         pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
@@ -291,7 +321,10 @@ class NativePairEnrollment:
                 # ordinary capture and durable readback before returning ready.
                 if result.get("created"):
                     raise SurfacePushError("native_installation_pending", 409)
-            await self.credential(pair)
+            if bootstrap_proof is None:
+                await self._read_existing_widget_installation(pair, headers)
+            else:
+                await self.credential(pair)
             return {"contract_version": 1, "ready": True}
         require(bootstrap_proof is None, "invalid_request")
         deadline = self.monotonic() + 10
