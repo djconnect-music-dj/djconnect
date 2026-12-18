@@ -103,6 +103,36 @@ class ReadinessTests(fixture.DirectRichContextTests):
             rows = await self.service.async_in_transaction(lambda tx: tx.fetchall(f"SELECT 1 FROM {table}"))
             self.assertEqual(len(rows), 0)
 
+    async def test_playback_observation_during_readiness_keeps_the_same_session_eligible(self):
+        await self.consent(True, 0)
+
+        def observe_playback():
+            self.active.broadcast.passive_observation_serial += 1
+
+        with self.transport(self.reply_session(before=observe_playback)):
+            response = await self.get()
+        self.assertEqual(response.status, 200)
+        self.assertTrue(json.loads(response.body)["ready"])
+
+        async def still_current():
+            return None
+
+        async def direct_evidence(pair, operation, environment):
+            self.assertEqual(operation, "00000000-0000-4000-8000-000000000001")
+            self.assertEqual(environment, "production")
+            return None, 100, still_current
+
+        direct_reply = {**self.reply, "version": 1, "token_role": "live_activity_update", "terminal_end_only": True}
+        del direct_reply["contract_version"]
+        with self.transport(self.reply_session(value=direct_reply, before=observe_playback)):
+            result = await readiness.read_live_activity_readiness(
+                self.hass, self.headers, **self.scope, service_current=lambda: True,
+                neutral=SimpleNamespace(direct_activity_evidence=direct_evidence, _wall_ms=lambda: 1),
+                transport_operation_id="00000000-0000-4000-8000-000000000001", consent_revision=1,
+            )
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["token_role"], "live_activity_update")
+
     async def test_old_positive_readback_cannot_survive_live_activity_off_then_on(self):
         first = await self.consent(True, 0)
         entered, release = asyncio.Event(), asyncio.Event()

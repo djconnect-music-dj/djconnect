@@ -20,6 +20,9 @@ _BOOTSTRAP_FAILURE_CODES = frozenset({
     "native_pair_changed", "native_widget_consent_required", "native_install_proof_required",
     "native_install_credential_unavailable", "native_install_bootstrap_rejected",
     "native_install_bootstrap_expired", "native_publisher_unavailable",
+    "native_installation_unavailable", "native_installation_pending",
+    "native_widget_consent_changed", "rich_not_allowed", "rich_unavailable",
+    "surface_issuer_outcome_unknown",
 })
 
 
@@ -27,6 +30,7 @@ _ACTIVITY_READINESS_FAILURE_CODES = frozenset({
     "native_live_activity_platform_unsupported", "native_live_activity_consent_required",
     "native_live_activity_target_unavailable", "native_live_activity_readiness_unavailable",
     "native_pair_changed", "native_transport_unavailable", "invalid_request",
+    "rich_not_allowed", "rich_unavailable", "rich_frame_unavailable",
 })
 
 

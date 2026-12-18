@@ -228,6 +228,14 @@ class DirectRichContext:
             self.retire()
             raise RichError("rich_unavailable", 503) from None
 
+    def session_current(self):
+        """Recheck the original session scope independently of playback content."""
+        try:
+            self._inspect()
+        except RichError:
+            return False
+        return True
+
     def attempt(self):
         snapshot, active = self._inspect()
         attempt = RichReadAttempt(self, snapshot, active, _stamp(active))

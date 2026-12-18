@@ -111,12 +111,11 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         client_type=client_type, session_id=session_id,
     )
     try:
-        attempt = context.attempt()
         pair = context.pair
         task = asyncio.current_task()
 
         def current():
-            return task is not None and not task.cancelling() and service_current() and attempt.current()
+            return task is not None and not task.cancelling() and service_current() and context.session_current()
 
         require(current(), _UNAVAILABLE, 503)
         await _durable_pair(pair)
