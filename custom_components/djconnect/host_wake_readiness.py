@@ -123,8 +123,42 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         original = await live_activity_consent_generation(pair, service_current=current)
         if neutral is not None:
             require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
+            profile_snapshot = attempt.snapshot
+            active, stamp = attempt.active, attempt.stamp
+            owner_source = (context.relation, context.source, context.provider_generation)
+            provider, provider_entry = context.provider, context.provider_entry
+            provider_options, provider_data = context.provider_options, context.provider_data
+            provider_is_receiver = context.provider_entry is pair.entry
+
+            def recapture():
+                nonlocal context, attempt
+                require(profile_snapshot.current(), _UNAVAILABLE, 503)
+                successor = capture_context(hass, headers, device_id=pair_device, client_type=client_type,
+                                            session_id=session_id)
+                try:
+                    next_attempt = successor.attempt()
+                    actual = next_attempt.stamp
+                    require(next_attempt.active is active and actual == stamp and actual.state is stamp.state
+                            and actual.observation is stamp.observation
+                            and actual.state_observed is stamp.state_observed
+                            and (successor.relation, successor.source, successor.provider_generation) == owner_source
+                            and successor.provider is provider and successor.provider_entry is provider_entry
+                            and successor.provider_options is provider_options
+                            and (successor.provider_data is provider_data or provider_is_receiver), _UNAVAILABLE, 503)
+                except BaseException:
+                    successor.retire()
+                    raise
+                context.retire()
+                context, attempt = successor, next_attempt
+                return successor.pair
+
+            pair_device = pair.device_id
+            resolved = await neutral.custody.credential_for_status_read(pair, recapture)
+            pair = context.pair
+            require(current(), _UNAVAILABLE, 503)
+            await live_activity_consent_generation(pair, service_current=current, expected=original)
             _, evidence_expires, neutral_current = await neutral.direct_activity_evidence(
-                pair, transport_operation_id, apns_environment)
+                pair, transport_operation_id, apns_environment, resolved=resolved)
             await neutral_current()
         selected = await _authority_readiness(
             pair.entry, platform=platform, apns_environment=apns_environment, current=current,

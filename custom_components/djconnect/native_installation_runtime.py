@@ -16,11 +16,15 @@ from pathlib import Path
 import re
 from weakref import WeakKeyDictionary
 
-from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL
+from .const import (
+    CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID,
+    DEFAULT_API_BASE_URL,
+)
 from .native_pair_enrollment import KEY, NativePairEnrollment, _durable_pair
 from .native_installation_key_custody import _private_read
 from .surface_issuer_transport import IssuerHTTPS
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceService
+from .surface_pair_journal import credential_cache_projection
 from .surface_push_contract import require
 from .surface_push_wire import canonical
 
@@ -223,21 +227,67 @@ class InstallationCredentialCustody:
         _require_current(pair.current() and _loaded(pair.entry) == record.original
                 and pair.hass.data.get("djconnect", {}).get(KEY) is service, "after_durable_read")
 
+    async def credential_for_status_read(self, pair, recapture):
+        """Resolve once, tolerating only explicit non-authority cache lineage."""
+        registration, domain, pair_epoch = pair.registration, pair.domain, pair.epoch
+        original = _loaded(pair.entry)
+        strict_data = credential_cache_projection(registration.data)
+        strict_options = dict(registration.options)
+
+        def same_scope(successor):
+            return (successor is not registration and successor is not None and not registration.retired
+                    and successor.current() and successor.credential_cache_lineage is registration.credential_cache_lineage
+                    and successor.hass is registration.hass and successor.runtime is registration.runtime
+                    and successor.entry is registration.entry and successor.options is registration.options
+                    and dict(successor.options) == strict_options
+                    and strict_data is not None and credential_cache_projection(successor.data) == strict_data
+                    and successor.coordinates == registration.coordinates and successor.binding == registration.binding
+                    and successor.journal is registration.journal
+                    and successor.storage_provider is registration.storage_provider
+                    and successor.storage_readiness is registration.storage_readiness
+                    and successor.storage_path == registration.storage_path
+                    and successor.fence is registration.fence and successor.fence_revision == registration.fence_revision
+                    and successor.fence_invalidation_count == registration.fence_invalidation_count
+                    and successor.generation == registration.generation
+                    and successor.acknowledgement is registration.acknowledgement
+                    and _loaded(successor.entry) == original)
+
+        def rebind():
+            successor = registration.runtime.surface_pair_registration
+            _require_current(same_scope(successor), "relay_resolve_pair")
+            fresh = recapture()
+            _require_current(fresh.registration is successor and fresh.domain is domain
+                             and fresh.epoch is pair_epoch and fresh.current(),
+                             "relay_resolve_pair")
+            _LOGGER.debug("Native installation credential read recovered after diagnostic cache write")
+            return fresh
+
+        return await self._resolve_credential(pair, rebind_during_resolve=rebind)
+
     async def credential(self, pair):
+        record = await self._resolve_credential(pair)
+        self.tasks[asyncio.current_task()] = record
+        return record.original[1], record.credential_id
+
+    async def _resolve_credential(self, pair, *, rebind_during_resolve=None):
         original = _loaded(pair.entry)
         record = _OriginalCredential(pair, original, "")
         await self.current(record)
         deadline = self.service.monotonic() + 10
 
         def guard():
+            nonlocal pair
             self.selected()
+            _require_current(self.service.monotonic() < deadline, "relay_resolve_deadline")
+            if rebind_during_resolve is not None and not pair.current():
+                pair = rebind_during_resolve()
             _require_current(pair.current() and _loaded(pair.entry) == original
                     and pair.hass.data.get("djconnect", {}).get(KEY) is self.service
                     and self.service._installation is self, "relay_resolve_pair")
-            _require_current(self.service.monotonic() < deadline, "relay_resolve_deadline")
 
         reply = await self.service.transport.resolve(original[1], guard=guard, deadline=deadline)
         guard()
+        rebind_during_resolve = None
         body = reply.body
         require(set(body) == {"contract_version", "install_credential_id", "ha_install_id"}
                 and type(body["contract_version"]) is int and body["contract_version"] == 1
@@ -247,8 +297,7 @@ class InstallationCredentialCustody:
         record = _OriginalCredential(pair, original, body["install_credential_id"])
         await self.current(record)
         guard()
-        self.tasks[asyncio.current_task()] = record
-        return original[1], record.credential_id
+        return record
 
     def store(self):
         from homeassistant.helpers.storage import Store
