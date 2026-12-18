@@ -8,14 +8,16 @@ import threading
 from types import SimpleNamespace
 import unittest
 import uuid
+from unittest.mock import patch
 
 from tests.test_http_voice_helpers import install_http_stubs
 install_http_stubs()
 
+from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS  # noqa: E402
 from custom_components.djconnect.persistence import PersistenceError, PersistenceService  # noqa: E402
 from custom_components.djconnect.persistence.sqlite import SQLitePersistenceProvider  # noqa: E402
 from custom_components.djconnect.surface_pair_journal import (  # noqa: E402
-    PairJournal, async_restore_pair_registration, schedule_pair_registration,
+    PairJournal, async_restore_pair_registration, persist_pair_cache, schedule_pair_registration,
 )
 from custom_components.djconnect.surface_registration import PairingRetirement, retire_runtime  # noqa: E402
 
@@ -192,6 +194,60 @@ class PairJournalTests(unittest.IsolatedAsyncioTestCase):
         self.entry.state.value = "loaded"
         self.assertTrue(restored.current())
         self.assertEqual(await self.rows(), original_rows)
+
+    async def test_setup_retries_only_an_unchanged_pair_after_a_status_cache_write(self):
+        self.configure_runtime()
+        schedule_pair_registration(self.hass, self.runtime)
+        original = self.runtime.surface_pair_registration
+        await self.settle(original)
+        persisted = await self.rows()
+        read_recorded = PairJournal.read_recorded
+
+        for change, expected_reads in (
+            ("cache_once", 2),
+            ("cache_repeatedly", 2),
+            ("pairing_token", 1),
+            ("install_options", 1),
+            ("owner_removed", 1),
+            ("pairing_fence", 1),
+        ):
+            with self.subTest(change=change):
+                self.configure_runtime()
+                self.entry.state.value = "setup_in_progress"
+                reads = 0
+
+                async def read_then_update(journal, binding, entry_id):
+                    nonlocal reads
+                    proof = await read_recorded(journal, binding, entry_id)
+                    reads += 1
+                    if reads == 1 or change == "cache_repeatedly":
+                        persist_pair_cache(
+                            self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                            field=CONF_LAST_DEVICE_STATUS, value={"revision": reads},
+                        )
+                        if change == "pairing_token":
+                            self.entry.data = {**self.entry.data, "device_token": "ROTATED"}
+                            self.runtime.device_token = "ROTATED"
+                        elif change == "install_options":
+                            self.entry.options = {**self.entry.options, "djconnect_install_token": "ROTATED"}
+                        elif change == "owner_removed":
+                            del self.hass.data["djconnect"][self.entry.entry_id]
+                        elif change == "pairing_fence":
+                            self.runtime.surface_registration_retirement.retire()
+                    return proof
+
+                with patch.object(PairJournal, "read_recorded", read_then_update):
+                    await async_restore_pair_registration(self.hass, self.runtime)
+                self.assertEqual(reads, expected_reads)
+                self.entry.state.value = "loaded"
+                restored = getattr(self.runtime, "surface_pair_registration", None)
+                if change == "cache_once":
+                    self.assertEqual(restored.acknowledgement, original.acknowledgement)
+                    self.assertFalse(restored.widget_only)
+                    self.assertTrue(restored.current())
+                else:
+                    self.assertIsNone(restored)
+                self.assertEqual(await self.rows(), persisted)
 
     async def test_install_credential_reload_restores_the_original_widget_consent(self):
         from custom_components.djconnect.central_api import _persist_install_settings

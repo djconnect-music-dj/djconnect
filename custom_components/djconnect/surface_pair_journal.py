@@ -25,6 +25,13 @@ from .const import (
 )
 from .persistence import PersistenceError, persistence_service
 
+_PAIR_CACHE_FIELDS = frozenset({CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS})
+
+
+def _without_pair_cache(data):
+    return {key: value for key, value in data.items() if key not in _PAIR_CACHE_FIELDS}
+
+
 _MAX_ROWS = 4096  # Local retained-record resource cap, not an enrollment budget.
 
 
@@ -142,7 +149,7 @@ class PairRegistration:
         self.storage_readiness = persistence.readiness
         self.storage_path = persistence._database_path
 
-    def current(self, *, during_setup=False):
+    def current(self, *, during_setup=False, _allow_pair_cache_replacement=False):
         from .client_retirement import is_retired_entry
         from .retired_provider import TRANSFER_FENCE
         from .surface_registration import _coordinates
@@ -154,7 +161,10 @@ class PairRegistration:
                 and self.journal.persistence._database_path == self.storage_path
                 and domain.get(self.entry.entry_id) is self.runtime
                 and self.runtime.entry is self.entry
-                and self.entry.data is self.data and self.entry.options is self.options
+                and (self.entry.data is self.data or (
+                    _allow_pair_cache_replacement
+                    and _without_pair_cache(self.entry.data) == _without_pair_cache(self.data)))
+                and self.entry.options is self.options
                 and getattr(self.runtime, "surface_pair_registration", None) is self
                 and any(e is self.entry for e in self.hass.config_entries.async_entries("djconnect"))
                 and self.entry.disabled_by is None
@@ -211,10 +221,7 @@ class PairRegistration:
         if self.data is not entry.data:
             # A status poll can replace the data object after the token was
             # persisted but before Home Assistant runs the reload listener.
-            status_fields = {CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS}
-            original_data = {key: value for key, value in self.data.items() if key not in status_fields}
-            current_data = {key: value for key, value in entry.data.items() if key not in status_fields}
-            if original_data != current_data:
+            if _without_pair_cache(self.data) != _without_pair_cache(entry.data):
                 return False
         previous, current = self.options, entry.options
         credential_fields = {
@@ -300,7 +307,7 @@ def _capture_registration(hass, runtime):
 
 def persist_pair_cache(runtime, update_entry, *, field, value):
     """Carry the settled pair acknowledgement across one known cache write."""
-    if field not in (CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS):
+    if field not in _PAIR_CACHE_FIELDS:
         raise ValueError("Pair cache field is not allowed")
     entry = runtime.entry
     original = getattr(runtime, "surface_pair_registration", None)
@@ -323,33 +330,42 @@ def persist_pair_cache(runtime, update_entry, *, field, value):
 
 async def async_restore_pair_registration(hass, runtime):
     """Restore an original recorded pair without inserting or renewing it."""
-    if getattr(runtime, "surface_pair_registration", None) is not None:
-        return
-    record = _capture_registration(hass, runtime)
-    if record is None:
-        return
-    try:
-        ack = await record.journal.read_recorded(record.binding, record.entry.entry_id)
-    except (PersistenceError, PermissionError):
-        return
-    if ack is None:
-        from .native_widget_reenrollment import read_widget_epoch
-        from .surface_push_contract import SurfacePushError
+    from .native_widget_reenrollment import read_widget_epoch
+    from .surface_push_contract import SurfacePushError
+
+    for attempt in range(2):
+        if getattr(runtime, "surface_pair_registration", None) is not None:
+            return
+        record = _capture_registration(hass, runtime)
+        if record is None:
+            return
         try:
-            restored = await read_widget_epoch(record)
+            ack = await record.journal.read_recorded(record.binding, record.entry.entry_id)
+            if ack is None:
+                restored = await read_widget_epoch(record)
+                if restored is not None:
+                    widget_record, ack = restored
+                    # Keep the original setup-time ownership snapshot.
+                    record.binding = widget_record.binding
+                    record.widget_only = True
         except (PersistenceError, PermissionError, SurfacePushError):
             return
-        if restored is not None:
-            record, ack = restored
-    if ack is None or getattr(runtime, "surface_pair_registration", None) is not None:
-        return
-    runtime.surface_pair_registration = record
-    if not record.current(during_setup=True):
+        if ack is None or getattr(runtime, "surface_pair_registration", None) is not None:
+            return
+        runtime.surface_pair_registration = record
+        if record.current(during_setup=True):
+            record.acknowledgement = ack
+            record.generation = ack.auth_generation
+            record.phase = "recorded"
+            return
+        # A concurrent status cache write can swap only entry.data before
+        # there is a settled registration for persist_pair_cache to carry.
+        # Retry the durable read once with a fresh strict snapshot.
+        retry = (attempt == 0 and record.entry.data is not record.data
+                 and record.current(during_setup=True, _allow_pair_cache_replacement=True))
         runtime.surface_pair_registration = None
-        return
-    record.acknowledgement = ack
-    record.generation = ack.auth_generation
-    record.phase = "recorded"
+        if not retry:
+            return
 
 
 def schedule_pair_registration(hass, runtime):

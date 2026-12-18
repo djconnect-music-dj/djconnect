@@ -306,6 +306,79 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.widget_consent_v2(**selection), (409, {"error": "native_widget_consent_epoch_changed"}))
         self.assertEqual(self.calls, [])
 
+    async def test_widget_only_setup_restores_recorded_epoch_across_status_cache_write(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.native_widget_reenrollment import read_widget_epoch
+        from custom_components.djconnect.surface_pair_journal import (
+            async_restore_pair_registration,
+            persist_pair_cache,
+        )
+
+        _, terminal = await self.retire_widget_for_v2()
+        status, choice = await self.widget_consent_v2(
+            enabled=True, expected_revision=0, expected_epoch=terminal,
+        )
+        self.assertEqual(status, 200)
+        original = self.runtime.surface_pair_registration
+        self.runtime.surface_pair_registration = None
+        self.runtime.surface_registration_retirement = fixtures.PairingRetirement()
+        self.entry.state.value = "setup_in_progress"
+        reads = 0
+
+        async def read_then_update(ordinary):
+            nonlocal reads
+            restored = await read_widget_epoch(ordinary)
+            reads += 1
+            if reads == 1:
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"revision": reads},
+                )
+                self.save_credential()
+            return restored
+
+        with patch("custom_components.djconnect.native_widget_reenrollment.read_widget_epoch",
+                   side_effect=read_then_update):
+            await async_restore_pair_registration(self.hass, self.runtime)
+        self.entry.state.value = "loaded"
+
+        self.assertEqual(reads, 2)
+        restored = self.runtime.surface_pair_registration
+        self.assertTrue(restored.widget_only)
+        self.assertEqual(restored.binding, original.binding)
+        self.assertEqual(restored.acknowledgement, original.acknowledgement)
+        self.assertEqual((await self.widget_consent_v2())[1], {
+            "contract_version": 2, "enabled": True, "revision": 1,
+            "consent_epoch": choice["consent_epoch"],
+        })
+        self.assertEqual((await self.live_activity_consent())[0], 503)
+
+        # A concurrent consent route may restore the same record and commit OFF
+        # while startup is still reading. Startup must leave that winner intact.
+        self.runtime.surface_pair_registration = None
+        winner = None
+
+        async def read_then_withdraw(ordinary):
+            nonlocal winner
+            previous = await read_widget_epoch(ordinary)
+            self.assertEqual((await self.widget_consent_v2())[0], 200)
+            winner = self.runtime.surface_pair_registration
+            status, withdrawn = await self.widget_consent_v2(
+                enabled=False, expected_revision=1, expected_epoch=choice["consent_epoch"],
+            )
+            self.assertEqual(status, 200)
+            self.assertFalse(withdrawn["enabled"])
+            return previous
+
+        with patch("custom_components.djconnect.native_widget_reenrollment.read_widget_epoch",
+                   side_effect=read_then_withdraw):
+            await async_restore_pair_registration(self.hass, self.runtime)
+        self.assertIs(self.runtime.surface_pair_registration, winner)
+        _, withdrawn = await self.widget_consent_v2()
+        self.assertEqual((withdrawn["enabled"], withdrawn["revision"]), (False, 2))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.publications, [])
+
     async def test_widget_v2_ordinary_same_generation_atomic_cas_and_restart(self):
         from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
 
