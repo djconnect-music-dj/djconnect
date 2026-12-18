@@ -1,0 +1,57 @@
+{
+  "build": "40616",
+  "operation": "install_exact_existing_signed_package_only",
+  "product_sha": "9f3761f985ca86b970baff6850c729f9b56088ac",
+  "signing_workflow_sha": "88b8730524db4068d7d11c5aceef6ba067546769",
+  "targets": {
+    "macbook": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17235356450",
+          "receipt_sha256": "b7cf3897e596898b9f8703a3948bc8b0e6866df78a14d31453930f671817e811",
+          "zip_digest": "sha256:7f67e92113641d662add7782da70a4c926322830e4cf437fb95a56122f0bf876"
+        },
+        "verification": {
+          "id": "17235605626",
+          "receipt_sha256": "9f2b6d3d9826f0c56c143c243ad76c34efb97039d0d45a54a22567d5dc15136e",
+          "zip_digest": "sha256:9e4598319eb52f7790d4d29e5e43e75b4dcd678d14aa5749e2dfd8789c8bb9ed"
+        }
+      },
+      "signed_tree_sha256": "ab81ae48c5040bf04d665751df6afb7c670aea478a50fec7452bb17f2fcedb55",
+      "signed_zip_bytes": 19999605,
+      "signed_zip_sha256": "fff915225a5b7f1ee78e5405ca3eec8b7b78711a76526066c002bd0acd881a18",
+      "signing_core_sha": "ee03cc7f3a2dfc86688e014bc1fbdea68cac083e",
+      "signing_job": "155197997945",
+      "signing_run": "50313637911",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "137e7cfdd16fb8a305e83af72a3757c91d0f7dbdb1403708d6a367436e04bb2b",
+      "unsigned_zip_sha256": "5dae7e4b0dc77756b032473cbd95bebb1d12dcce9542a2e29f40bb4bf441da07"
+    },
+    "macmini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17235356450",
+          "receipt_sha256": "b7cf3897e596898b9f8703a3948bc8b0e6866df78a14d31453930f671817e811",
+          "zip_digest": "sha256:7f67e92113641d662add7782da70a4c926322830e4cf437fb95a56122f0bf876"
+        },
+        "verification": {
+          "id": "17235605626",
+          "receipt_sha256": "9f2b6d3d9826f0c56c143c243ad76c34efb97039d0d45a54a22567d5dc15136e",
+          "zip_digest": "sha256:9e4598319eb52f7790d4d29e5e43e75b4dcd678d14aa5749e2dfd8789c8bb9ed"
+        }
+      },
+      "signed_tree_sha256": "ab81ae48c5040bf04d665751df6afb7c670aea478a50fec7452bb17f2fcedb55",
+      "signed_zip_bytes": 19999605,
+      "signed_zip_sha256": "fff915225a5b7f1ee78e5405ca3eec8b7b78711a76526066c002bd0acd881a18",
+      "signing_core_sha": "ee03cc7f3a2dfc86688e014bc1fbdea68cac083e",
+      "signing_job": "155197997945",
+      "signing_run": "50313637911",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "b5574487f2719769c81a5fe3e8725550b799edfadd57794bf76fd09238841af9",
+      "unsigned_zip_sha256": "5dae7e4b0dc77756b032473cbd95bebb1d12dcce9542a2e29f40bb4bf441da07"
+    }
+  },
+  "version": "4.1.46"
+}
