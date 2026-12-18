@@ -1567,6 +1567,37 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(await self.post("bootstrap", request_headers=requested),
                          (428, {"error": "native_install_proof_required"}))
 
+    async def test_widget_bootstrap_logs_durable_credential_mismatch(self):
+        await self.production()
+        with patch("custom_components.djconnect.native_installation_runtime._persisted", return_value=False):
+            with self.assertLogs("custom_components.djconnect", level="DEBUG") as journal:
+                self.assertEqual(await self.post("bootstrap"),
+                                 (403, {"error": "native_installation_unavailable"}))
+        output = "\n".join(journal.output)
+        self.assertIn("phase=persisted_credential", output)
+        self.assertIn("http_status=403 reason=native_installation_unavailable", output)
+        self.assertNotIn(TOKEN, output)
+        self.assertEqual(self.production_calls, [])
+
+    async def test_widget_bootstrap_logs_pair_change_during_relay_resolution(self):
+        await self.production()
+        original = self.service.transport._post
+
+        async def change_credential(*args, **kwargs):
+            reply = await original(*args, **kwargs)
+            self.entry.options["djconnect_install_token"] = "djci_" + "Z" * 43
+            return reply
+
+        self.service.transport._post = change_credential
+        with self.assertLogs("custom_components.djconnect", level="DEBUG") as journal:
+            self.assertEqual(await self.post("bootstrap"),
+                             (403, {"error": "native_installation_unavailable"}))
+        output = "\n".join(journal.output)
+        self.assertIn("phase=relay_resolve_pair", output)
+        self.assertIn("http_status=403 reason=native_installation_unavailable", output)
+        self.assertNotIn(TOKEN, output)
+        self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"])
+
     async def test_withdrawal_during_widget_install_exchange_prevents_local_save(self):
         await self.production()
         self.entry.options.pop("djconnect_install_token")

@@ -11,6 +11,7 @@ import asyncio
 from dataclasses import dataclass
 import hashlib
 import json
+import logging
 from pathlib import Path
 import re
 from weakref import WeakKeyDictionary
@@ -23,8 +24,15 @@ from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceService
 from .surface_push_contract import require
 from .surface_push_wire import canonical
 
+_LOGGER = logging.getLogger(__name__)
 _ERROR = "native_installation_unavailable"
 _PREFIX = "/v1/push/native/installation/"
+
+
+def _require_current(condition, phase):
+    if not condition:
+        _LOGGER.debug("Native installation currentness rejected phase=%s", phase)
+    require(condition, _ERROR, 403)
 
 
 def _loaded(entry):
@@ -195,24 +203,25 @@ class InstallationCredentialCustody:
         self.lock = service.hass.data.setdefault("_djconnect_native_negative_writer", asyncio.Lock())
 
     def selected(self):
-        require(self.service.hass.data.get("djconnect", {}).get(KEY) is self.service
+        _require_current(self.service.hass.data.get("djconnect", {}).get(KEY) is self.service
                 and self.service._installation is self
                 and self.service.transport is self.transport
                 and self.service.publisher is self.publisher
-                and self.transport.custody is self, _ERROR, 403)
+                and self.transport.custody is self, "selection")
 
     async def current(self, record):
         service, pair = self.service, record.pair
         self.selected()
-        require(pair.hass.data.get("djconnect", {}).get(KEY) is service
+        _require_current(pair.hass.data.get("djconnect", {}).get(KEY) is service
                 and service._installation is self and pair.current()
-                and _loaded(pair.entry) == record.original, _ERROR, 403)
+                and _loaded(pair.entry) == record.original, "before_durable_read")
         await _durable_pair(pair)
         saved = await pair.hass.async_add_executor_job(_persisted,
             pair.hass.config.path(".storage", "core.config_entries"), pair.entry.entry_id, record.original)
         self.selected()
-        require(saved and pair.current() and _loaded(pair.entry) == record.original
-                and pair.hass.data.get("djconnect", {}).get(KEY) is service, _ERROR, 403)
+        _require_current(saved, "persisted_credential")
+        _require_current(pair.current() and _loaded(pair.entry) == record.original
+                and pair.hass.data.get("djconnect", {}).get(KEY) is service, "after_durable_read")
 
     async def credential(self, pair):
         original = _loaded(pair.entry)
@@ -222,9 +231,10 @@ class InstallationCredentialCustody:
 
         def guard():
             self.selected()
-            require(pair.current() and _loaded(pair.entry) == original
+            _require_current(pair.current() and _loaded(pair.entry) == original
                     and pair.hass.data.get("djconnect", {}).get(KEY) is self.service
-                    and self.service._installation is self and self.service.monotonic() < deadline, _ERROR, 403)
+                    and self.service._installation is self, "relay_resolve_pair")
+            _require_current(self.service.monotonic() < deadline, "relay_resolve_deadline")
 
         reply = await self.service.transport.resolve(original[1], guard=guard, deadline=deadline)
         guard()
