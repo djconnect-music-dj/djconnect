@@ -24,12 +24,34 @@ from .const import (
     DEFAULT_API_BASE_URL,
 )
 from .persistence import PersistenceError, persistence_service
+from .surface_push_contract import SurfacePushError
+from .surface_push_wire import canonical
 
 _PAIR_CACHE_FIELDS = frozenset({CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS})
+_NO_PUSH_CACHE = object()
 
 
 def _without_pair_cache(data):
     return {key: value for key, value in data.items() if key not in _PAIR_CACHE_FIELDS}
+
+
+def _push_status_authority(statuses):
+    if type(statuses) is not dict or not all(type(item) is dict and
+            (item.get("last_push_error") is None or type(item["last_push_error"]) is str)
+            for item in statuses.values()):
+        return None
+    try:
+        return canonical({pair: {key: value for key, value in item.items() if key != "last_push_error"}
+                          for pair, item in statuses.items()})
+    except SurfacePushError:
+        return None
+
+
+def credential_cache_projection(data):
+    """Retain all authority data, ignoring only device cache and per-pair diagnostic text."""
+    push = (_push_status_authority(data[CONF_LAST_PUSH_STATUS])
+            if CONF_LAST_PUSH_STATUS in data else _NO_PUSH_CACHE)
+    return None if push is None else (_without_pair_cache(data), push)
 
 
 _MAX_ROWS = 4096  # Local retained-record resource cap, not an enrollment budget.
@@ -135,7 +157,7 @@ class PairRegistration:
     widget_only: bool = False
     acknowledgement: LocalPairRecord | None = None
     tasks: set = field(default_factory=set, repr=False)
-    device_status_lineage: object = field(default_factory=object, repr=False)
+    credential_cache_lineage: object = field(default_factory=object, repr=False)
     data: object = field(init=False, repr=False)
     options: object = field(init=False, repr=False)
     storage_provider: object = field(init=False, repr=False)
@@ -313,6 +335,10 @@ def persist_pair_cache(runtime, update_entry, *, field, value):
     entry = runtime.entry
     original = getattr(runtime, "surface_pair_registration", None)
     expected = dict(getattr(entry, "data", {}) or {})
+    keeps_lineage = field == CONF_LAST_DEVICE_STATUS
+    if field == CONF_LAST_PUSH_STATUS:
+        previous_push = _push_status_authority(expected.get(CONF_LAST_PUSH_STATUS))
+        keeps_lineage = previous_push is not None and previous_push == _push_status_authority(value)
     expected[field] = value
     preserve = (type(original) is PairRegistration and original.phase == "recorded"
                 and type(original.acknowledgement) is LocalPairRecord
@@ -323,8 +349,8 @@ def persist_pair_cache(runtime, update_entry, *, field, value):
             and dict(entry.data) == expected):
         # Existing operations keep the old reference and remain fenced.
         # Keep the durable binding and generation, with no new journal write.
-        lineage = original.device_status_lineage if field == CONF_LAST_DEVICE_STATUS else object()
-        successor = replace(original, tasks=set(), device_status_lineage=lineage)
+        lineage = original.credential_cache_lineage if keeps_lineage else object()
+        successor = replace(original, tasks=set(), credential_cache_lineage=lineage)
         runtime.surface_pair_registration = successor
         if not successor.current():
             runtime.surface_pair_registration = original

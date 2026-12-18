@@ -1567,23 +1567,31 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(await self.post("bootstrap", request_headers=requested),
                          (428, {"error": "native_install_proof_required"}))
 
-    async def test_widget_bootstrap_finishes_one_resolve_after_ordinary_status_cache_write(self):
-        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+    async def test_widget_bootstrap_finishes_one_resolve_across_diagnostic_cache_writes(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
         from custom_components.djconnect.surface_pair_journal import persist_pair_cache
 
         await self.production()
         original = self.service.transport._post
+        pair = f"{self.runtime.pairing_device_id}|ios"
+        status = {"push_registered": True, "push_environment": "sandbox", "registration_id": "same-receipt",
+                  "last_push_error": "prior_diagnostic"}
 
         def update_entry(entry, *, data):
             entry.data = data
             self.save_credential()
 
+        persist_pair_cache(self.runtime, update_entry, field=CONF_LAST_PUSH_STATUS, value={pair: status})
+
         async def cache_write(*args, **kwargs):
             guard = kwargs["guard"]
-            for success in (True, False):
+            for field, value in (
+                (CONF_LAST_DEVICE_STATUS, {"success": True}),
+                (CONF_LAST_PUSH_STATUS, {pair: {**status, "last_push_error": "new_diagnostic"}}),
+                (CONF_LAST_DEVICE_STATUS, {"success": False}),
+            ):
                 await asyncio.sleep(0)
-                persist_pair_cache(self.runtime, update_entry, field=CONF_LAST_DEVICE_STATUS,
-                                   value={"success": success})
+                persist_pair_cache(self.runtime, update_entry, field=field, value=value)
                 guard()
             return await original(*args, **kwargs)
 
@@ -1602,6 +1610,13 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         original = self.service.transport._post
         count = 0
         statuses = []
+        pair = f"{self.runtime.pairing_device_id}|ios"
+        status = {"push_registered": True, "push_environment": "sandbox", "registration_id": "same-receipt",
+                  "last_push_error": "prior_diagnostic"}
+
+        def update_entry(entry, *, data):
+            entry.data = data
+            self.save_credential()
 
         async def resolve(origin, path, body, headers, *, guard, deadline):
             nonlocal count
@@ -1610,16 +1625,27 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             guard()
             for field, value in statuses:
                 await asyncio.sleep(0)
-                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, 'data', data),
-                                   field=field, value=value)
-                self.save_credential()
+                persist_pair_cache(self.runtime, update_entry, field=field, value=value)
                 guard()
             return await original(origin, path, body, headers, guard=guard, deadline=deadline)
 
         self.service.transport._post = resolve
-        statuses[:] = [(CONF_LAST_DEVICE_STATUS, {'ready': True}), (CONF_LAST_PUSH_STATUS, {'revoked_categories': []})]
-        self.assertEqual(await self.post('bootstrap'), (403, {'error': 'native_installation_unavailable'}))
-        self.assertEqual(count, 1)
+        changed = (
+            {pair: {**status, "push_registered": False}},
+            {pair: {**status, "push_registered": 1}},  # A JSON number is not the previous boolean.
+            {pair: {**status, "push_environment": "production"}},
+            {pair: {**status, "registration_id": "other-receipt"}},
+            {pair: {**status, "revoked_categories": ["test_push_v1"]}},
+            {pair: {**status, "consent_revision": 2}},
+            {pair: {**status, "new_field": None}},
+            {pair: status, "synthetic-other|ios": status},
+        )
+        for value in changed:
+            with self.subTest(value=value):
+                persist_pair_cache(self.runtime, update_entry, field=CONF_LAST_PUSH_STATUS, value={pair: status})
+                statuses[:] = [(CONF_LAST_DEVICE_STATUS, {"ready": True}), (CONF_LAST_PUSH_STATUS, value)]
+                self.assertEqual(await self.post("bootstrap"), (403, {"error": "native_installation_unavailable"}))
+        self.assertEqual(count, len(changed))
 
         async def rotate_pair(origin, path, body, headers, *, guard, deadline):
             guard()
@@ -1633,7 +1659,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.service.transport._post = rotate_pair
         self.assertEqual(await self.post('bootstrap'), (403, {'error': 'native_installation_unavailable'}))
 
-    async def test_live_activity_credential_resolve_tolerates_only_device_status_cache_writes(self):
+    async def test_live_activity_credential_resolve_tolerates_only_diagnostic_cache_writes(self):
         from dataclasses import replace
         from types import SimpleNamespace
         from urllib.parse import parse_qsl, urlencode
@@ -1652,8 +1678,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         from custom_components.djconnect.session_runtime import SessionRuntimeManager
         from custom_components.djconnect.surface_pair_journal import persist_pair_cache
 
+        pair = f"{self.runtime.pairing_device_id}|ios"
+        status = {"push_registered": True, "push_environment": "sandbox", "registration_id": "same-receipt",
+                  "last_push_error": "prior_diagnostic"}
         self.entry.data.update(music_backend='spotify_direct', music_account_id='synthetic-account',
                                spotify_refresh_token='SYNTHETIC-NOT-SENT')
+        self.entry.data[CONF_LAST_PUSH_STATUS] = {pair: status}
         self.save_credential()
         self.hass.config_entries.async_get_entry = lambda key: self.entry if key == self.entry.entry_id else None
         self.runtime._receiver_end_generation = 0
@@ -1716,7 +1746,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             if path.endswith('/resolve'):
                 guard()
                 attempts += 1
-                for _ in range(2):
+                for _ in range(3):
                     ready.put_nowait(True)
                     await advance.get()
                     guard()
@@ -1729,10 +1759,14 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
              readiness_fixture.ReadinessTests.transport(self, terminal_reply()) as terminal, \
              self.assertLogs('custom_components.djconnect.native_installation_runtime', 'DEBUG') as log:
             pending = asyncio.create_task(view.get(request))
-            for sample in ({'ready': True}, {'ready': False}):
+            for field, value in (
+                (CONF_LAST_DEVICE_STATUS, {"ready": True}),
+                (CONF_LAST_PUSH_STATUS, {pair: {**status, "last_push_error": "new_diagnostic"}}),
+                (CONF_LAST_DEVICE_STATUS, {"ready": False}),
+            ):
                 await asyncio.wait_for(ready.get(), 2)
                 persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, 'data', data),
-                                   field=CONF_LAST_DEVICE_STATUS, value=sample)
+                                   field=field, value=value)
                 self.save_credential()
                 advance.put_nowait(True)
             response = await asyncio.wait_for(pending, 2)
@@ -1741,8 +1775,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(attempts, 1)
         self.assertEqual(response.status, 200, response.body)
         self.assertIs(json.loads(response.body).get('ready'), True)
-        self.assertEqual(sum('credential read recovered after device status cache write' in msg
-                             for msg in log.output), 2)
+        self.assertEqual(sum('credential read recovered after diagnostic cache write' in msg
+                             for msg in log.output), 3)
         self.assertEqual(len(paired_calls), before + 1, 'Only the recovered read reaches transport status')
         self.assertEqual(renew.await_count, 1)
         terminal.assert_called_once()
@@ -1783,7 +1817,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             terminal.assert_not_called()
 
         async def mutate_push_status():
-            update_cache(CONF_LAST_PUSH_STATUS, {'revoked_categories': ['live_activity']})
+            update_cache(CONF_LAST_PUSH_STATUS, {pair: {**status, 'last_push_error': 'new_diagnostic',
+                                                        'revoked_categories': ['test_push_v1']}})
 
         await verify_recent_loss(mutate_push_status)
 

@@ -17,13 +17,14 @@ import re
 from weakref import WeakKeyDictionary
 
 from .const import (
-    CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, CONF_LAST_DEVICE_STATUS,
+    CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID,
     DEFAULT_API_BASE_URL,
 )
 from .native_pair_enrollment import KEY, NativePairEnrollment, _durable_pair
 from .native_installation_key_custody import _private_read
 from .surface_issuer_transport import IssuerHTTPS
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceService
+from .surface_pair_journal import credential_cache_projection
 from .surface_push_contract import require
 from .surface_push_wire import canonical
 
@@ -227,19 +228,19 @@ class InstallationCredentialCustody:
                 and pair.hass.data.get("djconnect", {}).get(KEY) is service, "after_durable_read")
 
     async def credential_for_status_read(self, pair, recapture):
-        """Resolve once, tolerating only explicit device-status cache lineage."""
+        """Resolve once, tolerating only explicit non-authority cache lineage."""
         registration, domain, pair_epoch = pair.registration, pair.domain, pair.epoch
         original = _loaded(pair.entry)
-        strict_data = {key: value for key, value in registration.data.items() if key != CONF_LAST_DEVICE_STATUS}
+        strict_data = credential_cache_projection(registration.data)
         strict_options = dict(registration.options)
 
         def same_scope(successor):
             return (successor is not registration and successor is not None and not registration.retired
-                    and successor.current() and successor.device_status_lineage is registration.device_status_lineage
+                    and successor.current() and successor.credential_cache_lineage is registration.credential_cache_lineage
                     and successor.hass is registration.hass and successor.runtime is registration.runtime
                     and successor.entry is registration.entry and successor.options is registration.options
                     and dict(successor.options) == strict_options
-                    and {key: value for key, value in successor.data.items() if key != CONF_LAST_DEVICE_STATUS} == strict_data
+                    and strict_data is not None and credential_cache_projection(successor.data) == strict_data
                     and successor.coordinates == registration.coordinates and successor.binding == registration.binding
                     and successor.journal is registration.journal
                     and successor.storage_provider is registration.storage_provider
@@ -258,7 +259,7 @@ class InstallationCredentialCustody:
             _require_current(fresh.registration is successor and fresh.domain is domain
                              and fresh.epoch is pair_epoch and fresh.current(),
                              "relay_resolve_pair")
-            _LOGGER.debug("Native installation credential read recovered after device status cache write")
+            _LOGGER.debug("Native installation credential read recovered after diagnostic cache write")
             return fresh
 
         return await self._resolve_credential(pair, rebind_during_resolve=rebind)
