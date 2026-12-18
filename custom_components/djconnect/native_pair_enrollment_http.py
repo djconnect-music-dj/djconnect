@@ -20,6 +20,7 @@ _BOOTSTRAP_FAILURE_CODES = frozenset({
     "native_pair_changed", "native_widget_consent_required", "native_install_proof_required",
     "native_install_credential_unavailable", "native_install_bootstrap_rejected",
     "native_install_bootstrap_expired", "native_publisher_unavailable",
+    "native_installation_unavailable", "native_widget_consent_changed", "rich_not_allowed",
 })
 
 
