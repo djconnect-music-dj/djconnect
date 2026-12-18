@@ -395,16 +395,23 @@ class NativePairedTransport:
         await authorize()
         return {"version": 1, "state": "ready"}
 
-    async def _context(self, pair, pair_key, environment, epoch, *, existing_only=False):
+    async def _context(self, pair, pair_key, environment, epoch, *, existing_only=False, resolved=None):
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
         deadline = self.service.monotonic() + 120
         wall_end = self._wall_ms() + 120_000
         recipient, owner_current, committed_owner = self._owner(pair)
         await committed_owner()
-        token, credential_id = await self.custody.credential(pair)
-        credential = self.custody.tasks.get(asyncio.current_task())
-        require(credential is not None and credential.pair is pair and credential.credential_id == credential_id
-                and credential.original[1] == token, ERROR, 403)
+        if resolved is None:
+            token, credential_id = await self.custody.credential(pair)
+            credential = self.custody.tasks.get(asyncio.current_task())
+            require(credential is not None and credential.credential_id == credential_id
+                    and credential.original[1] == token, ERROR, 403)
+        else:
+            from .native_installation_runtime import _OriginalCredential
+            require(existing_only and type(resolved) is _OriginalCredential, ERROR, 403)
+            credential = resolved
+            credential_id = credential.credential_id
+        require(credential.pair is pair, ERROR, 403)
 
         async def verify():
             await committed_owner()
@@ -609,8 +616,10 @@ class NativePairedTransport:
             self._observe_alert_receipt(pair, attempt, result["state"], result["expires_at_ms"])
         return result
 
-    async def direct_activity_evidence(self, pair, operation_id, environment):
-        return await self.registered_ios_evidence(pair, operation_id, environment)
+    async def direct_activity_evidence(self, pair, operation_id, environment, *, resolved=None):
+        require(pair.client_type == "ios" and type(operation_id) is str and _ID.fullmatch(operation_id)
+                and environment in ("sandbox", "production"), ERROR, 403)
+        return await self._registered_alert(pair, operation_id, environment, resolved=resolved)
 
     async def registered_ios_evidence(self, pair, operation_id, environment):
         """Check already recorded neutral evidence without enrolling or rotating a key."""
@@ -640,13 +649,13 @@ class NativePairedTransport:
         require(pair.client_type == "ios", ERROR, 403)
         return await self._registered_alert(pair, operation_id, environment)
 
-    async def _registered_alert(self, pair, operation_id, environment, *, permit_renewal=True):
+    async def _registered_alert(self, pair, operation_id, environment, *, permit_renewal=True, resolved=None):
         from .native_alert_platform import ordinary_alert_realm
 
         require(pair.client_type in ("ios", "macos") and (environment is None
                 or ordinary_alert_realm(pair.client_type, environment)), ERROR, 403)
         attempt, path, verify = await self._context(pair, self._pair_key(pair), environment,
-                                                    self._epoch, existing_only=True)
+                                                    self._epoch, existing_only=True, resolved=resolved)
         original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original, operation_id is None)
         await verify()
         require(original is not None and original["client_type"] == pair.client_type

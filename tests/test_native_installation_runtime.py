@@ -1567,7 +1567,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(await self.post("bootstrap", request_headers=requested),
                          (428, {"error": "native_install_proof_required"}))
 
-    async def test_widget_bootstrap_retries_after_ordinary_status_cache_write(self):
+    async def test_widget_bootstrap_finishes_one_resolve_after_ordinary_status_cache_write(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
         from custom_components.djconnect.surface_pair_journal import persist_pair_cache
 
@@ -1579,16 +1579,260 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             self.save_credential()
 
         async def cache_write(*args, **kwargs):
-            response = await original(*args, **kwargs)
-            if len(self.production_calls) == 1:
+            guard = kwargs["guard"]
+            for success in (True, False):
+                await asyncio.sleep(0)
                 persist_pair_cache(self.runtime, update_entry, field=CONF_LAST_DEVICE_STATUS,
-                                   value={"success": True})
-            return response
+                                   value={"success": success})
+                guard()
+            return await original(*args, **kwargs)
 
         self.service.transport._post = cache_write
         self.assertEqual(await self.post("bootstrap"), (200, {"contract_version": 1, "ready": True}))
-        self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"] * 2)
+        self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"])
         self.assertFalse(Path(self.key_store.path).exists())
+        self.assertNotIn(asyncio.current_task(), self.service._installation.tasks)
+
+    async def test_widget_bootstrap_denies_push_cache_and_pairing_changes(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+        from custom_components.djconnect.surface_registration import fence_pairing_change
+
+        await self.production()
+        original = self.service.transport._post
+        count = 0
+        statuses = []
+
+        async def resolve(origin, path, body, headers, *, guard, deadline):
+            nonlocal count
+            self.assertTrue(path.endswith('/resolve'), 'Proof-free read cannot invoke a mutation')
+            count += 1
+            guard()
+            for field, value in statuses:
+                await asyncio.sleep(0)
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, 'data', data),
+                                   field=field, value=value)
+                self.save_credential()
+                guard()
+            return await original(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        self.service.transport._post = resolve
+        statuses[:] = [(CONF_LAST_DEVICE_STATUS, {'ready': True}), (CONF_LAST_PUSH_STATUS, {'revoked_categories': []})]
+        self.assertEqual(await self.post('bootstrap'), (403, {'error': 'native_installation_unavailable'}))
+        self.assertEqual(count, 1)
+
+        async def rotate_pair(origin, path, body, headers, *, guard, deadline):
+            guard()
+            fence_pairing_change(self.runtime, token='REPLACEMENT-CREDENTIAL', device_id=self.runtime.pairing_device_id)
+            self.entry.data = {**self.entry.data, 'device_token': 'REPLACEMENT-CREDENTIAL'}
+            self.runtime.device_token = 'REPLACEMENT-CREDENTIAL'
+            self.save_credential()
+            guard()
+            raise AssertionError('Changed ordinary bearer must stop the read before provider response')
+
+        self.service.transport._post = rotate_pair
+        self.assertEqual(await self.post('bootstrap'), (403, {'error': 'native_installation_unavailable'}))
+
+    async def test_live_activity_credential_resolve_tolerates_only_device_status_cache_writes(self):
+        from dataclasses import replace
+        from types import SimpleNamespace
+        from urllib.parse import parse_qsl, urlencode
+
+        from tests import test_host_wake_readiness as readiness_fixture
+
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.direct_rich_context import capture_context
+        from custom_components.djconnect.domain import BackendProvider
+        from custom_components.djconnect.domain.music_account import MusicAccountKind
+        from custom_components.djconnect.native_live_activity_consent import live_activity_consent
+        from custom_components.djconnect.native_pair_enrollment_http import NativeLiveActivityReadinessView
+        from custom_components.djconnect.native_paired_transport import PREFIX
+        from custom_components.djconnect.persistence import PersistentSessionRepository
+        # Other integration fixtures reload this module and restore it between tests.
+        from custom_components.djconnect.session_runtime import SessionRuntimeManager
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        self.entry.data.update(music_backend='spotify_direct', music_account_id='synthetic-account',
+                               spotify_refresh_token='SYNTHETIC-NOT-SENT')
+        self.save_credential()
+        self.hass.config_entries.async_get_entry = lambda key: self.entry if key == self.entry.entry_id else None
+        self.runtime._receiver_end_generation = 0
+        neutral, paired_calls = await self.paired_transport_fixture()
+        await self.profiles.async_upsert_music_backend('spotify_direct', BackendProvider.SPOTIFY_DIRECT,
+                                                      display_name='Synthetic backend')
+        await self.profiles.async_upsert_music_account('synthetic-account', 'spotify_direct',
+            kind=MusicAccountKind.PERSONAL, display_name='Synthetic account',
+            linked_profile_ids=frozenset({'synthetic-owner'}))
+        profile = self.profiles.household.profiles['synthetic-owner']
+        await self.profiles.async_update_profile('synthetic-owner', preferences=replace(profile.preferences,
+            default_backend_id='spotify_direct', default_music_account_id='synthetic-account'))
+        manager = SessionRuntimeManager(PersistentSessionRepository(self.persistence))
+        self.domain['session_runtime_manager'] = manager
+        active = await manager.async_start(owner_profile_id='synthetic-owner',
+            history_source_context={'backend_id': 'spotify_direct', 'music_account_id': 'synthetic-account',
+                'provider_entry_id': self.entry.entry_id, 'provider_account_id': ''})
+
+        original = await neutral.challenge(self.headers, apns_environment='sandbox')
+        operation = original['original']['operation_id']
+        await neutral.register(self.headers, operation_id=operation,
+            apple_proof={'key_id_b64': base64.b64encode(b'A' * 32).decode(), 'proof_b64': 'QQ=='})
+        for entry in ('_new_signing_key', '_replace_original'):
+            disallow = patch('custom_components.djconnect.native_paired_transport.' + entry,
+                             side_effect=AssertionError('Existing read may neither create a key nor replace the original'))
+            disallow.start()
+            self.addCleanup(disallow.stop)
+        rich = capture_context(self.hass, self.headers, device_id=self.runtime.pairing_device_id,
+                               client_type='ios', session_id=active.session_id)
+        try:
+            consent = await live_activity_consent(rich.pair, service_current=lambda: True, enabled=True,
+                operation_id='00000000-0000-4000-8000-000000000001', expected_revision=0)
+        finally:
+            rich.retire()
+
+        view = NativeLiveActivityReadinessView(self.hass, direct=True)
+        query = urlencode({'session_id': active.session_id, 'platform': 'ios', 'apns_environment': 'sandbox',
+                           'transport_operation_id': operation, 'consent_revision': consent['revision']})
+        request = SimpleNamespace(rel_url=SimpleNamespace(raw_path=view.url, raw_query_string=query),
+            can_read_body=False, query=SimpleNamespace(items=lambda: parse_qsl(query)), headers=self.headers)
+        upstream = self.service.transport._post
+        authority = {'version': 1, 'ready': True, 'installation_id': 'synthetic-ha', 'platform': 'ios',
+            'apns_environment': 'sandbox',
+            'token_role': 'live_activity_update', 'terminal_end_only': True}
+
+        def terminal_reply():
+            data = readiness_fixture.Reply(json.dumps(authority).encode(), 200,
+                readiness_fixture.Headers({'Content-Type': 'application/json', 'Cache-Control': 'no-store'}))
+            return readiness_fixture.ReadinessSession(data)
+
+        with readiness_fixture.ReadinessTests.transport(self, terminal_reply()):
+            baseline = await view.get(request)
+        self.assertEqual((baseline.status, json.loads(baseline.body).get('ready')), (200, True), baseline.body)
+
+        entered, release = asyncio.Event(), asyncio.Event()
+        ready, advance = asyncio.Queue(), asyncio.Queue()
+        attempts = 0
+        async def hold_resolve(origin, path, body, headers, *, guard, deadline):
+            nonlocal attempts
+            if path.endswith('/resolve'):
+                guard()
+                attempts += 1
+                for _ in range(2):
+                    ready.put_nowait(True)
+                    await advance.get()
+                    guard()
+            return await upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        old = self.runtime.surface_pair_registration
+        before = len(paired_calls)
+        with patch.object(self.service.transport, '_post', side_effect=hold_resolve), \
+             patch.object(neutral, '_renew_evidence', wraps=neutral._renew_evidence) as renew, \
+             readiness_fixture.ReadinessTests.transport(self, terminal_reply()) as terminal, \
+             self.assertLogs('custom_components.djconnect.native_installation_runtime', 'DEBUG') as log:
+            pending = asyncio.create_task(view.get(request))
+            for sample in ({'ready': True}, {'ready': False}):
+                await asyncio.wait_for(ready.get(), 2)
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, 'data', data),
+                                   field=CONF_LAST_DEVICE_STATUS, value=sample)
+                self.save_credential()
+                advance.put_nowait(True)
+            response = await asyncio.wait_for(pending, 2)
+        self.assertIsNot(old, self.runtime.surface_pair_registration)
+        self.assertIs(old.acknowledgement, self.runtime.surface_pair_registration.acknowledgement)
+        self.assertEqual(attempts, 1)
+        self.assertEqual(response.status, 200, response.body)
+        self.assertIs(json.loads(response.body).get('ready'), True)
+        self.assertEqual(sum('credential read recovered after device status cache write' in msg
+                             for msg in log.output), 2)
+        self.assertEqual(len(paired_calls), before + 1, 'Only the recovered read reaches transport status')
+        self.assertEqual(renew.await_count, 1)
+        terminal.assert_called_once()
+        with readiness_fixture.ReadinessTests.transport(self, terminal_reply()):
+            recovered = await view.get(request)
+        self.assertEqual((recovered.status, json.loads(recovered.body).get('ready')), (200, True))
+
+        def update_cache(field, data):
+            persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, 'data', data),
+                               field=field, value=data)
+            self.save_credential()
+
+        entered.clear()
+        release.clear()
+        async def hold_disallowed_change(origin, path, body, headers, *, guard, deadline):
+            if path.endswith('/resolve'):
+                guard()
+                entered.set()
+                await release.wait()
+                guard()
+            return await upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        async def verify_recent_loss(mutate):
+            entered.clear()
+            release.clear()
+            baseline = len(paired_calls)
+            with patch.object(self.service.transport, '_post', side_effect=hold_disallowed_change), \
+                 readiness_fixture.ReadinessTests.transport(self, terminal_reply()) as terminal:
+                pending = asyncio.create_task(view.get(request))
+                try:
+                    await asyncio.wait_for(entered.wait(), 2)
+                    await mutate()
+                finally:
+                    release.set()
+                response = await asyncio.wait_for(pending, 2)
+            self.assertIn(response.status, (403, 503))
+            self.assertEqual(len(paired_calls), baseline)
+            terminal.assert_not_called()
+
+        async def mutate_push_status():
+            update_cache(CONF_LAST_PUSH_STATUS, {'revoked_categories': ['live_activity']})
+
+        await verify_recent_loss(mutate_push_status)
+
+        entered.clear()
+        release.clear()
+        late_renewals = 0
+        async def hold_after_renewal_dispatch(origin, path, body, headers, *, guard, deadline):
+            nonlocal late_renewals
+            if path == PREFIX + 'status':
+                normal = await upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+                return SimpleNamespace(status=normal.status, body={
+                    **normal.body, 'expires_at_ms': neutral._wall_ms() + 1_000,
+                })
+            if path == PREFIX + 'renew':
+                guard()
+                late_renewals += 1
+                entered.set()
+                await release.wait()
+                guard()
+                return SimpleNamespace(status=200, body={
+                    'version': 1, 'state': 'registered', 'expires_at_ms': neutral._wall_ms() + 120_000,
+                })
+            return await upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        with patch.object(self.service.transport, '_post', side_effect=hold_after_renewal_dispatch), \
+             readiness_fixture.ReadinessTests.transport(self, terminal_reply()) as terminal:
+            pending = asyncio.create_task(view.get(request))
+            try:
+                await asyncio.wait_for(entered.wait(), 2)
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, 'data', data),
+                                   field=CONF_LAST_DEVICE_STATUS, value={'ready': False})
+                self.save_credential()
+            finally:
+                release.set()
+            late = await asyncio.wait_for(pending, 2)
+        self.assertIn(late.status, (403, 503))
+        self.assertEqual(late_renewals, 1, 'Never repeat a potentially dispatched proof renewal')
+        terminal.assert_not_called()
+
+        async def revoke_live_consent():
+            refreshed = capture_context(self.hass, self.headers, device_id=self.runtime.pairing_device_id,
+                                        client_type='ios', session_id=active.session_id)
+            try:
+                await live_activity_consent(refreshed.pair, service_current=lambda: True, enabled=False,
+                    operation_id='00000000-0000-4000-8000-000000000002', expected_revision=1)
+            finally:
+                refreshed.retire()
+
+        await verify_recent_loss(revoke_live_consent)
 
     async def test_widget_bootstrap_does_not_retry_across_cache_and_credential_change(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS

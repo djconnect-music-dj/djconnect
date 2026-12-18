@@ -135,6 +135,7 @@ class PairRegistration:
     widget_only: bool = False
     acknowledgement: LocalPairRecord | None = None
     tasks: set = field(default_factory=set, repr=False)
+    device_status_lineage: object = field(default_factory=object, repr=False)
     data: object = field(init=False, repr=False)
     options: object = field(init=False, repr=False)
     storage_provider: object = field(init=False, repr=False)
@@ -322,7 +323,8 @@ def persist_pair_cache(runtime, update_entry, *, field, value):
             and dict(entry.data) == expected):
         # Existing operations keep the old reference and remain fenced.
         # Keep the durable binding and generation, with no new journal write.
-        successor = replace(original, tasks=set())
+        lineage = original.device_status_lineage if field == CONF_LAST_DEVICE_STATUS else object()
+        successor = replace(original, tasks=set(), device_status_lineage=lineage)
         runtime.surface_pair_registration = successor
         if not successor.current():
             runtime.surface_pair_registration = original
