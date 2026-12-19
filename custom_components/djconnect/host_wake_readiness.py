@@ -116,7 +116,7 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         task = asyncio.current_task()
 
         def current():
-            return task is not None and not task.cancelling() and service_current() and attempt.current()
+            return task is not None and not task.cancelling() and service_current() and attempt.session_current()
 
         require(current(), _UNAVAILABLE, 503)
         await _durable_pair(pair)
@@ -124,7 +124,7 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         if neutral is not None:
             require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
             profile_snapshot = attempt.snapshot
-            active, stamp = attempt.active, attempt.stamp
+            active = attempt.active
             owner_source = (context.relation, context.source, context.provider_generation)
             provider, provider_entry = context.provider, context.provider_entry
             provider_options, provider_data = context.provider_options, context.provider_data
@@ -137,10 +137,7 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
                                             session_id=session_id)
                 try:
                     next_attempt = successor.attempt()
-                    actual = next_attempt.stamp
-                    require(next_attempt.active is active and actual == stamp and actual.state is stamp.state
-                            and actual.observation is stamp.observation
-                            and actual.state_observed is stamp.state_observed
+                    require(next_attempt.active is active
                             and (successor.relation, successor.source, successor.provider_generation) == owner_source
                             and successor.provider is provider and successor.provider_entry is provider_entry
                             and successor.provider_options is provider_options
