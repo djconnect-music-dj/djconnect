@@ -1,6 +1,37 @@
 {
-  "scope": "COST_FREE_HELP_CONTAINER_SETUP_ONLY",
-  "source_pins": {
+  "cases": {
+    "ordinary_pair_exact_current_no_session_no_model": "PASS",
+    "cache_current_metadata_original_deadline": "PASS",
+    "same_name_versions_are_distinct": "PASS",
+    "new_source_revision_same_recording_new_epoch": "PASS",
+    "mixed_authority_before_source_read": "PASS",
+    "failed_source_never_uses_runtime_fallback": "PASS",
+    "initial_source_await_actual_runtime_aba": "PASS",
+    "final_source_await_actual_runtime_aba": "PASS",
+    "actual_Runtime_value_copies_across_provider_generation_assessment_final_read_keep_original_admission": "PASS",
+    "repeated_value_copies_retain_original_frame_and_expiry_without_extra_model_calls": "PASS",
+    "actual_cc0_original_source_shared_generation_assessment_fixture": "PASS",
+    "contradictory_metadata_with_real_paired_owner_latches_original_subject": "PASS",
+    "closed_current_no_profile_dna_history_or_playback_effect": "PASS",
+    "four_original_source_fields_cannot_transfer_cc0_model_rights": "PASS",
+    "ordinary_no_selector_has_same_original_source_join": "PASS",
+    "legacy_status_no_optout_learning": "PASS",
+    "explicit_current_actual_paired_http_resolves_cc0_without_opportunity_or_publication": "PASS",
+    "on_demand_credits_never_fabricate_audio_measurements": "PASS",
+    "paired_authority_withdrawn_during_source_read": "PASS",
+    "withdrawn_closed_current_remains_inert": "PASS"
+  },
+  "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
+  "installed": "NOT_RUN",
+  "model_provider_calls": 0,
+  "model_reply_fixture_calls": 4,
+  "native": "NOT_RUN",
+  "predecessor": {
+    "path": "examples/client_contracts/track_insight/core-native-resolve-cache-20261218-22a66460.json",
+    "sha256": "8acf4a8f7853280c43972cff4691b9317f1768928f715a62adaf31406d05749a"
+  },
+  "qualification": "ACTUAL_ISOLATED_HA_PAIRED_HTTP_SYNTHETIC_ONLY",
+  "source_files_sha256": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
     "custom_components/djconnect/__init__.py": "f7e89974ed94fb277de6ca1db2ac46749364848b8a205b5f5f9b1e37daa663e2",
     "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -409,5 +440,20 @@
     "custom_components/djconnect/watch_preference_client.py": "c240d0e14350b1b0cbbf8d59a653b6dafc39e51b42989192fa41b813145a5b7b",
     "custom_components/djconnect/wav_util.py": "06841ae5e471e20b2c234c2214eebb14dc764bf3a59acd9cd4767fdef3cc7c45",
     "custom_components/djconnect/websocket_api.py": "c1299a6c18595ea45fc3e7be6bed82ac3be9253fed446c2829ce227395d69399"
-  }
+  },
+  "source_requalification": {
+    "matrix": "docs/verification/core-4133-live-activity-matrix-20261218.json",
+    "matrix_sha256": "122f2f76117a8143fc9d12f78cf27421a499b1c371d7abea3dfdc9df9345bf67",
+    "executions": [
+      {
+        "harness": "scripts/verification/verify_current_track_insight_http.py",
+        "harness_sha256": "0fa8d41564c70b7e7a1404731d58adba80357dbe91e3262dbff8a58bee900b6b",
+        "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
+        "exit_code": 0,
+        "run_log_sha256": "09135b32b7c023ad94364a530e89445d64eee27e299004d8cf88fe6d80d124de",
+        "raw_receipt_sha256": "54d3fcc6b20d887a4c32fcee36c86d02213513f5e8cd80f09573ea33f22f1db7"
+      }
+    ]
+  },
+  "source_unchanged": true
 }
