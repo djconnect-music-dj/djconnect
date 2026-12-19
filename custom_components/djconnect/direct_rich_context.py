@@ -113,6 +113,16 @@ class RichReadAttempt:
             self.context.attempts.discard(self)
         self.context = self.snapshot = self.active = self.stamp = None
 
+    def session_current(self):
+        """Check the original owner and session without pinning a playback frame."""
+        if self.closed or not self.snapshot.current():
+            return False
+        try:
+            _snapshot, active = self.context._inspect()
+        except RichError:
+            return False
+        return not self.closed and active is self.active
+
     def current(self):
         """Recheck THIS original attempt, never replace it after an await."""
         if self.closed:

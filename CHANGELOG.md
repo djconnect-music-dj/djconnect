@@ -1,3 +1,8 @@
+## 4.1.33
+
+- Keep Live Activity registration ready during a track change in the same DJ session. Consent, the session and the active provider remain checked.
+- Update the development tools used for code analysis and the onboarding package.
+
 ## 4.1.32
 
 - Reduce repeated work when delivering playback, session settings and audience updates or replaying missed events.
