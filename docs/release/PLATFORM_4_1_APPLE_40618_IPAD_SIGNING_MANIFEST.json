@@ -1,0 +1,47 @@
+{
+  "approval": {
+    "authority_record": "The owner requested internal Apple signing for enrolled devices. The protected release descriptor and qualified controller must independently authorize this exact request.",
+    "effect": "Signing evidence only for ipad. No installation, delivery or distribution.",
+    "state": "REQUIRES_PROTECTED_DESCRIPTOR"
+  },
+  "artifact_bindings": [
+    {
+      "artifact_id": "907112211",
+      "artifact_sha256": "cd07ccca283811d35f13552014485f7375755dc8349e95ad2aab2291c8938430",
+      "github_release_asset_id": 907112211,
+      "github_repository_id": 1444773078,
+      "signing": "local_developer_provisioning_required",
+      "target": "apple_private_device",
+      "target_device": "ipad"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "ipad"
+    ]
+  },
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.46-40618-ipad",
+  "platform_version": "4.1",
+  "private_release_evidence": {
+    "main_ci_run": 50519124447,
+    "packaging_attempt": 1,
+    "packaging_evidence_artifact_id": 17322514342,
+    "packaging_run": 50520708975,
+    "release_id": 489324648,
+    "release_tag": "apple-internal-4.1.46-40618-e3625cf4"
+  },
+  "release_profile": "INTERNAL_RELEASE",
+  "release_version": "4.1.46",
+  "repositories": [
+    {
+      "build_number": "40618",
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "e3625cf47e9718d55d8e417ab4a402f7c016870e",
+      "version": "4.1.46"
+    }
+  ],
+  "schema_version": 1,
+  "status": "PROTECTED_CORE_REVIEW_REQUIRED"
+}
