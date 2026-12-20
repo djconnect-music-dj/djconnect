@@ -138,13 +138,15 @@ class NativePairEnrollmentView(HomeAssistantView):
             return _response(result)
         except Exception as error:
             response = _failed(error)
-            if self.operation == "register":
-                _LOGGER.debug("Native push registration failed lane=widget_first_key phase=%s http_status=%s",
-                              phase, response.status)
-            elif self.operation == "bootstrap":
+            if self.operation == "bootstrap":
                 _LOGGER.debug(
                     "Native push readiness failed lane=widget_first_key phase=%s http_status=%s reason=%s",
                     phase, response.status, _readiness_failure_code(error, _BOOTSTRAP_FAILURE_CODES),
+                )
+            else:
+                _LOGGER.debug(
+                    "Native push registration failed lane=widget_first_key operation=%s phase=%s http_status=%s",
+                    self.operation, phase, response.status,
                 )
             return response
 
