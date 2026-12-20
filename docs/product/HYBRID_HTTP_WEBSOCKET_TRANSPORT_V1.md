@@ -39,7 +39,7 @@ is preserved; remote main446ff156 is distinct. Apple consumer admission is separ
 | Start/end / existing lifecycle handlers | HTTP operation envelope | HTTPS same envelope | REUSE; Session identity and authorization unchanged; receipt/CAS, not blind retry. |
 | Mood/presence / existing CAS handlers | Paired action, HTTP same owner | HTTPS | REUSE; independent revisions and existing race/off/in-flight rules. |
 | Broadcast/Moments/Forecast | Existing paired Broadcast; owner HTTP recovery | HTTPS recovery | REUSE/fix liveness; watermark/cursor distinct from Flow sequence. Source expiry/native admissions unchanged. |
-| History/search/open/summary / query owner | HTTP | HTTPS | KEEP HTTP-only paging; no client counting/N+1 or WS private-history replay. |
+| History/search/open/summary / query owner | HTTP | Paired Pi WSS timeline page or HTTPS | The query owner keeps opaque cursors, revisions and bounded pages. Other history operations keep their HTTPS routes. |
 | Ask DJ text / shared exchange | Paired action or HTTP operation | HTTPS operation | REUSE; same client_message_id and receipt; one generation/acceptance; no transport-owned history. |
 | Voice/STT/raw audio / existing voice route | HTTP-only | HTTPS | KEEP uploads; no binary/base64 WS; after-send timeout is unknown, never automatic reupload/model replay. Shared post-STT exchange remains owner. |
 | Raw Ask DJ / existing shared compatibility | HTTP-only | HTTPS | KEEP compatibility; no automatic after-send retry without qualified exchange identity. |
