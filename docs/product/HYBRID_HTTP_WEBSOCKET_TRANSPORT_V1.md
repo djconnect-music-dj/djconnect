@@ -43,12 +43,12 @@ is preserved; remote main446ff156 is distinct. Apple consumer admission is separ
 | Ask DJ text / shared exchange | Paired action or HTTP operation | HTTPS operation | REUSE; same client_message_id and receipt; one generation/acceptance; no transport-owned history. |
 | Voice/STT/raw audio / existing voice route | HTTP-only | HTTPS | KEEP uploads; no binary/base64 WS; after-send timeout is unknown, never automatic reupload/model replay. Shared post-STT exchange remains owner. |
 | Raw Ask DJ / existing shared compatibility | HTTP-only | HTTPS | KEEP compatibility; no automatic after-send retry without qualified exchange identity. |
-| Ask DJ history/clear / history owner | HTTP | HTTPS | KEEP revision/clear rights; nonrepeatable clear cannot fall back after rejection/uncertain send. |
+| Ask DJ history/clear / history owner | HTTP | Paired Pi WSS Profile read or HTTPS | KEEP revision/clear rights. Clear uses its existing HTTPS route. |
 | Playback/result/output choices / command/shared exchange | Limited paired action, same HTTP operation | HTTPS operation | REUSE actual command handler; relative/toggle/queue actions require one immutable operation identity per deliberate action. Selection never implies Play. |
 | Track Insight/drilldown / TrackInsightService | Paired action or HTTP operation | HTTPS operation | REUSE exact target; generation is not a harmless read. Never substitute B for target A. |
 | Music DNA/profile/settings/clear | Existing profile routes | HTTPS | Preserve opt-in and retention. |
 | [Profile ZIP](PROFILE_ARCHIVE_V1.md) | HTTP-only | HTTPS | Paired export only. Import in HA profile management. |
-| Discover/feed/refresh/play/feedback | HTTP-only | HTTPS | KEEP generation/source/rights boundaries; refresh may cost, play mutates; never automatic after-send replay. |
+| Discover/feed/refresh/play/feedback | HTTP-only | Paired Pi WSS feedback or HTTPS | Keep generation, source and rights boundaries. Feed, refresh and play use existing routes. Feedback reconciles its original receipt after send. |
 | Images/TTS/audio/art/export files | HTTP-only original managed resources | HTTPS | KEEP grants/provenance/expiry; no private grant copied into Broadcast or VibeCast. |
 | Optional native HA action adapter | Existing HA auth only | No new dependency | RETAIN compatibility, same domain handlers; old broad catch→HTTP rule RETIRED. |
 | `/websocket/session` issuer expectation | Not supported | Not supported | RETIRE consumer expectation, never restore an HA credential issuer. |
@@ -148,9 +148,9 @@ this route nor the legacy `/websocket/session` path issues HA credentials.
 
 The action socket advertises the Pi policy at
 `hybrid_transport.client_policy.raspberry_pi` and returns it as `pi_wss` in
-authenticated context. The same Core read operations, action operations and
-socket commands are available to paired Apple and Pi clients. The capability
-advertises the exact operation and command names.
+authenticated context. The capability advertises the exact operation and
+command names. The three Profile operations below require a paired Raspberry
+Pi on authenticated TLS, with the current device and Profile binding.
 
 | Envelope | Permitted operation or command |
 | --- | --- |
@@ -168,12 +168,24 @@ The Pi's TLS action policy also advertises `start_playlist` for starting a
 selected playlist and `play_context_at` for starting a selected track in its
 playback context. Both use `djconnect/operation/execute` with
 `operation: "command"`, the existing command value and the paired device's
-operation ID and epoch. The read allowlist and the Apple action allowlist are
-unchanged.
+operation ID and epoch.
 Other operations retain their existing device, Profile, Session, revision,
 provider and effect checks as applicable.
 
-Pairing, uploads, media and paged reads use their existing HTTPS routes.
+| Pi WSS operation | Payload | Result |
+| --- | --- | --- |
+| `music_discovery/feedback` via `djconnect/operation/execute` | `feedback` (`not_for_me`, `less_like_this` or `hide_artist`), `discovery_item_id` from the cached feed, optional `section_id`. The existing `action` and `item_id` aliases are accepted. Use the normal version 1 operation ID and epoch. | Original `operation_receipt`. When delivery remains authorized, the result also includes the normalized `feedback`, public item fields and `music_dna_feedback_recorded`. On disconnect or lost acknowledgement, query `djconnect/operation/status` with the original ID and epoch. The receipt may be available without the item body. |
+| `session/history` via `djconnect/read` | `session_id` and the existing timeline parameters. For an anchored page, send `history_contract_version: 2`, `window: "before"` or `"after"`, `anchor_entry_id`, the exact `revision`, `limit` (1–50) and the original opaque `cursor` on continuation. `window: "tail"` provides an initial anchor. | The existing timeline representation, including ordered `entries`, `revision`, `previous_cursor` / `next_cursor`, window metadata and the returned `window_limit` when applicable. Continue using the same direction, anchor, revision and limit. |
+| `ask_dj/history` via `djconnect/read` | Optional `conversation_scope: "profile"` and nonnegative integer `since_revision` and `clear_revision`. The bound Profile supplies the history owner. | The existing bounded Profile history response with `messages`, `owner_profile_id`, `history_scope`, `history_revision`, `clear_revision` and retention metadata. `ask_dj_clear_required` indicates that the client's clear revision is older. Clear the local history for that Profile before applying the response. |
+
+An optional `profile_id` is an assertion against the bound Profile. The
+existing owners validate privacy, source access, and consent. The action socket
+returns `projection_too_large` (413) for oversized history responses. Use the
+existing HTTPS read or request a smaller timeline window as appropriate.
+Pairing, uploads, media and compatibility operations keep their HTTPS routes,
+including `/api/djconnect/v1/music_discovery/feedback`,
+`/api/djconnect/v1/session/history/{session_id}` and
+`/api/djconnect/v1/ask_dj/history`.
 When a Pi's WSS `playlists` read exceeds the frame budget, Core first removes
 duplicate response and row aliases. The compact response keeps the original
 order, each playlist and distinct metadata under `playlists`. If that response

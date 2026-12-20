@@ -542,10 +542,16 @@ class MusicDNAManager:
         payload: dict[str, Any] | None = None,
         *,
         user_id: str | None = None,
+        guard: Any = None,
     ) -> str:
         """Persist a compact negative music preference for future Ask DJ choices."""
-        key = await self.async_update_client_metadata(runtime, payload, user_id=user_id)
-        memory = self._memory_for_key(key)
+        if guard is not None:
+            if not guard.valid() or not guard.persistence_allowed:
+                return guard.key
+            key, memory = guard.key, guard.record
+        else:
+            key = await self.async_update_client_metadata(runtime, payload, user_id=user_id)
+            memory = self._memory_for_key(key)
         if not self._memory_enabled(memory):
             return key
         kind = _clean_text(item.get("kind") or "artist") or "artist"

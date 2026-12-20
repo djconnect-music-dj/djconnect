@@ -321,6 +321,7 @@ async def async_handle_music_discovery_feedback_payload(
     *,
     headers: Any | None = None,
     user_id: str | None = None,
+    operation_guard: Any = None,
 ) -> tuple[dict[str, Any], int]:
     """Record negative feedback for a cached discovery item without playback."""
     _LOGGER.debug(
@@ -334,7 +335,16 @@ async def async_handle_music_discovery_feedback_payload(
     if error:
         _log_error_response("feedback", error)
         return error
-    context = await _music_dna_context(runtime, payload, user_id=user_id)
+    guard = None
+    if operation_guard is None:
+        context = await _music_dna_context(runtime, payload, user_id=user_id)
+    else:
+        # Capturing a paired read key must not write client metadata before the journal.
+        guard = await capture_refresh_guard(runtime, payload, user_id=user_id)
+        if guard is None or not guard.valid():
+            return {"success": False, "error": "music_discovery_context_changed"}, 409
+        context = {"music_dna_key": guard.key, "memory": {"enabled": guard.enabled},
+                   "artwork_owner": artwork_owner(runtime), "artwork_privacy": privacy_scope(runtime)}
     if not _music_dna_enabled(context):
         response = _disabled("music_dna_disabled", context)
         _LOGGER.debug(
@@ -356,9 +366,26 @@ async def async_handle_music_discovery_feedback_payload(
     item = _find_cached_item(runtime, context, item_id, section_id)
     if not item:
         return {"success": False, "error": "discovery_item_not_found", "message": "Discovery item is no longer available."}, 404
-    recorded = await _record_discovery_negative_feedback(runtime, item, payload, action, user_id=user_id)
-    _drop_cached_item(runtime, context, item.get("id"), item.get("uri"))
-    _mark_cached_feed_stale(runtime, context)
+    if guard is not None:
+        if not guard.persistence_allowed:
+            return {"success": False, "error": "music_discovery_context_changed"}, 403
+        await operation_guard()
+        if (not guard.valid() or not guard.persistence_allowed
+                or _find_cached_item(runtime, context, item_id, section_id) != item):
+            return {"success": False, "error": "music_discovery_context_changed"}, 409
+
+        def feedback_delivery():
+            if not guard.valid() or not guard.persistence_allowed:
+                raise PermissionError("music_discovery_context_changed")
+
+        from .transport_delivery import register_delivery_admission
+        register_delivery_admission(feedback_delivery)
+    recorded = await _record_discovery_negative_feedback(
+        runtime, item, payload, action, user_id=user_id, guard=guard
+    )
+    if guard is None or guard.valid():
+        _drop_cached_item(runtime, context, item.get("id"), item.get("uri"))
+        _mark_cached_feed_stale(runtime, context)
     _LOGGER.debug(
         "DJConnect Music Discovery feedback completed client_type=%s device_id=%s action=%s feedback_recorded=%s",
         payload.get(CONF_CLIENT_TYPE),
@@ -369,7 +396,7 @@ async def async_handle_music_discovery_feedback_payload(
     return {
         "success": True,
         "feedback": action,
-        "item": item,
+        "item": {k: v for k, v in item.items() if not k.startswith("_")} if guard else item,
         "music_dna_feedback_recorded": recorded,
     }, 200
 
@@ -1321,12 +1348,14 @@ async def _record_discovery_negative_feedback(
     action: str,
     *,
     user_id: str | None,
+    guard: Any = None,
 ) -> bool:
     memory = getattr(runtime, "memory", None)
     recorder = getattr(memory, "async_record_blocked_music_preference", None)
     if not callable(recorder):
         return False
-    await recorder(runtime, _negative_feedback_item(item, action), {**payload, "feedback": action}, user_id=user_id)
+    await recorder(runtime, _negative_feedback_item(item, action), {**payload, "feedback": action},
+                   user_id=user_id, **({"guard": guard} if guard is not None else {}))
     return True
 
 

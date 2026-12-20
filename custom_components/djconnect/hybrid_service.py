@@ -7,6 +7,7 @@ from contextlib import suppress
 from contextvars import ContextVar
 from copy import copy
 import hashlib
+import inspect
 import json
 import re
 import time
@@ -25,6 +26,8 @@ from .hybrid_contract import (
     COMMANDS,
     MOMENTS_ACTION_OPERATIONS,
     MOMENTS_READ_OPERATIONS,
+    PI_ACTION_OPERATIONS,
+    PI_PROFILE_READ_OPERATIONS,
     PI_READ_COMMANDS,
     PI_READ_OPERATIONS,
     PI_WSS_ACTION_COMMANDS,
@@ -233,6 +236,25 @@ async def invoke(hass, authority, operation, payload):
             'ask_dj/moments/request':requested_moments.request,
             'ask_dj/moments/cancel':requested_moments.cancel}[operation]
         return await handler(hass,authority,payload)
+    if operation == "session/history":
+        return await api_handlers.async_handle_session_history_payload(
+            hass, payload, headers=authority.headers, operation="timeline"
+        )
+    if operation == "ask_dj/history":
+        result, status = await api_handlers.async_handle_ask_dj_history_payload(
+            hass, payload, headers=authority.headers
+        )
+        if status == 200 and result.get("success") is True:
+            result = {
+                **result,
+                "ask_dj_clear_required": payload.get("clear_revision", 0) < result["clear_revision"],
+            }
+        return result, status
+    if operation == "music_discovery/feedback":
+        register_delivery_admission(authority.owner_final_guard)
+        return await api_handlers.async_handle_music_discovery_feedback_payload(
+            hass, payload, headers=authority.headers, operation_guard=guard_transport_effect
+        )
     if operation == "command":
         command = payload.get("command")
         allowed = PI_WSS_ACTION_COMMANDS if getattr(authority, "pi_wss", False) else COMMANDS
@@ -313,6 +335,31 @@ async def invoke(hass, authority, operation, payload):
     raise OperationError("unsupported_operation", 400)
 
 
+def _validate_pi_operation_payload(operation, payload):
+    """Keep the new Pi envelopes narrow while leaving values to the owning handler."""
+    fields = {
+        "session/history": {"session_id", "cursor", "limit", "window", "anchor_entry_id", "revision",
+                            "history_contract_version", "historical_playback_contract_version", "locale", "language"},
+        "ask_dj/history": {"conversation_scope", "since_revision", "clear_revision"},
+        "music_discovery/feedback": {"discovery_item_id", "item_id", "section_id", "feedback", "action"},
+    }[operation]
+    if not isinstance(payload, dict) or set(payload) - fields - {"profile_id", "privacy_mode"}:
+        raise OperationError("invalid_request", 400)
+    numeric = {"limit", "history_contract_version", "historical_playback_contract_version",
+               "since_revision", "clear_revision"}
+    if any(not isinstance(value, str) and not (key in numeric and type(value) is int)
+           for key, value in payload.items()):
+        raise OperationError("invalid_request", 400)
+    if operation == "session/history" and not payload.get("session_id"):
+        raise OperationError("invalid_request", 400)
+    if operation == "ask_dj/history" and (
+        payload.get("conversation_scope", "profile") != "profile"
+        or any(type(payload[key]) is not int or payload[key] < 0
+               for key in ("since_revision", "clear_revision") if key in payload)
+    ):
+        raise OperationError("invalid_request", 400)
+
+
 class HybridOperations:
     """One Store journal and bounded task owner shared by HTTP and paired WS."""
 
@@ -370,7 +417,8 @@ class HybridOperations:
             "server_time_ms": clock,
             "operation_lifetime_ms": 300_000,
             "requires_authenticated_tls": True,
-            "action_operations": sorted(MOMENTS_ACTION_OPERATIONS if authority.pi_moments else ACTION_OPERATIONS),
+            "action_operations": sorted(PI_ACTION_OPERATIONS if authority.pi_wss else
+                                        MOMENTS_ACTION_OPERATIONS if authority.pi_moments else ACTION_OPERATIONS),
             "http_operations": sorted(MOMENTS_ACTION_OPERATIONS if pi else HTTP_OPERATIONS),
             "read_operations": sorted(PI_READ_OPERATIONS if authority.pi_wss else
                                       MOMENTS_READ_OPERATIONS if pi else READ_OPERATIONS),
@@ -384,6 +432,8 @@ class HybridOperations:
                    MOMENTS_READ_OPERATIONS if getattr(authority, "pi_moments", False) else READ_OPERATIONS)
         if not isinstance(operation, str) or operation not in allowed:
             raise OperationError("unsupported_read", 400)
+        if operation in PI_PROFILE_READ_OPERATIONS:
+            _validate_pi_operation_payload(operation, payload)
         payload = authority.payload(payload)
         if pi_wss and operation == "command":
             command = payload.get("command")
@@ -394,9 +444,25 @@ class HybridOperations:
             if _current_track_question_text(payload, payload["command"], payload.get("value")):
                 raise OperationError("unsupported_read", 400)
         await authority.validate()
-        result = await invoke(self.hass, authority, operation, payload)
+        if operation not in PI_PROFILE_READ_OPERATIONS:
+            result = await invoke(self.hass, authority, operation, payload)
+            await authority.validate()
+            return result
+        with capture_delivery_admissions() as admissions:
+            result, status = await invoke(self.hass, authority, operation, payload)
         await authority.validate()
-        return result
+        if status == 200 and result.get("success") is True:
+            if not admissions:
+                raise OperationError("history_unavailable", 409)
+            try:
+                for validate in admissions:
+                    recheck = validate()
+                    if inspect.isawaitable(recheck):
+                        await recheck
+            except (PermissionError, RuntimeError, ValueError) as exc:
+                raise OperationError("history_unavailable", 409) from exc
+            authority.validate_now()
+        return result, status
 
     async def status(self, authority, request):
         self._require_open()
@@ -451,8 +517,12 @@ class HybridOperations:
             allowed = MOMENTS_ACTION_OPERATIONS if transport == "http" else frozenset()
         elif transport != "websocket":
             allowed = frozenset() if pi_wss else HTTP_OPERATIONS
+        elif pi_wss:
+            allowed = PI_ACTION_OPERATIONS
         if not isinstance(operation, str) or operation not in allowed:
             raise OperationError("unsupported_operation", 400)
+        if operation == "music_discovery/feedback":
+            _validate_pi_operation_payload(operation, request["payload"])
         payload = authority.payload(request["payload"])
         if pi_wss and operation == "command":
             command = payload.get("command")
@@ -523,6 +593,9 @@ class HybridOperations:
                 and code == operation.split("/")[1] + "_revision_conflict"
                 and self.journal._state["records"][key]["phase"] == "accepted"
             )
+            if (operation == "music_discovery/feedback" and 400 <= status < 500
+                    and self.journal._state["records"][key]["phase"] == "accepted"):
+                rejected = True
             # This closed domain adapter reports definitive pre-acceptance
             # outcomes itself. Do not confuse no-found/cancel with a lost effect.
             requested_terminal = (operation == 'ask_dj/moments/request'

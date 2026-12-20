@@ -161,10 +161,14 @@ async def main():
         if os.environ.get("DJC_PI_WSS_PROBE") == "1":
             for suffix, code, profile_id in (("ABCDEF654321", "123457", "profile-a"),
                                               ("ABCDEF654322", "123458", "profile-pi-b")):
-                pi_entries.append(configured_entry("pi-" + suffix, "djconnect", {
-                    **owner.data, "device_id": "djconnect-raspberry-pi-" + suffix,
-                    "client_type": "raspberry_pi", "pair_code": code, "profile_id": profile_id,
-                }))
+                data = {**owner.data, "device_id": "djconnect-raspberry-pi-" + suffix,
+                        "client_type": "raspberry_pi", "pair_code": code, "profile_id": profile_id}
+                if profile_id == "profile-a":
+                    # Production Pi pairing references the existing provider owner.
+                    data["profile_backend_entry_id"] = owner.entry_id
+                    data.pop("spotify_client_id")
+                    data.pop("spotify_refresh_token")
+                pi_entries.append(configured_entry("pi-" + suffix, "djconnect", data))
         await ConfigEntryStore(h).async_save(
             {"entries": [e.as_storage_fragment for e in (owner, source, *pi_entries)]}
         )
@@ -489,7 +493,8 @@ async def main():
                     if pi_entries:
                         from scripts.verification.pi_wss_probe import probe
 
-                        receipt = await probe(h, client, secure, session_id, pi_entries, storage, state, new_id)
+                        receipt = await probe(h, client, secure, session_id, pi_entries, storage, state,
+                                              new_id, identity, token)
                         (LAB / "pi-wss-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
                         print(json.dumps(receipt))
                         return

@@ -305,7 +305,14 @@ async def async_handle_session_history_payload(
                                            + ([window_anchor] if window_anchor is not None else []))
         delivery_guard()
         from .transport_delivery import register_delivery_admission
-        register_delivery_admission(delivery_guard)
+        async def read_delivery_guard():
+            if window_anchor is not None and (await query._session(
+                context.profile_id, str(data.get("session_id") or "")
+            ))["revision"] != result["revision"]:
+                raise HistoryQueryError("invalid_history_cursor")
+            delivery_guard()
+
+        register_delivery_admission(read_delivery_guard)
         return represent(result, entry_version), 200
     except SessionConversationError as exc:
         return _error_payload(exc.code), exc.status
@@ -3373,8 +3380,12 @@ async def _async_handle_ask_dj_history_payload(
             or not resolve_profile_privacy_policy(context.profile,{}).allow_personal_read):
             return _error_payload("history_not_allowed"),403
         manager = _history_manager(hass, runtime)
-        scope_revision = await manager.async_scope_revision("profile:" + context.profile_id)
-        from .session_conversation import async_history_grant_revision, query_service, SessionConversationError
+        scope = "profile:" + context.profile_id
+        scope_revision = await manager.async_scope_revision(scope)
+        media_privacy_revision = manager.media_privacy_revision(scope)
+        from .session_conversation import (
+            async_history_grant_revision, history_grant_revision, query_service, SessionConversationError,
+        )
         from .session_history_projection import HistoryQueryError
 
         query = query_service(hass, manager)
@@ -3382,7 +3393,8 @@ async def _async_handle_ask_dj_history_payload(
         archive_revision = await query._repository.async_owner_revision(
             context.profile_id, include_active=True
         )
-        result=await manager.async_history("profile:"+context.profile_id,since_revision=_int_or_none(payload.get("since_revision")),limit=history_limit)
+        retention_fence = query._repository.retention_fence
+        result=await manager.async_history(scope,since_revision=_int_or_none(payload.get("since_revision")),limit=history_limit)
         safe=[]
         for message in result["messages"]:
             if not await query.async_conversation_source_visible(context.profile_id,message):
@@ -3422,10 +3434,24 @@ async def _async_handle_ask_dj_history_payload(
         result["user_id"]=None
         result["owner_profile_id"]=context.profile_id
         result["history_scope"]="profile"
-        try:
+        def verify_delivery():
             _conversation_profile_fence(hass, runtime, identity, headers, context)
+            if (manager.media_privacy_revision(scope) != media_privacy_revision
+                    or history_grant_revision(hass, context.profile_id) != grant_revision
+                    or retention_fence[1] or query._repository.retention_fence != retention_fence):
+                raise SessionConversationError("conversation_history_changed", 409)
+
+        async def read_delivery_guard():
+            if await query._repository.async_owner_revision(context.profile_id, include_active=True) != archive_revision:
+                raise SessionConversationError("conversation_history_changed", 409)
+            verify_delivery()
+
+        try:
+            verify_delivery()
         except SessionConversationError as exc:
             return _error_payload(exc.code), exc.status
+        from .transport_delivery import register_delivery_admission
+        register_delivery_admission(read_delivery_guard)
         return result,200
     result = await _history_manager(hass, runtime).async_history(
         user_id,
@@ -3572,6 +3598,7 @@ async def async_handle_music_discovery_feedback_payload(
     *,
     headers: Any | None = None,
     user_id: str | None = None,
+    operation_guard=None,
 ) -> tuple[dict[str, Any], int]:
     """Record Music Discovery feedback for HTTP and websocket transports."""
     from .music_discovery import async_handle_music_discovery_feedback_payload as handler
@@ -3587,7 +3614,7 @@ async def async_handle_music_discovery_feedback_payload(
     )
     if profile_error is not None:
         return profile_error, int(profile_status or 400)
-    return await handler(hass, payload, headers=headers, user_id=user_id)
+    return await handler(hass, payload, headers=headers, user_id=user_id, operation_guard=operation_guard)
 
 
 async def async_handle_ask_dj_history_clear_payload(
