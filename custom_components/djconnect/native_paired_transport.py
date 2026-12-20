@@ -32,6 +32,8 @@ ERROR = "native_transport_unavailable"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _MAX_ATTEMPTS = 64
 _RENEWAL_LEAD_MS = 30_000
+# Match Relay's renewal window for explicit refreshes using retained Apple evidence.
+_RESTORE_RENEWAL_LEAD_MS = 300_000
 MACOS_ATTESTATION_PROFILE = "macos_project_release_v1"
 _OMITTED = object()
 
@@ -569,10 +571,10 @@ class NativePairedTransport:
                 ERROR, 502)
         return result
 
-    async def _renew_evidence(self, attempt, receipt, verify):
+    async def _renew_evidence(self, attempt, receipt, verify, *, lead_ms=_RENEWAL_LEAD_MS):
         """Renew the same owner's verification without changing keys or grants."""
         expires = receipt["expires_at_ms"]
-        if receipt["state"] not in ("registered", "stale") or expires > self._wall_ms() + _RENEWAL_LEAD_MS:
+        if receipt["state"] not in ("registered", "stale") or expires > self._wall_ms() + lead_ms:
             return receipt
         operation = attempt.original["operation_id"]
         binding = attempt.original["pair_binding"]
@@ -733,7 +735,7 @@ class NativePairedTransport:
         require(result["state"] == "retained", ERROR, 502)
         receipt = await self._status(attempt)
         await verify()
-        receipt = await self._renew_evidence(attempt, receipt, verify)
+        receipt = await self._renew_evidence(attempt, receipt, verify, lead_ms=_RESTORE_RENEWAL_LEAD_MS)
         await verify()
         require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
         self._observe_alert_receipt(pair, attempt, "registered", receipt["expires_at_ms"], fresh_evidence=True)
