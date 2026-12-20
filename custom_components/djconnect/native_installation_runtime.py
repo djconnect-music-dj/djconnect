@@ -88,12 +88,17 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, "/v1/push/native/key/retire", body,
             {"Authorization": "Bearer " + token}, guard=guard, deadline=deadline)
 
-    async def post_paired_transport(self, action, body, token, *, guard, deadline, confirmed_expiry=False):
+    async def post_paired_transport(self, action, body, token, *, guard, deadline, confirmed_expiry=False,
+                                    restore_receipt=False):
         require(action in ("challenge", "register", "retire", "status", "renew", "restore-evidence"), _ERROR, 403)
         path = _PREFIX + "transport/" + action
         headers = {"Authorization": "Bearer " + token}
         if action == "status" and confirmed_expiry:
             headers["X-DJConnect-Paired-Transport-Status"] = "2"
+        if action == "restore-evidence" and restore_receipt:
+            from .native_paired_transport import RESTORE_RECEIPT_HEADER
+
+            headers[RESTORE_RECEIPT_HEADER] = "1"
         return await self._post(self.origin, path, body, headers, guard=guard, deadline=deadline)
 
     async def post_alert_consent(self, action, body, token, *, guard, deadline):

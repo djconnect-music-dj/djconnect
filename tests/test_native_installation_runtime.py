@@ -1498,6 +1498,71 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(recovered["original"], original)
         self.assertEqual([path for path, _ in calls], [paired.PREFIX + "challenge"])
 
+    async def test_negotiated_restore_recovers_lost_original_receipt_only_after_relay_renews_it(self):
+        from multidict import CIMultiDict
+
+        from custom_components.djconnect import native_paired_transport as paired
+        from custom_components.djconnect.native_pair_enrollment_http import NativePairedTransportView
+
+        emitter, calls = await self.paired_transport_fixture()
+        original = (await emitter.challenge(self.headers, apns_environment="sandbox"))["original"]
+        operation = original["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        stored_receipt = await emitter.register(self.headers, operation_id=operation, apple_proof=proof)
+        original_post = self.service.transport._post
+        expiry = int(self.service.wall() * 1000) - 1000
+        renewed_expiry = expiry + 360_000
+        recoverable_receipt = {**stored_receipt, "evidence_expires_at_ms": expiry}
+        reply_receipt = dict(recoverable_receipt)
+        recovery_calls = []
+
+        async def api(origin, path, body, headers, *, guard, deadline):
+            route = path.removeprefix(paired.PREFIX)
+            if route not in {"restore-evidence", "status", "renew"}:
+                return await original_post(origin, path, body, headers, guard=guard, deadline=deadline)
+            guard()
+            self.assertEqual(body["operation_id"], operation)
+            recovery_calls.append(route)
+            if route == "restore-evidence":
+                self.assertEqual(headers.get(paired.RESTORE_RECEIPT_HEADER), "1")
+                self.assertEqual(body["apple_proof"], proof)
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1, "state": "retained",
+                                                                      "receipt": reply_receipt})
+            self.assertNotIn(paired.RESTORE_RECEIPT_HEADER, headers)
+            if route == "status":
+                return pair_fixture.SimpleNamespace(status=200, body={"version": 1, "state": "stale",
+                                                                      "expires_at_ms": expiry})
+            self.assertEqual(body["previous_evidence_expires_at_ms"], expiry)
+            return pair_fixture.SimpleNamespace(status=200, body={"version": 1, "state": "registered",
+                                                                  "expires_at_ms": renewed_expiry})
+
+        self.service.transport._post = api
+        controller = paired.NativePairedTransport(self.service._installation)
+        self.service._paired_transport = controller
+        view = NativePairedTransportView(self.hass, "restore-evidence")
+        raw = json.dumps({"version": 1, "operation_id": operation, "apple_proof": proof}).encode()
+
+        async def recover(*values):
+            headers = CIMultiDict({**self.headers, "Content-Type": "application/json"})
+            for value in values:
+                headers.add(paired.RESTORE_RECEIPT_HEADER, value)
+            response = await view.post(pair_fixture.SimpleNamespace(raw_path=view.url, content_length=len(raw),
+                                       content=pair_fixture.Body(raw), headers=headers))
+            return response.status, json.loads(response.body)
+
+        self.assertEqual(await recover("1", "1"), (400, {"error": "invalid_request"}))
+        self.assertEqual(recovery_calls, [])
+        reply_receipt["pairing_generation"] = "other-generation"
+        self.assertEqual(await recover("1"), (502, {"error": "native_transport_unavailable"}))
+        self.assertEqual(recovery_calls, ["restore-evidence"])
+        reply_receipt.update(recoverable_receipt)
+        with patch.object(paired, "_new_signing_key", side_effect=AssertionError("Must retain the original key")):
+            self.assertEqual(await recover("1"), (200, {"version": 1, "state": "retained",
+                "expires_at_ms": renewed_expiry, "receipt": {
+                    **recoverable_receipt, "evidence_expires_at_ms": renewed_expiry}}))
+        self.assertEqual(recovery_calls, ["restore-evidence", "restore-evidence", "status", "renew"])
+        self.assertEqual([path.removeprefix(paired.PREFIX) for path, _ in calls], ["challenge", "register"])
+
     async def test_neutral_bootstrap_with_visible_alerts_and_widget_off_uses_own_pairing_proof(self):
         emitter, calls = await self.paired_transport_fixture()
         self.assertEqual((await self.widget_consent(enabled=False, expected_revision=1))[0], 200)

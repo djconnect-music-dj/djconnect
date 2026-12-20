@@ -28,6 +28,7 @@ AUDIENCE = "djconnect-installation-paired-transport"
 DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-V1"
 RENEWAL_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RENEWAL-V1"
 RESTORE_EVIDENCE_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RESTORE-EVIDENCE-V1"
+RESTORE_RECEIPT_HEADER = "X-DJConnect-Paired-Transport-Restore-Receipt"
 ERROR = "native_transport_unavailable"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _MAX_ATTEMPTS = 64
@@ -52,6 +53,15 @@ def _profile_fields(original):
 
 def _registration_transcript(challenge, original):
     return canonical([DOMAIN, "POST", PREFIX + "register", challenge, original]).encode("utf-8")
+
+
+def _registration_receipt_fields(attempt):
+    original = attempt.original
+    expected = {key: original[key] for key in ("version", "operation_id", "pairing_generation",
+        "core_key_thumbprint", "client_type", "apns_environment")}
+    expected.update(state="registered", audience=AUDIENCE, ha_install_id=attempt.credentials.original[2],
+        install_credential_id=attempt.credentials.credential_id, **_profile_fields(original))
+    return expected
 
 
 def _digest(value):
@@ -471,7 +481,7 @@ class NativePairedTransport:
                 and (allow_retired or not attempt.retired), "native_transport_original_conflict", 409)
         return attempt
 
-    async def _post(self, attempt, action, body, *, confirmed_expiry=False):
+    async def _post(self, attempt, action, body, *, confirmed_expiry=False, restore_receipt=False):
         from .native_installation_runtime import _loaded
         record = attempt.credentials
         original = record.original
@@ -497,6 +507,8 @@ class NativePairedTransport:
             await self.custody.current(record)
             guard()
             options = {"confirmed_expiry": True} if status_only and confirmed_expiry else {}
+            if action == "restore-evidence" and restore_receipt:
+                options["restore_receipt"] = True
             reply = await self.transport.post_paired_transport(action, body, original[1],
                 guard=guard, deadline=deadline, **options)
             guard()
@@ -698,11 +710,8 @@ class NativePairedTransport:
         body = await self._post(attempt, "register", {"version": 1, "operation_id": operation_id,
             "core_public_key_spki_b64": base64.b64encode(attempt.spki).decode("ascii"),
             "core_signature_b64url": attempt.signature, "apple_proof": dict(apple_proof)})
-        expected = {key: attempt.original[key] for key in ("version", "operation_id", "pairing_generation",
-            "core_key_thumbprint", "client_type", "apns_environment")}
-        expected.update(state="registered", audience=AUDIENCE, ha_install_id=attempt.credentials.original[2],
-            install_credential_id=attempt.credentials.credential_id, transcript_sha256=hashlib.sha256(transcript).hexdigest(),
-            **_profile_fields(attempt.original))
+        expected = _registration_receipt_fields(attempt)
+        expected["transcript_sha256"] = hashlib.sha256(transcript).hexdigest()
         _closed(body, set(expected) | {"evidence_expires_at_ms"}, ERROR, 502)
         require(all(body[key] == value for key, value in expected.items())
                 and safe_integer(body["evidence_expires_at_ms"], 1)
@@ -710,14 +719,15 @@ class NativePairedTransport:
         self._observe_alert_receipt(attempt.credentials.pair, attempt, "registered", body["evidence_expires_at_ms"])
         return dict(body)
 
-    async def restore_evidence(self, headers, *, operation_id, apple_proof):
+    async def restore_evidence(self, headers, *, operation_id, apple_proof, restore_receipt=False):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
         _closed(apple_proof, {"key_id_b64", "proof_b64"}, "invalid_request", 400)
         _b64(apple_proof["key_id_b64"], 32, 32)
         _b64(apple_proof["proof_b64"], 1, 10_000)
         pair = self._pair(headers)
         require(pair.client_type == "ios", ERROR, 403)
-        attempt, path, verify = await self._context(pair, self._pair_key(pair), None, self._epoch, existing_only=True)
+        pair_key = self._pair_key(pair)
+        attempt, path, verify = await self._context(pair, pair_key, None, self._epoch, existing_only=True)
         original = await pair.hass.async_add_executor_job(_read_original, path, attempt.original, True)
         await verify()
         require(original is not None and original["operation_id"] == operation_id, ERROR, 403)
@@ -729,16 +739,27 @@ class NativePairedTransport:
         await verify()
         result = await self._post(attempt, route, {"version": 1, "operation_id": operation_id,
             "core_public_key_spki_b64": base64.b64encode(attempt.spki).decode("ascii"),
-            "core_signature_b64url": signature, "apple_proof": dict(apple_proof)})
+            "core_signature_b64url": signature, "apple_proof": dict(apple_proof)}, restore_receipt=restore_receipt)
         await verify()
-        _closed(result, {"version", "state"}, ERROR, 502)
+        _closed(result, {"version", "state", "receipt"} if restore_receipt else {"version", "state"}, ERROR, 502)
         require(result["state"] == "retained", ERROR, 502)
+        original_receipt = result.get("receipt")
+        if restore_receipt:
+            expected = _registration_receipt_fields(attempt)
+            _closed(original_receipt, set(expected) | {"transcript_sha256", "evidence_expires_at_ms"}, ERROR, 502)
+            require(all(original_receipt[key] == value for key, value in expected.items())
+                    and type(original_receipt["transcript_sha256"]) is str
+                    and re.fullmatch(r"[a-f0-9]{64}", original_receipt["transcript_sha256"])
+                    and safe_integer(original_receipt["evidence_expires_at_ms"], 1), ERROR, 502)
         receipt = await self._status(attempt)
         await verify()
         receipt = await self._renew_evidence(attempt, receipt, verify, lead_ms=_RESTORE_RENEWAL_LEAD_MS)
         await verify()
-        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms(), ERROR, 403)
+        require(receipt["state"] == "registered" and receipt["expires_at_ms"] > self._wall_ms()
+                and not self._retiring_original(pair_key, operation_id), ERROR, 403)
         self._observe_alert_receipt(pair, attempt, "registered", receipt["expires_at_ms"], fresh_evidence=True)
+        if restore_receipt:
+            result = {**result, "receipt": {**original_receipt, "evidence_expires_at_ms": receipt["expires_at_ms"]}}
         return {**result, "expires_at_ms": receipt["expires_at_ms"]}
 
     async def retire(self, headers, *, operation_id):
