@@ -35,7 +35,9 @@ READ_OPERATIONS = frozenset(
         "profile/settings/operation",
     }
 ) | MOMENTS_READ_OPERATIONS
-PI_READ_OPERATIONS = READ_OPERATIONS | {"command"}
+PI_PROFILE_READ_OPERATIONS = frozenset({"session/history", "ask_dj/history"})
+PI_READ_OPERATIONS = READ_OPERATIONS | PI_PROFILE_READ_OPERATIONS | {"command"}
+PI_ACTION_OPERATIONS = ACTION_OPERATIONS | {"music_discovery/feedback"}
 
 # No arbitrary HA service, device firmware, administrative or retired-client action.
 COMMANDS = frozenset(
@@ -95,7 +97,7 @@ def pi_wss_policy():
         "requires_authenticated_tls": True,
         "commands": list(SOCKET_COMMANDS),
         "read_operations": sorted(PI_READ_OPERATIONS),
-        "action_operations": sorted(ACTION_OPERATIONS),
+        "action_operations": sorted(PI_ACTION_OPERATIONS),
         "read_commands": sorted(PI_READ_COMMANDS),
         "action_commands": sorted(PI_WSS_ACTION_COMMANDS),
         "after_send_retry": "reconcile_original_operation_only",

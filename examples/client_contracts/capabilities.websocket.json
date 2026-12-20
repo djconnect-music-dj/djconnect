@@ -60,6 +60,7 @@
     }
   },
   "capabilities": {
+    "music_canvas": true,
     "profiles": true,
     "explicit_profile_selection": true,
     "private_sessions": true,
@@ -98,10 +99,10 @@
     "session_artwork": true,
     "session_speech": true,
     "passive_session_surface": true,
-    "profile_session_settings": true,
-    "music_canvas": true
+    "profile_session_settings": true
   },
   "contract_versions": {
+    "music_canvas": 1,
     "profile_context": 1,
     "client_contract_fixtures": 1,
     "session_conversation_history": 1,
@@ -136,8 +137,7 @@
     "session_history_bulk_delete": 1,
     "session_content_delete": 1,
     "session_history_delete_status": 1,
-    "profile_session_settings": 3,
-    "music_canvas": 1
+    "profile_session_settings": 3
   },
   "hybrid_transport": {
     "available": true,
@@ -170,6 +170,7 @@
           "djconnect/persona/reaction/observe"
         ],
         "read_operations": [
+          "ask_dj/history",
           "ask_dj/moments",
           "ask_dj/moments/status",
           "command",
@@ -178,13 +179,15 @@
           "session/active",
           "session/broadcast/recover",
           "session/broadcast/snapshot",
-          "session/forecast"
+          "session/forecast",
+          "session/history"
         ],
         "action_operations": [
           "ask_dj/message",
           "ask_dj/moments/cancel",
           "ask_dj/moments/request",
           "command",
+          "music_discovery/feedback",
           "session/mood",
           "session/persona",
           "session/persona/reaction",

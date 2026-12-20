@@ -87,7 +87,8 @@ async def probe_large_broadcast(client, actions, broadcast, authenticate, sessio
     return measured
 
 
-async def probe(hass, client, secure, session_id, entries, storage, state, new_id):
+async def probe(hass, client, secure, session_id, entries, storage, state, new_id,
+                apple_identity, apple_token):
     cases = []
     manager = hass.data["djconnect"]["session_runtime_manager"]
     manager._settings_repository = ProfileDJSettingsRepository(persistence_service(hass))
@@ -384,6 +385,14 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
             assert requests == [("GET", "/me/player"), ("GET", f"/artists/{artist_id}")]
     cases.append("genre_context_qualified_credited_artist_request_and_status")
 
+    await probe_profile_operations(
+        hass, manager, client, secure, actions, auth, request, new_id, session_id,
+        own, token, other, other_token, apple_identity, apple_token, entries[0],
+    )
+    cases.extend(("pi_history_matches_https_direction_and_cursor", "pi_ask_dj_revision_and_clear_scope",
+                  "pi_discovery_feedback_reconciles_original_receipt",
+                  "new_pi_operations_are_disjoint_from_apple_and_paired_https"))
+
     async with client.ws_connect(actions) as action_socket, client.ws_connect(broadcast) as live_socket:
         assert (await auth(action_socket, own, token))["type"] == "auth_ok"
         assert (await auth(live_socket, own, token, command=False))["type"] == "auth_ok"
@@ -401,3 +410,126 @@ async def probe(hass, client, secure, session_id, entries, storage, state, new_i
             "fixture_mutations": state["mutations"] - baseline,
             "client_type": "raspberry_pi", "transport": "real_local_ha_tls",
             "cloudflare_and_physical_pi": "NOT_RUN"}
+
+
+async def probe_profile_operations(hass, manager, client, secure, actions, auth, request,
+                                   new_id, session_id, own, token, other, other_token,
+                                   apple_identity, apple_token, entry):
+    from custom_components.djconnect import music_discovery
+    from custom_components.djconnect.music_dna import MusicDNAManager
+    from custom_components.djconnect.profile_context import async_apply_profile_context
+
+    runtime = hass.data["djconnect"][entry.entry_id]
+    headers = {"Authorization": "Bearer " + token, "X-DJConnect-Device-ID": own["device_id"]}
+    for index in range(4):
+        await manager.async_update_playback_projection(
+            owner_profile_id="profile-a", session_id=session_id, state="playing",
+            media_identity="spotify:track:" + str(index) * 22, title=f"Fixture track {index}",
+            artist="Fixture artist", duration_ms=120000, position_ms=0,
+        )
+    tail_payload = {"session_id": session_id, "window": "tail", "limit": 1,
+                    "history_contract_version": 2}
+    history = hass.data["djconnect"]["ask_dj_history_manager"]
+    await history.async_clear("profile:profile-a")
+    await history.async_append_exchange("profile:profile-a", {
+        "client_message_id": "pi-profile-history-fixture", "text": "Private fixture question",
+    }, {"text": "Private fixture reply"})
+
+    owner_payload = dict(own)
+    await async_apply_profile_context(hass, runtime, owner_payload, request_source="pi_wss_fixture")
+    runtime.memory = MusicDNAManager(hass)
+    await runtime.memory.async_set_enabled(runtime, True, owner_payload)
+    cache_context = await music_discovery._music_dna_context(runtime, owner_payload, user_id=None)
+    cache_key = music_discovery._cache_key(cache_context)
+    item = {"id": "disc-fixture", "kind": "track", "title": "Fixture discovery track",
+            "subtitle": "Fixture artist", "uri": "spotify:track:" + "x" * 22}
+    runtime.music_discovery_cache = {cache_key: {"response": {"sections": [
+        {"id": "new_for_you", "items": [item]},
+    ]}}}
+    feedback = {"feedback": "hide_artist", "discovery_item_id": item["id"], "section_id": "new_for_you"}
+    async with client.ws_connect(actions) as socket:
+        context = await auth(socket, own, token)
+        assert {"session/history", "ask_dj/history"} <= set(context["read_operations"])
+        assert "music_discovery/feedback" in context["action_operations"]
+
+        async def read(rid, operation, payload):
+            return await request(socket, "djconnect/read", id=rid, operation=operation, payload=payload)
+
+        tail = (await read(1, "session/history", tail_payload))["result"]
+        older = {**tail_payload, "window": "before", "anchor_entry_id": tail["entries"][0]["entry_id"],
+                 "revision": tail["revision"]}
+        first = (await read(2, "session/history", older))["result"]
+        assert first["has_earlier"] and first["window_limit"] == 1, first
+        second_request = {**older, "cursor": first["previous_cursor"]}
+        second = (await read(3, "session/history", second_request))["result"]
+        assert second["entries"][-1]["order"] < first["entries"][0]["order"]
+        https_params = {**own, **{key: str(value) for key, value in second_request.items() if key != "session_id"}}
+        async with client.get(secure + f"/api/djconnect/v1/session/history/{session_id}",
+                              headers=headers, params=https_params) as response:
+            https_page = await response.json()
+            assert response.status == 200, (response.status, https_page.get("error"))
+            for key in ("entries", "revision", "window", "anchor_entry_id", "window_limit",
+                        "has_earlier", "scanned_order_min", "scanned_order_max"):
+                assert https_page[key] == second[key], key
+        wrong_direction = await read(4, "session/history", {**second_request, "window": "after"})
+        assert wrong_direction["status"] == 409, wrong_direction
+        wrong_owner = await read(5, "session/history", {**older, "profile_id": "profile-pi-b"})
+        assert wrong_owner["status"] == 403, wrong_owner
+
+        page = (await read(6, "ask_dj/history", {"clear_revision": 0}))["result"]
+        assert page["owner_profile_id"] == "profile-a" and page["ask_dj_clear_required"] is True
+        assert page["history_scope"] == "profile" and len(page["messages"]) == 2, page
+        current = (await read(7, "ask_dj/history", {"since_revision": page["history_revision"],
+                                                   "clear_revision": page["clear_revision"]}))["result"]
+        assert not current["messages"] and current["ask_dj_clear_required"] is False, current
+        private = await read(8, "ask_dj/history", {"privacy_mode": "shared"})
+        assert private["status"] == 403 and "messages" not in private.get("result", {}), private
+
+        intent = {"contract_version": 1, "operation_epoch": context["operation_epoch"], "operation_id": new_id()}
+        response = await request(socket, "djconnect/operation/execute", id=9,
+                                 operation="music_discovery/feedback", payload=feedback, **intent)
+        assert response.get("result", {}).get("music_dna_feedback_recorded") is True, response
+        receipt = response["result"]["operation_receipt"]
+        assert receipt["phase"] == "confirmed" and receipt["operation_id"] == intent["operation_id"]
+        memory = runtime.memory.data["memories"][cache_context["music_dna_key"]]
+        blocked = list(memory["blocked_artists"])
+        assert blocked[0]["name"] == item["subtitle"]
+        assert not runtime.music_discovery_cache[cache_key]["response"]["sections"]
+
+    async with client.ws_connect(actions) as socket:
+        assert (await auth(socket, own, token))["type"] == "auth_ok"
+        status = await request(socket, "djconnect/operation/status", **intent)
+        assert status["result"]["operation_receipt"]["phase"] == "confirmed", status
+        duplicate = await request(socket, "djconnect/operation/execute", id=2,
+                                  operation="music_discovery/feedback", payload=feedback, **intent)
+        assert duplicate["result"]["result_available"] is False and memory["blocked_artists"] == blocked
+        assert duplicate["result"]["operation_receipt"]["operation_id"] == receipt["operation_id"]
+
+    async with client.ws_connect(actions) as socket:
+        assert (await auth(socket, other, other_token))["type"] == "auth_ok"
+        denied = await request(socket, "djconnect/read", operation="session/history", payload=older)
+        assert denied["status"] == 404, denied
+        own_history = await request(socket, "djconnect/read", id=2, operation="ask_dj/history", payload={})
+        assert own_history["result"]["owner_profile_id"] == "profile-pi-b"
+        assert not own_history["result"]["messages"]
+        status = await request(socket, "djconnect/operation/status", id=3, **intent)
+        assert status["error"]["code"] == "operation_context_changed" and "result" not in status, status
+
+    async with client.ws_connect(actions) as socket:
+        apple = await auth(socket, apple_identity, apple_token)
+        for rid, operation in enumerate(("session/history", "ask_dj/history"), 1):
+            assert operation not in apple["read_operations"]
+            result = await request(socket, "djconnect/read", id=rid, operation=operation, payload={})
+            assert result["error"]["code"] == "unsupported_read", result
+        assert "music_discovery/feedback" not in apple["action_operations"]
+        result = await request(socket, "djconnect/operation/execute", id=3, **intent,
+                               operation="music_discovery/feedback", payload=feedback)
+        assert result["error"]["code"] == "unsupported_operation", result
+
+    for path, body in (
+        ("read", {"contract_version": 1, "operation": "ask_dj/history", "payload": {}}),
+        ("operation", {**intent, "operation": "music_discovery/feedback", "payload": feedback}),
+    ):
+        async with client.post(secure + "/api/djconnect/v1/transport/" + path,
+                               headers=headers, json={**body, "identity": own}) as response:
+            assert response.status == 400 and (await response.json())["error"] == "unsupported_operation"

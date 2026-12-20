@@ -1926,7 +1926,7 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
 
         root = Path(__file__).resolve().parents[1]
         proof = json.loads(
-            (root / "examples/client_contracts/requested_moments_v1/core-4133-live-activity-paired-moments-20261218.json").read_text()
+            (root / "examples/client_contracts/requested_moments_v1/core-pi-wss-profile-history-paired-moments-20261218.json").read_text()
         )
         predecessor = proof["predecessor"]
         self.assertEqual(hashlib.sha256((root / predecessor["path"]).read_bytes()).hexdigest(),
@@ -1959,7 +1959,13 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
         pi_wss = proof["pi_wss"]["receipt"]
         self.assertEqual((pi_wss["result"], pi_wss["client_type"], pi_wss["transport"]),
                          ("PASS", "raspberry_pi", "real_local_ha_tls"))
-        self.assertIn("genre_context_qualified_credited_artist_request_and_status", pi_wss["cases"])
+        self.assertLessEqual({
+            "genre_context_qualified_credited_artist_request_and_status",
+            "pi_history_matches_https_direction_and_cursor",
+            "pi_ask_dj_revision_and_clear_scope",
+            "pi_discovery_feedback_reconciles_original_receipt",
+            "new_pi_operations_are_disjoint_from_apple_and_paired_https",
+        }, set(pi_wss["cases"]))
         self.assertEqual(pi_wss["cloudflare_and_physical_pi"], "NOT_RUN")
         self.assertEqual((proof["installed"], proof["live_model"], proof["native"]),
                          ("NOT_RUN", "NOT_RUN", "NOT_RUN"))

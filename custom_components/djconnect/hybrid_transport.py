@@ -18,7 +18,7 @@ from .hybrid_service import (
     operations,
 )
 from .transport_delivery import OwnerDeliveryResult
-from .hybrid_contract import FRAME_LIMIT, SOCKET_COMMANDS, bounded_frame
+from .hybrid_contract import FRAME_LIMIT, PI_PROFILE_READ_OPERATIONS, SOCKET_COMMANDS, bounded_frame
 from .hybrid_local_policy import same_origin, transport_security_policy
 from .hybrid_ingress_qualification import read_qualification, qualify, qualification_current_now
 
@@ -330,7 +330,10 @@ class HybridActionsView(HomeAssistantView):
                                 )
                         elif isinstance(item.get("result"), OwnerDeliveryResult):
                             item["result"] = await item["result"].admitted_body()
-                        await authority.validate()
+                        if read is None or not (
+                            isinstance(read[0], str) and read[0] in PI_PROFILE_READ_OPERATIONS
+                        ):
+                            await authority.validate()
                         authority.validate_now()
                         observation = item.pop('_persona_observation', None)
                         if observation is not None:
