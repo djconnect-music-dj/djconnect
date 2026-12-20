@@ -1,5 +1,572 @@
 {
-  "source_pins": {
+  "cases": [
+    {
+      "status": 200,
+      "available": true,
+      "eligible_entry_ids": [
+        "play.artist",
+        "play.cooking",
+        "play.quiet",
+        "discover.artist_albums",
+        "discover.artist_tracks",
+        "discover.playlists",
+        "discover.recent",
+        "listen.outputs",
+        "listen.queue"
+      ],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "edae1df2-e0cd-4c27-b06f-b02d6a0ea3ba",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "edae1df2-e0cd-4c27-b06f-b02d6a0ea3ba",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": true,
+        "observation_id": "34b7807b-de25-4170-8bff-caec8b3ca129",
+        "eligible_entry_ids": [
+          "play.artist",
+          "play.cooking",
+          "play.quiet",
+          "discover.artist_albums",
+          "discover.artist_tracks",
+          "discover.playlists",
+          "discover.recent",
+          "listen.outputs",
+          "listen.queue"
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "available": true,
+      "eligible_entry_ids": [
+        "play.artist",
+        "play.cooking",
+        "play.quiet",
+        "discover.artist_albums",
+        "discover.artist_tracks",
+        "discover.playlists",
+        "discover.recent",
+        "listen.current",
+        "listen.release",
+        "listen.artist",
+        "listen.album_tracks",
+        "listen.outputs",
+        "listen.queue",
+        "listen.forecast"
+      ],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "7fb45080-649f-4ecd-bdb7-2da239bf2883",
+        "surface": "active_session",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+        "session_id": "session-33f312c8a9214a05b992fcc0edfd2135"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "7fb45080-649f-4ecd-bdb7-2da239bf2883",
+        "surface": "active_session",
+        "language": "nl",
+        "session_id": "session-33f312c8a9214a05b992fcc0edfd2135",
+        "track_id": "02e3d582594577327c335fc0",
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": true,
+        "observation_id": "261c96ff-340a-4b31-8c96-02fb4a9e2487",
+        "eligible_entry_ids": [
+          "play.artist",
+          "play.cooking",
+          "play.quiet",
+          "discover.artist_albums",
+          "discover.artist_tracks",
+          "discover.playlists",
+          "discover.recent",
+          "listen.current",
+          "listen.release",
+          "listen.artist",
+          "listen.album_tracks",
+          "listen.outputs",
+          "listen.queue",
+          "listen.forecast"
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "available": true,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "bfad92e6-f3db-472e-b200-b4a7a768b260",
+        "surface": "ask_dj",
+        "language": "de",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "bfad92e6-f3db-472e-b200-b4a7a768b260",
+        "surface": "ask_dj",
+        "language": "de",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": true,
+        "observation_id": "4c432eb9-9611-424f-9d74-3c5c2f495903",
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": true,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "a55eea51-645e-49bf-a83d-50a37db0d77b",
+        "surface": "ask_dj",
+        "language": "fr",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "a55eea51-645e-49bf-a83d-50a37db0d77b",
+        "surface": "ask_dj",
+        "language": "fr",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": true,
+        "observation_id": "e71dbaaa-61ec-4402-b786-27d916985acf",
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": true,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "f974c6f6-f6b4-4180-b4c7-513f4c7e9170",
+        "surface": "ask_dj",
+        "language": "es",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "f974c6f6-f6b4-4180-b4c7-513f4c7e9170",
+        "surface": "ask_dj",
+        "language": "es",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": true,
+        "observation_id": "541b16bf-3ec4-405d-8ec3-8ee297ca9090",
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": false,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "6b216332-e647-4f9d-8489-4cbc7849dd2a",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "3",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "6b216332-e647-4f9d-8489-4cbc7849dd2a",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": null,
+        "available": false,
+        "observation_id": null,
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": false,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "73fbfe93-a7f6-4993-9c0f-1172310e2f79",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+        "session_id": "null"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "73fbfe93-a7f6-4993-9c0f-1172310e2f79",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": "null",
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": false,
+        "observation_id": null,
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": false,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "08f6c963-3f14-4e6d-96fd-a82a0d6e7771",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+        "session_id": "None"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "08f6c963-3f14-4e6d-96fd-a82a0d6e7771",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": "None",
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": false,
+        "observation_id": null,
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": false,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "c4058e94-00cb-4c50-8bb2-5ca26617d27d",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+        "session_id": "foreign"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "c4058e94-00cb-4c50-8bb2-5ca26617d27d",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": "foreign",
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": false,
+        "observation_id": null,
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 400,
+      "available": null,
+      "eligible_entry_ids": null,
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "c086d1a6-eb97-4657-beed-36f74c44f6dd",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "status": 400,
+      "available": null,
+      "eligible_entry_ids": null,
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "ae98fc8e-e286-4b28-a982-7a120f669bff",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "status": 400,
+      "available": null,
+      "eligible_entry_ids": null,
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "17dbe35e-1e7c-4c19-91f5-ddb023d39935",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "status": 400,
+      "available": null,
+      "eligible_entry_ids": null,
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "44904f26-0a6b-4f94-8939-8d440629b4a1",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "status": 400,
+      "available": null,
+      "eligible_entry_ids": null,
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "ded776a8-f045-4e63-85fa-362968b2e95c",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "status": 401,
+      "available": null,
+      "eligible_entry_ids": null,
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "2276f7e1-757d-4f3a-8aa3-64ab04fe5bb5",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "error": "unauthorized"
+      }
+    },
+    {
+      "status": 200,
+      "available": true,
+      "eligible_entry_ids": [
+        "discover.artist_albums",
+        "discover.artist_tracks",
+        "discover.playlists",
+        "discover.recent",
+        "listen.current",
+        "listen.release",
+        "listen.album_tracks",
+        "listen.outputs",
+        "listen.queue",
+        "listen.forecast"
+      ],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "af135294-fd68-4e38-87f8-73345baf4069",
+        "surface": "active_session",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+        "session_id": "session-33f312c8a9214a05b992fcc0edfd2135"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "af135294-fd68-4e38-87f8-73345baf4069",
+        "surface": "active_session",
+        "language": "nl",
+        "session_id": "session-33f312c8a9214a05b992fcc0edfd2135",
+        "track_id": "02e3d582594577327c335fc0",
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": true,
+        "observation_id": "94fa8822-7e7a-4a07-b8eb-00eaf75d19b0",
+        "eligible_entry_ids": [
+          "discover.artist_albums",
+          "discover.artist_tracks",
+          "discover.playlists",
+          "discover.recent",
+          "listen.current",
+          "listen.release",
+          "listen.album_tracks",
+          "listen.outputs",
+          "listen.queue",
+          "listen.forecast"
+        ]
+      }
+    },
+    {
+      "status": 200,
+      "available": false,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "17c89a9b-6565-4051-b69f-5669180f260a",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "17c89a9b-6565-4051-b69f-5669180f260a",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": false,
+        "observation_id": null,
+        "eligible_entry_ids": []
+      }
+    },
+    {
+      "status": 200,
+      "available": false,
+      "eligible_entry_ids": [],
+      "synthetic_request": {
+        "schema_version": "1",
+        "request_id": "042ea6de-f96b-4b14-83e3-b8019d286d39",
+        "surface": "ask_dj",
+        "language": "nl",
+        "catalogue_id": "ask_dj_examples_v1",
+        "catalogue_revision": "2",
+        "catalogue_sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b"
+      },
+      "response_body": {
+        "schema_version": 1,
+        "request_id": "042ea6de-f96b-4b14-83e3-b8019d286d39",
+        "surface": "ask_dj",
+        "language": "nl",
+        "session_id": null,
+        "track_id": null,
+        "catalogue": {
+          "schema_version": 1,
+          "catalogue_id": "ask_dj_examples_v1",
+          "revision": 2,
+          "sha256": "5c8c52c044782f18dae53f10d6babe02b6c6e414131e52f16255d65ad60f730b",
+          "qualified": true
+        },
+        "available": false,
+        "observation_id": null,
+        "eligible_entry_ids": []
+      }
+    }
+  ],
+  "external_provider_calls": 0,
+  "installed_native_audio_or_physical_acceptance": "NOT_RUN",
+  "model_calls": 0,
+  "predecessor": {
+    "path": "examples/client_contracts/ask_dj_help_context_v1/core-pi-wss-profile-history-20261218-6c1d4a34.json",
+    "sha256": "601321082ff4d5719de9f546fc75cb3dd773fca7d0b2d72972315a367cd68c87"
+  },
+  "source_before_after_equal": true,
+  "source_hashes": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
     "custom_components/djconnect/__init__.py": "f7e89974ed94fb277de6ca1db2ac46749364848b8a205b5f5f9b1e37daa663e2",
     "custom_components/djconnect/ai_costs.py": "67201b7409faba02fa69d2c1bf598f329572bbd083637ac79066703d8758aa9c",
@@ -408,5 +975,20 @@
     "custom_components/djconnect/watch_preference_client.py": "c240d0e14350b1b0cbbf8d59a653b6dafc39e51b42989192fa41b813145a5b7b",
     "custom_components/djconnect/wav_util.py": "06841ae5e471e20b2c234c2214eebb14dc764bf3a59acd9cd4767fdef3cc7c45",
     "custom_components/djconnect/websocket_api.py": "c1299a6c18595ea45fc3e7be6bed82ac3be9253fed446c2829ce227395d69399"
-  }
+  },
+  "source_requalification": {
+    "matrix": "docs/verification/core-push-renewal-readback-matrix-20261220.json",
+    "matrix_sha256": "c2e5284a8f06d8f462a3e59f408832110d88e5e2cc02e87009f17f3ce3773a86",
+    "executions": [
+      {
+        "harness": "scripts/verification/verify_help_live_context_http.py",
+        "harness_sha256": "3691408b723c30f14f4873287197ff6ad0ebe85f6b9ea2a89d715d01cbbc6d4e",
+        "image": "sha256:1b64d38f38d922bf9d59336451fd6453e1d614f934456af4ee3d2a51061be3a4",
+        "exit_code": 0,
+        "run_log_sha256": "25fcf8b26507a0aea979b13557d2201a5b66e0743a358d022d6c7316cfc5bac9",
+        "raw_receipt_sha256": "3d4a76fb4beadc4c88c2e1b1a269b4648f66d5af53623683e4963681e5468e99"
+      }
+    ]
+  },
+  "status": "PASS"
 }
