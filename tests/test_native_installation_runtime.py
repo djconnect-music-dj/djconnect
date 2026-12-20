@@ -1060,6 +1060,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 await proofs.capture(self.headers, request)
 
     async def test_ordinary_alert_retry_only_when_exact_request_was_not_dispatched(self):
+        await self._prove_ordinary_alert_retry_before_dispatch()
+
+    async def test_ordinary_alert_retry_when_only_the_challenge_response_was_lost(self):
+        await self._prove_ordinary_alert_retry_before_dispatch(lost_challenge=True)
+
+    async def _prove_ordinary_alert_retry_before_dispatch(self, *, lost_challenge=False):
         neutral, proofs, pair, _ = await self.alert_consent_fixture()
         request = self.alert_intent(pair)
         transport = self.service.transport
@@ -1073,6 +1079,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             guard()
             switches.append(path)
             self.assertEqual(path, prefix + "/challenge")
+            if lost_challenge:
+                raise SurfacePushError("surface_issuer_outcome_unknown", 502)
             return pair_fixture.SimpleNamespace(status=503, body={"error": "ordinary_alert_consent_unavailable"})
 
         transport._post = unavailable
