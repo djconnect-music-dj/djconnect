@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import re
 
 from aiohttp import web
@@ -13,6 +14,8 @@ from .surface_push_contract import BASE, IDENTIFIER, SurfacePushError, require, 
 from .surface_push_service import now_ms
 from .surface_push_wire import canonical, safe_integer
 from .transport_operations import OperationError
+
+_LOGGER = logging.getLogger(__name__)
 
 HEADERS = {"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}
 LIMIT = 16384
@@ -160,6 +163,10 @@ class SurfacePushView(HomeAssistantView):
     async def unsupported(self,request):
         return self.response({"success":False,"error":"method_not_allowed"},405,{"Allow":"POST"})
 
+    def _widget_response_evidence(self, status):
+        if self.kind in {"widget/register-online", "widget/authorize-online-read", "widget/read-online"}:
+            _LOGGER.debug("DJConnect widget HTTP: route=%s status=%s", self.kind, status)
+
     async def post(self,request):
         raw = bytearray()
         data = None
@@ -181,12 +188,15 @@ class SurfacePushView(HomeAssistantView):
             data = parse(raw)
             raw.clear()
             value,status = await handle(self.hass,self.kind,data,request.headers)
+            self._widget_response_evidence(status)
             return self.response(value,status)
         except (SurfacePushError,OperationError) as error:
+            self._widget_response_evidence(error.status)
             return self.response({"success":False,"error":error.code},error.status)
         except asyncio.CancelledError:
             raise
         except Exception:  # No input/upstream/credential/body/exception logging.
+            self._widget_response_evidence(503)
             return self.response({"success":False,"error":"surface_unavailable"},503)
         finally:
             raw.clear()
