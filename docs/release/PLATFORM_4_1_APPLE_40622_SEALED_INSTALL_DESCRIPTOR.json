@@ -1,0 +1,129 @@
+{
+  "build": "40622",
+  "operation": "install_exact_existing_signed_package_only",
+  "product_sha": "33737b5931902b7f11b00be5a389cfd28fdb1cb3",
+  "signing_workflow_sha": "88b8730524db4068d7d11c5aceef6ba067546769",
+  "targets": {
+    "ipad": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17434223724",
+          "receipt_sha256": "6229520f75b1ae70d0255fd79572262e7562e30833420002bfebb6935db73776",
+          "zip_digest": "sha256:2a7e52775df237dbc8ebae738597a97273e6f144eb471eb2972731af940cebab"
+        },
+        "verification": {
+          "id": "17435346385",
+          "receipt_sha256": "31426fc46f4d8205582a9f3783900430eefaf920d46522da05b815753eaf1a00",
+          "zip_digest": "sha256:bbab389332a723adc555d098c806d73dcbd7c95c5314231fd38f98d688ea3bd9"
+        }
+      },
+      "signed_tree_sha256": "9dea7ab85f9eb7a269ea798fd7c68a34af026c45f3554e770bf756839b8ec9d1",
+      "signed_zip_bytes": 30761275,
+      "signed_zip_sha256": "f215dc7b4a4f5b40a7b7ae1e0e70f085f7c71e8abacce02c037972bb91a17f15",
+      "signing_core_sha": "bd055a854f3f806d316506fe231d720009a7626e",
+      "signing_job": "156752845176",
+      "signing_run": "50794510767",
+      "signing_target": "ipad-mini",
+      "target_manifest_sha256": "9a4e4d0ab6f45fe2b21b745f6c80ecde8e62968d50e729ceacdc080b1139f64a",
+      "unsigned_zip_sha256": "c3797bf767162fa7e466bd5959343c564ce3c911050f39fb9343e68c44441a4a"
+    },
+    "ipad-mini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17434223724",
+          "receipt_sha256": "6229520f75b1ae70d0255fd79572262e7562e30833420002bfebb6935db73776",
+          "zip_digest": "sha256:2a7e52775df237dbc8ebae738597a97273e6f144eb471eb2972731af940cebab"
+        },
+        "verification": {
+          "id": "17435346385",
+          "receipt_sha256": "31426fc46f4d8205582a9f3783900430eefaf920d46522da05b815753eaf1a00",
+          "zip_digest": "sha256:bbab389332a723adc555d098c806d73dcbd7c95c5314231fd38f98d688ea3bd9"
+        }
+      },
+      "signed_tree_sha256": "9dea7ab85f9eb7a269ea798fd7c68a34af026c45f3554e770bf756839b8ec9d1",
+      "signed_zip_bytes": 30761275,
+      "signed_zip_sha256": "f215dc7b4a4f5b40a7b7ae1e0e70f085f7c71e8abacce02c037972bb91a17f15",
+      "signing_core_sha": "bd055a854f3f806d316506fe231d720009a7626e",
+      "signing_job": "156752845176",
+      "signing_run": "50794510767",
+      "signing_target": "ipad-mini",
+      "target_manifest_sha256": "27fecd98239cffbe53714042ab6d33d18c7746115c9f933151c3c21758eb1acc",
+      "unsigned_zip_sha256": "c3797bf767162fa7e466bd5959343c564ce3c911050f39fb9343e68c44441a4a"
+    },
+    "iphone": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17433188650",
+          "receipt_sha256": "3c18db9b694e91a41ae466fe1ba26af414d9e37c4f8a96b4a80cc0d305d67b3e",
+          "zip_digest": "sha256:7314a8d1ce0652451962fa4ba87d311e814251e6b7a3067ac88c39e056bb13d3"
+        },
+        "verification": {
+          "id": "17433217357",
+          "receipt_sha256": "e558a48085becee8b099ecee2dedbb50e29fdf6cf603dfcd1a9f80dfaae05355",
+          "zip_digest": "sha256:de2bdf19c84283ee469cf5dae9ddea3a66e6a5a3f4c086d75c0326103969899e"
+        }
+      },
+      "signed_tree_sha256": "51a66050a9a26e9038c9164f2e9ea413c251ec5ae2bcc6d2f0c585c6944f7218",
+      "signed_zip_bytes": 68033703,
+      "signed_zip_sha256": "ee2a9684b8fd7ee84e3a87c1aae849b1837568cb2b939a938d97b3fb71a36f93",
+      "signing_core_sha": "bd055a854f3f806d316506fe231d720009a7626e",
+      "signing_job": "156736718825",
+      "signing_run": "50789751312",
+      "signing_target": "iphone",
+      "target_manifest_sha256": "81d274335a9ddde60b0c3b055452ed2ed6300e436476ddee8d942b4a166cd0b2",
+      "unsigned_zip_sha256": "c3797bf767162fa7e466bd5959343c564ce3c911050f39fb9343e68c44441a4a"
+    },
+    "macbook": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17433148433",
+          "receipt_sha256": "08d18931c8c8f07d5736236301d592f6145f8467d971ac8607ac7dc0751751d1",
+          "zip_digest": "sha256:8788ff9221de3f8a1e22c104ba6bb0ef7ad579125d052778d72e2a389fa6ceb4"
+        },
+        "verification": {
+          "id": "17433363073",
+          "receipt_sha256": "7a704aa6bcb61231cf28364925cd59f492912de41b6797cf72535e79a1a2505e",
+          "zip_digest": "sha256:725788479bcb6510fc5bfd04f3d82e4de0091adf89cf2fd79132bbecfe28f786"
+        }
+      },
+      "signed_tree_sha256": "28556df50512d935c6f0363a3c098554516efb01834c35c6a17ddbdf8fedefb7",
+      "signed_zip_bytes": 20043522,
+      "signed_zip_sha256": "a188a94df62f2ef3fa6da9b6ece115bcf83ee43f3c6caebc7766ee360562ee11",
+      "signing_core_sha": "bd055a854f3f806d316506fe231d720009a7626e",
+      "signing_job": "156742481991",
+      "signing_run": "50791460656",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "5a20cab247ec327b07a4a510b24031ed32f57c877d7ced12b6f677fa99e4df00",
+      "unsigned_zip_sha256": "a61e319a8bf6aa8603ce572d4a9baddf0588199b4c590c9b3fc9923c27d497e3"
+    },
+    "macmini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "17433148433",
+          "receipt_sha256": "08d18931c8c8f07d5736236301d592f6145f8467d971ac8607ac7dc0751751d1",
+          "zip_digest": "sha256:8788ff9221de3f8a1e22c104ba6bb0ef7ad579125d052778d72e2a389fa6ceb4"
+        },
+        "verification": {
+          "id": "17433363073",
+          "receipt_sha256": "7a704aa6bcb61231cf28364925cd59f492912de41b6797cf72535e79a1a2505e",
+          "zip_digest": "sha256:725788479bcb6510fc5bfd04f3d82e4de0091adf89cf2fd79132bbecfe28f786"
+        }
+      },
+      "signed_tree_sha256": "28556df50512d935c6f0363a3c098554516efb01834c35c6a17ddbdf8fedefb7",
+      "signed_zip_bytes": 20043522,
+      "signed_zip_sha256": "a188a94df62f2ef3fa6da9b6ece115bcf83ee43f3c6caebc7766ee360562ee11",
+      "signing_core_sha": "bd055a854f3f806d316506fe231d720009a7626e",
+      "signing_job": "156742481991",
+      "signing_run": "50791460656",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "69c3e6fec908de54d68e79a916159e630f4138c83adbaa93d57e082b15ff604c",
+      "unsigned_zip_sha256": "a61e319a8bf6aa8603ce572d4a9baddf0588199b4c590c9b3fc9923c27d497e3"
+    }
+  },
+  "version": "4.1.46"
+}
