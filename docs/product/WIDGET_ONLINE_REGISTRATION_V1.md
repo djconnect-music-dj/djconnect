@@ -42,3 +42,22 @@ no entry for it. Core records a separate durable recovery reservation and
 keeps the original claim and pairing. A published attempt or a recovery
 whose outcome is uncertain stays closed. Existing Widget-only epochs retain
 their explicit re-enrollment flow.
+
+## Expired first-key registration
+
+A first-key challenge and its Apple evidence have independent deadlines. When
+the app loses a registration receipt, it may ask for status while the original
+challenge is current. After expiry it may request a new challenge for the same
+current paired owner and WidgetKit consent. The submitted proof is never sent
+again. A registered app can also request a fresh challenge when the stored
+Apple evidence or certificate status has expired.
+
+Relay refuses a new challenge while the active key has current evidence and
+certificate status. A fresh registration retains the normal pairing and consent
+checks and requires a newly verified Apple key, proof and challenge. Relay
+retires the expired predecessor and revokes its associated roles in the same
+database statement that commits the successor. Retired keys, receipts and
+deadlines stay in the historical record. The current credential, original
+pairing generation, owner and device bindings, Core key and policy must match.
+Normal Core clock, source, role preparation and WidgetKit target requirements
+apply to the successor independently of the predecessor.
