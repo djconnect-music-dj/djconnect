@@ -48,12 +48,27 @@ class NativeWidgetPreparation:
                 and self.surface._widget_adoptions is self.adoptions,
                 _ERROR, 503)
 
+    @staticmethod
+    def _matches_pair(record, registration):
+        original = record.registration
+        return (original is registration or (
+            original.runtime is registration.runtime
+            and original.runtime.surface_pair_registration is registration
+            and original.current_widget_pair()))
+
+    def _role_for(self, registration):
+        exact = self.roles.get(id(registration))
+        if exact is not None:
+            return exact
+        return next((record for record in self.roles.values()
+                     if self._matches_pair(record, registration)), None)
+
     def admit(self, owner):
         self._current()
         require(type(owner) is CoreWidgetIssuerOwner, _ERROR, 503)
         role = owner._live()
         registration = role.first_original[0].registration
-        require(role.service is self.native and id(registration) not in self.roles
+        require(role.service is self.native and self._role_for(registration) is None
                 and len(self.roles) < MAX_HANDLES, _ERROR, 503)
         lifecycle = IssuerLifecycle(owner, self.journal, ProductionWidgetHTTPS(owner),
             wall=lambda: int(self.native.wall() * 1000), monotonic=self.native.monotonic)
@@ -76,12 +91,11 @@ class NativeWidgetPreparation:
         previous = self.operations.get(operation)
         if previous is not None:
             original_body, record = previous
-            require(body == original_body and record.registration is pair.registration,
+            require(body == original_body and self._matches_pair(record, pair.registration),
                     _ERROR, 409)
         else:
-            record = self.roles.get(id(pair.registration))
-            require(record is not None and record.registration is pair.registration
-                    and record.operation is None and len(self.operations) < MAX_HANDLES,
+            record = self._role_for(pair.registration)
+            require(record is not None and record.operation is None and len(self.operations) < MAX_HANDLES,
                     _ERROR, 503)
             role = record.owner._live()
             require(role.first_original[0].runtime is pair.runtime, _ERROR, 403)
@@ -100,7 +114,8 @@ class NativeWidgetPreparation:
             purpose = await self.surface.adopt_widget(record.handle)
             self._current()
             record.owner._live()
-            require(pair.current() and record.registration is pair.registration
+            require(pair.current(allow_widget_cache_successor=True)
+                    and self._matches_pair(record, pair.runtime.surface_pair_registration)
                     and record.handle.adopted and record.handle.purpose is purpose
                     and purpose.is_current(), _ERROR, 503)
             return {"contract_version": 1, "state": "prepared", "operation_id": operation,
@@ -110,8 +125,8 @@ class NativeWidgetPreparation:
             raise
 
     def fence_pair(self, registration):
-        record = self.roles.get(id(registration))
-        if record is not None and record.registration is registration:
+        record = self._role_for(registration)
+        if record is not None:
             record.owner.fence_live()
             if record.handle is not None:
                 self.surface.withdraw_widget_adoption(record.handle)
@@ -146,11 +161,11 @@ def accept_reauthorized_winner(native, owner):
     require(type(pool) is NativeWidgetPreparation and pool.native is native, _ERROR, 503)
     role = owner._live()
     registration = role.first_original[0].registration
-    previous = pool.roles.get(id(registration))
+    previous = pool._role_for(registration)
     if previous is not None:
-        require(previous.registration is registration and previous.owner is not owner, _ERROR, 409)
+        require(previous.owner is not owner, _ERROR, 409)
         pool.fence_pair(registration)
-        del pool.roles[id(registration)]
+        del pool.roles[id(previous.registration)]
     try:
         pool.admit(owner)
     except BaseException:

@@ -252,7 +252,9 @@ class SurfacePushService:
         require(active is not None and active.session_id==payload["session_id"],
             "active_session_not_found",404)
         entry = runtime.entry
-        original = (storage.authority_revision,entry.modified_at,active.broadcast)
+        from .surface_widget_adoption import widget_entry_current
+        original = (storage.authority_revision, entry.modified_at, active.broadcast)
+        original_pair = getattr(runtime, "surface_pair_registration", None)
         purposes = tuple(self._purposes.values())
         source_guard = artist_authority(self.hass,runtime,owner_profile_id=profile.profile_id,
             expected_source=self.manager._history_source_contexts.get(active.session_id,{}))
@@ -281,7 +283,8 @@ class SurfacePushService:
                 if (withdrawn or self.closed or data.get("surface_push_service") is not self
                         or data.get("session_runtime_manager") is not self.manager
                         or data.get(STORE_KEY) is not storage
-                        or storage.authority_revision!=original[0] or entry.modified_at!=original[1]
+                        or storage.authority_revision != original[0]
+                        or not widget_entry_current(runtime, original[1], original_pair)
                         or latest is None or latest.session_id!=active.session_id
                         or latest.broadcast is not original[2] or latest.runtime_state.value!="active"
                         or not source_guard()

@@ -84,6 +84,42 @@ class DirectRichPairTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('SYNTHETIC', repr(captured))
         self.assertFalse(any(hasattr(captured, name) for name in ('credential', 'permission', 'expires_ms')))
 
+    async def test_widget_runtime_keeps_original_pair_across_status_cache_writes(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+        from custom_components.djconnect.surface_widget_adoption import widget_entry_current
+
+        self.entry.modified_at = 1
+        strict, widget = self.capture(), self.capture()
+        before = await self.rows()
+
+        def metadata_write(entry, *, data):
+            entry.data = data
+            entry.modified_at += 1
+
+        for progress in (1700, 3400):
+            persist_pair_cache(self.runtime, metadata_write, field=CONF_LAST_DEVICE_STATUS,
+                               value={"progress_ms": progress})
+            self.assertTrue(widget.current(allow_widget_cache_successor=True))
+            self.assertTrue(widget_entry_current(self.runtime, 1, self.registration))
+        self.assertFalse(strict.current())
+        self.assertEqual(await self.rows(), before)
+
+        persist_pair_cache(self.runtime, metadata_write, field=CONF_LAST_PUSH_STATUS,
+                           value={"ios": {"push_registered": False}})
+        self.assertFalse(widget.current(allow_widget_cache_successor=True))
+        self.assertFalse(widget_entry_current(self.runtime, 1, self.registration))
+
+    async def test_widget_runtime_cannot_adopt_an_untracked_same_value_entry_replacement(self):
+        from custom_components.djconnect.surface_widget_adoption import widget_entry_current
+
+        self.entry.modified_at = 1
+        widget = self.capture()
+        self.entry.data = dict(self.entry.data)
+        self.entry.modified_at = 2
+        self.assertFalse(widget.current(allow_widget_cache_successor=True))
+        self.assertFalse(widget_entry_current(self.runtime, 1, self.registration))
+
     async def test_watch_pair_capture_is_available_only_to_widget_enrollment(self):
         watch_id = "djconnect-watchos-ABCDEF123458"
         watch_entry = SimpleNamespace(entry_id="watch-entry", disabled_by=None,

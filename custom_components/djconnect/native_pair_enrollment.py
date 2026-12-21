@@ -445,12 +445,16 @@ class NativePairEnrollment:
         finally:
             self.consent_writes.remove(binding)
 
-    def guard(self, pair, authority, deadline, consent_current):
+    def guard(self, pair, authority, deadline, consent_current, *, allow_widget_cache_successor=False):
+        def pair_current():
+            if allow_widget_cache_successor:
+                return pair.current(allow_widget_cache_successor=True)
+            return pair.current()
         if self._installation is not None:
             self._installation.selected()
         require(self.hass.data.get("djconnect", {}).get(KEY) is self
-                and self.monotonic() < deadline and pair.current()
-                and consent_current() and authority.current() and pair.current(), "native_pair_changed", 403)
+                and self.monotonic() < deadline and pair_current()
+                and consent_current() and authority.current() and pair_current(), "native_pair_changed", 403)
 
     async def post_current(self, action, body, token, credential_id, bindings, *,
                            guard, deadline, operation_expiry=None, nonce_expiry=None):

@@ -72,18 +72,21 @@ class DirectRichPair:
         if callback is not None:
             callback()  # Negative owning request closure only, after scrubbing.
 
-    def current(self):
+    def current(self, *, allow_widget_cache_successor=False):
         if self.retired:
             return False
         try:
             registration, persistence = self.registration, self.persistence
+            same_registration = (self.entry.data is self.data
+                and self.runtime.surface_pair_registration is registration and registration.current())
+            cache_successor = allow_widget_cache_successor and registration.current_widget_pair()
             valid = (self.epoch is _EPOCH and not self.hass.is_stopping
                 and self.hass.data.get("djconnect") is self.domain
                 and self.domain.get(self.entry.entry_id) is self.runtime
-                and self.entry.data is self.data and self.entry.options is self.options
+                and self.entry.options is self.options
+                and (same_registration or cache_successor)
                 and _coordinates(self.runtime, self.entry) == self.coordinates
-                and self.runtime.surface_pair_registration is registration
-                and registration.current() and registration.phase == "recorded"
+                and registration.phase == "recorded"
                 and registration.acknowledgement is self.acknowledgement
                 and self.domain.get(PERSISTENCE_SERVICE_KEY) is persistence
                 and registration.journal.persistence is persistence

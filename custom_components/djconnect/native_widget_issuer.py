@@ -295,7 +295,7 @@ class CoreWidgetIssuerOwner(WidgetIssuerOwner):
         try:
             require(not role.closed, _ERROR, 403)
             role.service.guard(role.first_original[0], role.first_original[1], role.deadline,
-                               role.first_original[2])
+                               role.first_original[2], allow_widget_cache_successor=True)
             role.authority.validate_now()
             require(role.source_current(), _ERROR, 403)
             role.base.expected.live(int(role.wall() * 1000), role.monotonic())
