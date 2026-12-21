@@ -70,6 +70,7 @@ class ExistingActivityUpdates:
         self.last = self._playback() if self.update_scope == UPDATE_SCOPE else None
         self.last_playback_sample = None
         self.pending = self.task = None
+        self.accepted_playback = None
         self.last_revision, self.last_second = 0, 0
         self.challenge_after = 0
         self.closed = False
@@ -99,6 +100,7 @@ class ExistingActivityUpdates:
                 current = None
             if task is not current:
                 task.cancel()
+        self.accepted_playback = None
         self.last = self.last_playback_sample = self.purpose = None
 
     def changed(self, event):
@@ -327,3 +329,5 @@ class ExistingActivityUpdates:
         log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, state, status)
         if state is not PushOutcome.PROVIDER_ACCEPTED:
             self.close()
+        elif self.update_scope == PLAYBACK_UPDATE_SCOPE:
+            self.accepted_playback = update if update.playback else None

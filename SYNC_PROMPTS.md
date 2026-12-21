@@ -1,3 +1,8 @@
+## iPhone Live Activity cover read
+
+Use the paired [current Activity cover contract](docs/product/RICH_SESSION_SURFACE_PUSH_CONTRACT_V1.md#iphone-live-activity-cover-read).
+The app fetches a current image directly from Core. Relay never receives the image or an image URL.
+
 ## 2026-12-21 — iPhone widget cover read
 
 Core and Apple qualify the separately negotiated iPhone online render and cover

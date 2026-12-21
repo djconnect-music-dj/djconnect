@@ -307,6 +307,10 @@ class NativeLiveActivityTargetView(HomeAssistantView):
             _request_headers(request, self.url)
             controller = getattr(service, "_live_activity_target", None)
             require(type(controller) is NativeLiveActivityTarget, "native_live_activity_target_unavailable", 503)
+            if self.action == "cover-v1":
+                from .native_live_activity_cover import FIELDS, read_cover
+                payload = await _payload(request, limit=2048, fields=FIELDS)
+                return _response(await read_cover(controller, payload, request.headers))
             challenge = self.action == "challenge"
             payload = await _payload(request, limit=4096 if challenge else 16_384,
                 fields=CHALLENGE_FIELDS if challenge else CONFIRM_FIELDS,
@@ -474,7 +478,7 @@ def native_pair_enrollment_views(hass):
     return [
         *(NativePairedTransportView(hass, action) for action in
           ("bootstrap", "challenge", "register", "status", "retire", "restore-evidence")),
-        *(NativeLiveActivityTargetView(hass, action) for action in ("challenge", "confirm")),
+        *(NativeLiveActivityTargetView(hass, action) for action in ("challenge", "confirm", "cover-v1")),
         *(OrdinaryHostWakeView(hass, action) for action in ("witness/challenge", "witness/confirm",
                                                           "role/challenge", "role/complete",
                                                           "witness/renew/challenge", "witness/renew/confirm",

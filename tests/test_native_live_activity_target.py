@@ -699,3 +699,38 @@ class TargetTests(fixture.ReadinessTests):
         unavailable = self.reply_session(value=value | {"terminal_end_only": False})
         with fixture.ReadinessTests.transport(self, unavailable):
             self.assertEqual((await view.get(request())).status, 503)
+
+    async def test_private_iphone_cover_requires_exact_current_accepted_frame(self):
+        from unittest.mock import patch
+        await self.direct_fixture()
+        self.request.update(update_scope=PLAYBACK_UPDATE_SCOPE, platform="ios")
+        await self.accept_terminal_target()
+        controller = self.neutral.service._live_activity_target
+        updates = next(iter(controller.confirmed.values())).updates
+        uri = "spotify:track:" + "A" * 22
+        await self.observe_update(position_ms=4200, item=uri)
+        await asyncio.wait_for(self.update_signal.wait(), 2)
+        if updates.task is not None:
+            await updates.task
+        update = updates.accepted_playback
+        self.assertIsNotNone(update)
+        request = {key: self.request[key] for key in ("activity_id", "presentation_id", "presentation_generation")}
+        request.update(contract_version=1, revision=update.revision, item_id=update.playback["item_id"],
+                       registration_operation_id=self.registered_original["operation_id"])
+        missing = await self.request_target("cover-v1", request)
+        self.assertEqual(missing.status, 404, missing.body)
+        descriptor = {"slot": "now_playing", "subject": {"uri": uri}, "asset_id": "cover",
+                      "expires_at": "2099-01-01T00:00:00+00:00", "height": 72, "width": 72,
+                      "bytes_sha256": hashlib.sha256(b"image").hexdigest()}
+        with patch("custom_components.djconnect.native_live_activity_cover._qualified_rich_artwork",
+                   return_value=([descriptor], {"cover": (b"image", "image/png")}, {})):
+            result = await self.request_target("cover-v1", request)
+            self.assertEqual(result.status, 200, result.body)
+            self.assertEqual(json.loads(result.body)["expires_at_ms"], update.stale_ms)
+            self.assertEqual(base64.b64decode(json.loads(result.body)["image_b64"]), b"image")
+            for key, value in (("revision", update.revision+1), ("item_id", "f"*24),
+                               ("registration_operation_id", "wrong"), ("presentation_id", "wrong"),
+                               ("presentation_generation", "wrong"), ("activity_id", "wrong")):
+                self.assertEqual((await self.request_target("cover-v1", request | {key: value})).status, 403)
+            updates.close()
+            self.assertEqual((await self.request_target("cover-v1", request)).status, 403)
