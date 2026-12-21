@@ -3,8 +3,11 @@ from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 import asyncio
+import base64
+import time
 import unittest
 
+from custom_components.djconnect.surface_push_contract import SurfacePushError
 from custom_components.djconnect.surface_push_events import WidgetSignals
 from custom_components.djconnect.surface_push_registry import SurfaceRegistration, SurfacePushRegistry
 from custom_components.djconnect.surface_push_service import SurfacePushService, _online_retained_widget_frame
@@ -76,6 +79,49 @@ class OnlineRetainedWidgetTests(unittest.IsolatedAsyncioTestCase):
         await signal.task
         self.assertEqual(len(self.operations), 2)
         self.assertEqual(self.read()["latest_contribution"], self.latest)
+
+    async def test_iphone_cover_is_separate_and_fenced_to_the_original_asset(self):
+        cover = {"slot": "now_playing", "asset_id": "sample-cover", "media_revision": "original-revision"}
+        track = {"item_id": "original"}
+        frame = {"schema_version": 4, "state": "active", "session_id": "original", "binding_id": "binding",
+                 "generation": "generation", "now_playing": track, "artwork": [cover]}
+        self.row.admission.owner = "hashed-owner"
+        self.row.admission.session_id = "original"
+        self.row.admission.active_session = lambda: SimpleNamespace(session_id="original", owner_profile_id="owner")
+        self.row.admission.widget_cover_projection = lambda: deepcopy(frame)
+        asset = {"asset_id": "sample-cover", "historical": False,
+                 "body": b"fixture-cover-bytes", "mime": "image/jpeg", "deadline": time.monotonic() + 30,
+                 "authority": lambda: self.grant_current, "projection": {"artwork": {"media_revision": "original-revision"}}}
+        images = SimpleNamespace(closed=False, assets={("owner", "original", ()): asset})
+        service = SimpleNamespace(registry=self.registry, _widget_cover_key=b"test-key",
+                                  hass=SimpleNamespace(data={"djconnect": {"session_images": images}}))
+        service._current_widget_cover = lambda row, value: SurfacePushService._current_widget_cover(service, row, value)
+
+        def read(token=None):
+            return SurfacePushService.read_widget_cover(service, "r", "synthetic-read-only", token)
+
+        old = self.read()
+        self.assertNotIn("cover_authorization", old)
+        rendering = read()
+        self.assertEqual(rendering["cover"], {**cover, "image_path": "/api/djconnect/v1/push/surface/widget/read-cover-v1"})
+        self.assertEqual(rendering["passive_session"], old)
+        token = rendering["cover_authorization"]
+        self.assertEqual(base64.b64decode(read(token)["image_b64"]), asset["body"])
+        self.assertNotIn("image_b64", rendering)
+        self.assertEqual(read()["cover_authorization"], token)
+
+        cover["media_revision"] = asset["projection"]["artwork"]["media_revision"] = "new-revision"
+        with self.assertRaisesRegex(SurfacePushError, "widget_cover_unavailable"):
+            read(token)
+        successor = read()["cover_authorization"]
+        self.assertNotEqual(successor, token)
+        self.grant_current = False
+        self.assertIsNone(read()["cover_authorization"])
+        with self.assertRaisesRegex(SurfacePushError, "widget_cover_unavailable"):
+            read(successor)
+        self.current = False
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_withdrawn"):
+            read(successor)
 
     async def test_wrong_entry_old_version_and_lock_scope_stay_v2(self):
         for wrong in (SimpleNamespace(**{**vars(self.grant), "entry_id": "other-device"}),

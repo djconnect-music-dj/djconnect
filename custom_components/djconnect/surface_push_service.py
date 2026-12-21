@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hmac
 import json
 from contextlib import suppress
 import secrets
@@ -16,13 +17,15 @@ import time
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_journal import SurfaceOperationStore
 from .surface_push_registry import SurfaceAdmission, SurfacePushRegistry
+from .surface_push_wire import canonical
 from .transport_operations import OperationJournal
 
 MAX_TASKS = 8
+MAX_WIDGET_COVER_BYTES = 192_000
 
 
 def _online_retained_widget_frame(original, entry_id, active_session, current, fallback,
-                                  project, locked_display):
+                                  project, locked_display, images=None, owner=""):
     """Select only this device's explicit v4 grant, retaining its original identity.
 
     Ordinary online registration can exist before v4 is approved. Once observed,
@@ -46,7 +49,7 @@ def _online_retained_widget_frame(original, entry_id, active_session, current, f
         result["revision"] = digest({k: v for k, v in result.items() if k not in {"as_of", "revision"}})
         return result
 
-    def frame():
+    def frame(*, with_cover=False):
         nonlocal selected, withdrawn
         latest = active_session()
         require(current() and latest is not None and latest.broadcast is broadcast
@@ -63,12 +66,17 @@ def _online_retained_widget_frame(original, entry_id, active_session, current, f
         if not valid:
             return playback_only()
         selected = grant
-        result = project(latest, grant, registry=None)
+        if with_cover and images is not None:
+            result = project(latest, grant, registry=images(), owner=owner)
+        else:
+            result = project(latest, grant, registry=None)
         require(current(), "surface_read_withdrawn", 403)
         if broadcast.passive_grants.get(key) is not grant or not grant.authority():
             withdrawn = True
             return playback_only()
-        return {**result, "artwork": []}
+        if not with_cover:
+            return {**result, "artwork": []}
+        return result
 
     return frame
 
@@ -76,6 +84,7 @@ class SurfacePushService:
     def __init__(self, hass, manager, persistence):
         self.hass, self.manager = hass, manager
         self.closed = False
+        self._widget_cover_key = secrets.token_bytes(32)
         manager._surface_push_service = self
         self._purposes = {}  # Never a public client/enrolment/config ingestion route.
         from .surface_widget_adoption import WidgetPurposeAdoptions
@@ -210,13 +219,64 @@ class SurfacePushService:
             return self.read_watch_widget(registration_id, credential, online=True)
         return self.registry.read(registration_id, credential, online=True)
 
+    def read_widget_cover(self, registration_id, credential, cover_authorization=None):
+        """Explicit iOS rendering route, plus separate exact-asset redemption."""
+        result = self.registry.read(registration_id, credential, online=True)
+        row = self.registry._entries[registration_id]
+        project = row.admission.widget_cover_projection
+        require(row.metadata["platform"] == "ios" and project is not None,
+                "widget_cover_not_supported", 404)
+        frame = project()
+        cover, body = self._current_widget_cover(row, frame)
+        require(row.live(self.registry.journal.now_ms()), "surface_read_withdrawn", 403)
+        if cover is None:
+            require(cover_authorization is None, "widget_cover_unavailable", 404)
+            return {**result, "cover": None, "cover_authorization": None}
+        authorization = hmac.new(self._widget_cover_key,
+            canonical({"registration": row.coordinate(), "session_id": frame["session_id"],
+                       "binding_id": frame["binding_id"], "generation": frame["generation"],
+                       "cover": cover}).encode(), "sha256").hexdigest()
+        if cover_authorization is not None:
+            require(hmac.compare_digest(cover_authorization, authorization), "widget_cover_unavailable", 404)
+            return {"success": True, "contract_version": 1,
+                    "cover_authorization": authorization, "image_b64": base64.b64encode(body).decode("ascii")}
+        descriptor = {**cover, "image_path": "/api/djconnect/v1/push/surface/widget/read-cover-v1"}
+        return {**result, "cover": descriptor, "cover_authorization": authorization}
+
+    def _current_widget_cover(self, row, frame):
+        if frame.get("schema_version") != 4 or frame.get("state") != "active":
+            return None, None
+        cover = next((value for value in frame["artwork"] if value["slot"] == "now_playing"), None)
+        images = self.hass.data.get("djconnect", {}).get("session_images")
+        active = row.admission.active_session() if row.admission.active_session is not None else None
+        if (cover is None or images is None or images.closed or active is None
+                or active.session_id != row.admission.session_id):
+            return None, None
+        for key, asset in images.assets.items():
+            if (key[:2] != (active.owner_profile_id, row.admission.session_id)
+                    or asset["historical"] or asset["asset_id"] != cover["asset_id"]
+                    or asset["projection"]["artwork"]["media_revision"] != cover["media_revision"]):
+                continue
+            body = asset["body"]
+            if (asset["authority"]() and asset["deadline"] > time.monotonic()
+                    and asset["mime"] in {"image/jpeg", "image/png"}
+                    and type(body) is bytes and 0 < len(body) <= MAX_WIDGET_COVER_BYTES):
+                return cover, body
+        return None, None
+
     def widget_signal_frame(self, row):
         if row.retained_read is not None:
             try:
                 return self.registry.retained_projection(row)
             except SurfacePushError:
                 row.retained_read = None
-        return row.current_projection()
+        frame = row.current_projection()
+        project = getattr(row.admission, "widget_cover_projection", None)
+        if row.online_widget and row.metadata["platform"] == "ios" and project is not None:
+            cover, _ = self._current_widget_cover(row, project())
+            if cover is not None:
+                return {**frame, "artwork": [cover]}
+        return frame
 
     def _context_runtime(self, payload, headers):
         from .request_auth import resolve_runtime, authorize_runtime_device_request
@@ -314,11 +374,13 @@ class SurfacePushService:
             return result
         online_widget_projection = None if watch else _online_retained_widget_frame(
             active, entry.entry_id, lambda: self.manager.current_active(profile.profile_id),
-            current, frame, projection, metadata.get("locked_display") is True)
+            current, frame, projection, metadata.get("locked_display") is True,
+            images=lambda: data.get("session_images"), owner=profile.profile_id)
+        widget_cover_projection = None if watch else lambda: online_widget_projection(with_cover=True)
         result = SurfaceAdmission(authority.owner,authority.device,authority.binding,
             active.session_id,current,frame,purpose=purpose,runtime=runtime,broadcast=active.broadcast,
             active_session=lambda: self.manager.current_active(profile.profile_id),
-            online_widget_projection=online_widget_projection)
+            online_widget_projection=online_widget_projection, widget_cover_projection=widget_cover_projection)
         result.validate()
         return result
 

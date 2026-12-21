@@ -40,6 +40,7 @@ class SurfaceAdmission:
     broadcast: object = field(default=None, repr=False)
     active_session: Callable[[], object] | None = field(default=None, repr=False)
     online_widget_projection: Callable[[], dict] | None = field(default=None, repr=False)
+    widget_cover_projection: Callable[[], dict] | None = field(default=None, repr=False)
 
     def is_current(self):
         try:

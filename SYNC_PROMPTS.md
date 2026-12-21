@@ -1,3 +1,10 @@
+## 2026-12-21 — iPhone widget cover read
+
+Core and Apple qualify the separately negotiated iPhone online render and cover
+reads described in [the rich Session surfaces contract](docs/product/RICH_SESSION_SURFACE_PUSH_CONTRACT_V1.md#iphone-online-widget-cover-increment).
+Relay continues to send content-free WidgetKit signals. Core selects current,
+already prepared artwork. Apple renders only the matching staged cover.
+
 ## 2026-12-21 — Recover expired Apple push evidence
 
 [Paired Apple evidence recovery](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#recovery-after-the-original-apple-evidence-expires)
