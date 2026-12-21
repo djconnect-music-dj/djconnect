@@ -396,7 +396,7 @@ class NativePairedTransportView(HomeAssistantView):
         self.name = "api:djconnect:native-paired-transport:" + action
 
     async def post(self, request):
-        from .native_paired_transport import NativePairedTransport
+        from .native_paired_transport import NativePairedTransport, RESTORE_RECEIPT_HEADER
 
         phase = "request_validation"
         try:
@@ -416,6 +416,11 @@ class NativePairedTransportView(HomeAssistantView):
             phase = "local_enrollment"
             if self.action == "status" and request.headers.get("X-DJConnect-Paired-Transport-Status") == "2":
                 return _response(await controller.status(request.headers, **payload, confirmed_expiry=True))
+            if self.action == "restore-evidence":
+                receipt_mode = request.headers.getall(RESTORE_RECEIPT_HEADER, [])
+                require(receipt_mode in ([], ["1"]), "invalid_request")
+                if receipt_mode:
+                    return _response(await controller.restore_evidence(request.headers, **payload, restore_receipt=True))
             return _response(await getattr(controller, self.action.replace("-", "_"))(request.headers, **payload))
         except Exception as error:
             response = _failed(error)

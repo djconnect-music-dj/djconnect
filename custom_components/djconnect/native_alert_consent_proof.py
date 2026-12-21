@@ -334,9 +334,16 @@ class OrdinaryAlertConsentProofs:
         post = self.neutral.transport.post_alert_consent
 
         await capture._verify()
-        challenge = await post("challenge", original, token, guard=guard, deadline=claim.deadline)
+        try:
+            challenge = await post("challenge", original, token, guard=guard, deadline=claim.deadline)
+        except SurfacePushError as error:
+            if error.code != "surface_issuer_outcome_unknown":
+                raise
+            # Only challenge was attempted. Any earlier apply still has to be
+            # excluded by the durable proof check for this exact operation.
+            challenge = None
         guard()
-        if challenge.status != 200:
+        if challenge is None or challenge.status != 200:
             async with self._store_lock:
                 records = await self._records(self._store())
                 guard()
