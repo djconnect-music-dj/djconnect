@@ -200,6 +200,30 @@ class PairRegistration:
                 and self.fence.revision == self.fence_revision
                 and self.fence.invalidation_count == self.fence_invalidation_count)
 
+    def current_widget_pair(self):
+        """Keep a live widget on the original acknowledgement across known cache writes."""
+        successor = getattr(self.runtime, "surface_pair_registration", None)
+        if successor is self:
+            return self.current() and self.phase == "recorded"
+        original_data = credential_cache_projection(self.data)
+        return bool(not self.retired and self.phase == "recorded"
+            and type(self.acknowledgement) is LocalPairRecord
+            and type(successor) is PairRegistration and successor.phase == "recorded"
+            and successor.current()
+            and successor.credential_cache_lineage is self.credential_cache_lineage
+            and successor.hass is self.hass and successor.runtime is self.runtime
+            and successor.entry is self.entry and successor.options is self.options
+            and original_data is not None and credential_cache_projection(successor.data) == original_data
+            and successor.coordinates == self.coordinates and successor.binding == self.binding
+            and successor.journal is self.journal
+            and successor.storage_provider is self.storage_provider
+            and successor.storage_readiness is self.storage_readiness
+            and successor.storage_path == self.storage_path
+            and successor.fence is self.fence and successor.fence_revision == self.fence_revision
+            and successor.fence_invalidation_count == self.fence_invalidation_count
+            and successor.generation == self.generation
+            and successor.acknowledgement is self.acknowledgement)
+
     def schedule(self, operation):
         try:
             task = self.hass.async_create_task(operation)

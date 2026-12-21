@@ -29,6 +29,17 @@ def _cancelled():
         raise asyncio.CancelledError
 
 
+def widget_entry_current(runtime, revision, original_pair):
+    from .surface_pair_journal import PairRegistration
+
+    if runtime.entry.modified_at == revision:
+        return True
+    return (type(original_pair) is PairRegistration
+            and original_pair.runtime is runtime
+            and original_pair.entry is runtime.entry
+            and original_pair.current_widget_pair())
+
+
 @dataclass(frozen=True, repr=False)
 class WidgetServiceCapture:
     service: object
@@ -46,6 +57,7 @@ class WidgetServiceCapture:
     source_current: object = field(repr=False)
     identity: dict = field(repr=False)
     headers: dict = field(repr=False)
+    entry_pair: object = field(default=None, repr=False)
 
 
 @dataclass(eq=False, repr=False)
@@ -150,7 +162,7 @@ class WidgetPurposeAdoptions:
                 and data.get('session_runtime_manager') is c.manager
                 and service.manager is c.manager and data.get(STORE_KEY) is c.storage
                 and c.storage.authority_revision == c.storage_revision
-                and c.runtime.entry.modified_at == c.entry_revision
+                and widget_entry_current(c.runtime, c.entry_revision, c.entry_pair)
                 and self._latest.get(self._key(h)) is h,
                 'surface_widget_owner_changed', 503)
             latest = c.manager.current_active(c.active.owner_profile_id)
@@ -225,7 +237,7 @@ class WidgetPurposeAdoptions:
             active.session_id, owner, device, runtime.entry.entry_id, storage.authority_revision,
             runtime.entry.modified_at, artist_authority(service.hass, runtime, owner_profile_id=profile.profile_id,
                 expected_source=service.manager._history_source_contexts.get(active.session_id, {})),
-            dict(identity), dict(headers))
+            dict(identity), dict(headers), getattr(runtime, "surface_pair_registration", None))
         now, mono = lifecycle.wall(), lifecycle.monotonic()
         require(safe_integer(now, 1) and type(mono) in (int, float) and math.isfinite(mono),
             'surface_widget_clock_invalid', 503)
