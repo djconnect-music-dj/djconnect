@@ -283,3 +283,21 @@ reviews, normal CI/protected merge and original formal/durable qualification.
 All existing requests/Help EN/NL/free Ask DJ/VibeCast/HA production/Pi gates
 remain retained. No installation, restart or provider redeploy is needed for
 this contract; no current runtime availability is changed by source delivery.
+
+
+### iPhone online widget cover increment
+
+An iPhone widget can explicitly try the new `widget/read-rendering-v1` route.
+Existing online and retained reads keep their original response. The new read
+selects the exact original widget grant and the current now-playing cover from
+the already prepared Session image registry. It can return one descriptor and
+an opaque authorization for that asset. The authorization is bound to the exact
+online registration, widget grant, Session, current track, descriptor revision
+and original expiry. It carries no app bearer or provider URL for retrieval.
+
+`widget/read-cover-v1` requires both the original widget read credential and
+the short-lived asset authorization. Core rechecks the same Session, grant,
+track, asset, source revision and expiry before releasing bounded bytes to the
+paired extension. Both routes are private and non-cacheable. They do not fetch
+images or renew any expiry. A cover failure leaves the authorized text usable.
+Watch, iPad and Mac use their existing read contracts during iPhone qualification.

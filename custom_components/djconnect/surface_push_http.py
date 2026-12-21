@@ -80,7 +80,15 @@ def validate(kind, data):
         from .transport_operations import operation_created_ms
         operation_created_ms(data["operation_id"])
         return None
-    expected = ({"contract_version","registration_id"} if kind in {"read", "watch-read", "widget/read-online"} else
+    if kind == "widget/read-cover-v1":
+        require(type(data) is dict and set(data) == {"contract_version", "registration_id", "cover_authorization"}
+                and type(data["contract_version"]) is int and data["contract_version"] == 1
+                and type(data["registration_id"]) is str and IDENTIFIER.fullmatch(data["registration_id"])
+                and type(data["cover_authorization"]) is str
+                and re.fullmatch(r"[a-f0-9]{64}", data["cover_authorization"]), "invalid_request")
+        return None
+    expected = ({"contract_version","registration_id"} if kind in {
+        "read", "watch-read", "widget/read-online", "widget/read-rendering-v1"} else
         COMMON | ({"registration_id"} if kind in {"status", "widget/authorize-online-read"} else
             {"operation_id","expected_registration"} if kind=="revoke" else set()))
     require(type(data) is dict and set(data)==expected and type(data["contract_version"]) is int
@@ -112,11 +120,13 @@ async def handle(hass, kind, data, headers):
             "surface_read_unauthorized",401)
         read = service.read_watch_widget if kind == "watch-read" else service.registry.read
         return read(data["registration_id"], authorization[7:]), 200
-    if kind == "widget/read-online":
+    if kind in {"widget/read-online", "widget/read-rendering-v1", "widget/read-cover-v1"}:
         authorization = headers.get("Authorization", "")
         require(type(authorization) is str and re.fullmatch(r"Bearer djcwread_[A-Za-z0-9_-]{43}", authorization),
             "surface_read_unauthorized", 401)
-        return service.read_online_widget(data["registration_id"], authorization[7:]), 200
+        if kind == "widget/read-online":
+            return service.read_online_widget(data["registration_id"], authorization[7:]), 200
+        return service.read_widget_cover(data["registration_id"], authorization[7:], data.get("cover_authorization")), 200
     if kind == "retained-read":
         authorization = headers.get("Authorization", "")
         require(type(authorization) is str
@@ -164,7 +174,7 @@ class SurfacePushView(HomeAssistantView):
         return self.response({"success":False,"error":"method_not_allowed"},405,{"Allow":"POST"})
 
     def _widget_response_evidence(self, status):
-        if self.kind in {"widget/register-online", "widget/authorize-online-read", "widget/read-online"}:
+        if self.kind.startswith("widget/"):
             _LOGGER.debug("DJConnect widget HTTP: route=%s status=%s", self.kind, status)
 
     async def post(self,request):
@@ -207,4 +217,5 @@ class SurfacePushView(HomeAssistantView):
 def surface_views(hass):
     return [SurfacePushView(hass, kind) for kind in (
         "context", "register", "revoke", "status", "read", "watch-read", "retained-authorize", "retained-read",
-        "widget/prepare", "widget/register-online", "widget/authorize-online-read", "widget/read-online")]
+        "widget/prepare", "widget/register-online", "widget/authorize-online-read", "widget/read-online",
+        "widget/read-rendering-v1", "widget/read-cover-v1")]
