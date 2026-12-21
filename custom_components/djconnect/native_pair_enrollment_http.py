@@ -462,9 +462,12 @@ class NativeWidgetReauthorizationView(HomeAssistantView):
                 controller = NativeWidgetReauthorization(service)
                 service._widget_reauthorization = controller
             require(type(controller) is NativeWidgetReauthorization, "native_widget_reauthorization_unavailable", 503)
-            return _response(await getattr(controller, self.action)(payload, request.headers))
+            response = _response(await getattr(controller, self.action)(payload, request.headers))
         except Exception as error:
-            return _failed(error)
+            response = _failed(error)
+        _LOGGER.debug("Native push registration: lane=widget_reauthorization phase=%s http_status=%s",
+                      self.action, response.status)
+        return response
 
 
 def native_pair_enrollment_views(hass):

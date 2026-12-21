@@ -7,10 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import secrets
 from uuid import UUID
 
+from .push_evidence import PushChannel
 from .surface_push_wire import canonical
+
+_LOGGER = logging.getLogger(__name__)
 
 CHANGES = frozenset({'playback_changed','track_changed','mood_changed','presence_changed',
     'persona_changed','dj_moment_published','session_flow_updated','presentation_published'})
@@ -44,9 +48,15 @@ class WidgetSignals:
         self.service,self.row,self.broadcast = service,row,broadcast
         self.coordinate = row.coordinate()
         self.closed,self.pending,self.task = False,None,None
+        self.channel = (PushChannel.WATCH_SMART_STACK if row.metadata["platform"] == "watchos"
+                        else PushChannel.WIDGETKIT)
         self.last = fingerprint(service.widget_signal_frame(row))
         self.subscription = broadcast.register_subscription(self.changed)
         row.retire_callback = self.stop
+        self._diagnostic("subscription_attached")
+
+    def _diagnostic(self, phase):
+        _LOGGER.debug("DJConnect widget signal: channel=%s phase=%s", self.channel, phase)
 
     def current(self):
         registry = self.service.registry
@@ -72,10 +82,12 @@ class WidgetSignals:
 
     def changed(self, event):
         try:
-            if not self.current() or event.get('event_type') in ENDED:
+            event_type = event.get("event_type")
+            if not self.current() or event_type in ENDED:
+                self._diagnostic("session_ended" if event_type in ENDED else "registration_not_current")
                 self.stop()
                 return
-            if event.get('event_type') not in CHANGES:
+            if event_type not in CHANGES:
                 return
             # Build only an already accepted passive projection, synchronously.
             # Never retain the event payload or a new observation lease.
@@ -84,12 +96,15 @@ class WidgetSignals:
                 return
             self.last = signature
             self.pending = operation_id(self.service.registry.journal.now_ms())
+            self._diagnostic("semantic_change_queued")
             if self.task is None or self.task.done():
                 self.task = self.service.spawn(self.work())
                 if self.task is None:
                     self.pending = None
+                    self._diagnostic("dispatch_capacity_unavailable")
         except Exception:
-            self.stop()  # No event/exception/source/body logging.
+            self._diagnostic("change_processing_failed")
+            self.stop()
 
     async def work(self):
         try:
@@ -100,4 +115,5 @@ class WidgetSignals:
         except asyncio.CancelledError:
             raise
         except Exception:
+            self._diagnostic("dispatch_failed")
             self.stop()  # Unknown outcomes never trigger a new operation.
