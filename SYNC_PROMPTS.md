@@ -1,3 +1,10 @@
+## 2026-12-21 — Recover expired Apple push evidence
+
+[Paired Apple evidence recovery](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#recovery-after-the-original-apple-evidence-expires)
+defines the negotiated Core, Relay and Apple successor path. Coordinate the
+three components and verify the actual iPhone delivery and per-channel
+withdrawal before claiming deployment acceptance.
+
 ## 2026-12-17 — Profile archive v1
 
 [Profile transfer](docs/product/PROFILE_ARCHIVE_V1.md) uses one Core-generated ZIP.

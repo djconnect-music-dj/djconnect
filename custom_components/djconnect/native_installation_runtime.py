@@ -89,12 +89,12 @@ class InstallationHTTPS(IssuerHTTPS):
             {"Authorization": "Bearer " + token}, guard=guard, deadline=deadline)
 
     async def post_paired_transport(self, action, body, token, *, guard, deadline, confirmed_expiry=False,
-                                    restore_receipt=False):
+                                    restore_receipt=False, recover_expired_evidence=False):
         require(action in ("challenge", "register", "retire", "status", "renew", "restore-evidence"), _ERROR, 403)
         path = _PREFIX + "transport/" + action
         headers = {"Authorization": "Bearer " + token}
-        if action == "status" and confirmed_expiry:
-            headers["X-DJConnect-Paired-Transport-Status"] = "2"
+        if action == "status" and (confirmed_expiry or recover_expired_evidence):
+            headers["X-DJConnect-Paired-Transport-Status"] = "3" if recover_expired_evidence else "2"
         if action == "restore-evidence" and restore_receipt:
             from .native_paired_transport import RESTORE_RECEIPT_HEADER
 

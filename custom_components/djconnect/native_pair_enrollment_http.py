@@ -411,11 +411,17 @@ class NativePairedTransportView(HomeAssistantView):
             }[self.action]
             optional = {"bootstrap_proof"} if self.action == "bootstrap" else (
                 {"attestation_profile"} if self.action in ("challenge", "status") else frozenset())
+            if self.action == "challenge":
+                optional.add("expired_predecessor_id")
             payload = await _payload(request, limit=16_384 if self.action in ("register", "restore-evidence") else 1024,
                 fields=fields, optional_fields=optional, version_key="version")
             phase = "local_enrollment"
-            if self.action == "status" and request.headers.get("X-DJConnect-Paired-Transport-Status") == "2":
-                return _response(await controller.status(request.headers, **payload, confirmed_expiry=True))
+            if self.action == "status":
+                status_contract = request.headers.getall("X-DJConnect-Paired-Transport-Status", [])
+                if status_contract == ["3"]:
+                    return _response(await controller.status(request.headers, **payload, recover_expired_evidence=True))
+                if status_contract == ["2"]:
+                    return _response(await controller.status(request.headers, **payload, confirmed_expiry=True))
             if self.action == "restore-evidence":
                 receipt_mode = request.headers.getall(RESTORE_RECEIPT_HEADER, [])
                 require(receipt_mode in ([], ["1"]), "invalid_request")

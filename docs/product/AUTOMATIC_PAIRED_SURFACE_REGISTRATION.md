@@ -147,10 +147,34 @@ bound to the same pair, Profile, signed environment and Core key, and is
 blocked by any locally established key or receipt. A legacy `expired` reply
 still permits replacement only before a submission was staged.
 Authenticated `absent` for the current original allows retry of that exact
-original from a fresh challenge. An established key with elapsed evidence
-returns `stale` and remains the only key for that real pair. Pending, registered,
-stale, retired or unknown status does not authorize replacement. Retirement
-stays terminal for that ordinary pairing generation.
+original from a fresh challenge. Through status contract 2, an established key
+with elapsed evidence returns `stale`. Pending, registered, stale, retired or
+unknown status does not authorize replacement. Retirement stays terminal for
+that ordinary pairing generation.
+
+### Recovery after the original Apple evidence expires
+
+A paired iOS or iPadOS client can request status contract 3 with
+`X-DJConnect-Paired-Transport-Status: 3`. The response still uses the version 1
+body. Relay reports `expired_apple_evidence` only for an exact, previously
+registered pair whose original Apple evidence has expired under a current
+signed release. Temporary certificate-status expiry, missing evidence,
+catalog rejection and withdrawal do not permit replacement.
+
+A recovery challenge adds the exact `expired_predecessor_id` to the ordinary
+Core request. Core journals one operation and attaches the original Core
+key’s signature over the successor, predecessor and pairing binding. Relay
+checks the same installation, device, Profile binding, pairing generation
+and Core key before issuing a challenge. One successor can hold the slot,
+and a lost reply preserves that operation. An expired unregistered successor
+can be replaced while the original recovery authority still holds.
+Withdrawal closes the entire pairing generation.
+
+The Apple client stages a fresh App Attest key and proof for the new
+challenge, then promotes its key only after validating the successor’s
+registration receipt. Pairing and channel consents remain independently
+owned and enforced. This recovery applies to the neutral transport receipt.
+Each native target and its delivery route still requires its own admission.
 
 ### Relay refresh of Apple certificate status
 

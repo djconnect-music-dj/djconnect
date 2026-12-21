@@ -29,6 +29,7 @@ AUDIENCE = "djconnect-installation-paired-transport"
 DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-V1"
 RENEWAL_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RENEWAL-V1"
 RESTORE_EVIDENCE_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RESTORE-EVIDENCE-V1"
+RECOVER_EXPIRED_EVIDENCE_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RECOVER-EXPIRED-V1"
 RESTORE_RECEIPT_HEADER = "X-DJConnect-Paired-Transport-Restore-Receipt"
 ERROR = "native_transport_unavailable"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
@@ -123,11 +124,13 @@ def _sign(key, transcript):
     return base64.urlsafe_b64encode(_sign_raw(key, transcript)).decode("ascii").rstrip("=")
 
 
-def _read_original(path, base, withdrawal=False):
+def _read_original_record(path, base, withdrawal=False):
     document = _private_read(path)
     if document is None:
-        return None
-    _closed(document, {"binding", "claim_id"}, ERROR, 503)
+        return None, None
+    has_recovery = type(document) is dict and "expired_predecessor_id" in document
+    fields = {"binding", "claim_id", "expired_predecessor_id"} if has_recovery else {"binding", "claim_id"}
+    _closed(document, fields, ERROR, 503)
     original = document["binding"]
     _closed(original, set(base), ERROR, 503)
     if withdrawal:
@@ -138,10 +141,17 @@ def _read_original(path, base, withdrawal=False):
             and uuid.UUID(document["claim_id"]).version == 4 and type(original["operation_id"]) is str
             and _ID.fullmatch(original["operation_id"])
             and all(original[field] == value for field, value in base.items() if field != "operation_id"), ERROR, 503)
-    return original
+    predecessor = document.get("expired_predecessor_id")
+    require(not has_recovery or (type(predecessor) is str and _ID.fullmatch(predecessor)
+            and predecessor != original["operation_id"] and original["client_type"] == "ios"), ERROR, 503)
+    return original, predecessor
 
 
-def _replace_original(path, previous, successor):
+def _read_original(path, base, withdrawal=False):
+    return _read_original_record(path, base, withdrawal)[0]
+
+
+def _replace_original(path, previous, successor, *, expired_predecessor_id=None):
     """Local CAS only. Never hold the file lock across a proof or network call."""
     fd = os.open(path + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "rb+") as lock:
@@ -155,6 +165,8 @@ def _replace_original(path, previous, successor):
             name = staged.name
             try:
                 body = {"binding": successor, "claim_id": str(uuid.uuid4())}
+                if expired_predecessor_id is not None:
+                    body["expired_predecessor_id"] = expired_predecessor_id
                 staged.write(canonical(body).encode("utf-8"))
                 staged.flush()
                 os.fsync(staged.fileno())
@@ -180,6 +192,7 @@ class _Attempt:
     deadline: float
     wall_end: int
     challenge: dict | None = None
+    expired_predecessor_id: str | None = None
     register_digest: str | None = None
     signature: str | None = None
     busy: bool = False
@@ -453,11 +466,17 @@ class NativePairedTransport:
         path = os.fspath(store.path) + "." + pair_binding + ".original"
         return _Attempt(epoch, original, credential, owner_current, key, spki, deadline, wall_end), path, verify
 
-    async def _prepare(self, pair, pair_key, environment, epoch):
-        attempt, path, verify = await self._context(pair, pair_key, environment, epoch)
+    async def _prepare(self, pair, pair_key, environment, epoch, *, expired_predecessor_id=None):
+        attempt, path, verify = await self._context(pair, pair_key, environment, epoch,
+                                                    existing_only=expired_predecessor_id is not None)
         executor = pair.hass.async_add_executor_job
-        previous = await executor(_read_original, path, attempt.original)
+        previous, recovery = await executor(_read_original_record, path, attempt.original)
         await verify()
+        if expired_predecessor_id is not None:
+            await self._prepare_expired_recovery(pair, attempt, path, verify, previous, recovery,
+                                                 expired_predecessor_id)
+            return attempt
+        require(recovery is None, "native_transport_original_conflict", 409)
         if previous is None:
             _, fresh = await executor(_claim, path, attempt.original)
             require(fresh, "native_transport_original_conflict", 409)
@@ -476,6 +495,29 @@ class NativePairedTransport:
         await verify()
         return attempt
 
+    async def _prepare_expired_recovery(self, pair, attempt, path, verify, previous, recovery, predecessor):
+        require(previous is not None and (previous["operation_id"] == predecessor or recovery == predecessor),
+                "native_transport_original_conflict", 409)
+        attempt.original = {**previous, "operation_id": predecessor}
+        status = await self._status(attempt, recover_expired_evidence=True)
+        await verify()
+        require(status["state"] == "expired_apple_evidence", "native_transport_original_conflict", 409)
+        attempt.original = previous
+        if previous["operation_id"] != predecessor:
+            status = await self._status(attempt, recover_expired_evidence=True)
+            await verify()
+            require(status["state"] in ("expired_unregistered", "pending", "absent"),
+                    "native_transport_original_conflict", 409)
+            if status["state"] != "expired_unregistered":
+                attempt.expired_predecessor_id = predecessor
+                return
+        successor = {**previous, "operation_id": str(uuid.uuid4())}
+        await pair.hass.async_add_executor_job(
+            lambda: _replace_original(path, previous, successor, expired_predecessor_id=predecessor))
+        await verify()
+        attempt.original = successor
+        attempt.expired_predecessor_id = predecessor
+
     def _owned(self, pair, operation_id, *, allow_retired=False):
         attempt = self._attempts.get(self._pair_key(pair))
         require(attempt is not None and attempt.credentials.pair.registration is pair.registration
@@ -483,7 +525,8 @@ class NativePairedTransport:
                 and (allow_retired or not attempt.retired), "native_transport_original_conflict", 409)
         return attempt
 
-    async def _post(self, attempt, action, body, *, confirmed_expiry=False, restore_receipt=False):
+    async def _post(self, attempt, action, body, *, confirmed_expiry=False, restore_receipt=False,
+                    recover_expired_evidence=False):
         from .native_installation_runtime import _loaded
         record = attempt.credentials
         original = record.original
@@ -509,6 +552,8 @@ class NativePairedTransport:
             await self.custody.current(record)
             guard()
             options = {"confirmed_expiry": True} if status_only and confirmed_expiry else {}
+            if status_only and recover_expired_evidence:
+                options["recover_expired_evidence"] = True
             if action == "restore-evidence" and restore_receipt:
                 options["restore_receipt"] = True
             reply = await self.transport.post_paired_transport(action, body, original[1],
@@ -524,9 +569,15 @@ class NativePairedTransport:
         finally:
             attempt.busy = False
 
-    async def challenge(self, headers, *, apns_environment, attestation_profile=_OMITTED):
+    async def challenge(self, headers, *, apns_environment, attestation_profile=_OMITTED,
+                        expired_predecessor_id=_OMITTED):
         require(apns_environment in ("sandbox", "production"), "invalid_request")
         pair = self._pair(headers)
+        if expired_predecessor_id is _OMITTED:
+            expired_predecessor_id = None
+        else:
+            require(pair.client_type == "ios" and type(expired_predecessor_id) is str
+                    and _ID.fullmatch(expired_predecessor_id), "invalid_request")
         _require_profile(pair.client_type, apns_environment, attestation_profile)
         pair_key = self._pair_key(pair)
         attempt = self._attempts.get(pair_key)
@@ -538,7 +589,8 @@ class NativePairedTransport:
             require(attempt.original["apns_environment"] == apns_environment
                     and attempt.original.get("attestation_profile", _OMITTED) == attestation_profile
                     and not attempt.retired and not attempt.busy, "native_transport_original_conflict", 409)
-        if (attempt is None or attempt.register_digest is not None or self.service.monotonic() >= attempt.deadline
+        if (attempt is None or attempt.expired_predecessor_id != expired_predecessor_id
+                or attempt.register_digest is not None or self.service.monotonic() >= attempt.deadline
                 or self._wall_ms() >= attempt.wall_end
                 or (attempt.challenge is not None and self._wall_ms() >= attempt.challenge["expires_at_ms"])):
             require(pair_key not in self._preparing
@@ -547,7 +599,8 @@ class NativePairedTransport:
             self._preparing[pair_key] = marker
             try:
                 try:
-                    attempt = await self._prepare(pair, pair_key, apns_environment, epoch)
+                    attempt = await self._prepare(pair, pair_key, apns_environment, epoch,
+                                                  expired_predecessor_id=expired_predecessor_id)
                 except SurfacePushError:
                     raise
                 except (OSError, ValueError, TypeError, KeyError):
@@ -556,7 +609,13 @@ class NativePairedTransport:
             finally:
                 if self._preparing.get(pair_key) is marker:
                     self._preparing.pop(pair_key)
-        body = await self._post(attempt, "challenge", dict(attempt.original))
+        payload = dict(attempt.original)
+        if expired_predecessor_id is not None:
+            transcript = canonical([RECOVER_EXPIRED_EVIDENCE_DOMAIN, "POST", PREFIX + "challenge",
+                payload["operation_id"], expired_predecessor_id, payload["pair_binding"]]).encode("utf-8")
+            signature = await pair.hass.async_add_executor_job(_sign, attempt.key, transcript)
+            payload.update(expired_predecessor_id=expired_predecessor_id, expired_predecessor_signature_b64url=signature)
+        body = await self._post(attempt, "challenge", payload)
         profile = _profile_fields(attempt.original)
         _closed(body, {"version", "audience", "operation_id", "ha_install_id", "install_credential_id",
                        "challenge_id", "challenge_nonce", "expires_at_ms", *profile}, ERROR, 502)
@@ -572,17 +631,19 @@ class NativePairedTransport:
         attempt.challenge = dict(body)
         return {"version": 1, "challenge": dict(body), "original": dict(attempt.original)}
 
-    async def _status(self, attempt, *, confirmed_expiry=False):
+    async def _status(self, attempt, *, confirmed_expiry=False, recover_expired_evidence=False):
         profile = _profile_fields(attempt.original)
         result = await self._post(attempt, "status", {"version": 1,
             "operation_id": attempt.original["operation_id"], "pair_binding": attempt.original["pair_binding"],
-            **profile}, confirmed_expiry=confirmed_expiry)
+            **profile}, confirmed_expiry=confirmed_expiry, recover_expired_evidence=recover_expired_evidence)
         _closed(result, {"version", "state", "expires_at_ms", *profile}, ERROR, 502)
         require(all(result[key] == value for key, value in profile.items()), ERROR, 502)
         state = result["state"]
         allowed_states = ("absent", "pending", "registered", "stale", "expired", "retired")
-        if confirmed_expiry:
+        if confirmed_expiry or recover_expired_evidence:
             allowed_states += ("expired_unregistered",)
+        if recover_expired_evidence and attempt.original["client_type"] == "ios":
+            allowed_states += ("expired_apple_evidence",)
         require(state in allowed_states
                 and (result["expires_at_ms"] is None if state == "absent" else safe_integer(result["expires_at_ms"], 1)),
                 ERROR, 502)
@@ -619,7 +680,7 @@ class NativePairedTransport:
         return renewed
 
     async def status(self, headers, *, operation_id, apns_environment, confirmed_expiry=False,
-                     attestation_profile=_OMITTED):
+                     attestation_profile=_OMITTED, recover_expired_evidence=False):
         require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and apns_environment in ("sandbox", "production"), "invalid_request")
         pair = self._pair(headers)
@@ -631,10 +692,12 @@ class NativePairedTransport:
         require(original is not None, "native_transport_original_conflict", 409)
         historical = original["operation_id"] != operation_id
         attempt.original = {**original, "operation_id": operation_id}
-        result = await self._status(attempt, confirmed_expiry=confirmed_expiry)
+        result = await self._status(attempt, confirmed_expiry=confirmed_expiry,
+                                    recover_expired_evidence=recover_expired_evidence and pair.client_type == "ios")
         # API authenticates both the current installation and the exact pair
         # binding. Older operations only disclose an authoritative terminal.
-        require(not historical or result["state"] in ("expired", "expired_unregistered", "retired"),
+        require(not historical or result["state"] in ("expired", "expired_unregistered", "retired",
+                                                       "expired_apple_evidence"),
                 "native_transport_original_conflict", 409)
         if not historical:
             self._observe_alert_receipt(pair, attempt, result["state"], result["expires_at_ms"])
