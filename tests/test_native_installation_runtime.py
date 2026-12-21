@@ -1408,7 +1408,10 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                     "apns_environment": "sandbox"})
             self.assertFalse(renewed)
             self.assertEqual(calls[-1][0], paired.PREFIX + "status")
-        with patch.object(paired, "_new_signing_key", side_effect=AssertionError("Must retain the original key")):
+        with (
+            self.assertLogs(paired.__name__, level="DEBUG") as logs,
+            patch.object(paired, "_new_signing_key", side_effect=AssertionError("Must retain the original key")),
+        ):
             pair = restarted._pair(self.headers)
             evidence = (restarted.registered_ios_event_evidence if client_type == "ios"
                         else restarted.registered_alert_event_evidence)
@@ -1420,6 +1423,11 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 attempt, expires, _ = await evidence(pair)
                 self.assertEqual(attempt.original, original)
                 self.assertEqual(expires, renewed_expiry)
+        if revoke:
+            self.assertIn("phase=renew relay_http_status=403", "\n".join(logs.output))
+            self.assertIn("state=stale expiry_advanced=False", "\n".join(logs.output))
+        else:
+            self.assertIn("state=registered expiry_advanced=True", "\n".join(logs.output))
         read_only = ["status"] if client_type == "macos" else []
         self.assertEqual([path.removeprefix(paired.PREFIX) for path, _ in calls],
                          ["challenge", "register", "status", *read_only, "status", "renew", "status"])

@@ -10,6 +10,7 @@ import base64
 from dataclasses import dataclass
 import fcntl
 import hashlib
+import logging
 import os
 from pathlib import Path
 import re
@@ -37,6 +38,7 @@ _RENEWAL_LEAD_MS = 30_000
 _RESTORE_RENEWAL_LEAD_MS = 300_000
 MACOS_ATTESTATION_PROFILE = "macos_project_release_v1"
 _OMITTED = object()
+_LOGGER = logging.getLogger(__name__)
 
 
 def _require_profile(client_type, apns_environment, profile):
@@ -514,6 +516,9 @@ class NativePairedTransport:
             guard()
             await self.custody.current(record)
             guard()
+            if refreshing and reply.status != 200:
+                _LOGGER.debug("Native push refresh rejected lane=paired_transport phase=%s relay_http_status=%s",
+                              action, reply.status)
             require(reply.status == 200 and type(reply.body) is dict, ERROR, 502)
             return reply.body
         finally:
@@ -597,11 +602,16 @@ class NativePairedTransport:
             renewed = await self._post(attempt, "renew", {"version": 1, "operation_id": operation,
                 "pair_binding": binding, "previous_evidence_expires_at_ms": expires,
                 "core_signature_b64url": signature})
-        except SurfacePushError:
+        except SurfacePushError as error:
             # A lost renewal response is resolved by a pure status read.
             # Older relays may continue using their original unexpired proof.
             await verify()
-            return await self._status(attempt)
+            readback = await self._status(attempt)
+            _LOGGER.debug("Native push refresh readback lane=paired_transport client_type=%s "
+                          "http_status=%s state=%s expiry_advanced=%s",
+                          attempt.original["client_type"], error.status, readback["state"],
+                          bool(readback["expires_at_ms"] and readback["expires_at_ms"] > expires))
+            return readback
         await verify()
         _closed(renewed, {"version", "state", "expires_at_ms"}, ERROR, 502)
         require(renewed["state"] == "registered" and safe_integer(renewed["expires_at_ms"], 1)
