@@ -1,0 +1,47 @@
+{
+  "approval": {
+    "authority_record": "The release owner requested a standalone iPad mini build. Only a protected Core descriptor binding this complete file and a qualified signing workflow can authorize the signing operation.",
+    "effect": "Private iPad mini signing and local retention for separate installation review only. No installation, push activation, Watch signing or external distribution.",
+    "state": "REQUIRES_PROTECTED_DESCRIPTOR"
+  },
+  "artifact_bindings": [
+    {
+      "artifact_id": "914600036",
+      "artifact_sha256": "ff69cf4dd936ea3edb5282f501a607c867f749a69fa45354d5829a245874d668",
+      "github_release_asset_id": 914600036,
+      "github_repository_id": 1444773078,
+      "signing": "local_developer_provisioning_required",
+      "target": "apple_private_device",
+      "target_device": "ipad-mini"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "ipad-mini"
+    ]
+  },
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.46-40621-ipad-mini",
+  "platform_version": "4.1",
+  "private_release_evidence": {
+    "main_ci_run": 50748170078,
+    "packaging_attempt": 2,
+    "packaging_evidence_artifact_id": 17415724427,
+    "packaging_run": 50749989136,
+    "release_id": 490846914,
+    "release_tag": "apple-internal-4.1.46-40621-2ee71339"
+  },
+  "release_profile": "INTERNAL_RELEASE",
+  "release_version": "4.1.46",
+  "repositories": [
+    {
+      "build_number": "40621",
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "2ee7133967c0dda20d4f74ef0ba4fa337b75ab91",
+      "version": "4.1.46"
+    }
+  ],
+  "schema_version": 1,
+  "status": "PROTECTED_CORE_REVIEW_REQUIRED"
+}
