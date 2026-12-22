@@ -275,7 +275,50 @@ def _retained_passive_candidate(broadcast, moment, admission, boundary, now):
     return body, status('qualified', 'available')
 
 
-def retained_latest(broadcast, now):
+def _widget_persona(active, grant, moment, admission, boundary, now):
+    """Derive a public persona label only. Never copy a private Moment field."""
+    from datetime import UTC
+    from .session_opening import COPY, PERSONAS, PERSONA_NAMES
+    from .settings_confirmation import context
+
+    denied = None, status('source_not_qualified')
+    broadcast = active.broadcast
+    state = broadcast.state
+    if (grant.surface != 'widget' or grant.projection_version != 4
+            or broadcast.passive_grants.get((grant.entry_id, 'widget')) is not grant
+            or not boundary or admission.get('qualification') != 'qualified'
+            or not admission.get('active_flow_display_allowed')):
+        return denied
+    confirmed = context(moment)
+    if confirmed is None:
+        return denied
+    data = confirmed.data()
+    revision = (active.settings_generation, active.settings_revision)
+    axes = (active.mood_revision, active.persona_revision, active.presence_revision)
+    persona = active.dj_persona.value
+    if ('persona' not in data['changed_fields'] or persona not in PERSONAS
+            or data['locale'] not in COPY or data['settings']['persona'] != persona
+            or state.dj_persona != persona or state.session_id != active.session_id
+            or moment.session_id != active.session_id or active.selected_presence == 'music_only'
+            or revision != (data['settings_generation'], data['settings_revision'])
+            or revision != getattr(broadcast, 'settings_confirmation_revision', None)
+            or axes != (state.mood_revision, state.persona_revision, state.presence_revision)
+            or axes != getattr(broadcast, 'settings_confirmation_axes', None)):
+        return denied
+    retained, expiry, reason = _retained_passive_deadline(broadcast, boundary, admission, False, None, now)
+    if reason is not None:
+        return None, reason
+    index = PERSONAS.index(persona)
+    text = f"{PERSONA_NAMES[index]} · {COPY[data['locale']][2][index]}"
+    return {'moment_id': f'widget-persona-{active.persona_revision}', 'persona': persona,
+            'text': text, 'published_at': boundary.published_at, 'source_attribution': {},
+            'purpose': 'retained_latest', 'usage_basis': 'runtime_authored_direction',
+            'retained_expires_at': retained.isoformat(),
+            'expires_at': datetime.fromtimestamp(expiry, UTC).isoformat(),
+            'rights': _passive_rights()}, status('qualified', 'available')
+
+
+def retained_latest(broadcast, now, *, active=None, grant=None):
     """One original public publication, separately consented; no older fallback."""
     if broadcast.content_pending or broadcast.content_current_withdrawn:
         return None, status('source_not_qualified')
@@ -289,4 +332,7 @@ def retained_latest(broadcast, now):
     admission = next((a for a in broadcast.native_delivery()['admissions']
                       if a['moment_id'] == moment.moment_id), {})
     boundary = broadcast._moment_delivery_boundaries.get(moment.moment_id)
+    if (active is not None and active.broadcast is broadcast and grant is not None
+            and moment.source_references == ('accepted_settings',)):
+        return _widget_persona(active, grant, moment, admission, boundary, now)
     return _retained_passive_candidate(broadcast, moment, admission, boundary, now)

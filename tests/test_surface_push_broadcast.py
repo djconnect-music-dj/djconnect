@@ -14,7 +14,8 @@ class Broadcast:
     def __init__(self):
         self.callbacks = {}
         self.counter = 0
-    def register_subscription(self,callback):
+    def register_subscription(self, callback, *, fresh_playback=False):
+        self.fresh_playback = fresh_playback
         self.counter += 1
         self.callbacks[str(self.counter)] = callback
         return str(self.counter)
