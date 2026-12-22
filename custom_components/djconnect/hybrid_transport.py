@@ -280,6 +280,7 @@ class HybridActionsView(HomeAssistantView):
             headers = {
                 "Authorization": "Bearer " + frame["device_token"],
                 "X-DJConnect-Device-ID": identity["device_id"],
+                "X-DJConnect-Client-Type": identity["client_type"],
             }
             manager = operations(self.hass)
             async with asyncio.timeout_at(auth_deadline):

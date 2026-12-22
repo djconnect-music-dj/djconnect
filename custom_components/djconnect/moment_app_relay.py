@@ -95,6 +95,16 @@ class AppMomentRelay:
         self._ordinary_pending = set()
         self._watch_pending = set()
 
+    def _schedule(self, coroutine, route):
+        """A declined task has not attempted delivery and must not block other recipients."""
+        try:
+            self.hass.async_create_task(coroutine)
+        except RuntimeError:
+            coroutine.close()
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, route, PushOutcome.WITHHELD)
+            return False
+        return True
+
     def publish(self, publication, verify_original):
         domain = self.hass.data.get(DOMAIN, {})
         authority = domain.get("app_moment_producer_authority")
@@ -125,14 +135,16 @@ class AppMomentRelay:
                     work = (publication.event_id, device.device_id)
                     if work not in self._watch_pending:
                         self._watch_pending.add(work)
-                        self.hass.async_create_task(
-                            self._choose_watch_sender(work, watch, runtime, device.device_id, publication, verify_original))
+                        task = self._choose_watch_sender(work, watch, runtime, device.device_id, publication, verify_original)
+                        if not self._schedule(task, PushRoute.WATCH_MOMENT_OWNED):
+                            self._watch_pending.discard(work)
                 elif type(service) is NativePairEnrollment:
                     work = (publication.event_id, device.device_id)
                     if work not in self._ordinary_pending:
                         self._ordinary_pending.add(work)
-                        self.hass.async_create_task(
-                            self._choose_alert_sender(work, publication, verify_original, authority, runtime, device, service))
+                        task = self._choose_alert_sender(work, publication, verify_original, authority, runtime, device, service)
+                        if not self._schedule(task, ordinary_alert_route(device.client_type)):
+                            self._ordinary_pending.discard(work)
                 elif authority is not None and device.client_type == "ios":
                     self._enqueue(publication, verify_original, authority, runtime, device)
 
@@ -210,7 +222,8 @@ class AppMomentRelay:
         pending = _Pending(publication, event, enrollment, runtime, device.device_id,
                            device.client_type, transport, verify_original)
         self.pending[digest] = pending
-        self.hass.async_create_task(self._send(digest, pending, authority))
+        if not self._schedule(self._send(digest, pending, authority), PushRoute.RELAY_IOS):
+            self.pending.pop(digest, None)
 
     def _recipient_is_current(self, digest, pending, authority):
         domain = self.hass.data.get(DOMAIN, {})

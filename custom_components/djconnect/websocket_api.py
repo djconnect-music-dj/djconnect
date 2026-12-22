@@ -585,6 +585,12 @@ async def websocket_ask_dj_message(hass: Any, connection: Any, msg: dict[str, An
         ),
     )
     headers = _headers_from_message(payload, msg)
+    # Forward the same declared identity that the shared handler verifies.
+    # The paired notification producer requires both device and platform.
+    identity = payload.get("identity") if isinstance(payload.get("identity"), dict) else {}
+    client = payload.get("client_type", identity.get("client_type"))
+    if client in ("ios", "macos"):
+        headers["X-DJConnect-Client-Type"] = client
     result, status_code = await async_handle_ask_dj_message_payload(
         hass,
         payload,

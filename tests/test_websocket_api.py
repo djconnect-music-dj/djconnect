@@ -657,6 +657,7 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
         self.assertEqual(payload["text"], "Wat draait er?")
         self.assertEqual(payload["client_message_id"], "msg-1")
         self.assertEqual(headers["Authorization"], "Bearer device-secret")
+        self.assertEqual(headers["X-DJConnect-Client-Type"], "ios")
         self.assertEqual(user_id, "user-ask")
         self.assertEqual(connection.results, [(13, {"success": True, "history_revision": 42})])
 
@@ -697,6 +698,7 @@ class DJConnectWebsocketApiTest(unittest.TestCase):
         self.assertEqual(payload["text"], "Wat draait er?")
         self.assertEqual(headers["X-DJConnect-Device-ID"], "djconnect-macos-ABCDEF123456")
         self.assertEqual(headers["Authorization"], "Bearer device-secret")
+        self.assertEqual(headers["X-DJConnect-Client-Type"], "macos")
         self.assertEqual(user_id, "user-ask")
         self.assertEqual(connection.results, [(14, {"success": True, "history_revision": 43})])
 

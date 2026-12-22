@@ -217,6 +217,25 @@ class WatchMomentOwnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.authority.offered)
         self.assertFalse(self.authority.preference_commands)
 
+    async def test_declined_task_does_not_reserve_alert_slots_or_hide_other_recipients(self):
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        attempts = []
+        def reject(work):
+            attempts.append(work)
+            raise RuntimeError("scheduler unavailable")
+        self.hass.async_create_task = reject
+        with self.assertLogs("custom_components.djconnect.moment_app_relay", "DEBUG") as evidence:
+            self.relay.publish(self.original, self._verified)
+        self.assertFalse(self.relay._ordinary_pending)
+        self.assertFalse(self.relay._watch_pending)
+        self.assertFalse(self.relay.pending)
+        self.assertFalse(self.authority.dispatches)
+        self.assertEqual(len(attempts), 2)
+        self.assertIn("route=ordinary_ios state=withheld", repr(evidence.output))
+        self.assertTrue(all(coro.cr_frame is None for coro in attempts))
+        self.assertIn("route=watch_moment_owned state=withheld", repr(evidence.output))
+        self.assertNotIn("scheduler unavailable", repr(evidence.output))
+
     async def test_committed_event_uses_watch_route_once_and_never_legacy(self):
         with patch.object(self.relay, "_enqueue", side_effect=AssertionError("not a legacy lane")):
             self.relay.publish(self.original, self._verified)
