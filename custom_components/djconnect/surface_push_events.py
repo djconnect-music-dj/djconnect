@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import logging
 import secrets
+from datetime import datetime
 from uuid import UUID
 
 from .push_evidence import PushChannel
@@ -19,6 +20,33 @@ _LOGGER = logging.getLogger(__name__)
 CHANGES = frozenset({'playback_changed','track_changed','mood_changed','presence_changed',
     'persona_changed','dj_moment_published','session_flow_updated','presentation_published'})
 ENDED = frozenset({'runtime_ended','broadcast_stopped'})
+
+
+def playback_seeked(previous, observed_ms, position_ms):
+    """Compare qualified samples against a running or paused source clock."""
+    if previous is None:
+        return False
+    earlier_ms, position, duration, playing = previous
+    if observed_ms < earlier_ms:
+        return False
+    elapsed = observed_ms - earlier_ms if playing else 0
+    return abs(min(duration, position + elapsed) - position_ms) >= 5000
+
+
+def _widget_sample(frame):
+    progress = (frame.get("now_playing") or {}).get("progress") or {}
+    position, duration = progress.get("position_ms"), progress.get("duration_ms")
+    state = progress.get("playback_state")
+    if (type(position) is not int or type(duration) is not int or not 0 <= position <= duration
+            or state not in ("playing", "paused")):
+        return None
+    try:
+        date = datetime.fromisoformat(progress.get("observed_at"))
+        if date.tzinfo is not None:
+            return round(date.timestamp() * 1000), position, duration, state == "playing"
+    except (TypeError, ValueError, OSError, OverflowError):
+        return None
+    return None
 
 
 def fingerprint(frame):
@@ -50,7 +78,8 @@ class WidgetSignals:
         self.closed,self.pending,self.task = False,None,None
         self.channel = (PushChannel.WATCH_SMART_STACK if row.metadata["platform"] == "watchos"
                         else PushChannel.WIDGETKIT)
-        self.last = fingerprint(service.widget_signal_frame(row))
+        initial = service.widget_signal_frame(row)
+        self.last, self.sample = fingerprint(initial), _widget_sample(initial)
         self.subscription = broadcast.register_subscription(self.changed)
         row.retire_callback = self.stop
         self._diagnostic("subscription_attached")
@@ -79,6 +108,7 @@ class WidgetSignals:
             self.task.cancel()
         # A retired watch must not keep the former owner/admission/Broadcast.
         self.row,self.broadcast,self.coordinate,self.last = None,None,{},""
+        self.sample = None
 
     def changed(self, event):
         try:
@@ -91,17 +121,21 @@ class WidgetSignals:
                 return
             # Build only an already accepted passive projection, synchronously.
             # Never retain the event payload or a new observation lease.
-            signature = fingerprint(self.service.widget_signal_frame(self.row))
-            if signature==self.last:
+            frame = self.service.widget_signal_frame(self.row)
+            signature, sample = fingerprint(frame), _widget_sample(frame)
+            if signature == self.last and not (sample and playback_seeked(self.sample, *sample[:2])):
+                if self.sample is None:
+                    self.sample = sample
                 return
-            previous, self.last = self.last, signature
+            previous = self.last, self.sample
+            self.last, self.sample = signature, sample
             self.pending = operation_id(self.service.registry.journal.now_ms())
             self._diagnostic("semantic_change_queued")
             if self.task is None or self.task.done():
                 self.task = self.service.spawn(self.work())
                 if self.task is None:
                     # No task started. Only a later original change can try again.
-                    self.last = previous
+                    self.last, self.sample = previous
                     self.pending = None
                     self._diagnostic("dispatch_capacity_unavailable")
         except Exception:

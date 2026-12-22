@@ -27,7 +27,7 @@ from .native_paired_transport import _sign
 from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 from .surface_issuer_transport import ACTIVITY_CHALLENGE_DEFERRED
 from .surface_push_contract import SurfacePushError
-from .surface_push_events import ENDED
+from .surface_push_events import ENDED, playback_seeked
 
 _LOGGER = logging.getLogger(__name__)
 _ERROR = "native_live_activity_update_unavailable"
@@ -166,9 +166,9 @@ class ExistingActivityUpdates:
                 and update.stale_ms > previous.stale_ms):
             return True
         value = previous.playback
-        elapsed = update.observed_ms - previous.observed_ms if value["is_playing"] else 0
-        expected = min(value["duration_ms"], value["position_ms"] + elapsed)
-        return abs(expected - update.playback["position_ms"]) >= 5_000
+        return playback_seeked(
+            (previous.observed_ms, value["position_ms"], value["duration_ms"], value["is_playing"]),
+            update.observed_ms, update.playback["position_ms"])
 
     def _admitted_playback(self, mono):
         from .passive_session import _music, _progress

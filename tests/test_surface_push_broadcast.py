@@ -104,6 +104,20 @@ class SurfaceBroadcastTests(unittest.IsolatedAsyncioTestCase):
         await self.finish()
         self.assertEqual(len(self.f.calls),2)
 
+    async def test_seek_changes_notify_once_without_periodic_progress_pushes(self):
+        def sample(second, position):
+            self.frame["now_playing"] = {"item_id": "original", "progress": {
+                "position_ms": position, "duration_ms": 180000, "playback_state": "playing",
+                "observed_at": f"2026-01-01T10:00:{second:02d}+00:00"}}
+            self.broadcast.emit("playback_changed")
+
+        for second, position, total in ((0, 1000, 2), (3, 4000, 2), (6, 37000, 3),
+                                        (9, 40000, 3), (12, 1000, 4), (15, 4000, 4)):
+            sample(second, position)
+            await self.finish()
+            self.assertEqual(len(self.f.calls), total)
+            self.assertNotIn("position_ms", repr(self.f.calls[-1]))
+
     async def test_prepared_cover_change_sends_only_a_reload_signal(self):
         self.frame['artwork'] = [{'slot': 'now_playing', 'asset_id': 'exact-cover', 'media_revision': 'rev-one'}]
         self.broadcast.emit('session_flow_updated')
