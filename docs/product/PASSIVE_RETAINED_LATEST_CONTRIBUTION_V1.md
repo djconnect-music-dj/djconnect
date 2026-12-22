@@ -93,3 +93,21 @@ Original failures and all requalified current receipts are retained separately.
 No real provider/model/native/OS action is authorized by this document. Source,
 CI, exact owner approval, merge, HA-dev composite installation/runtime readback,
 physical large-widget rendering and OS background delivery remain separate.
+
+## Widget v4 persona status
+
+One additional public status may occupy the latest slot when the newest
+admitted Flow entry is a verified change of persona. The entry stays private.
+Core derives a label from the Session persona name and its localized public
+description in the opening catalogue. Only this label and a widget-local
+identity scoped to the Session persona revision are projected. The original
+Moment ID, text, settings receipt and history never enter the widget.
+
+The owner-bound live widget grant must still be the original v4 grant with
+explicit retained-latest consent. The settings generation, revision, effective
+persona and all three Session revision axes must still agree. The original
+publication boundary and existing snapshot, retention and withdrawal rules
+apply. Music-only, silence and newer private entries prevent display. There
+is no older fallback. Existing runtime_authored_direction rights apply, with
+no external relay content, Watch replication, Live Activity text or actions.
+This status creates no publication, speech, model work or renewed lease.

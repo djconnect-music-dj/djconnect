@@ -49,6 +49,21 @@ def _widget_sample(frame):
     return None
 
 
+def _source_window(frame):
+    """Use only the original accepted track observation, including schema 2."""
+    music = frame.get("now_playing") or {}
+    if frame.get("state") != "active" or not music.get("item_id"):
+        return None
+    try:
+        observed = datetime.fromisoformat(music.get("observed_at"))
+        expires = datetime.fromisoformat(music.get("expires_at"))
+        if observed.tzinfo is not None and expires.tzinfo is not None and observed < expires:
+            return round(observed.timestamp() * 1000), round(expires.timestamp() * 1000)
+    except (TypeError, ValueError, OSError, OverflowError):
+        return None
+    return None
+
+
 def fingerprint(frame):
     """Only meaningful display values; observation ticks never create content."""
     music = frame.get('now_playing') or {}
@@ -80,7 +95,8 @@ class WidgetSignals:
                         else PushChannel.WIDGETKIT)
         initial = service.widget_signal_frame(row)
         self.last, self.sample = fingerprint(initial), _widget_sample(initial)
-        self.subscription = broadcast.register_subscription(self.changed)
+        self.window = _source_window(initial)
+        self.subscription = broadcast.register_subscription(self.changed, fresh_playback=True)
         row.retire_callback = self.stop
         self._diagnostic("subscription_attached")
 
@@ -108,7 +124,7 @@ class WidgetSignals:
             self.task.cancel()
         # A retired watch must not keep the former owner/admission/Broadcast.
         self.row,self.broadcast,self.coordinate,self.last = None,None,{},""
-        self.sample = None
+        self.sample = self.window = None
 
     def changed(self, event):
         try:
@@ -123,19 +139,24 @@ class WidgetSignals:
             # Never retain the event payload or a new observation lease.
             frame = self.service.widget_signal_frame(self.row)
             signature, sample = fingerprint(frame), _widget_sample(frame)
-            if signature == self.last and not (sample and playback_seeked(self.sample, *sample[:2])):
+            window = _source_window(frame)
+            # Like Live Activity, refresh before the 120s cache limit only on
+            # a new source sample. Reads and renderer ticks confer no rights.
+            refresh = (event_type == "playback_changed" and window and self.window
+                       and window[0] >= self.window[0] + 90_000 and window[1] > self.window[1])
+            if signature == self.last and not refresh and not (sample and playback_seeked(self.sample, *sample[:2])):
                 if self.sample is None:
                     self.sample = sample
                 return
-            previous = self.last, self.sample
-            self.last, self.sample = signature, sample
+            previous = self.last, self.sample, self.window
+            self.last, self.sample, self.window = signature, sample, window
             self.pending = operation_id(self.service.registry.journal.now_ms())
             self._diagnostic("semantic_change_queued")
             if self.task is None or self.task.done():
                 self.task = self.service.spawn(self.work())
                 if self.task is None:
                     # No task started. Only a later original change can try again.
-                    self.last, self.sample = previous
+                    self.last, self.sample, self.window = previous
                     self.pending = None
                     self._diagnostic("dispatch_capacity_unavailable")
         except Exception:

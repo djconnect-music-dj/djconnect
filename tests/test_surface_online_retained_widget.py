@@ -44,7 +44,7 @@ class OnlineRetainedWidgetTests(unittest.IsolatedAsyncioTestCase):
         self.service = SimpleNamespace(registry=self.registry, closed=False, spawn=asyncio.create_task)
         self.service.widget_signal_frame = lambda row: SurfacePushService.widget_signal_frame(self.service, row)
 
-    def subscribe(self, callback):
+    def subscribe(self, callback, *, fresh_playback=False):
         self.callback = callback
         return "fixture"
 
@@ -101,6 +101,19 @@ class OnlineRetainedWidgetTests(unittest.IsolatedAsyncioTestCase):
         def read(token=None):
             return SurfacePushService.read_widget_cover(service, "r", "synthetic-read-only", token)
 
+        self.row.metadata["platform"] = "watchos"
+        with self.assertRaisesRegex(SurfacePushError, "surface_read_unauthorized"):
+            read()
+        for platform in ("visionos", "maccatalyst"):
+            self.row.metadata["platform"] = platform
+            with self.assertRaisesRegex(SurfacePushError, "widget_cover_not_supported"):
+                read()
+        for platform in ("macos", "ipados", "ios"):
+            with self.subTest(platform=platform):
+                self.row.metadata["platform"] = platform
+                rendered = read()
+                self.assertEqual(base64.b64decode(read(rendered["cover_authorization"])["image_b64"]), asset["body"])
+                self.assertEqual(SurfacePushService.widget_signal_frame(service, self.row)["artwork"], [cover])
         old = self.read()
         self.assertNotIn("cover_authorization", old)
         rendering = read()

@@ -340,7 +340,8 @@ def projection(active, grant, *, registry=None, owner=''):
     if not _passive_frame_current(active, broadcast, grant):
         return _withdrawn_surface_projection(active, broadcast, grant, wall)
     if grant.projection_version == 4:
-        result['latest_contribution'], result['latest_contribution_status'] = retained_latest(broadcast, now)
+        result['latest_contribution'], result['latest_contribution_status'] = retained_latest(
+            broadcast, now, active=active, grant=grant)
     text, text_status = contribution(broadcast, now, projection_version=min(grant.projection_version, 3))
     music, music_status = _music(broadcast, now, projection_version=grant.projection_version)
     result['contribution'], result['now_playing'] = text, music

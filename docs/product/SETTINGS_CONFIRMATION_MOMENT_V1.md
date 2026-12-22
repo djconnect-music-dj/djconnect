@@ -77,3 +77,8 @@ Ask DJ music/mix requests retain their existing proposal/action workflow.
 This change belongs to draft Core PR1290. Apple adoption, actual native display,
 audible output and user acceptance are separate. No merge or install is
 permitted until Peter explicitly asks to merge the combined PR.
+
+The owner-only confirmation remains private. A separately authorized v4
+widget can display the public Session persona label after a verified change,
+as specified in [retained latest](PASSIVE_RETAINED_LATEST_CONTRIBUTION_V1.md).
+No private confirmation text or identity is included.

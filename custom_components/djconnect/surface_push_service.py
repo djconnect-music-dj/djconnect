@@ -22,6 +22,7 @@ from .transport_operations import OperationJournal
 
 MAX_TASKS = 8
 MAX_WIDGET_COVER_BYTES = 192_000
+WIDGET_COVER_PLATFORMS = frozenset({"ios", "ipados", "macos"})
 
 
 def _online_retained_widget_frame(original, entry_id, active_session, current, fallback,
@@ -228,11 +229,11 @@ class SurfacePushService:
         return self.registry.read(registration_id, credential, online=True)
 
     def read_widget_cover(self, registration_id, credential, cover_authorization=None):
-        """Explicit iOS rendering route, plus separate exact-asset redemption."""
+        """Explicit widget rendering route, plus separate exact-asset redemption."""
         result = self.registry.read(registration_id, credential, online=True)
         row = self.registry._entries[registration_id]
         project = row.admission.widget_cover_projection
-        require(row.metadata["platform"] == "ios" and project is not None,
+        require(row.metadata["platform"] in WIDGET_COVER_PLATFORMS and project is not None,
                 "widget_cover_not_supported", 404)
         frame = project()
         cover, body = self._current_widget_cover(row, frame)
@@ -280,7 +281,7 @@ class SurfacePushService:
                 row.retained_read = None
         frame = row.current_projection()
         project = getattr(row.admission, "widget_cover_projection", None)
-        if row.online_widget and row.metadata["platform"] == "ios" and project is not None:
+        if row.online_widget and row.metadata["platform"] in WIDGET_COVER_PLATFORMS and project is not None:
             cover, _ = self._current_widget_cover(row, project())
             if cover is not None:
                 return {**frame, "artwork": [cover]}
