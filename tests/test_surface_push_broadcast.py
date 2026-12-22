@@ -69,6 +69,26 @@ class SurfaceBroadcastTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.broadcast.callbacks),1)
         self.assertEqual(self.broadcast.counter,1)
 
+    async def test_capacity_refusal_does_not_consume_the_next_identical_change(self):
+        self.frame['now_playing'] = {'track': 'New song'}
+        with patch("custom_components.djconnect.surface_push_service.MAX_TASKS", 0):
+            self.broadcast.emit('track_changed')
+        self.assertEqual([a for a, _ in self.f.calls], ['register'])
+        self.broadcast.emit('playback_changed')
+        await self.finish()
+        self.broadcast.emit('track_changed')
+        await self.finish()
+        self.assertEqual([a for a, _ in self.f.calls], ['register', 'event'])
+
+    async def test_persona_change_without_track_change_sends_only_one_reload(self):
+        self.frame['persona'] = 'festival_dj'
+        self.broadcast.emit('persona_changed')
+        await self.finish()
+        self.broadcast.emit('persona_changed')
+        await self.finish()
+        self.assertEqual([a for a, _ in self.f.calls], ['register', 'event'])
+        self.assertNotIn('festival_dj', repr(self.f.calls[-1]))
+
     async def test_one_real_change_sends_only_signal_keeps_original_grant_deadline(self):
         self.frame['mood'] = {'value':'energy','revision':2}
         self.broadcast.emit('mood_changed')
@@ -83,6 +103,20 @@ class SurfaceBroadcastTests(unittest.IsolatedAsyncioTestCase):
         self.broadcast.emit('mood_changed')
         await self.finish()
         self.assertEqual(len(self.f.calls),2)
+
+    async def test_seek_changes_notify_once_without_periodic_progress_pushes(self):
+        def sample(second, position):
+            self.frame["now_playing"] = {"item_id": "original", "progress": {
+                "position_ms": position, "duration_ms": 180000, "playback_state": "playing",
+                "observed_at": f"2026-01-01T10:00:{second:02d}+00:00"}}
+            self.broadcast.emit("playback_changed")
+
+        for second, position, total in ((0, 1000, 2), (3, 4000, 2), (6, 37000, 3),
+                                        (9, 40000, 3), (12, 1000, 4), (15, 4000, 4)):
+            sample(second, position)
+            await self.finish()
+            self.assertEqual(len(self.f.calls), total)
+            self.assertNotIn("position_ms", repr(self.f.calls[-1]))
 
     async def test_prepared_cover_change_sends_only_a_reload_signal(self):
         self.frame['artwork'] = [{'slot': 'now_playing', 'asset_id': 'exact-cover', 'media_revision': 'rev-one'}]

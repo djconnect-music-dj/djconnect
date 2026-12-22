@@ -24,7 +24,8 @@ class OnlineRetainedWidgetTests(unittest.IsolatedAsyncioTestCase):
         self.latest = None
         self.grant_current = True
         self.current = True
-        self.grant = SimpleNamespace(entry_id="this-device", surface="widget", projection_version=4,
+        self.grant = SimpleNamespace(grant_id="first", binding_id="first", generation="first",
+                                     entry_id="this-device", surface="widget", projection_version=4,
                                      locked_display=False, authority=lambda: self.grant_current)
         self.key = ("this-device", "widget")
         project = _online_retained_widget_frame(self.active, self.key[0], lambda: self.active,
@@ -122,6 +123,49 @@ class OnlineRetainedWidgetTests(unittest.IsolatedAsyncioTestCase):
         self.current = False
         with self.assertRaisesRegex(SurfacePushError, "surface_read_withdrawn"):
             read(successor)
+
+    async def test_continuous_explicit_reauthorization_preserves_latest_and_cover(self):
+        self.broadcast.passive_grants[self.key] = self.grant
+        self.assertEqual(self.read()["schema_version"], 4)
+        signal = WidgetSignals(self.service, self.row, self.broadcast)
+        self.grant = SimpleNamespace(**{**vars(self.grant), "grant_id": "fresh",
+                                        "binding_id": "fresh", "generation": "fresh"})
+        self.broadcast.passive_grants[self.key] = self.grant
+        self.latest = {"moment_id": "second", "text": "fresh announcement"}
+        self.callback({"event_type": "dj_moment_published"})
+        self.assertIsNotNone(signal.task)
+        await signal.task
+        self.assertEqual(len(self.operations), 1)
+        self.assertEqual(self.read()["latest_contribution"], self.latest)
+        self.assertEqual(self.read()["artwork"], [])
+        cover_frame = self.row.admission.online_widget_projection(with_cover=True)
+        self.assertEqual(cover_frame["artwork"], [{"fixture": "must not escape"}])
+
+    async def test_fresh_grant_cannot_bridge_revoked_original_authority(self):
+        self.broadcast.passive_grants[self.key] = self.grant
+        self.assertEqual(self.read()["schema_version"], 4)
+        self.grant_current = False
+        self.broadcast.passive_grants[self.key] = SimpleNamespace(
+            **{**vars(self.grant), "grant_id": "new", "binding_id": "new",
+               "generation": "new", "authority": lambda: True})
+        self.assertEqual(self.read()["schema_version"], 2)
+        self.grant_current = True
+        self.assertEqual(self.read()["schema_version"], 2)
+
+    async def test_invalid_or_replayed_successor_never_rebinds(self):
+        for changes in ({"entry_id": "another"}, {"locked_display": True}, {"surface": "live_activity"},
+                        {"projection_version": 2}, {"authority": lambda: False},
+                        {"grant_id": "first"}, {"generation": "first"}, {"binding_id": "first"}):
+            with self.subTest(fields=tuple(changes)):
+                project = _online_retained_widget_frame(self.active, self.key[0], lambda: self.active,
+                    lambda: self.current, lambda: deepcopy(self.base), self.project, False)
+                self.broadcast.passive_grants[self.key] = self.grant
+                self.assertEqual(project()["schema_version"], 4)
+                candidate = {**vars(self.grant), "grant_id": "new", "binding_id": "new", "generation": "new"}
+                self.broadcast.passive_grants[self.key] = SimpleNamespace(**{**candidate, **changes})
+                self.assertEqual(project()["schema_version"], 2)
+                self.broadcast.passive_grants[self.key] = self.grant
+                self.assertEqual(project()["schema_version"], 2)
 
     async def test_wrong_entry_old_version_and_lock_scope_stay_v2(self):
         for wrong in (SimpleNamespace(**{**vars(self.grant), "entry_id": "other-device"}),

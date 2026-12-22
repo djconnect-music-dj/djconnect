@@ -5,6 +5,7 @@ import asyncio
 import base64
 from dataclasses import dataclass
 import hashlib
+import logging
 import re
 import uuid
 
@@ -16,6 +17,7 @@ from .native_live_activity_consent import live_activity_consent_generation
 from .native_paired_transport import _b64, _sign
 from .surface_push_contract import require
 
+_LOGGER = logging.getLogger(__name__)
 ERROR = "native_live_activity_target_unavailable"
 CHALLENGE_FIELDS = {"session_id", "purpose_id", "original_authorize_request_sha256",
     "consent_revision", "transport_operation_id", "activity_id", "presentation_id", "presentation_generation",
@@ -293,7 +295,7 @@ class NativeLiveActivityTarget:
                     target.updates = ExistingActivityUpdates(target, activity, purpose, registered_ms=self.neutral._wall_ms())
                 except Exception:
                     # Optional updates cannot invalidate a valid end registration.
-                    pass
+                    _LOGGER.warning("Live Activity update subscription unavailable phase=subscribe")
             retained = True
             return expected
         finally:

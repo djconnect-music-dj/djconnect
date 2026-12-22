@@ -459,6 +459,30 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             self.assertIs(wake.pending, original)
         wake.close()
 
+    async def test_prepared_cover_and_mood_wake_without_track_change(self):
+        from unittest.mock import patch
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        wake = owner.originals[operation].target.wake
+        self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
+        event = {"session_id": wake.context.session_id, "event_type": "session_flow_updated"}
+        with patch("custom_components.djconnect.passive_session._covers",
+                   return_value=([{"slot": "now_playing", "asset_id": "private-cover",
+                                   "media_revision": "new-version"}], {})):
+            wake.changed(event)
+            first = wake.pending
+            self.assertIsNotNone(first)
+            self.assertNotIn("private-cover", str(first))
+            wake.changed(event)
+            self.assertIs(wake.pending, first)
+            mood = "energy" if wake.broadcast.state.selected_mood != "energy" else "chill"
+            wake.broadcast.state = replace(wake.broadcast.state, selected_mood=mood)
+            wake.changed({**event, "event_type": "mood_changed"})
+            self.assertIsNot(wake.pending, first)
+            self.assertNotIn(mood, str(wake.pending))
+        wake.close()
+
     async def test_late_cover_changes_the_wake_identity_but_ticks_do_not(self):
         owner, operation = await self.paired_target_inputs()
         self.assertEqual((await self.paired_target_challenge(operation)).status, 200)

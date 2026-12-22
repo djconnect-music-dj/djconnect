@@ -17,6 +17,7 @@ UPDATE_SCOPE = "neutral_existing_activity_v1"
 PLAYBACK_UPDATE_PATH = "/v1/push/live-activity/ordinary/playback-update"
 PLAYBACK_UPDATE_SCOPE = "private_existing_activity_playback_v1"
 UPDATE_SCOPES = (UPDATE_SCOPE, PLAYBACK_UPDATE_SCOPE)
+PLAYBACK_MOODS = frozenset({"chill", "groove", "energy", "party"})
 _PLAYBACK_FIELDS = {"item_id", "title", "artist", "position_ms", "duration_ms", "is_playing"}
 
 _ROLE_DOMAIN = "DJC-ORDINARY-ACTIVITY-TARGET-V1"
@@ -126,7 +127,9 @@ def update_request(original, operation_id, *, captured_ms, deadline_ms, revision
 
 def validate_playback_update(playback):
     """Closed private media payload; sender never exports a URL or cover bytes."""
-    require(type(playback) is dict and playback.keys() == _PLAYBACK_FIELDS)
+    require(type(playback) is dict and playback.keys() - {"mood"} == _PLAYBACK_FIELDS)
+    if "mood" in playback:
+        require(type(playback["mood"]) is str and playback["mood"] in PLAYBACK_MOODS)
     item, title, artist = (playback[key] for key in ("item_id", "title", "artist"))
     require(type(item) is str and re.fullmatch(r"[a-f0-9]{24}", item))
     for value in (title, artist):

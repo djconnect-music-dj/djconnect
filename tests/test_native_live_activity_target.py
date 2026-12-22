@@ -362,6 +362,26 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
 
+    async def test_mood_only_update_preserves_source_sample_and_original_expiration(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        await self.observe_update(position_ms=1000, item="spotify:track:" + "A" * 22)
+        await asyncio.wait_for(updates.task, 2)
+        original = self.update_request
+        mood = "chill"
+        await asyncio.sleep(1.01)
+        await self.manager.async_update_mood(owner_profile_id="synthetic-owner",
+            session_id=self.active.session_id, selected_mood=mood)
+        if updates.task is not None:
+            await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 2)
+        self.assertEqual(self.update_request["playback"], original["playback"] | {"mood": mood})
+        self.assertGreater(self.update_request["revision"], original["revision"])
+        for field in ("source_observed_at_ms", "source_expires_at_ms"):
+            self.assertEqual(self.update_request[field], original[field])
+
     async def test_existing_activity_receives_fresh_unchanged_playback_without_passive_grants(self):
         await self.direct_fixture()
         uri = "spotify:track:" + "E" * 22
@@ -388,6 +408,80 @@ class TargetTests(fixture.ReadinessTests):
         revision = broadcast.delivery_sequence
         self.assertFalse(await self.observe_update(position_ms=1000, state="paused", item=uri))
         self.assertEqual(broadcast.delivery_sequence, revision)
+
+    async def test_fresh_track_after_busy_session_during_challenge(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        first, second = ("spotify:track:" + letter * 22 for letter in "AB")
+        await self.observe_update(position_ms=1000, item=first)
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        original = self.update_request["operation_id"]
+        await asyncio.sleep(1.02)
+        self.update_challenge_entered.clear()
+        self.hold_update_challenge = True
+        await self.observe_update(position_ms=1000, item=second)
+        await asyncio.wait_for(self.update_challenge_entered.wait(), 2)
+        held = self.update_request["operation_id"]
+        with self.assertLogs("custom_components.djconnect.native_live_activity_update", level="DEBUG") as evidence:
+            async with self.manager._lock:
+                self.update_challenge_release.set()
+                await asyncio.wait_for(updates.task, 2)
+        self.assertIn("state=withheld provider_status=None", evidence.output[0])
+        self.assertIn("reason=frame_busy", evidence.output[1])
+        self.assertNotIn(held, str(evidence.output))
+        self.assertFalse(updates.closed)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        await asyncio.sleep(1.02)
+        await self.observe_update(position_ms=2020, item=second)
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 2)
+        self.assertNotIn(self.update_request["operation_id"], (original, held))
+        self.assertEqual(self.update_request["playback"]["position_ms"], 2020)
+
+    async def _exercise_fresh_sample(self, *, paused):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        item = "spotify:track:" + "J" * 22
+        state = "paused" if paused else "playing"
+        await self.observe_update(position_ms=1000, state=state, item=item)
+        await asyncio.wait_for(updates.task, 2)
+        original = updates.accepted_playback
+        now = time.time()
+        def fresh_read(seconds):
+            return self.observe_update(position_ms=1000 if paused else 1000 + seconds * 1000,
+                                       state=state, item=item)
+        with patch("time.time", return_value=now + 91), patch.object(
+                self.neutral.service, "wall", return_value=now + 91):
+            self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+            if paused:
+                with patch.object(self.neutral, "direct_activity_evidence", side_effect=TimeoutError):
+                    await fresh_read(91)
+                    await asyncio.wait_for(updates.task, 2)
+                self.assertFalse(updates.closed)
+                self.assertIs(updates.accepted_playback, original)
+                self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+            else:
+                await fresh_read(91)
+                await asyncio.wait_for(updates.task, 2)
+        if paused:
+            with patch("time.time", return_value=now + 94), patch.object(
+                    self.neutral.service, "wall", return_value=now + 94):
+                await fresh_read(94)
+                await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 2)
+        self.assertGreater(updates.accepted_playback.stale_ms, original.stale_ms)
+        self.assertNotEqual(updates.accepted_playback.operation_id, original.operation_id)
+
+    async def test_unchanged_pause_renews_after_pre_dispatch_timeout(self):
+        await self._exercise_fresh_sample(paused=True)
+
+    async def test_long_track_renews_only_from_actual_source(self):
+        await self._exercise_fresh_sample(paused=False)
 
     async def test_private_long_track_requires_new_source_and_later_expiry(self):
         from dataclasses import replace

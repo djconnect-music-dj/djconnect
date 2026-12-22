@@ -131,3 +131,18 @@ GO for the completed inventory, not an implementation GO.
   `TrackInsightShareService.swift`, `TrackInsightShareViews.swift`,
   `Apps/DJConnectWatch/` and `Apps/DJConnectWatchComplications/` at
   `8df26973fce788cac29cc8d8ab925781ee2ef63e`.
+
+### Session changes during private playback
+
+Only an existing private playback target can carry the optional signed
+`playback.mood` value (`chill`, `groove`, `energy` or `party`). Omit the field for
+an unqualified value. Relay must accept the field before Core rollout and
+exclude it from the Apple content state for earlier decoders. Use the issue
+time for ordering a mood-bearing update, keeping the original observation
+time and expiration for progress. A committed mood change can trigger this
+update without a track change. The clock-only target remains unchanged.
+
+Widget changes in mood or DJ persona send a reload signal without content.
+If no worker could start, a later identical source change can still signal.
+Unknown provider outcomes remain protected against replay. Relay counts for
+Ask DJ and validated provider receipts for Moments do not prove device display.

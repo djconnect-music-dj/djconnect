@@ -29,7 +29,8 @@ def _online_retained_widget_frame(original, entry_id, active_session, current, f
     """Select only this device's explicit v4 grant, retaining its original identity.
 
     Ordinary online registration can exist before v4 is approved. Once observed,
-    loss of this exact grant is terminal for retained content on this registration.
+    an observed withdrawal is terminal. A continuous explicit reauthorization
+    can replace a still-current grant only within the original display scope.
     Without that grant the online schema-2 projection serves only playback. No artwork
     or ordinary application bearer is added to the online extension response.
     """
@@ -60,11 +61,18 @@ def _online_retained_widget_frame(original, entry_id, active_session, current, f
         valid = (grant is not None and grant.entry_id == entry_id and grant.surface == "widget"
                  and grant.projection_version == 4 and (locked_display or not grant.locked_display)
                  and grant.authority())
-        if selected is not None and (grant is not selected or not valid):
-            withdrawn = True
-            return playback_only()
         if not valid:
+            withdrawn = selected is not None
             return playback_only()
+        if selected is not None and grant is not selected:
+            # Each paired authorization mints all three coordinates anew. Do
+            # not transfer a stale authority, expand lock scope or reuse a
+            # prior binding. Project afresh under the new grant below.
+            if (not selected.authority() or grant.locked_display != selected.locked_display
+                    or grant.grant_id == selected.grant_id or grant.binding_id == selected.binding_id
+                    or grant.generation == selected.generation):
+                withdrawn = True
+                return playback_only()
         selected = grant
         if with_cover and images is not None:
             result = project(latest, grant, registry=images(), owner=owner)

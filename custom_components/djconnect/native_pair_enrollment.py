@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from functools import partial
 import hashlib
 import json
+import logging
 from pathlib import Path
 import re
 import time
@@ -29,6 +30,7 @@ from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceError, PersistenceS
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
 
+_LOGGER = logging.getLogger(__name__)
 KEY = "native_pair_enrollment"
 _AUDIENCE = "djc-native-push-ha-dev/1"
 _BINDINGS = ("pairing_generation", "pair_binding", "owner_binding", "device_binding",
@@ -60,7 +62,9 @@ def _read_entry(path, entry_id, coordinates):
 
 async def _durable_pair(pair):
     """Recheck the loaded pairing against native config and the pair journal."""
-    require(pair.current(), "native_pair_changed", 403)
+    if not pair.current():
+        _LOGGER.debug("Native pair validation failed phase=initial_owner")
+        raise SurfacePushError("native_pair_changed", 403)
     registration = pair.registration
     acknowledgement = pair.acknowledgement
     entry = pair.entry
@@ -68,7 +72,12 @@ async def _durable_pair(pair):
     path = hass.config.path(".storage", "core.config_entries")
     saved = await hass.async_add_executor_job(
         _read_entry, path, entry.entry_id, pair.coordinates)
-    require(pair.current() and saved, "native_install_credential_unavailable", 503)
+    if not pair.current():
+        _LOGGER.debug("Native pair validation failed phase=config_owner")
+        raise SurfacePushError("native_install_credential_unavailable", 503)
+    if not saved:
+        _LOGGER.debug("Native pair validation failed phase=config_readback")
+        raise SurfacePushError("native_install_credential_unavailable", 503)
 
     def read(tx):
         identity = tx.fetchone("SELECT instance_id FROM djconnect_surface_pair_store WHERE singleton=1")
@@ -80,7 +89,12 @@ async def _durable_pair(pair):
                     and row and tuple(row) == (entry.entry_id, acknowledgement.auth_generation, "recorded"))
 
     recorded = await pair.persistence.async_in_transaction(read)
-    require(recorded and pair.current(), "native_pair_changed", 403)
+    if not recorded:
+        _LOGGER.debug("Native pair validation failed phase=journal_readback")
+        raise SurfacePushError("native_pair_changed", 403)
+    if not pair.current():
+        _LOGGER.debug("Native pair validation failed phase=journal_owner")
+        raise SurfacePushError("native_pair_changed", 403)
 
 
 def _install_store(pair):

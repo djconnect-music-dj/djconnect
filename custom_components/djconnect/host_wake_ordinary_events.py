@@ -41,12 +41,21 @@ class OrdinaryLiveActivityWake:
         self.expiry = asyncio.get_running_loop().call_later(remaining, self.close)
 
     def _playback(self):
+        from .passive_session import _covers, _music
+
         playback = self.broadcast.state.playback
+        now = self.owner.service.monotonic()
+        music, _ = _music(self.broadcast, now)
+        covers, _ = _covers(self.context.pair.domain.get("session_images"), self.context.owner,
+                            self.context.session_id, None, music, now)
+        # Cover preparation can finish later than the metadata, with no URL change.
+        prepared = [[c["asset_id"], c["media_revision"]] for c in covers if c["slot"] == "now_playing"]
         # Do not keep artwork URLs or send metadata in the wake command.
         # Position and observation time are clock samples, not display changes.
         return hashlib.sha256(canonical([
             playback.state, playback.item_id, playback.target_name, playback.title,
             playback.artist, playback.album, playback.artwork_url, playback.duration_ms,
+            self.broadcast.state.selected_mood, prepared,
         ])).digest()
 
     def _contribution_id(self):
@@ -84,7 +93,7 @@ class OrdinaryLiveActivityWake:
             self.close()
             return
         if kind not in {"playback_changed", "track_changed", "dj_moment_published",
-                        "presence_changed", "presentation_published"}:
+                        "presence_changed", "presentation_published", "mood_changed", "session_flow_updated"}:
             return
         try:
             current = self._playback()

@@ -20,7 +20,8 @@ from .push import app_moment_recipient_binding
 from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence, ordinary_alert_route
 from .request_auth import runtime_matches_device
 from .surface_push_contract import SurfacePushError
-from .watch_moment_owner import WATCH_MOMENT_OWNER, WatchMomentOwner
+from .surface_push_relay import MAX_RESPONSE_BYTES, strict_response
+from .watch_moment_owner import WATCH_MOMENT_OWNER, WatchMomentOwner, _dispatch_outcome
 
 _MAX_ACTIVE = 32
 _LOGGER = logging.getLogger(__name__)
@@ -69,6 +70,22 @@ class _Pending:
     verify_original: object
 
 
+async def _moment_outcome(response, publication):
+    """The iOS relay uses the same bounded Moment receipt as the Watch."""
+    if getattr(response, "status", None) != 200 or response.content_type != "application/json":
+        return PushOutcome.UNKNOWN, None
+    raw = bytearray()
+    async for chunk in response.content.iter_chunked(4096):
+        if len(raw) + len(chunk) > MAX_RESPONSE_BYTES:
+            return PushOutcome.UNKNOWN, None
+        raw.extend(chunk)
+    try:
+        receipt = strict_response(bytes(raw))
+    except SurfacePushError:
+        return PushOutcome.UNKNOWN, None
+    return _dispatch_outcome(receipt, publication.event_id, publication.expires_at_ms)
+
+
 class AppMomentRelay:
     """Select the normal paired sender or an existing independently enrolled sender."""
 
@@ -77,6 +94,16 @@ class AppMomentRelay:
         self.pending = {}
         self._ordinary_pending = set()
         self._watch_pending = set()
+
+    def _schedule(self, coroutine, route):
+        """A declined task has not attempted delivery and must not block other recipients."""
+        try:
+            self.hass.async_create_task(coroutine)
+        except RuntimeError:
+            coroutine.close()
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, route, PushOutcome.WITHHELD)
+            return False
+        return True
 
     def publish(self, publication, verify_original):
         domain = self.hass.data.get(DOMAIN, {})
@@ -108,14 +135,16 @@ class AppMomentRelay:
                     work = (publication.event_id, device.device_id)
                     if work not in self._watch_pending:
                         self._watch_pending.add(work)
-                        self.hass.async_create_task(
-                            self._choose_watch_sender(work, watch, runtime, device.device_id, publication, verify_original))
+                        task = self._choose_watch_sender(work, watch, runtime, device.device_id, publication, verify_original)
+                        if not self._schedule(task, PushRoute.WATCH_MOMENT_OWNED):
+                            self._watch_pending.discard(work)
                 elif type(service) is NativePairEnrollment:
                     work = (publication.event_id, device.device_id)
                     if work not in self._ordinary_pending:
                         self._ordinary_pending.add(work)
-                        self.hass.async_create_task(
-                            self._choose_alert_sender(work, publication, verify_original, authority, runtime, device, service))
+                        task = self._choose_alert_sender(work, publication, verify_original, authority, runtime, device, service)
+                        if not self._schedule(task, ordinary_alert_route(device.client_type)):
+                            self._ordinary_pending.discard(work)
                 elif authority is not None and device.client_type == "ios":
                     self._enqueue(publication, verify_original, authority, runtime, device)
 
@@ -130,7 +159,9 @@ class AppMomentRelay:
         try:
             if current():
                 result, provider_status = await watch.send_once(runtime, device, publication, verify)
-                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.WATCH_MOMENT_OWNED, result, provider_status)
+            else:
+                result, provider_status = PushOutcome.WITHHELD, None
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.WATCH_MOMENT_OWNED, result, provider_status)
         finally:
             self._watch_pending.discard(work)
 
@@ -146,10 +177,12 @@ class AppMomentRelay:
             return current() and await verify_original() is True and current()
 
         try:
-            if not current():
+            if not current() or getattr(service, "_ordinary_alert_consent", None) is None:
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, route, PushOutcome.WITHHELD)
                 return
             claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device.device_id, "dj_moments_v1")
             if not await verify():
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, route, PushOutcome.WITHHELD)
                 return
             if claimed:
                 await service._paired_transport.restore_committed_alert_recipient(runtime, device.device_id, client_type)
@@ -160,8 +193,7 @@ class AppMomentRelay:
                                   receipt["state"], receipt["provider_status"])
             elif client_type == "ios" and authority is not None:
                 self._enqueue(publication, verify_original, authority, runtime, device)
-            elif client_type == "macos":
-                # Never turn an absent/expired native claim into a legacy send.
+            else:
                 log_push_evidence(_LOGGER, PushChannel.MOMENTS, route, PushOutcome.WITHHELD)
         except (SurfacePushError, OSError):
             # A claimed event never re-enters the older sender after uncertainty.
@@ -176,18 +208,22 @@ class AppMomentRelay:
                                               owner_profile_id=publication.owner_profile_id)
         transport = _transport(runtime)
         if binding is None or transport is None:
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
             return
         enrollment = _enrollment(authority, runtime, transport)
         if enrollment is None:
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
             return
         event = publication.envelope(ha_install_id=transport[1], ha_user_hash=binding, device_id=device.device_id)
         digest = _event_hash(event)
         if digest in self.pending:
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
             return
         pending = _Pending(publication, event, enrollment, runtime, device.device_id,
                            device.client_type, transport, verify_original)
         self.pending[digest] = pending
-        self.hass.async_create_task(self._send(digest, pending, authority))
+        if not self._schedule(self._send(digest, pending, authority), PushRoute.RELAY_IOS):
+            self.pending.pop(digest, None)
 
     def _recipient_is_current(self, digest, pending, authority):
         domain = self.hass.data.get(DOMAIN, {})
@@ -204,21 +240,25 @@ class AppMomentRelay:
     async def _send(self, digest, pending, authority):
         try:
             if not self._recipient_is_current(digest, pending, authority) or not await pending.verify_original():
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
                 return
             if not self._recipient_is_current(digest, pending, authority):
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
                 return
             origin, _install, bearer = pending.transport
             remaining = pending.publication.expires_at_ms - time.time_ns() // 1_000_000
             if remaining <= 0:
+                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
                 return
             async with async_get_clientsession(self.hass).post(
                 origin + "/v1/push/moments/" + pending.platform, json=pending.event,
                 headers={"Authorization": "Bearer " + bearer}, allow_redirects=False,
                 timeout=ClientTimeout(total=min(remaining / 1000, 25)),
-            ):
-                pass
+            ) as response:
+                outcome, status = await _moment_outcome(response, pending.publication)
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, outcome, status)
         except (ClientError, OSError, TimeoutError):
-            return
+            log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.UNKNOWN)
         finally:
             self.pending.pop(digest, None)
 
