@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.13-api-worker-e8e1dbf1",
-  "generated_at": "2026-12-21T13:18:53Z",
+  "manifest_id": "release-4.1.14-api-worker-9e8e18a3",
+  "generated_at": "2026-12-22T08:20:01Z",
   "platform_version": "4.1",
-  "release_version": "4.1.13",
+  "release_version": "4.1.14",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
     "authority_record": "The owner requested production installation of the shared Relay. Dispatch requires exact-head Owner Authorization, protected Core merge and an immediate production baseline check.",
-    "approved_statement": "Deploy exact standard public Relay 4.1.13 artifact 17439799083 and its pinned first-key succession migration to the existing production Worker."
+    "approved_statement": "Deploy exact standard public Relay 4.1.14 artifact 17525468241 without migrations to the existing production Worker."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "e8e1dbf1403c6822de39d2c9108757d3ae8e0377",
-      "tree": "0305a7f6d7bf8d52e858addd54b194268d7faad0",
-      "version": "4.1.13",
-      "validate_run": "50808527338",
-      "artifact_run": "50809388177",
-      "release_evidence_run": "50809388950"
+      "source_sha": "9e8e18a303de8e80767fdc18aa6aaacf92053adf",
+      "tree": "59c2d6457f6722facac2936a30760b83ab245798",
+      "version": "4.1.14",
+      "validate_run": "51007974321",
+      "artifact_run": "51008902578",
+      "release_evidence_run": "51008903203"
     }
   ],
   "required_targets": [
@@ -33,31 +33,27 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "17439799083",
-      "artifact_sha256": "63754478ca2861fe1aea22b6d52ea656e36163b9176bcb6c97a67669fe30cc3e"
+      "artifact_id": "17525468241",
+      "artifact_sha256": "2526b0fe6863ef7a8866a4e905f0f83764e0513bc87a0dace01ed049f51be726"
     }
   ],
   "live_baseline": {
-    "version": "4.1.12",
-    "source_sha": "62e68e095cce47ea5771725c78efbbe5e942675c",
-    "cloudflare_version_prefix": "55494d53",
+    "version": "4.1.13",
+    "source_sha": "e8e1dbf1403c6822de39d2c9108757d3ae8e0377",
+    "cloudflare_version_prefix": "171a4e78",
     "health_check": "PASS",
-    "cloudflare_version_id": "55494d53-2056-4138-854c-be03f1242790",
-    "deployment_identity_source": "Read-only readiness run 50805999039 verified the active prior version at 100 percent traffic and the 46 ordered D1 migrations. Run fresh official readiness immediately before dispatch.",
-    "rollback_artifact_id": "17428981212",
-    "rollback_artifact_sha256": "644ca2094d38f72f6c01e7590fa843e78d18fbebb259a882424e06aaf9e45dc3",
+    "cloudflare_version_id": "171a4e78-317f-41b0-9287-7186c69d2281",
+    "deployment_identity_source": "Read-only readiness run 51005733172 verified the active prior version at 100 percent traffic and the 47 ordered D1 migrations. Run fresh official readiness immediately before dispatch.",
+    "rollback_artifact_id": "17439799083",
+    "rollback_artifact_sha256": "63754478ca2861fe1aea22b6d52ea656e36163b9176bcb6c97a67669fe30cc3e",
     "prior_manifest": {
-      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_62e68e09.json",
-      "sha256": "e5e54354533cc7216bea6febcf3bb64e836cf95407d310cc4ba3a78a1ec3d70e"
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_e8e1dbf1.json",
+      "sha256": "e65cd75bb917dd117b9d35d8f019494ab74b146b7b73b4181d8075c55c91cc37"
     }
   },
   "next_authorized_action": "After exact-head Owner Authorization, protected Core merge and immediate live baseline and ledger readback, dispatch only Deploy API Worker release artifact on protected Relay main. Halt on baseline, provenance or migration drift. Independently verify the exact live SHA, 100% Worker traffic and 46 ordered migrations. Run the matching smoke and retain the prior Worker for rollback.",
   "migration_boundary": {
-    "preflight_pending": [
-      "0047_native_installation_expired_first_key_successor.sql"
-    ],
-    "pending_sha256": {
-      "0047_native_installation_expired_first_key_successor.sql": "01563e02e358920c4d98df63c7484a6d1017c9a93910cde7ac073ab2186570a2"
-    }
+    "preflight_pending": [],
+    "pending_sha256": {}
   }
 }
