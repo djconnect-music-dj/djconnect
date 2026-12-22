@@ -143,6 +143,54 @@ class ReadinessTests(fixture.DirectRichContextTests):
         self.assertTrue(result["ready"])
         self.assertEqual(result["token_role"], "live_activity_update")
 
+    async def test_durable_preflight_rechecks_after_diagnostic_config_cache_write(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.native_pair_enrollment import _read_entry
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.consent(True, 0)
+        initial = self.runtime.surface_pair_registration
+        reads = 0
+
+        async def executor(function, *args):
+            nonlocal reads
+            if function is _read_entry:
+                reads += 1
+                if reads == 1:
+                    persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                       field=CONF_LAST_DEVICE_STATUS, value={"ready": True})
+            return await asyncio.to_thread(function, *args)
+
+        self.hass.async_add_executor_job = executor
+        with self.transport(self.reply_session()):
+            response = await self.get()
+        self.assertIsNot(self.runtime.surface_pair_registration, initial)
+        self.assertIs(self.runtime.surface_pair_registration.acknowledgement, initial.acknowledgement)
+        self.assertEqual(response.status, 200, response.body)
+        self.assertEqual(reads, 3)
+
+    async def test_durable_preflight_rejects_replaced_pair_authority(self):
+        from custom_components.djconnect.const import CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.native_pair_enrollment import _read_entry
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.consent(True, 0)
+        initial = self.runtime.surface_pair_registration
+
+        async def executor(function, *args):
+            if function is _read_entry:
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                   field=CONF_LAST_PUSH_STATUS, value={})
+            return await asyncio.to_thread(function, *args)
+
+        self.hass.async_add_executor_job = executor
+        with self.transport(self.reply_session()) as transport:
+            response = await self.get()
+        self.assertIsNot(self.runtime.surface_pair_registration, initial)
+        self.assertFalse(initial.current_widget_pair())
+        self.assertEqual(response.status, 503)
+        transport.assert_not_called()
+
     async def test_old_positive_readback_cannot_survive_live_activity_off_then_on(self):
         first = await self.consent(True, 0)
         entered, release = asyncio.Event(), asyncio.Event()

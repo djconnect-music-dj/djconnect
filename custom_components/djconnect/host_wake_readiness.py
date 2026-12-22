@@ -118,38 +118,51 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         def current():
             return task is not None and not task.cancelling() and service_current() and attempt.session_current()
 
+        pair_device = pair.device_id
+        profile_snapshot = attempt.snapshot
+        active = attempt.active
+        owner_source = (context.relation, context.source, context.provider_generation)
+        provider, provider_entry = context.provider, context.provider_entry
+        provider_options, provider_data = context.provider_options, context.provider_data
+        provider_is_receiver = context.provider_entry is pair.entry
+
+        def recapture():
+            nonlocal context, attempt
+            require(profile_snapshot.current(), _UNAVAILABLE, 503)
+            successor = capture_context(hass, headers, device_id=pair_device, client_type=client_type,
+                                        session_id=session_id)
+            try:
+                next_attempt = successor.attempt()
+                require(next_attempt.active is active
+                        and (successor.relation, successor.source, successor.provider_generation) == owner_source
+                        and successor.provider is provider and successor.provider_entry is provider_entry
+                        and successor.provider_options is provider_options
+                        and (successor.provider_data is provider_data or provider_is_receiver), _UNAVAILABLE, 503)
+            except BaseException:
+                successor.retire()
+                raise
+            context.retire()
+            context, attempt = successor, next_attempt
+            return successor.pair
+
         require(current(), _UNAVAILABLE, 503)
-        await _durable_pair(pair)
+        registration = pair.registration
+        try:
+            await _durable_pair(pair)
+        except SurfacePushError as error:
+            # Status polling can replace only the diagnostic cache while the
+            # local config is being read. Recheck the same committed binding
+            # once, before reading consent or contacting Relay.
+            if (error.code not in {"native_install_credential_unavailable", "native_pair_changed"}
+                    or registration.runtime.surface_pair_registration is registration
+                    or not registration.current_widget_pair()):
+                raise
+            pair = recapture()
+            require(current(), _UNAVAILABLE, 503)
+            await _durable_pair(pair)
         original = await live_activity_consent_generation(pair, service_current=current)
         if neutral is not None:
             require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
-            profile_snapshot = attempt.snapshot
-            active = attempt.active
-            owner_source = (context.relation, context.source, context.provider_generation)
-            provider, provider_entry = context.provider, context.provider_entry
-            provider_options, provider_data = context.provider_options, context.provider_data
-            provider_is_receiver = context.provider_entry is pair.entry
-
-            def recapture():
-                nonlocal context, attempt
-                require(profile_snapshot.current(), _UNAVAILABLE, 503)
-                successor = capture_context(hass, headers, device_id=pair_device, client_type=client_type,
-                                            session_id=session_id)
-                try:
-                    next_attempt = successor.attempt()
-                    require(next_attempt.active is active
-                            and (successor.relation, successor.source, successor.provider_generation) == owner_source
-                            and successor.provider is provider and successor.provider_entry is provider_entry
-                            and successor.provider_options is provider_options
-                            and (successor.provider_data is provider_data or provider_is_receiver), _UNAVAILABLE, 503)
-                except BaseException:
-                    successor.retire()
-                    raise
-                context.retire()
-                context, attempt = successor, next_attempt
-                return successor.pair
-
-            pair_device = pair.device_id
             resolved = await neutral.custody.credential_for_status_read(pair, recapture)
             pair = context.pair
             require(current(), _UNAVAILABLE, 503)
