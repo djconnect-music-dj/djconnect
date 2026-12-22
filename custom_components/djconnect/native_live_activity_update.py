@@ -11,6 +11,7 @@ from datetime import datetime
 
 from .direct_rich_wire import RichError, require, safe_integer
 from .live_activity_target_wire import (
+    PLAYBACK_MOODS,
     PLAYBACK_UPDATE_SCOPE,
     UPDATE_SCOPE,
     UPDATE_SCOPES,
@@ -83,13 +84,17 @@ class ExistingActivityUpdates:
             self.changed, fresh_playback=self.update_scope == PLAYBACK_UPDATE_SCOPE
         )
 
+    def _mood(self):
+        value = self.broadcast.state.selected_mood
+        return value if type(value) is str and value in PLAYBACK_MOODS else None
+
     def _playback(self):
         playback = self.broadcast.state.playback
         # The local equality comparison only suppresses repeat playback ticks.
         # Neither the values nor their digest enter a request or receipt.
         identity = (playback.state, playback.item_id, playback.target_name)
         if self.update_scope == PLAYBACK_UPDATE_SCOPE:
-            return (*identity, playback.title, playback.artist, playback.duration_ms)
+            return (*identity, playback.title, playback.artist, playback.duration_ms, self._mood())
         return identity
 
     def close(self):
@@ -119,7 +124,9 @@ class ExistingActivityUpdates:
         if kind in ENDED:
             self.close()
             return
-        if kind not in _CHANGES:
+        if kind not in _CHANGES and not (
+            kind == "mood_changed" and self.update_scope == PLAYBACK_UPDATE_SCOPE and self._mood() is not None
+        ):
             return
         try:
             playback = self._playback()
@@ -168,10 +175,12 @@ class ExistingActivityUpdates:
         if music is None or (progress := _progress(self.broadcast, mono)) is None:
             return None, None
         try:
+            mood = self._mood()
             allowed = validate_playback_update({
                 "item_id": music["item_id"], "title": music["track"], "artist": music["artist"],
                 "position_ms": progress["position_ms"], "duration_ms": progress["duration_ms"],
                 "is_playing": progress["playback_state"] == "playing",
+                **({"mood": mood} if mood is not None else {}),
             })
         except (ValueError, UnicodeError):
             return None, None
@@ -195,8 +204,11 @@ class ExistingActivityUpdates:
         ):
             return None
         observed_ms = int(observed[1] * 1000)
+        # A committed mood change has its own presentation time. Preserve
+        # the original sample timestamp and expiry for playback progress.
+        presentation_ms = wall if self.update_scope == PLAYBACK_UPDATE_SCOPE and self._mood() else observed_ms
         if (not self.registered_ms <= observed_ms <= wall
-                or observed_ms // 1000 <= self.last_second):
+                or presentation_ms // 1000 <= self.last_second):
             return None
         stale_ms = min(observed_ms + 120_000, target.original["original_activity_expires_at_ms"])
         playback = None
@@ -251,7 +263,8 @@ class ExistingActivityUpdates:
                         update, self.pending = self.pending, None
                 if not self._event_current(update):
                     continue
-                self.last_revision, self.last_second = update.revision, update.observed_ms // 1000
+                presentation_ms = update.captured_ms if update.playback and "mood" in update.playback else update.observed_ms
+                self.last_revision, self.last_second = update.revision, presentation_ms // 1000
                 try:
                     async with asyncio.timeout(max(0, update.deadline - self.controller.service.monotonic())):
                         await self._send(update)

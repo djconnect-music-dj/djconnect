@@ -69,6 +69,26 @@ class SurfaceBroadcastTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.broadcast.callbacks),1)
         self.assertEqual(self.broadcast.counter,1)
 
+    async def test_capacity_refusal_does_not_consume_the_next_identical_change(self):
+        self.frame['now_playing'] = {'track': 'New song'}
+        with patch("custom_components.djconnect.surface_push_service.MAX_TASKS", 0):
+            self.broadcast.emit('track_changed')
+        self.assertEqual([a for a, _ in self.f.calls], ['register'])
+        self.broadcast.emit('playback_changed')
+        await self.finish()
+        self.broadcast.emit('track_changed')
+        await self.finish()
+        self.assertEqual([a for a, _ in self.f.calls], ['register', 'event'])
+
+    async def test_persona_change_without_track_change_sends_only_one_reload(self):
+        self.frame['persona'] = 'festival_dj'
+        self.broadcast.emit('persona_changed')
+        await self.finish()
+        self.broadcast.emit('persona_changed')
+        await self.finish()
+        self.assertEqual([a for a, _ in self.f.calls], ['register', 'event'])
+        self.assertNotIn('festival_dj', repr(self.f.calls[-1]))
+
     async def test_one_real_change_sends_only_signal_keeps_original_grant_deadline(self):
         self.frame['mood'] = {'value':'energy','revision':2}
         self.broadcast.emit('mood_changed')

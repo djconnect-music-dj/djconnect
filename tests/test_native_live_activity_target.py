@@ -362,6 +362,26 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
 
+    async def test_mood_only_update_preserves_source_sample_and_original_expiration(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        await self.observe_update(position_ms=1000, item="spotify:track:" + "A" * 22)
+        await asyncio.wait_for(updates.task, 2)
+        original = self.update_request
+        mood = "chill"
+        await asyncio.sleep(1.01)
+        await self.manager.async_update_mood(owner_profile_id="synthetic-owner",
+            session_id=self.active.session_id, selected_mood=mood)
+        if updates.task is not None:
+            await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 2)
+        self.assertEqual(self.update_request["playback"], original["playback"] | {"mood": mood})
+        self.assertGreater(self.update_request["revision"], original["revision"])
+        for field in ("source_observed_at_ms", "source_expires_at_ms"):
+            self.assertEqual(self.update_request[field], original[field])
+
     async def test_existing_activity_receives_fresh_unchanged_playback_without_passive_grants(self):
         await self.direct_fixture()
         uri = "spotify:track:" + "E" * 22

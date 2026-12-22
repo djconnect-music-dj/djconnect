@@ -94,12 +94,14 @@ class WidgetSignals:
             signature = fingerprint(self.service.widget_signal_frame(self.row))
             if signature==self.last:
                 return
-            self.last = signature
+            previous, self.last = self.last, signature
             self.pending = operation_id(self.service.registry.journal.now_ms())
             self._diagnostic("semantic_change_queued")
             if self.task is None or self.task.done():
                 self.task = self.service.spawn(self.work())
                 if self.task is None:
+                    # No task started. Only a later original change can try again.
+                    self.last = previous
                     self.pending = None
                     self._diagnostic("dispatch_capacity_unavailable")
         except Exception:

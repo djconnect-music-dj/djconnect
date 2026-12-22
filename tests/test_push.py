@@ -363,6 +363,7 @@ class PushTest(unittest.TestCase):
         for response, expected in (
             ({"matched": 1, "delivered": 1, "failed": 0}, "matched=1 apns_accepted=1 failed=0"),
             ({"matched": 0, "delivered": 0, "failed": 0}, "matched=0 apns_accepted=0 failed=0"),
+            ({"matched": 0, "delivered": 1, "failed": 0}, "state=unknown provider_status=None"),
             ({"matched": "unexpected-value", "delivered": True, "failed": 2},
              "matched=None apns_accepted=None failed=None"),
         ):
@@ -377,6 +378,8 @@ class PushTest(unittest.TestCase):
                         needs_confirmation=False, is_current=lambda: True,
                     ))
                 self.assertEqual(len(session.calls), 1)
+                self.assertIn("channel=ask_dj route=relay_ios", logs.output[-1])
+                self.assertNotIn("state=provider_accepted", logs.output[-1])
                 self.assertIn(expected, logs.output[-1])
                 for private_value in ("test-owner", "djconnect-ios-ABCDEFGHIJKL", "unexpected-value"):
                     self.assertNotIn(private_value, "\n".join(logs.output))

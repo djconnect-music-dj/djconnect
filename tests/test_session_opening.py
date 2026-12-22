@@ -179,6 +179,30 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(PermissionError):
             await event.sign_core_challenge(**arguments, sign=sign_then_end)
 
+    async def test_app_moment_requires_exact_receipt_before_claiming_acceptance(self):
+        import json
+        from types import SimpleNamespace
+        from custom_components.djconnect.moment_app_relay import _moment_outcome
+
+        publication = SimpleNamespace(event_id="original", expires_at_ms=9000)
+        valid = dict(version="djc-watch-moment/1", event_id="original", state="provider_accepted",
+                     provider_status=200, transport_expires_at_ms=9000, retry_at_ms=None)
+        for status, raw, expected in (
+            (200, json.dumps(valid), ("provider_accepted", 200)),
+            (200, json.dumps(valid | dict(state="provider_rejected", provider_status=410)), ("provider_rejected", 410)),
+            (202, json.dumps(valid), ("unknown", None)),
+            (200, json.dumps(valid | dict(event_id="another")), ("unknown", None)),
+            (200, json.dumps(valid | dict(transport_expires_at_ms=9001)), ("unknown", None)),
+            (200, json.dumps(valid)[:-1] + ', "provider_status":200}', ("unknown", None)),
+            (200, " " * 8192 + json.dumps(valid), ("unknown", None)),
+        ):
+            async def chunks(size):
+                for offset in range(0, len(raw), size):
+                    yield raw[offset:offset + size].encode()
+            response = SimpleNamespace(status=status, content_type="application/json",
+                                       content=SimpleNamespace(iter_chunked=chunks))
+            self.assertEqual(await _moment_outcome(response, publication), expected)
+
     async def test_app_moment_relay_sends_and_rechecks_the_exact_paired_recipient(self):
         import base64
         from hashlib import sha256
@@ -260,13 +284,16 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         def json_response(value, *, headers, status=200):
             return SimpleNamespace(status=status, headers=headers, body=json.dumps(value).encode())
 
-        with (patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
+        with (self.assertLogs("custom_components.djconnect.moment_app_relay", "DEBUG") as logs,
+              patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
                     return_value=SimpleNamespace(post=post)),
               patch("custom_components.djconnect.moment_app_proof_http.web",
                     SimpleNamespace(json_response=json_response))):
             session = await self.start()
             self.assertIsNotNone(await self.open(session))
             await asyncio.gather(*tasks)
+        self.assertIn("channel=moments route=relay_ios state=unknown provider_status=None", logs.output[-1])
+        self.assertNotIn(device_id, repr(logs.output))
         [(route, options)] = calls
         self.assertEqual(route, "https://api.djconnect.dev/v1/push/moments/ios")
         self.assertFalse(options["allow_redirects"])

@@ -29,7 +29,7 @@ from .const import (
     CONF_LAST_PUSH_STATUS,
     DOMAIN,
 )
-from .push_evidence import PushChannel, PushOutcome, ask_dj_correlation, log_push_evidence, ordinary_alert_route
+from .push_evidence import PushChannel, PushOutcome, PushRoute, ask_dj_correlation, log_push_evidence, ordinary_alert_route
 
 SUPPORTED_CLIENT_TYPES = {CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS, CLIENT_TYPE_WATCHOS}
 SUPPORTED_ENVIRONMENTS = {"development", "production"}
@@ -551,6 +551,8 @@ async def async_send_ask_dj_device_event(
     """Notify only the paired device that requested this committed reply."""
     if not _device_id_matches_client_type(device_id, client_type):
         return
+    relay_route = {CLIENT_TYPE_WATCHOS: PushRoute.RELAY_WATCHOS, CLIENT_TYPE_IOS: PushRoute.RELAY_IOS}.get(client_type)
+    route = ordinary_alert_route(client_type) or relay_route
     if private_reply_expires_at is None:
         if type(history_revision) is not int or history_revision < 1:
             return
@@ -564,7 +566,8 @@ async def async_send_ask_dj_device_event(
         return
     event = EVENT_ASK_DJ_CONFIRM if needs_confirmation else EVENT_ASK_DJ_RESPONSE
     if not is_current():
-        _LOGGER.debug("DJConnect Ask DJ push skipped: client_type=%s reason=authority_changed", client_type)
+        _LOGGER.debug("DJConnect Ask DJ push skipped: reason=authority_changed")
+        log_push_evidence(_LOGGER, PushChannel.ASK_DJ, route, PushOutcome.WITHHELD)
         return
     if client_type in (CLIENT_TYPE_IOS, CLIENT_TYPE_MACOS):
         from .native_pair_enrollment import KEY, NativePairEnrollment
@@ -572,8 +575,10 @@ async def async_send_ask_dj_device_event(
 
         service = getattr(hass, "data", {}).get(DOMAIN, {}).get(KEY)
         if type(service) is NativePairEnrollment:
-            route = ordinary_alert_route(client_type)
             try:
+                if getattr(service, "_ordinary_alert_consent", None) is None:
+                    log_push_evidence(_LOGGER, PushChannel.ASK_DJ, route, PushOutcome.WITHHELD)
+                    return
                 claimed = await service._ordinary_alert_consent.has_channel_claim(runtime, device_id, "ask_dj")
                 if claimed:
                     if paired_headers is None or owner_profile_id is None:
@@ -594,6 +599,7 @@ async def async_send_ask_dj_device_event(
                                   PushOutcome.UNKNOWN)
                 return
             if not is_current():
+                log_push_evidence(_LOGGER, PushChannel.ASK_DJ, route, PushOutcome.WITHHELD)
                 return
         if client_type == CLIENT_TYPE_MACOS:
             # Missing/expired native authority is not a request to try the
@@ -605,6 +611,7 @@ async def async_send_ask_dj_device_event(
         client_type=client_type, explicit_user_request=True,
     )
     if not decision.get("send"):
+        log_push_evidence(_LOGGER, PushChannel.ASK_DJ, relay_route, PushOutcome.WITHHELD)
         _LOGGER.debug("DJConnect Ask DJ push skipped: client_type=%s reason=%s", client_type, decision["reason"])
         return
     payload = build_relay_event_payload(runtime, user_id=user_id, event_type=event,
@@ -620,17 +627,23 @@ async def async_send_ask_dj_device_event(
     try:
         result = await async_central_post(hass, runtime, "/v1/push/event", payload, retry=False, timeout=5)
     except DJConnectCentralApiError:
-        _LOGGER.debug("DJConnect Ask DJ push relay request failed: client_type=%s", client_type)
+        log_push_evidence(_LOGGER, PushChannel.ASK_DJ, relay_route, PushOutcome.UNKNOWN)
         return
     if result.get("success") is not True or result.get("ok") is not True:
-        _LOGGER.debug("DJConnect Ask DJ push relay did not acknowledge the event: client_type=%s", client_type)
+        log_push_evidence(_LOGGER, PushChannel.ASK_DJ, relay_route, PushOutcome.UNKNOWN)
         return
     counts = tuple(
         value if type(value) is int and value in (0, 1) else None
         for value in (result.get("matched"), result.get("delivered"), result.get("failed"))
     )
-    _LOGGER.debug("DJConnect Ask DJ push relay result: client_type=%s matched=%s apns_accepted=%s failed=%s",
-                  client_type, *counts)
+    # This route returns counts, never a provider HTTP status or device receipt.
+    outcome = {(1, 1, 0): "relay_reported_acceptance", (1, 0, 1): "relay_reported_failure",
+               (0, 0, 0): "withheld"}.get(counts, "unknown")
+    if outcome == "unknown":
+        counts = (None, None, None)
+    if relay_route is not None:
+        _LOGGER.debug("DJConnect push evidence: channel=ask_dj route=%s state=%s provider_status=None "
+                      "matched=%s apns_accepted=%s failed=%s", relay_route, outcome, *counts)
 
 
 async def async_send_event(
