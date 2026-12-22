@@ -30,7 +30,7 @@ class RecentDisplayHistoryTests(unittest.IsolatedAsyncioTestCase):
         root = Path(__file__).resolve().parents[1]
         fixture = json.loads((root/'examples/client_contracts/ask_dj_recent_list_presentation_v1/actual-ha-wire-live-impression-20261119-requested-moments-20261120.json').read_bytes())
         self.assertEqual(fixture['classification'], 'ACTUAL_ISOLATED_HA_SOURCE_ONLY_NOT_INSTALLED_OR_NATIVE')
-        current = json.loads((root / 'examples/client_contracts/ask_dj_recent_list_presentation_v1/core-playback-seek-20261222-7c51686a.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/ask_dj_recent_list_presentation_v1/core-ws-alerts-20261222-7c51686a.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(current['harness'], fixture['harness'])
         execution, = current["source_requalification"]["executions"]
