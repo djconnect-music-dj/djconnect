@@ -389,6 +389,38 @@ class TargetTests(fixture.ReadinessTests):
         self.assertFalse(await self.observe_update(position_ms=1000, state="paused", item=uri))
         self.assertEqual(broadcast.delivery_sequence, revision)
 
+    async def test_fresh_track_after_busy_session_during_challenge(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        first, second = ("spotify:track:" + letter * 22 for letter in "AB")
+        await self.observe_update(position_ms=1000, item=first)
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        original = self.update_request["operation_id"]
+        await asyncio.sleep(1.02)
+        self.update_challenge_entered.clear()
+        self.hold_update_challenge = True
+        await self.observe_update(position_ms=1000, item=second)
+        await asyncio.wait_for(self.update_challenge_entered.wait(), 2)
+        held = self.update_request["operation_id"]
+        with self.assertLogs("custom_components.djconnect.native_live_activity_update", level="DEBUG") as evidence:
+            async with self.manager._lock:
+                self.update_challenge_release.set()
+                await asyncio.wait_for(updates.task, 2)
+        self.assertIn("state=withheld provider_status=None", evidence.output[0])
+        self.assertIn("reason=frame_busy", evidence.output[1])
+        self.assertNotIn(held, str(evidence.output))
+        self.assertFalse(updates.closed)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        await asyncio.sleep(1.02)
+        await self.observe_update(position_ms=2020, item=second)
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 2)
+        self.assertNotIn(self.update_request["operation_id"], (original, held))
+        self.assertEqual(self.update_request["playback"]["position_ms"], 2020)
+
     async def test_private_long_track_requires_new_source_and_later_expiry(self):
         from dataclasses import replace
         await self.direct_fixture()

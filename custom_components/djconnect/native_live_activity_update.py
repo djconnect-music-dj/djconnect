@@ -9,7 +9,7 @@ import math
 import uuid
 from datetime import datetime
 
-from .direct_rich_wire import require, safe_integer
+from .direct_rich_wire import RichError, require, safe_integer
 from .live_activity_target_wire import (
     PLAYBACK_UPDATE_SCOPE,
     UPDATE_SCOPE,
@@ -52,6 +52,10 @@ class _Superseded(Exception):
     """The original semantic observation no longer owns this update."""
 
 
+class _FrameBusy(SurfacePushError):
+    """Preserve the local frame suspension through the guarded HTTPS client."""
+
+
 class _ChallengeDeferred(Exception):
     """The challenge did not establish dispatch authority; no send was attempted."""
 
@@ -73,6 +77,7 @@ class ExistingActivityUpdates:
         self.accepted_playback = None
         self.last_revision, self.last_second = 0, 0
         self.challenge_after = 0
+        self.phase = "idle"
         self.closed = False
         self.subscription = self.broadcast.register_subscription(
             self.changed, fresh_playback=self.update_scope == PLAYBACK_UPDATE_SCOPE
@@ -102,6 +107,10 @@ class ExistingActivityUpdates:
                 task.cancel()
         self.accepted_playback = None
         self.last = self.last_playback_sample = self.purpose = None
+
+    def _withheld(self, reason):
+        log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, PushOutcome.WITHHELD)
+        _LOGGER.debug("Live Activity update withheld phase=%s reason=%s", self.phase, reason)
 
     def changed(self, event):
         if self.closed or event.get("session_id") != self.target.display["session_id"]:
@@ -135,6 +144,7 @@ class ExistingActivityUpdates:
                     work.close()
                     raise
         except Exception:
+            _LOGGER.debug("Live Activity update retired phase=capture")
             self.close()
 
     def _requires_playback_update(self, update):
@@ -220,13 +230,19 @@ class ExistingActivityUpdates:
             raise _Superseded
         require(self.controller.service.monotonic() < update.deadline
             and update.captured_ms <= self.neutral._wall_ms() < update.deadline_ms, _ERROR, 403)
-        purpose = self.controller._purpose(target.pair, target.display, update.operation_id)
+        try:
+            purpose = self.controller._purpose(target.pair, target.display, update.operation_id)
+        except RichError as error:
+            if error.code == "rich_frame_unavailable" and error.status == 503:
+                raise _FrameBusy(_ERROR, 503) from None
+            raise
         require(purpose is self.purpose and purpose.context.broadcast is self.broadcast, _ERROR, 403)
         return True
 
     async def _run(self):
         try:
             while self.pending is not None:
+                self.phase = "session_lock"
                 self._owned()
                 # Broadcast callbacks can run inside the owner Session lock;
                 # no remote work (or purpose inspection) under that lock.
@@ -243,6 +259,15 @@ class ExistingActivityUpdates:
                     # No update request was opened; process only the newer
                     # original event, not the superseded operation.
                     continue
+                except _FrameBusy:
+                    # Only a pre-dispatch observation may be dropped. Never reuse
+                    # its operation, challenge, or private frame. New events
+                    # must pass every original ownership and consent check.
+                    if self.phase == "dispatch":
+                        raise
+                    self._withheld("frame_busy")
+                    self.last_playback_sample = None
+                    self.last = None
                 except _ChallengeDeferred:
                     # No dispatch was attempted; drop the original and wait
                     # for a distinct broadcast observation after backpressure.
@@ -251,11 +276,13 @@ class ExistingActivityUpdates:
                     # track must not be suppressed as already delivered.
                     self.last_playback_sample = None
                     self.challenge_after = self.controller.service.monotonic() + _CHALLENGE_COOLDOWN_SECONDS
-                    log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE,
-                                      PushOutcome.WITHHELD)
+                    self._withheld("challenge_deferred")
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as error:
+            if self.phase != "dispatch":
+                self._withheld("timeout" if isinstance(error, TimeoutError) else "check_failed")
+            _LOGGER.debug("Live Activity update retired phase=%s", self.phase)
             # Unknown or stale is never authority to replay a send. Keep the
             # independent terminal target alive, but retire this updater.
             self.close()
@@ -274,7 +301,9 @@ class ExistingActivityUpdates:
             require(self.controller.service.monotonic() < deadline and neutral._wall_ms() < wall_limit, _ERROR, 403)
             return True
 
+        self.phase = "owner"
         guard()
+        self.phase = "paired_evidence"
         attempt, evidence_expires, pair_current = await neutral.direct_activity_evidence(
             pair, original["transport_operation_id"], original["apns_environment"])
         require(attempt.original["owner_binding"] == original["owner_binding_sha256"]
@@ -286,6 +315,7 @@ class ExistingActivityUpdates:
             require(neutral._wall_ms() < evidence_expires, _ERROR, 403)
             await live_activity_consent_generation(pair, service_current=guard, expected=target.consent)
 
+        self.phase = "signing_key"
         key, _ = await neutral._key(pair, attempt.credentials, verify, existing_only=True,
             activity_pair_binding=attempt.original["pair_binding"])
         spki = key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
@@ -301,6 +331,7 @@ class ExistingActivityUpdates:
             transcript_for = update_signing_transcript
             post = neutral.transport.post_activity_update
         credential = attempt.credentials.original[1]
+        self.phase = "challenge"
         try:
             reply = await post("challenge", request, credential, guard=guard, deadline=deadline)
         except SurfacePushError as error:
@@ -309,12 +340,14 @@ class ExistingActivityUpdates:
                 raise _ChallengeDeferred from None
             raise
         require(reply.status == 200 and type(reply.body) is dict, _ERROR, 503)
+        self.phase = "challenge_verify"
         await verify()
         transcript = transcript_for(request, reply.body, now_ms=neutral._wall_ms())
         wall_limit = reply.body["deadline_ms"]
         require(wall_limit <= evidence_expires, _ERROR, 403)
         deadline = min(deadline, self.controller.service.monotonic() + (wall_limit - neutral._wall_ms()) / 1000)
         guard()
+        self.phase = "dispatch"
         try:
             result = await post("update", {"version": 1, "request": request,
                 "challenge_id": reply.body["challenge_id"], "role_core_signature_b64url": _sign(key, transcript)},
