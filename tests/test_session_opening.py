@@ -50,6 +50,44 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         return await self.manager.async_open_session(owner_profile_id=session.owner_profile_id,
                                                      session_id=session.session_id)
 
+    async def test_widget_observes_committed_persona_and_mood_without_playback(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from custom_components.djconnect.passive_session import SurfaceGrant, projection
+        from custom_components.djconnect.surface_push_events import WidgetSignals
+        from custom_components.djconnect.surface_push_registry import SurfaceRegistration
+        from custom_components.djconnect.surface_push_service import SurfacePushService, _online_retained_widget_frame
+
+        session = await self.start()
+        await self.open(session)
+        owner = session.owner_profile_id
+        broadcast = session.broadcast
+        grant = SurfaceGrant("grant", "binding", "generation", "phone", "widget", False, lambda: True, 4)
+        broadcast.passive_grants[("phone", "widget")] = grant
+        project = _online_retained_widget_frame(session, "phone", lambda: self.manager._active_by_profile[owner],
+            lambda: True, lambda: self.fail("unexpected loss of v4 grant"), projection, False)
+        admission = SimpleNamespace(is_current=lambda: True, online_widget_projection=project)
+        row = SurfaceRegistration("r", "g", 1, "key", admission, {"platform": "ios"}, 100, "test",
+                                  phase="registered", online_widget=True)
+        registry = SimpleNamespace(_entries={"r": row}, journal=SimpleNamespace(now_ms=lambda: 1), signal_widget=AsyncMock())
+        service = SurfacePushService(SimpleNamespace(), SimpleNamespace(), None)
+        service.registry = registry
+        service.spawn = asyncio.create_task
+        signal = WidgetSignals(service, row, broadcast)
+        async def cleanup():
+            signal.stop()
+        self.addAsyncCleanup(cleanup)
+        original = broadcast.state.playback
+        await self.manager.async_update_persona(owner_profile_id=owner, session_id=session.session_id, dj_persona="festival_dj")
+        await signal.task
+        self.assertEqual(project()["persona"], "festival_dj")
+        self.assertEqual(registry.signal_widget.await_count, 1)
+        await self.manager.async_update_mood(owner_profile_id=owner, session_id=session.session_id, selected_mood="chill")
+        await signal.task
+        self.assertEqual(project()["mood"]["value"], "chill")
+        self.assertEqual(registry.signal_widget.await_count, 2)
+        self.assertIs(broadcast.state.playback, original)
+
     async def test_watch_handoff_requires_original_retained_publication(self):
         deliveries = []
         self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))

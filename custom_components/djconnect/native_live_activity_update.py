@@ -78,6 +78,7 @@ class ExistingActivityUpdates:
         self.accepted_playback = None
         self.last_revision, self.last_second = 0, 0
         self.challenge_after = 0
+        self.observed_after_timeout = 0
         self.phase = "idle"
         self.closed = False
         self.subscription = self.broadcast.register_subscription(
@@ -207,7 +208,7 @@ class ExistingActivityUpdates:
         # A committed mood change has its own presentation time. Preserve
         # the original sample timestamp and expiry for playback progress.
         presentation_ms = wall if self.update_scope == PLAYBACK_UPDATE_SCOPE and self._mood() else observed_ms
-        if (not self.registered_ms <= observed_ms <= wall
+        if (observed_ms <= self.observed_after_timeout or not self.registered_ms <= observed_ms <= wall
                 or presentation_ms // 1000 <= self.last_second):
             return None
         stale_ms = min(observed_ms + 120_000, target.original["original_activity_expires_at_ms"])
@@ -290,11 +291,26 @@ class ExistingActivityUpdates:
                     self.last_playback_sample = None
                     self.challenge_after = self.controller.service.monotonic() + _CHALLENGE_COOLDOWN_SECONDS
                     self._withheld("challenge_deferred")
+        except TimeoutError:
+            if self.phase == "dispatch" or self.update_scope != PLAYBACK_UPDATE_SCOPE:
+                # After the request opened, the provider outcome is uncertain.
+                if self.phase != "dispatch":
+                    self._withheld("timeout")
+                self.close()
+                return
+            # A local wait or evidence check missed its deadline before any
+            # provider effect. Keep only the subscription, never replay the
+            # timed-out frame or renew its expiry. A new source observation
+            # must independently pass the complete admission path.
+            self._withheld("timeout")
+            if self.last_playback_sample is not None:
+                self.observed_after_timeout = self.last_playback_sample.observed_ms
+            self.pending = self.last_playback_sample = self.last = None
         except asyncio.CancelledError:
             raise
-        except Exception as error:
+        except Exception:
             if self.phase != "dispatch":
-                self._withheld("timeout" if isinstance(error, TimeoutError) else "check_failed")
+                self._withheld("check_failed")
             _LOGGER.debug("Live Activity update retired phase=%s", self.phase)
             # Unknown or stale is never authority to replay a send. Keep the
             # independent terminal target alive, but retire this updater.

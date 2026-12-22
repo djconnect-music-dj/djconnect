@@ -441,6 +441,48 @@ class TargetTests(fixture.ReadinessTests):
         self.assertNotIn(self.update_request["operation_id"], (original, held))
         self.assertEqual(self.update_request["playback"]["position_ms"], 2020)
 
+    async def _exercise_fresh_sample(self, *, paused):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        item = "spotify:track:" + "J" * 22
+        state = "paused" if paused else "playing"
+        await self.observe_update(position_ms=1000, state=state, item=item)
+        await asyncio.wait_for(updates.task, 2)
+        original = updates.accepted_playback
+        now = time.time()
+        def fresh_read(seconds):
+            return self.observe_update(position_ms=1000 if paused else 1000 + seconds * 1000,
+                                       state=state, item=item)
+        with patch("time.time", return_value=now + 91), patch.object(
+                self.neutral.service, "wall", return_value=now + 91):
+            self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+            if paused:
+                with patch.object(self.neutral, "direct_activity_evidence", side_effect=TimeoutError):
+                    await fresh_read(91)
+                    await asyncio.wait_for(updates.task, 2)
+                self.assertFalse(updates.closed)
+                self.assertIs(updates.accepted_playback, original)
+                self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+            else:
+                await fresh_read(91)
+                await asyncio.wait_for(updates.task, 2)
+        if paused:
+            with patch("time.time", return_value=now + 94), patch.object(
+                    self.neutral.service, "wall", return_value=now + 94):
+                await fresh_read(94)
+                await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 2)
+        self.assertGreater(updates.accepted_playback.stale_ms, original.stale_ms)
+        self.assertNotEqual(updates.accepted_playback.operation_id, original.operation_id)
+
+    async def test_unchanged_pause_renews_after_pre_dispatch_timeout(self):
+        await self._exercise_fresh_sample(paused=True)
+
+    async def test_long_track_renews_only_from_actual_source(self):
+        await self._exercise_fresh_sample(paused=False)
+
     async def test_private_long_track_requires_new_source_and_later_expiry(self):
         from dataclasses import replace
         await self.direct_fixture()
