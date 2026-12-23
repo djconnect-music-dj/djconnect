@@ -9,7 +9,7 @@ import unittest
 class ArtistCollectionsQualificationTests(unittest.TestCase):
     def test_original_paired_http_offer_proof_matches_current_source(self):
         root = Path(__file__).resolve().parents[1]
-        proof = json.loads((root / 'examples/client_contracts/artist_collections_v1/core-live-readiness-503-20261222-aa49e678.json').read_text())
+        proof = json.loads((root / 'examples/client_contracts/artist_collections_v1/core-watch-push-readiness-20261223-aa49e678.json').read_text())
         self.assertTrue(proof["source_before_after_equal"])
         self.assertEqual(len(proof["source_pins"]), 409)
         for name, expected in {**proof["source_pins"], **proof["harness_pins"]}.items():

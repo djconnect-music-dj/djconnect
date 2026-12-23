@@ -41,7 +41,7 @@ class Runtime:
         raise AssertionError('GET tried to learn pairing identity')
 
 
-CURRENT_HELP_RECEIPT = 'examples/client_contracts/ask_dj_help_context_v1/core-live-readiness-503-20261222-6c1d4a34.json'
+CURRENT_HELP_RECEIPT = 'examples/client_contracts/ask_dj_help_context_v1/core-watch-push-readiness-20261223-6c1d4a34.json'
 
 
 class HelpObservationTests(unittest.IsolatedAsyncioTestCase):
