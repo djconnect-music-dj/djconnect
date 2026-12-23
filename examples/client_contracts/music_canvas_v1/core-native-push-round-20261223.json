@@ -1,6 +1,6 @@
 {
-  "candidate": "eace2dbd797550073d51139887ecd8bcc2b41e68",
-  "candidate_tree": "6a413309869cbc65813b41aec81f60aa17995b4f",
+  "candidate": "2ba52048410a9889f8d4b1463b7b164e740edde2",
+  "candidate_tree": "5bb2f707b59942e7ed03d658d42ea2c100abeec6",
   "harness_pins": {
     "scripts/verification/verify_music_canvas_http.py": "41967fcf23557bba3d6bbc71ebdf28b43fb04c36aae1779ce3b17daf1d2e4864",
     "scripts/verification/verify_requested_moments_http.py": "35983094a175ddfefdb330fd0758afa141d40d52ede2f2b8a8973d306814ecd1",
@@ -8,14 +8,14 @@
   },
   "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
   "installed": "NOT_RUN",
-  "matrix_sha256": "b4ead05c165b4b8f0f99dcb227c5b9707b873086e5b8c5f56c31bd5377b6be59",
+  "matrix_sha256": "788649be5026251d02f8019e9c154537a0ae2407e62d85419370f73ca324e63f",
   "native": "NOT_RUN",
   "physical_hardware": "NOT_RUN",
   "predecessor": {
     "path": "examples/client_contracts/music_canvas_v1/core-push-release-batch-20261223.json",
     "sha256": "0cee518037ff36108e527526ea9d364bb59f064f371140a95f02d975420f6def"
   },
-  "raw_receipt_sha256": "8cfb34df233d5a51c061845746c7bc2fef83ce68d0d0e1ff848f944784dd9aa6",
+  "raw_receipt_sha256": "d397e0af6dd06776c8500968d532e42b2a7be005fd75f1acd0d5bfc30ff977ba",
   "real_provider": "NOT_RUN",
   "receipt": {
     "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
@@ -209,7 +209,7 @@
       "custom_components/djconnect/manifest.json": "b501b2af440d7f28120932fbc60c79b1b44960431affd6f593f378d3fe5f2af3",
       "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
       "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-      "custom_components/djconnect/moment_app_relay.py": "88e7cc285d8c614735038381663f8d5e8650b8ed05b2ec4fd2699ba734279fc2",
+      "custom_components/djconnect/moment_app_relay.py": "ef4545ef77f69b63a8807df758e5420c824befff8bc5648f3367e2102321f442",
       "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
       "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
       "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
@@ -952,7 +952,7 @@
     "custom_components/djconnect/manifest.json": "b501b2af440d7f28120932fbc60c79b1b44960431affd6f593f378d3fe5f2af3",
     "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
     "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-    "custom_components/djconnect/moment_app_relay.py": "88e7cc285d8c614735038381663f8d5e8650b8ed05b2ec4fd2699ba734279fc2",
+    "custom_components/djconnect/moment_app_relay.py": "ef4545ef77f69b63a8807df758e5420c824befff8bc5648f3367e2102321f442",
     "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
     "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
     "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",

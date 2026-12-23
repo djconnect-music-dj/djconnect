@@ -1,13 +1,13 @@
 {
   "additional_execution_count": 3,
-  "candidate": "eace2dbd797550073d51139887ecd8bcc2b41e68",
-  "candidate_tree": "6a413309869cbc65813b41aec81f60aa17995b4f",
+  "candidate": "2ba52048410a9889f8d4b1463b7b164e740edde2",
+  "candidate_tree": "5bb2f707b59942e7ed03d658d42ea2c100abeec6",
   "deployment": "NOT_RUN",
   "editorial_acceptance": "OPEN",
   "execution_count": 54,
   "installed": "NOT_RUN",
   "matrix_path": "docs/verification/core-native-push-round-matrix-20261223.json",
-  "matrix_sha256": "b4ead05c165b4b8f0f99dcb227c5b9707b873086e5b8c5f56c31bd5377b6be59",
+  "matrix_sha256": "788649be5026251d02f8019e9c154537a0ae2407e62d85419370f73ca324e63f",
   "physical_satellite": "NOT_RUN",
   "predecessor": {
     "path": "docs/verification/core-push-release-batch-shared-qualification-20261223.json",
@@ -21,7 +21,7 @@
     "harness": "scripts/verification/verify_shared_guest_actual_ha.py",
     "harness_sha256": "79b16c10c573ea926dcdf83741b604685dae1d5e8e8f896670950c16ad7a4610",
     "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
-    "raw_receipt_sha256": "d6aa85570c1c1e47e2b6c730a41693d27d2ef949b5fecf978a0d92cde7733694",
+    "raw_receipt_sha256": "5c4811c6208e3a4a5ce6cd42dd638d3f0a3b46ad4cd4fa90296178b5d43a2007",
     "receipt": {
       "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
       "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -214,7 +214,7 @@
         "custom_components/djconnect/manifest.json": "b501b2af440d7f28120932fbc60c79b1b44960431affd6f593f378d3fe5f2af3",
         "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
         "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-        "custom_components/djconnect/moment_app_relay.py": "88e7cc285d8c614735038381663f8d5e8650b8ed05b2ec4fd2699ba734279fc2",
+        "custom_components/djconnect/moment_app_relay.py": "ef4545ef77f69b63a8807df758e5420c824befff8bc5648f3367e2102321f442",
         "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
         "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
         "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
@@ -487,7 +487,7 @@
         "editorial_acceptance": "OPEN"
       }
     },
-    "run_log_sha256": "34d995c4b92245ae87ccfa7d4fea49abe050c918f135cb05e1304a69cdf90389"
+    "run_log_sha256": "cfb49279b3425dae1fb6e0bdddfa4df344ea20cdc90f461fc7adfa265d5f8bca"
   },
   "source_before_after_equal": true,
   "source_pins": {
@@ -692,7 +692,7 @@
     "custom_components/djconnect/manifest.json": "b501b2af440d7f28120932fbc60c79b1b44960431affd6f593f378d3fe5f2af3",
     "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
     "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-    "custom_components/djconnect/moment_app_relay.py": "88e7cc285d8c614735038381663f8d5e8650b8ed05b2ec4fd2699ba734279fc2",
+    "custom_components/djconnect/moment_app_relay.py": "ef4545ef77f69b63a8807df758e5420c824befff8bc5648f3367e2102321f442",
     "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
     "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
     "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
