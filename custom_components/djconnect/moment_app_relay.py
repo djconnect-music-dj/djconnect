@@ -13,12 +13,13 @@ from urllib.parse import urlsplit
 from aiohttp import ClientError, ClientTimeout
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .client_retirement import is_retired_runtime
 from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID, DEFAULT_API_BASE_URL, DOMAIN
 from .domain.storage import STORE_KEY
 from .native_pair_enrollment import KEY, NativePairEnrollment
 from .push import app_moment_recipient_binding
 from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence, ordinary_alert_route
-from .request_auth import runtime_matches_device
+from .request_auth import runtime_device_id
 from .surface_push_contract import SurfacePushError
 from .surface_push_relay import MAX_RESPONSE_BYTES, strict_response
 from .watch_moment_owner import WATCH_MOMENT_OWNER, WatchMomentOwner, _dispatch_outcome
@@ -126,9 +127,11 @@ class AppMomentRelay:
                     continue
             elif mobile_full or not mobile or device.client_type not in ("ios", "macos"):
                 continue
+            # Profile broadcasts have a known paired device ID. A runtime still
+            # waiting on a setup code is only a match for inbound pairing.
             runtimes = [runtime for entry_id, runtime in domain.items()
                         if getattr(getattr(runtime, "entry", None), "entry_id", None) == entry_id
-                        and runtime_matches_device(runtime, device.device_id)]
+                        and not is_retired_runtime(runtime) and runtime_device_id(runtime) == device.device_id]
             if len(runtimes) == 1:
                 runtime = runtimes[0]
                 if device.client_type == "watchos":

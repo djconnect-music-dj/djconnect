@@ -217,6 +217,61 @@ class WatchMomentOwnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.authority.offered)
         self.assertFalse(self.authority.preference_commands)
 
+    async def test_profile_broadcast_reaches_each_exact_apple_pair_despite_unfinished_pairing(self):
+        from custom_components.djconnect.domain.storage import STORE_KEY
+        from custom_components.djconnect.native_pair_enrollment import KEY
+
+        profile = self.original.owner_profile_id
+        devices = self.domain[STORE_KEY].household.devices
+        targets = {self.runtime.pairing_device_id: "ios", _DEVICE: "watchos"}
+        for suffix, kind, owner in (
+            ("IPADMINI0001", "ios", profile),
+            ("IPADPRO00002", "ios", profile),
+            ("MACBOOK00001", "macos", profile),
+            ("MACMINI00001", "macos", profile),
+            ("OTHERUSER001", "ios", "another-profile"),
+            ("MOMENTSOPT00", "ios", profile),
+        ):
+            identifier = f"djconnect-{kind}-{suffix}"
+            entry = SimpleNamespace(entry_id=identifier, data={"device_id": identifier}, options={})
+            self.domain[identifier] = SimpleNamespace(entry=entry)
+            devices[identifier] = SimpleNamespace(device_id=identifier, client_type=kind, linked_profile_id=owner)
+            if owner == profile and suffix != "MOMENTSOPT00":
+                targets[identifier] = kind
+        pending = SimpleNamespace(entry_id="unfinished", data={"device_id": "djconnect-123456"}, options={})
+        self.domain[pending.entry_id] = SimpleNamespace(entry=pending)
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        service = self.domain[KEY]
+        attempts = []
+        tasks = []
+
+        async def consent(_runtime, device_id, channel):
+            self.assertEqual(channel, "dj_moments_v1")
+            return not device_id.endswith("MOMENTSOPT00")
+
+        async def restore(*_):
+            pass
+
+        async def send(_runtime, device_id, event, verify, *, client_type):
+            self.assertIs(event, self.original)
+            self.assertTrue(await verify())
+            attempts.append((device_id, client_type))
+            return {"state": PushOutcome.PROVIDER_ACCEPTED, "provider_status": 200}
+
+        async def send_watch(_runtime, device_id, event, verify):
+            await send(_runtime, device_id, event, verify, client_type="watchos")
+            return PushOutcome.PROVIDER_ACCEPTED, 200
+
+        service._ordinary_alert_consent = SimpleNamespace(has_channel_claim=consent)
+        service._paired_transport = SimpleNamespace(restore_committed_alert_recipient=restore)
+        service._portable_moments = SimpleNamespace(send_once=send)
+        self.hass.async_create_task = lambda work: tasks.append(asyncio.create_task(work))
+        with patch.object(self.owner, "send_once", side_effect=send_watch):
+            self.relay.publish(self.original, self._verified)
+            self.relay.publish(self.original, self._verified)
+            await asyncio.gather(*tasks)
+        self.assertCountEqual(attempts, list(targets.items()))
+
     async def test_declined_task_does_not_reserve_alert_slots_or_hide_other_recipients(self):
         self.domain[WATCH_MOMENT_OWNER] = self.owner
         attempts = []
