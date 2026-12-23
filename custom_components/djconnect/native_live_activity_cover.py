@@ -31,14 +31,23 @@ async def read_cover(controller, payload, headers):
                 and all(payload[k] == target.original[k] for k in ("presentation_id", "presentation_generation")),
                 _DENIED, 403)
         updates = target.updates
-        update = updates.accepted_playback if updates else None
-        require(update is not None and update.revision == payload["revision"]
-                and update.playback["item_id"] == payload["item_id"], _DENIED, 403)
+        require(updates is not None, _DENIED, 403)
+
+        def matches(update):
+            return (update is not None and update.revision == payload["revision"]
+                    and update.playback["item_id"] == payload["item_id"])
+
+        update = updates.accepted_playback
+        if not matches(update):
+            update = updates.dispatching_playback
+        require(matches(update), _DENIED, 403)
 
         def current():
             updates._owned()
-            require(pair.current() and updates.accepted_playback is update and updates._event_current(update)
-                    and controller.neutral._wall_ms() < update.stale_ms
+            awaiting_receipt = (updates.dispatching_playback is update
+                                and controller.neutral._wall_ms() < update.deadline_ms)
+            require(pair.current() and (updates.accepted_playback is update or awaiting_receipt)
+                    and updates._event_current(update) and controller.neutral._wall_ms() < update.stale_ms
                     and controller._purpose(pair, target.display, update.operation_id) is updates.purpose,
                     _DENIED, 403)
             return True
@@ -46,6 +55,9 @@ async def read_cover(controller, payload, headers):
         current()
         await live_activity_consent_generation(pair, service_current=current, expected=target.consent)
         current()
+        # ActivityKit can publish the frame before Relay's acceptance reaches Core.
+        # The pending response contains no artwork and cannot authorize a download.
+        require(updates.accepted_playback is update, "activity_cover_receipt_pending", 409)
         context = updates.purpose.context
         active = context.manager.current_active(context.owner)
         now = controller.service.monotonic()

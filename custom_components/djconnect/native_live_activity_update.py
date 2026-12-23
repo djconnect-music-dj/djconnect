@@ -75,7 +75,7 @@ class ExistingActivityUpdates:
         self.last = self._playback() if self.update_scope == UPDATE_SCOPE else None
         self.last_playback_sample = None
         self.pending = self.task = None
-        self.accepted_playback = None
+        self.accepted_playback = self.dispatching_playback = None
         self.last_revision, self.last_second = 0, 0
         self.challenge_after = 0
         self.observed_after_timeout = 0
@@ -111,7 +111,7 @@ class ExistingActivityUpdates:
                 current = None
             if task is not current:
                 task.cancel()
-        self.accepted_playback = None
+        self.accepted_playback = self.dispatching_playback = None
         self.last = self.last_playback_sample = self.purpose = None
 
     def _withheld(self, reason):
@@ -386,6 +386,8 @@ class ExistingActivityUpdates:
             # An accepted receipt still belongs to this single operation if a
             # newer observation came in after the POST. Keep the owner fences.
             dispatch_options = {"receipt_guard": receipt_guard} if private_playback else {}
+            if private_playback and update.playback:
+                self.dispatching_playback = update
             result = await post("update", {"version": 1, "request": request,
                 "challenge_id": reply.body["challenge_id"], "role_core_signature_b64url": _sign(key, transcript)},
                 credential, guard=guard, deadline=deadline, **dispatch_options)
@@ -396,6 +398,8 @@ class ExistingActivityUpdates:
             if isinstance(error, _Superseded):
                 require(False, _ERROR, 503)
             raise
+        finally:
+            self.dispatching_playback = None
         log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, state, status)
         if private_playback and state is PushOutcome.PROVIDER_REJECTED and status == 429:
             # APNs definitively rejected this operation. Use only a fresh
