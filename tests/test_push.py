@@ -90,6 +90,95 @@ class PushTest(unittest.TestCase):
         self.assertEqual(hass.session.calls, [])
         self.assertTrue(runtime.push_status[device + "|ios"]["push_registered"])
 
+    def _watch_owner_probe(self):
+        from unittest.mock import patch
+
+        runtime = self._runtime()
+        device = "djconnect-watchos-ABCDEFGHIJKL"
+        runtime.device_token = "synthetic-watch-pair"
+        runtime.entry.data.update(device_id=device, client_type="watchos")
+        scope = (object(), 1, "a" * 32, "synthetic-profile")
+        tag = self.push._watch_ask_dj_receipt_tag(
+            runtime, "ha-install-1", device, "watch-receipt", self.push._hash_value("watch-owner"), scope,
+        )
+        runtime.push_status = {device + "|watchos": {
+            "push_registered": True, "push_environment": "sandbox", "registration_id": "watch-receipt",
+            "watch_ask_dj_owner_tag": tag,
+        }}
+        profile = patch.object(self.push, "_watch_ask_dj_profile", return_value=scope)
+        profile.start()
+        self.addCleanup(profile.stop)
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}})
+        hass.session.response = FakeResponse(data={
+            "ok": True, "state": "active", "affected_categories": [], "ask_dj_v1": {"current": True},
+        })
+
+        def status(user_id="watch-owner"):
+            return asyncio.run(self.push.async_status(
+                hass, runtime, user_id=user_id, device_id=device, client_type="watchos",
+            ))
+
+        return hass, runtime, device, status
+
+    def test_watch_ask_dj_status_survives_device_cache_during_and_after_readback(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+
+        hass, runtime, _, status = self._watch_owner_probe()
+        response = hass.session.response
+
+        class CacheWritten(FakeResponse):
+            async def json(self):
+                runtime.entry.data = {**runtime.entry.data, CONF_LAST_DEVICE_STATUS: {"online": True}}
+                return await super().json()
+
+        hass.session.response = CacheWritten(data=response.data)
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        runtime.entry.data = {**runtime.entry.data, CONF_LAST_DEVICE_STATUS: {"online": False}}
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 1)
+
+    def test_watch_ask_dj_owner_check_has_own_probe_budget(self):
+        hass, runtime, _, status = self._watch_owner_probe()
+
+        self.assertFalse(status("other-user")["watch_ask_dj_owner_ready"])
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        runtime.push_registration_probe = None
+        self.assertFalse(status("other-user")["watch_ask_dj_owner_ready"])
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 3)
+        self.assertNotIn("ask_dj_v1", hass.session.calls[2]["json"])
+        self.assertNotIn("ask_dj_v1", hass.session.calls[0]["json"])
+        self.assertEqual(hass.session.calls[1]["json"]["ask_dj_v1"], {
+            "expected_ha_user_hash": self.push._hash_value("watch-owner"),
+        })
+
+    def test_watch_ask_dj_revocation_clears_proof_even_on_general_probe(self):
+        hass, _, _, status = self._watch_owner_probe()
+
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        hass.session.response = FakeResponse(data={
+            "ok": True, "state": "revoked", "affected_categories": ["ask_dj"],
+        })
+        other = status("other-user")
+        self.assertFalse(other["push_registered"])
+        self.assertFalse(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 2)
+
+    def test_watch_ask_dj_readback_does_not_authorize_replaced_registration(self):
+        hass, runtime, device, status = self._watch_owner_probe()
+        response = hass.session.response
+
+        class ReplacedReceipt(FakeResponse):
+            async def json(self):
+                runtime.push_status[device + "|watchos"] = {
+                    "push_registered": True, "push_environment": "sandbox", "registration_id": "replacement",
+                }
+                return await super().json()
+
+        hass.session.response = ReplacedReceipt(data=response.data)
+        self.assertFalse(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 1)
+
     def test_only_exact_relay_revocation_clears_selected_categories_and_requires_replacement(self):
         runtime = self._runtime()
         device = "djconnect-ios-ABCDEFGHIJKL"
