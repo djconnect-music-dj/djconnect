@@ -173,7 +173,7 @@ class OriginalDnaHTTPContractTests(IsolatedAsyncioTestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        wire = json.loads((root / 'examples/client_contracts/for_you_original_dna_v1/core-live-readiness-503-20261222-d262f072.json').read_text())
+        wire = json.loads((root / 'examples/client_contracts/for_you_original_dna_v1/core-ipad-push-roles-20261223-d262f072.json').read_text())
         self.assertTrue(wire['source_before_after_equal'])
         self.assertEqual(len(wire['source_pins']), 409)
         for name, expected in {**wire['source_pins'], **wire['harness_pins']}.items():
