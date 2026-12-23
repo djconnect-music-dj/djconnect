@@ -1371,6 +1371,84 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await proofs.capture(self.headers, self.alert_intent(pair))
         self.assertEqual(len(calls), count)
 
+    async def test_iphone_first_widget_challenge_survives_status_write(self):
+        await self.production()
+        changed = self._change_cache_during_next_resolve()
+        status, challenge = await self.post("challenge")
+        self.assertEqual(status, 200, challenge)
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(sum(path.endswith("/publisher/operation") for path, _ in self.production_calls), 1)
+        self.assertEqual(sum(path.endswith("/key/challenge") for path, _ in self.production_calls), 1)
+        status, receipt = await self.post("register", operation_id=challenge["operation_id"],
+                                          apple_proof=self.proof())
+        self.assertEqual(status, 200, receipt)
+        self.assertEqual(receipt["state"], "registered")
+
+    async def test_iphone_paired_transport_challenge_survives_status_write(self):
+        neutral, calls = await self.paired_transport_fixture()
+        changed = self._change_cache_during_next_resolve()
+        result = await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(result["original"]["client_type"], "ios")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in calls], ["challenge"])
+        receipt = await neutral.register(
+            self.headers, operation_id=result["original"]["operation_id"],
+            apple_proof={"key_id_b64": "A"*43+"=", "proof_b64": "QQ=="},
+        )
+        self.assertEqual(receipt["state"], "registered")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in calls], ["challenge", "register"])
+
+    async def test_iphone_paired_transport_rejects_replaced_credential_during_status_write(self):
+        neutral, calls = await self.paired_transport_fixture()
+        changed = self._change_cache_during_next_resolve(replace_credential=True)
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(calls, [])
+        self.assertEqual(neutral._attempts, {})
+
+    async def test_iphone_cache_recovery_does_not_replace_the_original_profile(self):
+        neutral, calls = await self.paired_transport_fixture()
+
+        async def change_profile():
+            await self.profiles.async_create_profile("Successor", profile_id="synthetic-successor")
+            await self.profiles.async_upsert_device(
+                self.runtime.pairing_device_id, "ios", linked_profile_id="synthetic-successor",
+            )
+
+        changed = self._change_cache_during_next_resolve(on_resolve=change_profile)
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(calls, [])
+        self.assertEqual(neutral._attempts, {})
+
+    def _change_cache_during_next_resolve(self, *, replace_credential=False, on_resolve=None):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        transport = self.service.transport
+        post = transport._post
+        changed = []
+
+        async def cache_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve") and not changed:
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                if replace_credential:
+                    self.entry.options = {**self.entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+                changed.append(path)
+                if on_resolve is not None:
+                    await on_resolve()
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        capture = patch.object(transport, "_post", side_effect=cache_during_resolve)
+        capture.start()
+        self.addCleanup(capture.stop)
+        return changed
+
     async def test_neutral_pair_uses_own_core_key_without_widget_and_retires_exact_original(self):
         from custom_components.djconnect.native_paired_transport import PREFIX
         from custom_components.djconnect.push import app_moment_recipient_binding
