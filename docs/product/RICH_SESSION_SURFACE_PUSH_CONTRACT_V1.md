@@ -302,12 +302,13 @@ paired extension. Both routes are private and non-cacheable. They do not fetch
 images or renew any expiry. A cover failure leaves the authorized text usable.
 Watch, iPad and Mac use their existing read contracts during iPhone qualification.
 
-## iPhone Live Activity cover read
+## iPhone and iPad Live Activity cover read
 
 POST `/api/djconnect/v1/push/native/live-activity/target/cover-v1` uses the
 existing paired HTTPS headers. The exact JSON request contains contract_version
 1, activity_id, presentation_id, presentation_generation, registration_operation_id,
-revision and item_id from the registered iPhone and its current private playback update.
+revision and item_id from the device's registered iPhone or iPad Activity and its
+current private playback update.
 Only a provider-accepted current update can select prepared now-playing bytes
 for the original owner, consent, session, source and item. The no-store JSON
 response echoes those fields and adds expires_at_ms, mime_type, width, height,

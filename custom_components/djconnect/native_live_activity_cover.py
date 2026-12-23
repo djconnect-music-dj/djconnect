@@ -1,4 +1,4 @@
-"""One exact iPhone playback cover, directly from the paired Core."""
+"""One exact iPhone or iPad playback cover, directly from the paired Core."""
 from __future__ import annotations
 
 import base64
@@ -24,7 +24,8 @@ async def read_cover(controller, payload, headers):
     try:
         scope = controller.neutral._pair_key(pair)
         target = controller.confirmed.get((scope, payload["activity_id"]))
-        require(pair.client_type == "ios" and target is not None and target.original["platform"] == "ios"
+        require(pair.client_type == "ios" and target is not None
+                and target.original["platform"] in ("ios", "ipados")
                 and target.original.get("update_scope") == PLAYBACK_UPDATE_SCOPE
                 and payload["registration_operation_id"] == target.original["operation_id"]
                 and all(payload[k] == target.original[k] for k in ("presentation_id", "presentation_generation")),
