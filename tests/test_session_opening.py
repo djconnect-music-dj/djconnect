@@ -113,8 +113,9 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(set(envelope), {"version", "event_type", "event_id", "ha_install_id",
                                  "ha_user_hash", "device_id", "session_id", "moment_id",
-                                 "created_at_ms", "expires_at_ms", "locale"})
+                                 "created_at_ms", "expires_at_ms", "locale", "moment_title_kind"})
                 self.assertEqual(envelope["event_type"], "dj_moment_published")
+                self.assertEqual(envelope["moment_title_kind"], "music_announcement")
                 self.assertEqual(envelope["device_id"], target)
                 self.assertEqual(envelope["event_id"], event.event_id)
                 self.assertEqual(envelope["expires_at_ms"], event.expires_at_ms)
