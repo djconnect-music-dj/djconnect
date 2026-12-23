@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 import time
 from types import SimpleNamespace
 import unittest
@@ -45,6 +46,48 @@ def pi_broadcast_result():
             },
             "session_speech": {"moments": [{"reference": {"moment_id": moment}} for moment in moment_ids]},
         },
+    }
+
+
+def pi_active_session_frame(moment_count=99, media_count=64):
+    fixture = (Path(__file__).resolve().parents[1]
+               / "examples/client_contracts/session_artwork_v1/transport-examples.json")
+    cover = json.loads(fixture.read_text())["examples"]["album_story"]["projection"]
+    session_id = cover["session_id"]
+    playback = {"item_id": "track-1", "state": "playing", "position_ms": 12000}
+    ids = [f"moment-{index}" for index in range(moment_count)]
+    current = ids[-1]
+    flow = {"items": [{"kind": "playback"}, *({"moment_id": moment} for moment in ids)]}
+    broadcast = {
+        "session": {"session_id": session_id, "runtime_state": "active"},
+        "playback": playback,
+        "broadcast": {"snapshot_watermark": 105},
+        "session_flow": flow,
+        "dj_moments": [{"moment_id": moment, "content": "é" * 1000} for moment in ids],
+        "presentations": [{"source_moment_id": moment} for moment in ids],
+        "native_delivery": {
+            "session_id": session_id, "revision": "native-revision", "current_moment_id": current,
+            "active_flow_moment_ids": ids,
+            "admissions": [
+                {"moment_id": moment, "current_display_allowed": moment == current,
+                 "active_flow_display_allowed": True}
+                for moment in ids
+            ],
+        },
+        "session_speech": {"moments": [{"reference": {"moment_id": moment}} for moment in ids]},
+        "session_media": [
+            {**cover, "moment_id": moment,
+             "artwork": {**cover["artwork"], "current_display_allowed": moment == current}}
+            for moment in [*ids[:media_count - 1], current]
+        ],
+    }
+    return {
+        "id": 8, "connection_id": "pi-connection", "type": "result", "status": 200, "success": True,
+        "result": {"success": True, "session": {
+            "session_id": session_id, "owner_profile_id": "owner-profile", "runtime_state": "active",
+            "planner": {"planning_horizon_minutes": 30, "output": {"session_flow": flow}},
+            "broadcast": broadcast,
+        }},
     }
 
 
@@ -402,6 +445,93 @@ class OperationServiceTests(unittest.IsolatedAsyncioTestCase):
         full["result"]["other_metadata"] = "é" * FRAME_LIMIT
         refused = json.loads(bounded_frame(full, **pi_playlist))
         self.assertEqual(refused["error"]["code"], "projection_too_large")
+
+    def test_oversized_pi_active_session_compacts_the_original_artwork_with_its_cards(self):
+        from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
+
+        item = pi_active_session_frame()
+        original = json.dumps(item)
+        wire = bounded_frame(item, client_type="raspberry_pi", read=("session/active", {}))
+        self.assertLessEqual(len(wire.encode()), FRAME_LIMIT)
+        frame = json.loads(wire)
+        self.assertEqual(frame["status"], 200)
+        result = frame["result"]["session"]
+        source = item["result"]["session"]
+        self.assertEqual(result["owner_profile_id"], source["owner_profile_id"])
+        self.assertEqual(result["session_id"], source["session_id"])
+        projected, broadcast = result["broadcast"], source["broadcast"]
+        for field in ("session", "playback", "broadcast"):
+            self.assertEqual(projected[field], broadcast[field])
+        current = broadcast["native_delivery"]["current_moment_id"]
+        retained = {row["moment_id"] for row in projected["dj_moments"]}
+        self.assertIn(current, retained)
+        self.assertEqual(projected["native_delivery"]["current_moment_id"], current)
+        self.assertEqual(projected["native_delivery"]["revision"], "native-revision")
+        self.assertEqual(projected["native_delivery"]["admissions"], [
+            row for row in broadcast["native_delivery"]["admissions"] if row["moment_id"] in retained
+        ])
+        self.assertEqual(projected["presentations"], [
+            row for row in broadcast["presentations"] if row["source_moment_id"] in retained
+        ])
+        self.assertEqual(projected["session_speech"]["moments"], [
+            row for row in broadcast["session_speech"]["moments"] if row["reference"]["moment_id"] in retained
+        ])
+        self.assertEqual(projected["session_media"], [
+            row for row in broadcast["session_media"] if row["moment_id"] in retained
+        ])
+        self.assertIn(current, {row["moment_id"] for row in projected["session_media"]})
+        self.assertEqual(result["planner"]["output"]["session_flow"], projected["session_flow"])
+        self.assertEqual(json.dumps(item), original)
+
+    def test_small_pi_active_session_preserves_the_original_wire(self):
+        from custom_components.djconnect.hybrid_contract import bounded_frame
+
+        item = pi_active_session_frame(moment_count=2, media_count=2)
+        wire = bounded_frame(item, client_type="raspberry_pi", read=("session/active", {}))
+        self.assertEqual(wire, json.dumps(item, separators=(",", ":"), ensure_ascii=False))
+
+    def test_pi_compaction_drops_revoked_artwork_but_keeps_current_card(self):
+        from custom_components.djconnect.hybrid_contract import bounded_frame
+
+        item = pi_active_session_frame()
+        source = item["result"]["session"]["broadcast"]
+        current = source["native_delivery"]["current_moment_id"]
+        revoked = source["session_media"][-1]
+        admission = source["native_delivery"]["admissions"][-1]
+        admission["active_flow_display_allowed"] = False
+        frame = json.loads(bounded_frame(item, client_type="raspberry_pi", read=("session/active", {})))
+        self.assertEqual(frame["status"], 200)
+        result = frame["result"]["session"]["broadcast"]
+        self.assertEqual(result["native_delivery"]["current_moment_id"], current)
+        self.assertIn(admission, result["native_delivery"]["admissions"])
+        self.assertNotIn(revoked, result["session_media"])
+        self.assertIn(current, {row["moment_id"] for row in result["dj_moments"]})
+
+    def test_pi_oversized_current_media_does_not_evict_a_current_card_that_fits(self):
+        from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
+
+        item = pi_active_session_frame(moment_count=1, media_count=1)
+        source = item["result"]["session"]["broadcast"]
+        source["session_media"][0]["artwork"]["alt_text"]["nl"] = "é" * FRAME_LIMIT
+        wire = bounded_frame(item, client_type="raspberry_pi", read=("session/active", {}))
+        frame = json.loads(wire)
+        self.assertEqual(frame["status"], 200)
+        self.assertLessEqual(len(wire.encode()), FRAME_LIMIT)
+        result = frame["result"]["session"]["broadcast"]
+        self.assertEqual(result["dj_moments"], source["dj_moments"])
+        self.assertEqual(result["native_delivery"], source["native_delivery"])
+        self.assertEqual(result["playback"], source["playback"])
+        self.assertEqual(result["session_media"], [])
+
+    def test_pi_active_session_that_cannot_fit_without_media_returns_413(self):
+        from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
+
+        item = pi_active_session_frame()
+        item["result"]["session"]["broadcast"]["playback"]["title"] = "é" * FRAME_LIMIT
+        frame = json.loads(bounded_frame(item, client_type="raspberry_pi", read=("session/active", {})))
+        self.assertEqual(frame["status"], 413)
+        self.assertEqual(frame["error"], {"code": "projection_too_large"})
+        self.assertNotIn("result", frame)
 
     async def test_oversized_watch_session_retains_consistent_live_view(self):
         from custom_components.djconnect.hybrid_contract import FRAME_LIMIT, bounded_frame
