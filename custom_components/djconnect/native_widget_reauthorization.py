@@ -12,7 +12,7 @@ import re
 import uuid
 from weakref import WeakKeyDictionary
 
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
 
 _ERROR = "native_widget_reauthorization_unavailable"
@@ -169,18 +169,36 @@ class NativeWidgetReauthorization:
         try:
             # No operation has reached Relay. Its credential lookup may adopt
             # a proven cache-only successor before capturing consent and the role.
-            resolved = await service._installation.credential_for_status_read(
-                pair, lambda: self._caller(payload, headers),
-            )
-            self._selected()
-            require(operation in self.operations and self.operations[operation] is None, _ERROR, 403)
+            def capture():
+                return self._caller(payload, headers)
+
+            resolved = await service._installation.credential_for_status_read(pair, capture)
             pair = resolved.pair
-            token, credential_id = resolved.original[1], resolved.credential_id
-            binding = pair.registration.binding
+            registration, epoch, domain = pair.registration, pair.epoch, pair.domain
+            binding = registration.binding
             fence = service.consent_fences.setdefault(binding, ConsentFence())
+
             def consent_current():
                 return binding not in service.consent_writes and service.consent_fences.get(binding) is fence
-            consent = await read_widget_consent(pair)
+
+            try:
+                consent = await read_widget_consent(pair)
+            except SurfacePushError as error:
+                successor = registration.runtime.surface_pair_registration
+                if (error.code != "native_pair_changed" or successor is registration
+                        or not registration.current_widget_pair()):
+                    raise
+                # Still before any Relay challenge or local write. Prove the
+                # same pair again after the diagnostic snapshot changed.
+                fresh = capture()
+                require(fresh.registration is successor and fresh.epoch is epoch
+                        and fresh.domain is domain, _ERROR, 403)
+                resolved = await service._installation.credential_for_status_read(fresh, capture)
+                pair = resolved.pair
+                consent = await read_widget_consent(pair)
+            self._selected()
+            require(operation in self.operations and self.operations[operation] is None, _ERROR, 403)
+            token, credential_id = resolved.original[1], resolved.credential_id
             require(consent.enabled and consent_current(), _ERROR, 403)
             authority = await service.selection.capture(pair, channel="widgetkit", existing_only=True)
             spki, signer = authority.public_key_spki, authority.sign
