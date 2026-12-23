@@ -795,9 +795,15 @@ class TargetTests(fixture.ReadinessTests):
             self.assertEqual((await view.get(request())).status, 503)
 
     async def test_private_iphone_cover_requires_exact_current_accepted_frame(self):
+        await self._assert_private_cover_requires_exact_current_accepted_frame("ios")
+
+    async def test_private_ipad_cover_requires_exact_current_accepted_frame(self):
+        await self._assert_private_cover_requires_exact_current_accepted_frame("ipados")
+
+    async def _assert_private_cover_requires_exact_current_accepted_frame(self, platform):
         from unittest.mock import patch
         await self.direct_fixture()
-        self.request.update(update_scope=PLAYBACK_UPDATE_SCOPE, platform="ios")
+        self.request.update(update_scope=PLAYBACK_UPDATE_SCOPE, platform=platform)
         await self.accept_terminal_target()
         controller = self.neutral.service._live_activity_target
         updates = next(iter(controller.confirmed.values())).updates
