@@ -98,7 +98,7 @@ class TargetTests(fixture.ReadinessTests):
             "native_token_sha256": hashlib.sha256(self.raw_token).hexdigest(),
             "expected_registration_operation_id": None}
 
-    async def upstream(self, origin, path, body, headers, *, guard, deadline):
+    async def upstream(self, origin, path, body, headers, *, guard, deadline, receipt_guard=None):
         guard()
         self.assertEqual(headers, {"Authorization": "Bearer djci_" + "A" * 43})
         self.assertEqual(origin, "https://api.djconnect.dev")
@@ -232,7 +232,7 @@ class TargetTests(fixture.ReadinessTests):
             self.terminal_signal.set()
         else:
             raise AssertionError(path)
-        guard()
+        (receipt_guard or guard)()
         return SimpleNamespace(status=200, body=result)
 
     @staticmethod
@@ -509,12 +509,12 @@ class TargetTests(fixture.ReadinessTests):
         await self.accept_terminal_target()
         updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
         withheld = []
-        async def transient_once(origin, path, body, headers, *, guard, deadline):
+        async def transient_once(origin, path, body, headers, *, guard, deadline, receipt_guard=None):
             if path == PLAYBACK_UPDATE_PATH + "/challenge" and not withheld:
                 guard()
                 withheld.append(body)
                 raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, 503)
-            return await self.upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+            return await self.upstream(origin, path, body, headers, guard=guard, deadline=deadline, receipt_guard=receipt_guard)
         self.transport._post = transient_once
         uri = "spotify:track:" + "D" * 22
         await self.observe_update(position_ms=1000, item=uri)
@@ -606,13 +606,13 @@ class TargetTests(fixture.ReadinessTests):
         updates = await self.owned_updates()
         withheld = []
 
-        async def transient_once(origin, path, body, headers, *, guard, deadline):
+        async def transient_once(origin, path, body, headers, *, guard, deadline, receipt_guard=None):
             if path == UPDATE_PATH + "/challenge" and not withheld:
                 guard()
                 self.api_calls.append(path)
                 withheld.append(body)
                 raise SurfacePushError(ACTIVITY_CHALLENGE_DEFERRED, 503)
-            return await self.upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+            return await self.upstream(origin, path, body, headers, guard=guard, deadline=deadline, receipt_guard=receipt_guard)
 
         self.transport._post = transient_once
         with self.assertLogs("custom_components.djconnect.native_live_activity_update", level="DEBUG") as evidence:
@@ -656,6 +656,71 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertNotIn(UPDATE_PATH, self.api_calls)
         self.assertEqual(self.api_calls.count(END_PATH), 1)
+
+    async def test_apns_backpressure_keeps_direct_updates_for_later_observations(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        upstream = self.upstream
+        sent = []
+
+        async def reject_one(origin, path, body, headers, **options):
+            result = await upstream(origin, path, body, headers, **options)
+            if path == PLAYBACK_UPDATE_PATH:
+                sent.append(body["request"]["operation_id"])
+                if len(sent) == 1:
+                    result.body.update(state="provider_rejected", provider_status=429)
+            return result
+
+        with patch.object(self.transport, "_post", side_effect=reject_one):
+            await self.observe_update(position_ms=1000, item="spotify:track:" + "A" * 22)
+            await asyncio.wait_for(updates.task, 2)
+            self.assertFalse(updates.closed)
+            self.assertGreater(updates.challenge_after, updates.controller.service.monotonic() + 14)
+            await self.observe_update(position_ms=1000, item="spotify:track:" + "B" * 22)
+            self.assertIsNone(updates.task)
+            await asyncio.sleep(1.05)
+            with patch.object(updates, "challenge_after", 0):
+                await self.observe_update(position_ms=2020, item="spotify:track:" + "B" * 22)
+                await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(len(sent), 2)
+        self.assertNotEqual(*sent)
+        self.assertFalse(updates.closed)
+        self.assertEqual(self.update_request["playback"]["position_ms"], 2020)
+
+    async def test_new_track_does_not_invalidate_an_inflight_direct_receipt(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        upstream = self.upstream
+        in_flight, release = asyncio.Event(), asyncio.Event()
+        sent = []
+
+        async def hold_first_receipt(origin, path, body, headers, **options):
+            result = await upstream(origin, path, body, headers, **options)
+            if path == PLAYBACK_UPDATE_PATH:
+                sent.append(body["request"]["operation_id"])
+                if len(sent) == 1:
+                    in_flight.set()
+                    await release.wait()
+            return result
+
+        with patch.object(self.transport, "_post", side_effect=hold_first_receipt):
+            await self.observe_update(position_ms=1000, item="spotify:track:" + "A" * 22)
+            task = updates.task
+            await asyncio.wait_for(in_flight.wait(), 2)
+            try:
+                await asyncio.sleep(1.05)
+                await self.observe_update(position_ms=2020, item="spotify:track:" + "B" * 22)
+            finally:
+                release.set()
+            await asyncio.wait_for(task, 2)
+        self.assertFalse(updates.closed)
+        self.assertEqual(len(sent), 2)
+        self.assertNotEqual(*sent)
+        self.assertEqual(self.update_request["playback"]["position_ms"], 2020)
 
     async def test_unknown_update_never_reissues_and_does_not_consume_terminal(self):
         await self.direct_fixture()

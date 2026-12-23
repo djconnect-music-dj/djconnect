@@ -143,12 +143,13 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
-    async def post_activity_playback_update(self, action, body, token, *, guard, deadline):
+    async def post_activity_playback_update(self, action, body, token, *, guard, deadline, receipt_guard=None):
         from .live_activity_target_wire import PLAYBACK_UPDATE_PATH
         require(action in ("challenge", "update"), _ERROR, 403)
         path = PLAYBACK_UPDATE_PATH if action == "update" else PLAYBACK_UPDATE_PATH + "/challenge"
+        receipt = {"receipt_guard": receipt_guard} if receipt_guard is not None else {}
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
-            guard=guard, deadline=deadline)
+            guard=guard, deadline=deadline, **receipt)
 
     async def post_host_wake_witness(self, action, body, token, *, guard, deadline):
         from .host_wake_ordinary_wire import OFFER_PATH, PREFIX, ROLE_PATH
