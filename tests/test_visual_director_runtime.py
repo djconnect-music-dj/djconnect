@@ -344,11 +344,16 @@ class VisualRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 calls.append("existing_queue")
                 return {}
 
+        artwork = importlib.import_module("custom_components.djconnect.session_artwork")
         with (
             patch.object(observation_module, "SpotifyBackend", Backend),
             patch.object(self.manager, "async_process_track_started", AsyncMock(return_value=None)),
+            patch.object(self.hass, "async_create_task", asyncio.create_task, create=True),
+            patch.object(artwork, "prepare_current_playback", new_callable=AsyncMock) as prepare_cover,
         ):
             await self.observers._async_poll_spotify(self.observed)
+            await self.observed.playback_artwork_task
+        prepare_cover.assert_awaited_once()
         answer, status = await self.request()
         self.assertEqual(status, 200, answer)
         self.assertEqual(
