@@ -5635,6 +5635,7 @@ class WatchMomentPublication:
     expires_at_ms: int
     locale: str
     moment_title_kind: str | None = None
+    dj_persona: DJPersona | None = None
 
     def envelope(self, *, ha_install_id: str, ha_user_hash: str, device_id: str) -> dict:
         """Render the wire only after the delivery owner admits these coordinates."""
@@ -5656,6 +5657,7 @@ class WatchMomentPublication:
             "expires_at_ms": self.expires_at_ms,
             "locale": self.locale,
             **({"moment_title_kind": self.moment_title_kind} if self.moment_title_kind is not None else {}),
+            **({"dj_persona": self.dj_persona.value} if self.dj_persona is not None else {}),
         }
 
     async def sign_core_challenge(
@@ -8582,6 +8584,7 @@ class SessionRuntimeManager:
                 owner_profile_id, original.session_id, moment.moment_id,
                 event_id, created_at_ms, expires_at_ms, original.locale,
                 moment_title_kind=_moment_notification_kind(moment),
+                dj_persona=moment.presentation_intent.dj_persona,
             )
 
             def current():
