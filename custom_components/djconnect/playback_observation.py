@@ -50,6 +50,9 @@ class _SpotifyObservationSession:
     moment_catalog_observed_at: float = 0
     enrichment_task: asyncio.Task[Any] | None = None
     forecast_art_task: asyncio.Task[Any] | None = None
+    playback_artwork_task: asyncio.Task[Any] | None = None
+    playback_artwork_item: str = ""
+    playback_artwork_retry_at: float = 0
     display_artwork_task: asyncio.Task[Any] | None = None
     display_artwork_attempt: tuple[str, str, int] | None = None
     display_artwork_retry: float = 0
@@ -139,6 +142,31 @@ class PlaybackObservationManager:
         # a newer Spotify projection from reaching the active Runtime.
         await poll()
 
+    def _schedule_playback_artwork(self, observed, result):
+        from .session_artwork import prepare_current_playback
+
+        if self._spotify_sessions.get(observed.owner_profile_id) is not observed:
+            return
+        state = getattr(result, "state", "playing" if result.is_playing else "idle")
+        item = result.media_identity if state in {"playing", "paused"} else ""
+        task = observed.playback_artwork_task
+        clock = asyncio.get_running_loop().time()
+        if observed.playback_artwork_item == item:
+            if (task is not None and not task.done()) or clock < observed.playback_artwork_retry_at:
+                return
+        elif task is not None and not task.done():
+            task.cancel()
+        observed.playback_artwork_item = item
+        observed.playback_artwork_task = None
+        if item:
+            observed.playback_artwork_retry_at = clock + 15
+            observed.playback_artwork_task = self._hass.async_create_task(
+                prepare_current_playback(
+                    self._hass, observed.integration_runtime, observed.owner_profile_id,
+                    observed.session_id, hashlib.sha256(item.encode()).hexdigest()[:24],
+                )
+            )
+
     async def async_stop(self, owner_profile_id: str, session_id: str = "") -> None:
         """Stop future polling and make any late result inert."""
         observed = self._spotify_sessions.get(owner_profile_id)
@@ -173,11 +201,12 @@ class PlaybackObservationManager:
             with suppress(asyncio.CancelledError):
                 await observed.forecast_art_task
         observed.forecast_art_task = None
-        for task in (observed.display_artwork_task, observed.display_horizon_artwork_task):
+        for task in (observed.playback_artwork_task, observed.display_artwork_task, observed.display_horizon_artwork_task):
             if task is not None:
                 task.cancel()
                 with suppress(asyncio.CancelledError):
                     await task
+        observed.playback_artwork_task = None
         observed.display_artwork_task = None
         observed.display_horizon_artwork_task = None
         observed.enrichment_media_identity = ""
@@ -458,6 +487,8 @@ class PlaybackObservationManager:
             accept_observation(self._hass, observed, result, visual_admission)
             from .display_delivery import schedule_artwork
             schedule_artwork(self._hass, manager, observed, result, original_status, occurrence=announcement)
+            if manager._historical_projections is not None:
+                self._schedule_playback_artwork(observed, result)
             catalog = getattr(result, "catalog", {})
             if (result.is_playing and result.media_identity and forecast_authority()
                     and isinstance(catalog, dict) and catalog.get("artist_ids")

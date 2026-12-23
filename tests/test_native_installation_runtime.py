@@ -307,7 +307,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             return pair_fixture.SimpleNamespace(status=200, body={
                 "event_id": event["event_id"], "expires_at_ms": event["expires_at_ms"],
                 "state": "provider_accepted", "provider_status": 200, "retry_at_ms": None,
-                **(provider_receipt or {}),
+                **((provider_receipt(calls) if callable(provider_receipt) else provider_receipt) or {}),
             })
 
         transport._post = api
@@ -320,6 +320,25 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
         await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
         return neutral, publication, operation, calls
+
+    async def test_portable_moment_reopens_only_after_an_exact_retryable_receipt(self):
+        def reply(calls):
+            if len(calls) == 2:
+                return {"state": "retryable", "provider_status": 429,
+                        "retry_at_ms": time.time_ns() // 1_000_000 + 5}
+            return {}
+
+        _, publication, _, calls = await self.portable_moment_fixture(provider_receipt=reply)
+
+        async def current():
+            return True
+
+        receipt = await self.service._portable_moments.send_once(
+            self.runtime, self.runtime.pairing_device_id, publication, current,
+        )
+        self.assertEqual(receipt["provider_status"], 200)
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls],
+                         ["challenge", "dispatch", "challenge", "dispatch"])
 
     async def test_portable_moment_committed_occurrence_recovers_through_authenticated_status(self):
         from custom_components.djconnect.moment_app_relay import AppMomentRelay
@@ -411,6 +430,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
     async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False,
+                                      challenge_unavailable_once=False, provider_rejected_once=False,
                                       apns_environment="production", client_type="ios"):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
@@ -432,7 +452,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             if not path.startswith(PREFIX):
                 return await previous(origin, path, body, headers, guard=guard, deadline=deadline)
             self.assertEqual(origin, "https://api.djconnect.dev")
-            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN, "X-DJConnect-Push-Retry": "1"})
             guard()
             action = path.removeprefix(PREFIX)
             calls.append((action, body))
@@ -441,6 +461,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 self.assertEqual(body["apns_environment"], apns_environment)
                 self.assertEqual(body["client_type"], client_type)
                 self.assertEqual(body["device_id"], self.runtime.pairing_device_id)
+                if challenge_unavailable_once and len(calls) == 1:
+                    return pair_fixture.SimpleNamespace(status=503, body={})
                 if unclaimed:
                     return pair_fixture.SimpleNamespace(status=404, body={"error": "ordinary_ask_dj_unclaimed"})
                 return pair_fixture.SimpleNamespace(status=200, body={
@@ -458,6 +480,11 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             key.verify(signature, transcript, ec.ECDSA(hashes.SHA256()))
             if action == "dispatch" and lose_dispatch:
                 raise SurfacePushError("surface_issuer_outcome_unknown", 502)
+            if provider_rejected_once and action == "dispatch" and len(calls) == 2:
+                return pair_fixture.SimpleNamespace(status=200, body={
+                    "version": 1, "state": "provider_rejected", "provider_status": 429,
+                    "retry_at_ms": time.time_ns() // 1_000_000 + 5,
+                })
             return pair_fixture.SimpleNamespace(status=200, body={
                 "version": 1, "state": "provider_accepted", "provider_status": 200,
             })
@@ -471,6 +498,32 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                   "needs_confirmation": True, "client_message_id": "a0b1c2d3-0123-4567-89ab-cdef01234567",
                   "private_reply_expires_at": None, "is_current": lambda: True}
         return await self.service._ordinary_ask_dj.send_once(self.headers, self.runtime, **(inputs | overrides))
+
+    async def test_ordinary_ask_dj_recovers_pre_dispatch_without_sending_twice(self):
+        _, calls = await self.ordinary_ask_dj_fixture(challenge_unavailable_once=True)
+
+        result = await self.send_ordinary_ask_dj()
+
+        self.assertEqual(result["provider_status"], 200)
+        self.assertEqual([action for action, _ in calls], ["challenge", "challenge", "dispatch"])
+        self.assertEqual(calls[0][1], calls[1][1])
+
+    async def test_ordinary_ask_dj_retries_only_the_same_confirmed_rejected_reply(self):
+        _, calls = await self.ordinary_ask_dj_fixture(provider_rejected_once=True)
+
+        result = await self.send_ordinary_ask_dj()
+
+        self.assertEqual(result["provider_status"], 200)
+        self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "challenge", "dispatch"])
+        self.assertEqual(calls[0][1], calls[2][1])
+
+    async def test_ordinary_ask_dj_withdrawal_prevents_retry_after_provider_rejection(self):
+        _, calls = await self.ordinary_ask_dj_fixture(provider_rejected_once=True)
+
+        with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unavailable"):
+            await self.send_ordinary_ask_dj(is_current=lambda: len(calls) < 2)
+
+        self.assertEqual([action for action, _ in calls], ["challenge", "dispatch"])
 
     async def test_ordinary_ask_dj_recovers_exact_paired_original_and_only_reads_after_lost_reply(self):
         neutral, calls = await self.ordinary_ask_dj_fixture(lose_dispatch=True)

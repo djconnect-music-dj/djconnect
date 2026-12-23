@@ -1,11 +1,13 @@
 """Sign an already committed Ask DJ response for its ordinary paired device."""
 from __future__ import annotations
 
+import asyncio
 import re
 
 from .native_alert_platform import ordinary_alert_outbound_prefix
 from .native_paired_transport import _closed, _digest, _sign
-from .push_evidence import ask_dj_correlation, confirmed_push_outcome
+from .push_alert_recovery import reserve_alert_challenge
+from .push_evidence import PushOutcome, ask_dj_correlation, confirmed_push_outcome
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical, safe_integer
 
@@ -115,9 +117,13 @@ class OrdinaryAskDJProducer:
         dispatched = False
         prefix = ordinary_alert_outbound_prefix("ask-dj", client_type)
         post = neutral.transport.post_ordinary_ask_dj
-        try:
-            await verify()
-            reply = await post("challenge", original, credential[1], guard=guard, deadline=deadline, client_type=client_type)
+
+        async def dispatch():
+            nonlocal dispatched
+            reply = await reserve_alert_challenge(
+                lambda: post("challenge", original, credential[1], guard=guard, deadline=deadline, client_type=client_type),
+                verify=verify, deadline=deadline, clock=clock,
+            )
             guard()
             if reply.status == 404 and reply.body == {"error": UNCLAIMED}:
                 # This relay disposition is possible before a challenge only.
@@ -158,6 +164,18 @@ class OrdinaryAskDJProducer:
             result = await post("status", proof, credential[1], guard=guard, deadline=deadline, client_type=client_type)
             guard()
             return self._receipt(result)
+
+        try:
+            for index in range(3):
+                receipt = await dispatch()
+                retry_at = receipt.pop("retry_at_ms", None)
+                if retry_at is None:
+                    return receipt
+                require(created_at_ms <= retry_at < expires_at_ms, _ERROR, 502)
+                delay = max(0, retry_at - now()) / 1000
+                if index == 2 or retry_at >= wall_end or clock() + delay >= deadline:
+                    return receipt
+                await asyncio.sleep(delay)
         finally:
             if not dispatched:
                 self._publications.pop(publication, None)
@@ -166,8 +184,16 @@ class OrdinaryAskDJProducer:
     def _receipt(response):
         require(response.status == 200, _ERROR, 502)
         receipt = response.body
-        _closed(receipt, {"version", "state", "provider_status"}, _ERROR, 502)
+        fields = {"version", "state", "provider_status"}
+        if isinstance(receipt, dict) and "retry_at_ms" in receipt:
+            fields.add("retry_at_ms")
+        _closed(receipt, fields, _ERROR, 502)
+        require(type(receipt["version"]) is int and receipt["version"] == 1, _ERROR, 502)
         state = receipt["state"]
         status = receipt["provider_status"]
-        require(confirmed_push_outcome(state, status) is not None, _ERROR, 502)
+        outcome = confirmed_push_outcome(state, status)
+        require(outcome is not None, _ERROR, 502)
+        if "retry_at_ms" in receipt:
+            require(outcome is PushOutcome.PROVIDER_REJECTED and (status == 429 or 500 <= status <= 599)
+                    and safe_integer(receipt["retry_at_ms"], 1), _ERROR, 502)
         return dict(receipt)

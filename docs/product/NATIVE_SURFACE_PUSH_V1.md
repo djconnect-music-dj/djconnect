@@ -323,6 +323,28 @@ outcomes; a failed signal is not automatically resent. Shared task capacity,
 registration capacity and payload limits remain bounded. Provider acceptance
 means acceptance of that signal, not rendering or listening on a device.
 
+### Recovery after a transient failure
+
+A failed or uncertain send consumes only its original operation. A still-current
+subscription may offer a later authoritative observation with its own operation
+and source deadline. It must preserve the paired device, channel consent and
+session. Revocation and session termination close that scope. Media freshness
+remains independent of the lifetime of the session or registration.
+
+Relay can report ActivityKit pre-dispatch backpressure with an explicit bounded
+wait or mark an older revision superseded. These outcomes carry no APNs
+acceptance. The original source deadline and exact target still apply when Core
+reconsiders the current projection. The application cannot infer device
+delivery from registration, from a checked dispatch, or from an APNs receipt.
+
+A visible Moment or Ask DJ notification is a committed event. Rechecking an
+unsigned challenge request can recover a temporary reservation error within the
+original deadline. Another provider attempt requires a definitive, retryable
+rejection of the exact event for the same recipient. Absence of a receipt is an
+unknown delivery outcome. It never grants a second provider attempt. Ask DJ
+keeps the original requesting device. Moment fan-out keeps a bounded queue and
+rechecks the original profile, channel and recipient when each job can run.
+
 ## Qualification boundary
 
 Current source checks include synthetic-boundary unit/SQLite races and an

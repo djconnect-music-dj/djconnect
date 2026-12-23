@@ -511,7 +511,7 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             self.assertIs(owner.originals[operation].target.wake, wake)
         broadcast = role.successor.purpose.context.broadcast
         self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
-        calls = []
+        calls, operations = [], []
 
         async def route(action, body, token, *, guard, deadline):
             guard()
@@ -529,7 +529,8 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             self.assertEqual(challenge["wake_request_sha256"], request_hash("wake", command))
             self.verify_signature(self.host_wake_spki, body["role_core_signature_b64url"], canonical([
                 "DJC-HOST-WAKE-ORDINARY-OUTBOUND-DISPATCH-V1", "POST", WAKE_PATH + "dispatch", challenge, command]))
-            if calls.count("dispatch") > 1:
+            operations.append(command["operation_id"])
+            if calls.count("dispatch") == 2:
                 raise TimeoutError
             expiry = self.target_original["original_wake_expires_at_ms"]
             return SimpleNamespace(status=200, target_request_sha256=challenge["wake_request_sha256"], body={
@@ -546,10 +547,14 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertFalse(wake.closed)
         broadcast.update_playback(replace(playback, item_id="later-track"))
         await asyncio.wait_for(wake.task, 2)
+        self.assertFalse(wake.closed)
+        self.assertIsNone(wake.task)
+        self.assertEqual(calls, ["challenge", "dispatch"] * 2)
         broadcast.update_playback(replace(playback, item_id="after-unknown-track"))
-        await asyncio.sleep(0)
-        self.assertEqual(calls, ["challenge", "dispatch", "challenge", "dispatch"])
-        self.assertTrue(wake.closed)
+        await asyncio.wait_for(wake.task, 2)
+        self.assertEqual(calls, ["challenge", "dispatch"] * 3)
+        self.assertEqual(len(set(operations)), 3)
+        self.assertFalse(wake.closed)
 
     async def test_withdrawing_consent_during_wake_challenge_blocks_dispatch(self):
         owner, operation = await self.paired_target_inputs()

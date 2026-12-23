@@ -27,7 +27,7 @@ from custom_components.djconnect.native_pair_enrollment_http import (
 )
 
 
-from custom_components.djconnect.surface_issuer_transport import ACTIVITY_CHALLENGE_DEFERRED
+from custom_components.djconnect.surface_issuer_transport import ACTIVITY_CHALLENGE_DEFERRED, IssuerHTTPReply
 from custom_components.djconnect.surface_push_contract import SurfacePushError
 
 
@@ -726,7 +726,7 @@ class TargetTests(fixture.ReadinessTests):
         self.assertNotEqual(*sent)
         self.assertEqual(self.update_request["playback"]["position_ms"], 2020)
 
-    async def test_unknown_update_never_reissues_and_does_not_consume_terminal(self):
+    async def test_unknown_update_never_reissues_and_later_update_and_terminal_succeed(self):
         await self.direct_fixture()
         updates = await self.owned_updates()
         self.update_unknown = True
@@ -736,11 +736,74 @@ class TargetTests(fixture.ReadinessTests):
             if updates.task is not None:
                 await updates.task
         self.assertIn("state=unknown provider_status=None", evidence.output[0])
-        self.assertTrue(updates.closed)
-        await self.observe_update(state="paused", item="other")
+        self.assertFalse(updates.closed)
+        self.assertIsNone(updates.task)
         self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        original = self.update_request["operation_id"]
+        self.update_unknown = False
+        await asyncio.sleep(1.02)
+        await self.observe_update(state="paused", item="other")
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 2)
+        self.assertNotEqual(original, self.update_request["operation_id"])
         await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
         await asyncio.wait_for(self.terminal_signal.wait(), 2)
+
+    async def test_explicit_relay_backpressure_defers_one_fresh_operation_inside_original_window(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        upstream = self.upstream
+        attempted = []
+
+        async def busy_once(origin, path, body, headers, *, guard, deadline, receipt_guard=None):
+            if path == PLAYBACK_UPDATE_PATH:
+                attempted.append(body["request"])
+                if len(attempted) == 1:
+                    guard()
+                    return IssuerHTTPReply(409, {
+                        "error": "live_activity_update_backpressure", "retry_after_ms": 1})
+            return await upstream(origin, path, body, headers, guard=guard, deadline=deadline,
+                                  receipt_guard=receipt_guard)
+
+        self.transport._post = busy_once
+        await self.observe_update(position_ms=1000, item="spotify:track:" + "C" * 22)
+        await asyncio.wait_for(updates.task, 3)
+        self.assertEqual(len(attempted), 2)
+        self.assertNotEqual(attempted[0]["operation_id"], attempted[1]["operation_id"])
+        for key in ("revision", "source_observed_at_ms", "source_expires_at_ms", "playback"):
+            self.assertEqual(attempted[0][key], attempted[1][key])
+        self.assertTrue(self.update_signal.is_set())
+        self.assertFalse(updates.closed)
+
+    async def test_explicit_relay_backpressure_prefers_latest_original_over_old_frame(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        upstream = self.upstream
+        attempted = []
+
+        async def change_while_busy(origin, path, body, headers, *, guard, deadline, receipt_guard=None):
+            if path == PLAYBACK_UPDATE_PATH:
+                attempted.append(body["request"])
+                if len(attempted) == 1:
+                    guard()
+                    await self.observe_update(position_ms=2000, item="spotify:track:" + "D" * 22)
+                    return IssuerHTTPReply(409, {
+                        "error": "live_activity_update_backpressure", "retry_after_ms": 1})
+            return await upstream(origin, path, body, headers, guard=guard, deadline=deadline,
+                                  receipt_guard=receipt_guard)
+
+        self.transport._post = change_while_busy
+        await self.observe_update(position_ms=1000, item="spotify:track:" + "C" * 22)
+        await asyncio.wait_for(updates.task, 3)
+        self.assertEqual(len(attempted), 2)
+        self.assertGreater(attempted[1]["revision"], attempted[0]["revision"])
+        self.assertEqual(attempted[1]["playback"]["position_ms"], 2000)
+        self.assertTrue(self.update_signal.is_set())
+        self.assertFalse(updates.closed)
 
     async def test_actual_committed_session_end_dispatches_only_the_original_activity(self):
         await self.direct_fixture()

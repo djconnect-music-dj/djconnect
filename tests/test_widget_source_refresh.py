@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 from tests.test_surface_push_broadcast import Broadcast
 
+from custom_components.djconnect.surface_push_contract import SurfacePushError
 from custom_components.djconnect.surface_push_events import WidgetSignals
 
 
@@ -25,8 +26,10 @@ class WidgetSourceRefreshTests(unittest.IsolatedAsyncioTestCase):
         self.observe(0)
         self.row = SimpleNamespace(metadata={"platform": "macos"}, registration_id="registered",
                                    admission=object(), coordinate=lambda: {}, live=lambda now: True)
-        registry = SimpleNamespace(_entries={"registered": self.row}, signal_widget=AsyncMock(),
-                                   journal=SimpleNamespace(now_ms=lambda: 1))
+        self.wall_ms = 1
+        registry = SimpleNamespace(_entries={"registered": self.row},
+                                   signal_widget=AsyncMock(return_value={"provider_accepted": True}),
+                                   journal=SimpleNamespace(now_ms=lambda: self.wall_ms))
         self.send = registry.signal_widget
         self.service = SimpleNamespace(registry=registry, closed=False, spawn=asyncio.create_task,
                                        widget_signal_frame=lambda row: self.frame, _signals={})
@@ -73,3 +76,32 @@ class WidgetSourceRefreshTests(unittest.IsolatedAsyncioTestCase):
         self.observe(190)
         await self.emit()
         self.send.assert_awaited_once()
+
+    async def test_unconfirmed_signal_recovers_from_a_fresh_sample_without_replay(self):
+        self.send.return_value = {"success": False, "provider_accepted": False}
+        self.frame["mood"] = "party"
+        await self.emit("mood_changed")
+        original = self.send.await_args.kwargs["operation_id"]
+        self.assertTrue(self.signals.current())
+        self.observe(10)
+        await self.emit()
+        self.send.assert_awaited_once()
+        self.wall_ms += 16_000
+        self.send.return_value = {"provider_accepted": True}
+        await self.emit()
+        self.assertEqual(self.send.await_count, 2)
+        self.assertNotEqual(self.send.await_args.kwargs["operation_id"], original)
+        await self.emit()
+        self.assertEqual(self.send.await_count, 2)
+
+    async def test_dispatch_error_preserves_current_widget_for_different_event(self):
+        self.send.side_effect = SurfacePushError("surface_unavailable", 503)
+        self.frame["mood"] = "party"
+        await self.emit("mood_changed")
+        original = self.send.await_args.kwargs["operation_id"]
+        self.assertTrue(self.signals.current())
+        self.send.side_effect = None
+        self.frame["mood"] = "groove"
+        await self.emit("mood_changed")
+        self.assertEqual(self.send.await_count, 2)
+        self.assertNotEqual(self.send.await_args.kwargs["operation_id"], original)

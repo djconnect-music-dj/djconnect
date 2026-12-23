@@ -14,6 +14,7 @@ import re
 import time
 
 from .host_wake_ordinary_wire import TARGET_PATH as ORDINARY_HOST_WAKE_TARGET_PATH
+from .host_wake_ordinary_wire import WAKE_PATH as ORDINARY_HOST_WAKE_DISPATCH_PATH
 from .host_wake_target_wire import CORRELATION_HEADER as HOST_WAKE_CORRELATION_HEADER
 from .live_activity_target_wire import PLAYBACK_UPDATE_PATH, UPDATE_PATH
 from .surface_issuer_owner import DNS_HOST, IssuerOwnerCapture
@@ -75,6 +76,7 @@ _REGISTRATION_DIAGNOSTICS = frozenset({
 ACTIVITY_CHALLENGE_DEFERRED = "activity_update_challenge_temporarily_unavailable"
 _ACTIVITY_CHALLENGE_BACKPRESSURE = frozenset({429, 502, 503, 504})
 _ACTIVITY_CHALLENGE_PATHS = frozenset({UPDATE_PATH + "/challenge", PLAYBACK_UPDATE_PATH + "/challenge"})
+_ACTIVITY_UPDATE_PATHS = _ACTIVITY_CHALLENGE_PATHS | {UPDATE_PATH, PLAYBACK_UPDATE_PATH}
 
 
 class IssuerHTTPS(IssuerTransport):
@@ -145,7 +147,8 @@ class IssuerHTTPS(IssuerTransport):
                                 diagnostics = response.headers.getall(_REGISTRATION_DIAGNOSTIC_HEADER, [])
                                 if len(diagnostics) == 1 and diagnostics[0] in _REGISTRATION_DIAGNOSTICS:
                                     relay_diagnostic = diagnostics[0]
-                        require(type(response.status) is int and response.status in (200, 202),
+                        require(type(response.status) is int and (response.status in (200, 202)
+                                or response.status == 409 and path in _ACTIVITY_UPDATE_PATHS),
                             'surface_issuer_outcome_unknown', 502)
                         phase = "response_headers"
                         encodings = response.headers.getall('Content-Encoding', [])
@@ -169,7 +172,8 @@ class IssuerHTTPS(IssuerTransport):
                         body = strict_body(bytes(raw))
                         receipt_guard()
                         correlation = None
-                        if path == ORDINARY_HOST_WAKE_TARGET_PATH + "confirm":
+                        if (path == ORDINARY_HOST_WAKE_TARGET_PATH + "confirm"
+                                or path == ORDINARY_HOST_WAKE_DISPATCH_PATH + "dispatch" and status == 200):
                             values = response.headers.getall(HOST_WAKE_CORRELATION_HEADER, [])
                             require(len(values) == 1 and re.fullmatch(r"[a-f0-9]{64}", values[0]),
                                 'surface_issuer_response_invalid', 502)
