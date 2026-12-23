@@ -729,8 +729,8 @@ class NativePairedTransport:
                 and ordinary_alert_realm(pair.client_type, environment), ERROR, 403)
         return await self._registered_alert(pair, operation_id, environment, permit_renewal=permit_renewal)
 
-    async def registered_alert_event_evidence(self, pair):
-        return await self._registered_alert(pair, None, None)
+    async def registered_alert_event_evidence(self, pair, *, resolved=None):
+        return await self._registered_alert(pair, None, None, resolved=resolved)
 
     async def _registered_ios(self, pair, operation_id, environment):
         require(pair.client_type == "ios", ERROR, 403)
