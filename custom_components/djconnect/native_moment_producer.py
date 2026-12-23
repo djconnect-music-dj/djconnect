@@ -140,9 +140,9 @@ class PortableAppMomentProducer:
             guard()
             receipt = sent.body
             _closed(receipt, {"event_id", "state", "provider_status", "expires_at_ms", "retry_at_ms"}, _ERROR, 502)
+            outcome = confirmed_push_outcome(receipt["state"], receipt["provider_status"])
             require(sent.status == 200 and receipt["event_id"] == publication.event_id
-                    and confirmed_push_outcome(receipt["state"], receipt["provider_status"])
-                        is PushOutcome.PROVIDER_ACCEPTED
+                    and outcome in (PushOutcome.PROVIDER_ACCEPTED, PushOutcome.PROVIDER_REJECTED)
                     and receipt["expires_at_ms"] == publication.expires_at_ms
                     and type(receipt["expires_at_ms"]) is int and receipt["retry_at_ms"] is None, _ERROR, 502)
             return dict(receipt)
