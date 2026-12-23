@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import fcntl
 import hashlib
 import logging
@@ -259,21 +259,55 @@ class NativePairedTransport:
                         MACOS_ATTESTATION_PROFILE if client_type == "macos" else None)]
         return matching[0] if len(matching) == 1 else None
 
-    async def restore_committed_alert_recipient(self, runtime, device_id, client_type):
-        """Recover an existing event recipient without opening enrollment."""
+    def _committed_alert_pair(self, runtime, device_id, client_type):
         from .direct_rich_pair import capture_committed_alert_pair
         from .direct_rich_wire import RichError
+
+        try:
+            return capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type)
+        except RichError as error:
+            raise SurfacePushError(error.code, error.status) from None
+
+    async def restore_committed_alert_recipient(self, runtime, device_id, client_type):
+        """Recover an existing event recipient without opening enrollment."""
         recipient = self.registered_alert_recipient(runtime, device_id, client_type)
         if recipient is not None and recipient.expires_at_ms > self._wall_ms() + _RENEWAL_LEAD_MS:
             return recipient
-        try:
-            pair = capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type)
-        except RichError as error:
-            raise SurfacePushError(error.code, error.status) from None
-        attempt, expires, verify = await self.registered_alert_event_evidence(pair)
+        epoch = self._epoch
+
+        def recapture():
+            return self._committed_alert_pair(runtime, device_id, client_type)
+
+        resolved = await self.custody.credential_for_status_read(recapture(), recapture)
+        require(self._epoch is epoch, ERROR, 403)
+        pair = resolved.pair
+        attempt, expires, verify = await self._registered_alert(pair, None, None, resolved=resolved)
         await verify()
         self._observe_alert_receipt(pair, attempt, "registered", expires, fresh_evidence=True)
         return self.registered_alert_recipient(runtime, device_id, client_type)
+
+    async def verify_committed_alert_recipient(self, recipient):
+        """Keep the original cached receipt across a proven cache-only credential read."""
+        original = recipient.pair
+        key = self._pair_key(original)
+        epoch = self._epoch
+        runtime, device_id, client_type = original.runtime, original.device_id, original.client_type
+
+        def recapture():
+            return self._committed_alert_pair(runtime, device_id, client_type)
+
+        resolved = await self.custody.credential_for_status_read(original, recapture)
+        pair = resolved.pair
+        require(self._epoch is epoch and self._pair_key(pair) == key, ERROR, 403)
+        attempt, expires, verify = await self._registered_alert(
+            pair, recipient.operation_id, recipient.apns_environment, resolved=resolved,
+        )
+        current = recipient if pair is original else replace(recipient, pair=pair)
+        require(self._epoch is epoch and self._registered_recipients.get(key) is recipient
+                and self._recipient_current(key, current), ERROR, 403)
+        if current is not recipient:
+            self._registered_recipients[key] = current
+        return current, attempt, expires, verify
 
     def _observe_alert_receipt(self, pair, attempt, state, expires_at_ms, *, fresh_evidence=False):
         from .native_alert_platform import ordinary_alert_realm

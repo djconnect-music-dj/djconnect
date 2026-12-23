@@ -23,6 +23,7 @@ from .const import (
     CLIENT_TYPE_WATCHOS,
     CONF_CENTRAL_API_BOOTSTRAP_PROOF,
     CONF_CLIENT_TYPE,
+    CONF_LAST_DEVICE_STATUS,
     CONF_DEVICE_ID,
     CONF_DJCONNECT_INSTALL_TOKEN,
     CONF_HA_INSTALL_ID,
@@ -346,7 +347,7 @@ def _registration_status_fields(status):
     return {"push_registration_id": registration_id} if status.get("push_registered") else {}
 
 
-def _capture_registration_scope(hass, runtime, device_id, client_type):
+def _capture_registration_scope(hass, runtime, device_id, client_type, *, allow_device_status_cache=False):
     entry = getattr(runtime, "entry", None)
     if entry is None or not _device_id_matches_client_type(device_id, client_type):
         return None
@@ -354,6 +355,7 @@ def _capture_registration_scope(hass, runtime, device_id, client_type):
     if domain.get(entry.entry_id) is not runtime:
         return None
     entry_data, entry_options = entry.data, entry.options
+    original_data = {key: value for key, value in entry_data.items() if key != CONF_LAST_DEVICE_STATUS}
     config = {**entry_data, **entry_options}
     if (config.get(CONF_DEVICE_ID) != device_id or config.get(CONF_CLIENT_TYPE) != client_type
             or not config.get(CONF_DJCONNECT_INSTALL_TOKEN) or not config.get(CONF_HA_INSTALL_ID)):
@@ -369,7 +371,11 @@ def _capture_registration_scope(hass, runtime, device_id, client_type):
     def current():
         return (getattr(hass, "data", {}).get(DOMAIN) is domain
                 and domain.get(entry.entry_id) is runtime and runtime.entry is entry
-                and entry.data is entry_data and entry.options is entry_options
+                and entry.options is entry_options
+                and ((not allow_device_status_cache and entry.data is entry_data)
+                     or (allow_device_status_cache and original_data == {
+                         key: value for key, value in entry.data.items() if key != CONF_LAST_DEVICE_STATUS
+                     }))
                 and receipt_ref() is status)
     return current
 
@@ -675,14 +681,15 @@ async def async_send_event(
     if not decision.get("send"):
         reason = _clean_text(decision.get("reason"), 120) or None
         if reason in {"missing_bootstrap_proof", "missing_install_token"}:
-            _remember_status(
-                runtime,
-                source_device_id,
-                client_type,
-                registered=False,
-                error=reason,
-            )
-            _persist_push_status(hass, runtime)
+            if event_type != EVENT_MUSIC_DISCOVERY_READY:
+                _remember_status(
+                    runtime,
+                    source_device_id,
+                    client_type,
+                    registered=False,
+                    error=reason,
+                )
+                _persist_push_status(hass, runtime)
             return {
                 "success": False,
                 "push_supported": relay_configured(runtime),
@@ -711,6 +718,18 @@ async def async_send_event(
         return {"success": True, "push_supported": relay_configured(runtime), "sent": 0, "disabled": True}
     result = await _post_relay(hass, runtime, "/v1/push/event", payload)
     error = _clean_text(result.get("error"), 120) or None
+    if event_type == EVENT_MUSIC_DISCOVERY_READY:
+        # A delivery request cannot assert or clear this device's APNs registration.
+        # Relay counts are aggregate across the eligible destinations.
+        delivered, failed = result.get("delivered"), result.get("failed")
+        success = (result.get("success") is True and result.get("ok") is True
+                   and type(delivered) is int and delivered >= 0 and type(failed) is int and failed >= 0)
+        return {
+            "success": success, "push_supported": relay_configured(runtime),
+            "sent": delivered if success else 0, "errors": failed if success else 1,
+            "disabled": bool(result.get("disabled")),
+            "error": (error or "push_delivery_unknown") if not success else None,
+        }
     if result.get("success"):
         _remember_status(
             runtime,
@@ -748,7 +767,9 @@ async def _send_device_test_push(hass, runtime, device_id, client_type, explicit
     )
     if not decision.get("send"):
         return {**base, "disabled": decision["disabled"], "error": decision["reason"]}
-    scope_current = _capture_registration_scope(hass, runtime, device_id, client_type)
+    scope_current = _capture_registration_scope(
+        hass, runtime, device_id, client_type, allow_device_status_cache=True,
+    )
     if scope_current is None or not scope_current():
         return {**base, "error": "test_push_recipient_unavailable"}
     status = _status_for(runtime, device_id, client_type)
@@ -763,9 +784,9 @@ async def _send_device_test_push(hass, runtime, device_id, client_type, explicit
             retry=False,
         )
     except DJConnectCentralApiError:
-        return {**base, "error": "test_push_recipient_unavailable"}
+        return {**base, "error": "test_push_delivery_unknown"}
     state = reply.get("state")
-    if scope_current() and reply.get("success") and isinstance(state, str):
+    if scope_current() and reply.get("success") is True and reply.get("ok") is True and isinstance(state, str):
         if state == "accepted":
             return {**base, "success": True, "sent": 1, "errors": 0, "provider_accepted": True}
         reason = {
