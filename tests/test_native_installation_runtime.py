@@ -236,7 +236,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         return self.service._paired_transport, calls
 
     async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False,
-                                      apns_environment="production", client_type="ios"):
+                                      apns_environment="production", client_type="ios", provider_receipt=None):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -307,6 +307,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             return pair_fixture.SimpleNamespace(status=200, body={
                 "event_id": event["event_id"], "expires_at_ms": event["expires_at_ms"],
                 "state": "provider_accepted", "provider_status": 200, "retry_at_ms": None,
+                **(provider_receipt or {}),
             })
 
         transport._post = api
@@ -380,6 +381,34 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         ])
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
         self.assertEqual(relay._ordinary_pending, set())
+
+    async def test_committed_mobile_moment_reports_confirmed_provider_rejection(self):
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+
+        _, publication, operation, calls = await self.portable_moment_fixture(
+            provider_receipt={"state": "provider_rejected", "provider_status": 410},
+        )
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "moment-rejected", "synthetic-moment-rejected")
+        proofs._store = lambda: store
+        capture = await proofs.capture(self.headers, self.alert_intent(
+            {"operation_id": operation}, channel="dj_moments_v1",
+        ))
+        await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+        tasks = []
+        self.hass.async_create_task = lambda item: tasks.append(asyncio.create_task(item))
+        relay = AppMomentRelay(self.hass)
+        self.domain["app_moment_relay"] = relay
+
+        async def current():
+            return True
+
+        with patch.object(relay, "_enqueue", side_effect=AssertionError("claimed route cannot fall back")):
+            with self.assertLogs("custom_components.djconnect.moment_app_relay", level="DEBUG") as evidence:
+                relay.publish(publication, current)
+                await asyncio.gather(*tasks)
+        self.assertIn("route=ordinary_ios state=provider_rejected provider_status=410", repr(evidence.output))
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
     async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False,
                                       apns_environment="production", client_type="ios"):

@@ -459,17 +459,31 @@ class WatchMomentOwner:
                 current = self._evidence(pair, captured)
                 return current == evidence and self._readiness(current) == ("eligible", None)
 
-            async def verify():
+            async def verify(*, recover_cache_write=False):
+                nonlocal pair
                 if not same_recipient():
                     return False
-                await _durable_pair(pair)
+                registration = pair.registration
+                try:
+                    await _durable_pair(pair)
+                except SurfacePushError:
+                    # Only resume before spending the claim, on a proven diagnostic-cache
+                    # successor. Recheck the durable Watch pair and the original evidence.
+                    if (not recover_cache_write or not pair.retired
+                            or getattr(runtime, "surface_pair_registration", None) is registration
+                            or not registration.current_widget_pair()):
+                        raise
+                    pair = capture_committed_watch_moment_pair(self.hass, runtime, device)
+                    if not same_recipient():
+                        return False
+                    await _durable_pair(pair)
                 return same_recipient() and await verify_original() is True and same_recipient()
 
             remaining_ms = publication.expires_at_ms - _now_ms()
             if not 0 < remaining_ms <= 300_000:
                 return PushOutcome.WITHHELD, None
             async with asyncio.timeout(min(remaining_ms / 1000, 25)):
-                if not await verify():
+                if not await verify(recover_cache_write=True):
                     return PushOutcome.WITHHELD, None
                 event = publication.envelope(ha_install_id=evidence.scope.installation,
                                              ha_user_hash=evidence.owner_hash, device_id=evidence.scope.device)
