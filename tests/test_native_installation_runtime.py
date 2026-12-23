@@ -794,6 +794,48 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual(signed["original"], original)
         self.assertNotIn(request["apns_token"], canonical(signed))
 
+    async def test_ordinary_ask_dj_survives_device_status_during_credential_resolve(self):
+        await self._assert_ask_dj_during_credential_resolve(change_credential=False)
+
+    async def test_mac_ask_dj_survives_device_status_during_credential_resolve(self):
+        await self._assert_ask_dj_during_credential_resolve(change_credential=False, client_type="macos")
+
+    async def test_ordinary_ask_dj_withholds_after_credential_change_during_resolve(self):
+        await self._assert_ask_dj_during_credential_resolve(change_credential=True)
+
+    async def _assert_ask_dj_during_credential_resolve(self, *, change_credential, client_type="ios"):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        _, calls = await self.ordinary_ask_dj_fixture(
+            client_type=client_type, apns_environment="sandbox" if client_type == "macos" else "production",
+        )
+        transport = self.service.transport
+        post = transport._post
+        resolves = []
+
+        async def change_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve"):
+                resolves.append(path)
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                if change_credential:
+                    entry = self.runtime.entry
+                    entry.options = {**entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        with patch.object(transport, "_post", side_effect=change_during_resolve):
+            if change_credential:
+                with self.assertRaises(SurfacePushError):
+                    await self.send_ordinary_ask_dj(client_type=client_type)
+            else:
+                result = await self.send_ordinary_ask_dj(client_type=client_type)
+                self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual(len(resolves), 1)
+        self.assertEqual([action for action, _ in calls], [] if change_credential else ["challenge", "dispatch"])
+
     async def test_ordinary_ask_dj_requires_unchanged_response_owner_at_signing(self):
         _, calls = await self.ordinary_ask_dj_fixture()
         with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unavailable"):
