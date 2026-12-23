@@ -67,6 +67,8 @@ class TargetTests(fixture.ReadinessTests):
         self.withdrawal_signal = asyncio.Event()
         self.withdrawn_generation = None
         self.update_signal = asyncio.Event()
+        self.hold_update_receipt = False
+        self.update_receipt_release = asyncio.Event()
         self.update_challenge_entered = asyncio.Event()
         self.hold_update_challenge = False
         self.update_challenge_release = asyncio.Event()
@@ -199,6 +201,8 @@ class TargetTests(fixture.ReadinessTests):
             self.verify_signature(self.role_spki, body["role_core_signature_b64url"],
                 transcript(self.update_request, self.update_challenge, now_ms=now))
             self.update_signal.set()
+            if self.hold_update_receipt:
+                await self.update_receipt_release.wait()
             if self.update_unknown:
                 return SimpleNamespace(status=202, body={"version": 1, "state": "unknown"})
             result = {"version": 1, "state": "provider_accepted",
@@ -858,6 +862,31 @@ class TargetTests(fixture.ReadinessTests):
         unavailable = self.reply_session(value=value | {"terminal_end_only": False})
         with fixture.ReadinessTests.transport(self, unavailable):
             self.assertEqual((await view.get(request())).status, 503)
+
+    async def test_private_cover_can_wait_for_exact_inflight_playback_receipt(self):
+        await self.direct_fixture()
+        self.request.update(update_scope=PLAYBACK_UPDATE_SCOPE, platform="ios")
+        await self.accept_terminal_target()
+        controller = self.neutral.service._live_activity_target
+        updates = next(iter(controller.confirmed.values())).updates
+        self.hold_update_receipt = True
+        await self.observe_update(position_ms=4200, item="spotify:track:" + "A" * 22)
+        try:
+            await asyncio.wait_for(self.update_signal.wait(), 2)
+            request = {key: self.request[key] for key in ("activity_id", "presentation_id", "presentation_generation")}
+            request.update(contract_version=1, revision=self.update_request["revision"],
+                           item_id=self.update_request["playback"]["item_id"],
+                           registration_operation_id=self.registered_original["operation_id"])
+            reply = await self.request_target("cover-v1", request)
+            self.assertEqual(reply.status, 409, reply.body)
+            self.assertEqual(json.loads(reply.body)["error"], "activity_cover_receipt_pending")
+            self.assertEqual((await self.request_target("cover-v1", request | {"item_id": "f" * 24})).status, 403)
+        finally:
+            self.update_receipt_release.set()
+            if updates.task is not None:
+                await updates.task
+        self.assertIsNotNone(updates.accepted_playback)
+        self.assertEqual((await self.request_target("cover-v1", request)).status, 404)
 
     async def test_private_iphone_cover_requires_exact_current_accepted_frame(self):
         await self._assert_private_cover_requires_exact_current_accepted_frame("ios")
