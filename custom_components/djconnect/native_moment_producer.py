@@ -40,7 +40,6 @@ class PortableAppMomentProducer:
         epoch = neutral._epoch
         recipient = neutral.registered_alert_recipient(runtime, device_id, client_type)
         require(recipient is not None, _ERROR, 403)
-        pair = recipient.pair
 
         def owner_binding():
             return app_moment_recipient_binding(
@@ -56,9 +55,8 @@ class PortableAppMomentProducer:
         require(await verify_original() is True
                 and neutral.registered_alert_recipient(runtime, device_id, client_type) is recipient
                 and owner_binding() == binding, _ERROR, 403)
-        attempt, pair_expires_at_ms, verify_pair = await neutral.registered_alert_evidence(
-            pair, recipient.operation_id, recipient.apns_environment,
-        )
+        recipient, attempt, pair_expires_at_ms, verify_pair = await neutral.verify_committed_alert_recipient(recipient)
+        pair = recipient.pair
         credential = attempt.credentials.original
         install_id = credential[2]
         event = publication.envelope(ha_install_id=install_id, ha_user_hash=binding, device_id=device_id)
@@ -140,9 +138,9 @@ class PortableAppMomentProducer:
             guard()
             receipt = sent.body
             _closed(receipt, {"event_id", "state", "provider_status", "expires_at_ms", "retry_at_ms"}, _ERROR, 502)
+            outcome = confirmed_push_outcome(receipt["state"], receipt["provider_status"])
             require(sent.status == 200 and receipt["event_id"] == publication.event_id
-                    and confirmed_push_outcome(receipt["state"], receipt["provider_status"])
-                        is PushOutcome.PROVIDER_ACCEPTED
+                    and outcome in (PushOutcome.PROVIDER_ACCEPTED, PushOutcome.PROVIDER_REJECTED)
                     and receipt["expires_at_ms"] == publication.expires_at_ms
                     and type(receipt["expires_at_ms"]) is int and receipt["retry_at_ms"] is None, _ERROR, 502)
             return dict(receipt)

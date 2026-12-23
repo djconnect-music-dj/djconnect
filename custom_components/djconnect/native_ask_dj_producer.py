@@ -69,7 +69,13 @@ class OrdinaryAskDJProducer:
 
         binding = owner()
         require(binding is not None and pair.current() and is_current(), _ERROR, 403)
-        attempt, pair_end, verify_pair = await neutral.registered_alert_event_evidence(pair)
+        # Recover only the read-only credential lookup across an explicitly
+        # recognized cache write. Every later publication guard stays strict.
+        resolved = await neutral.custody.credential_for_status_read(pair, lambda: neutral._pair(headers))
+        pair = resolved.pair
+        require(neutral._epoch is epoch and neutral._pair_key(pair) == pair_key
+                and owner() == binding and is_current(), _ERROR, 403)
+        attempt, pair_end, verify_pair = await neutral.registered_alert_event_evidence(pair, resolved=resolved)
         credential = attempt.credentials.original
         install_id = credential[2]
         operation = attempt.original["operation_id"]

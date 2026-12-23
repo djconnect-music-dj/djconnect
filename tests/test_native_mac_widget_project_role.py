@@ -306,6 +306,52 @@ class NativePhoneWidgetProjectRoleTests(NativeMacWidgetProjectRoleTests):
 class NativeTabletWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTests):
     platform = "ipados"
 
+    async def test_ipad_widget_rotation_survives_status_write_during_credential_lookup(self):
+        await self._rotate_during_credential_lookup(replace_credential=False)
+
+    async def test_ipad_widget_rotation_rejects_replaced_install_credential(self):
+        await self._rotate_during_credential_lookup(replace_credential=True)
+
+    async def _rotate_during_credential_lookup(self, *, replace_credential):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        first = (await self.enrol())["first_key_receipt"]
+        payload = await self.prepare_rotation(first, "40625")
+        transport = self.native.transport
+        post = transport._post
+        original = self.fixture.runtime.surface_pair_registration
+        first_call = len(self.calls)
+
+        async def cache_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve") and self.fixture.runtime.surface_pair_registration is original:
+                persist_pair_cache(
+                    self.fixture.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                if replace_credential:
+                    entry = self.fixture.entry
+                    entry.options = {**entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        with patch.object(transport, "_post", side_effect=cache_during_resolve):
+            if replace_credential:
+                with self.assertRaises(SurfacePushError):
+                    await self.controller.challenge(payload, self.fixture.headers)
+                self.assertNotIn(project.PATH, self.calls[first_call:])
+                self.assertNotIn(reauth._PREFIX + "challenge", self.calls[first_call:])
+                return
+            await self.controller.challenge(payload, self.fixture.headers)
+            result = await self.controller.register({
+                **self.identity, "operation_id": payload["operation_id"],
+                "apple_proof": {"kind": "assertion", "key_id_b64": "A"*43+"=", "proof_b64": "AA=="},
+            }, self.fixture.headers)
+        self.assertIsNot(self.fixture.runtime.surface_pair_registration, original)
+        self.assertEqual(result["project_widget_role"]["project_release_build"], "40625")
+        self.assertEqual(result["project_widget_role"]["platform"], "ipados")
+        self.assertEqual(result["project_widget_role"]["apns_environment"], self.realm)
+        self.assertEqual(self.calls[first_call:].count(reauth._PREFIX + "register"), 1)
+
 
 class NativePhoneProductionWidgetProjectRoleTests(NativePhoneWidgetProjectRoleTests):
     realm = "production"

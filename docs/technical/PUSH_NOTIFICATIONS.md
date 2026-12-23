@@ -50,6 +50,13 @@ seconds. The relay checks the device's current Moments preference before sending
 Core makes one dispatch attempt for the occurrence and keeps it spent if the
 outcome is uncertain.
 
+The signed Moment envelope may include a `moment_title_kind` from the DJ Moment
+catalogue or `music_announcement` and the Moment’s captured `dj_persona` code.
+Relay uses the event locale to render the fixed title and the DJ name in the
+body. The original Moment destination stays the same on the ordinary Apple
+routes and the owned Watch route. Roll out the Relay decoder first so it can
+receive both the legacy envelope and the typed envelope from Core.
+
 The existing Moment publisher currently uses its configured authority. Selecting
 the portable producer requires qualification of the production relay, provider
 and recipient enrollment. The source addition leaves publication behavior in

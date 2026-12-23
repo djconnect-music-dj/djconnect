@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import fcntl
 import hashlib
 import logging
@@ -259,21 +259,55 @@ class NativePairedTransport:
                         MACOS_ATTESTATION_PROFILE if client_type == "macos" else None)]
         return matching[0] if len(matching) == 1 else None
 
-    async def restore_committed_alert_recipient(self, runtime, device_id, client_type):
-        """Recover an existing event recipient without opening enrollment."""
+    def _committed_alert_pair(self, runtime, device_id, client_type):
         from .direct_rich_pair import capture_committed_alert_pair
         from .direct_rich_wire import RichError
+
+        try:
+            return capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type)
+        except RichError as error:
+            raise SurfacePushError(error.code, error.status) from None
+
+    async def restore_committed_alert_recipient(self, runtime, device_id, client_type):
+        """Recover an existing event recipient without opening enrollment."""
         recipient = self.registered_alert_recipient(runtime, device_id, client_type)
         if recipient is not None and recipient.expires_at_ms > self._wall_ms() + _RENEWAL_LEAD_MS:
             return recipient
-        try:
-            pair = capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type)
-        except RichError as error:
-            raise SurfacePushError(error.code, error.status) from None
-        attempt, expires, verify = await self.registered_alert_event_evidence(pair)
+        epoch = self._epoch
+
+        def recapture():
+            return self._committed_alert_pair(runtime, device_id, client_type)
+
+        resolved = await self.custody.credential_for_status_read(recapture(), recapture)
+        require(self._epoch is epoch, ERROR, 403)
+        pair = resolved.pair
+        attempt, expires, verify = await self._registered_alert(pair, None, None, resolved=resolved)
         await verify()
         self._observe_alert_receipt(pair, attempt, "registered", expires, fresh_evidence=True)
         return self.registered_alert_recipient(runtime, device_id, client_type)
+
+    async def verify_committed_alert_recipient(self, recipient):
+        """Keep the original cached receipt across a proven cache-only credential read."""
+        original = recipient.pair
+        key = self._pair_key(original)
+        epoch = self._epoch
+        runtime, device_id, client_type = original.runtime, original.device_id, original.client_type
+
+        def recapture():
+            return self._committed_alert_pair(runtime, device_id, client_type)
+
+        resolved = await self.custody.credential_for_status_read(original, recapture)
+        pair = resolved.pair
+        require(self._epoch is epoch and self._pair_key(pair) == key, ERROR, 403)
+        attempt, expires, verify = await self._registered_alert(
+            pair, recipient.operation_id, recipient.apns_environment, resolved=resolved,
+        )
+        current = recipient if pair is original else replace(recipient, pair=pair)
+        require(self._epoch is epoch and self._registered_recipients.get(key) is recipient
+                and self._recipient_current(key, current), ERROR, 403)
+        if current is not recipient:
+            self._registered_recipients[key] = current
+        return current, attempt, expires, verify
 
     def _observe_alert_receipt(self, pair, attempt, state, expires_at_ms, *, fresh_evidence=False):
         from .native_alert_platform import ordinary_alert_realm
@@ -338,14 +372,14 @@ class NativePairedTransport:
         require(snapshot is not None, ERROR, 503)
         recipient = app_moment_recipient_binding(hass, runtime, device, client)
         require(type(recipient) is str and re.fullmatch(r"[a-f0-9]{64}", recipient), ERROR, 403)
-        def current():
-            return (pair.current() and snapshot.current()
+        def current(candidate=pair):
+            return (candidate.current() and snapshot.current()
                     and app_moment_recipient_binding(hass, runtime, device, client) == recipient)
-        async def committed():
-            require(current(), ERROR, 403)
+        async def committed(candidate=pair):
+            require(current(candidate), ERROR, 403)
             saved = await hass.async_add_executor_job(_matches_storage, snapshot.original.store.path,
                 STORE_KEY, STORE_VERSION, household_to_storage(snapshot.household))
-            require(saved and current(), ERROR, 403)
+            require(saved and current(candidate), ERROR, 403)
         return recipient, current, committed
 
     async def _key(self, pair, credential, verify, *, existing_only=False,
@@ -422,13 +456,19 @@ class NativePairedTransport:
         await authorize()
         return {"version": 1, "state": "ready"}
 
-    async def _context(self, pair, pair_key, environment, epoch, *, existing_only=False, resolved=None):
+    async def _context(self, pair, pair_key, environment, epoch, *, existing_only=False, resolved=None, recapture=None):
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
         deadline = self.service.monotonic() + 120
         wall_end = self._wall_ms() + 120_000
         recipient, owner_current, committed_owner = self._owner(pair)
         await committed_owner()
-        if resolved is None:
+        if recapture is not None:
+            require(resolved is None, ERROR, 403)
+            credential = await self.custody.credential_for_status_read(pair, recapture)
+            pair = credential.pair
+            require(self._pair_key(pair) == pair_key, ERROR, 403)
+            credential_id = credential.credential_id
+        elif resolved is None:
             token, credential_id = await self.custody.credential(pair)
             credential = self.custody.tasks.get(asyncio.current_task())
             require(credential is not None and credential.credential_id == credential_id
@@ -441,9 +481,9 @@ class NativePairedTransport:
         require(credential.pair is pair, ERROR, 403)
 
         async def verify():
-            await committed_owner()
+            await committed_owner(pair)
             await self.custody.current(credential)
-            require(epoch is self._epoch and owner_current() and self.service.monotonic() < deadline
+            require(epoch is self._epoch and owner_current(pair) and self.service.monotonic() < deadline
                     and self._wall_ms() < wall_end, ERROR, 403)
 
         key, store = await self._key(pair, credential, verify, existing_only=existing_only)
@@ -464,11 +504,13 @@ class NativePairedTransport:
         if profile is not None:
             original["attestation_profile"] = profile
         path = os.fspath(store.path) + "." + pair_binding + ".original"
-        return _Attempt(epoch, original, credential, owner_current, key, spki, deadline, wall_end), path, verify
+        return _Attempt(epoch, original, credential, lambda: owner_current(pair), key, spki, deadline, wall_end), path, verify
 
-    async def _prepare(self, pair, pair_key, environment, epoch, *, expired_predecessor_id=None):
+    async def _prepare(self, pair, pair_key, environment, epoch, *, expired_predecessor_id=None, recapture=None):
         attempt, path, verify = await self._context(pair, pair_key, environment, epoch,
-                                                    existing_only=expired_predecessor_id is not None)
+                                                    existing_only=expired_predecessor_id is not None,
+                                                    recapture=recapture)
+        pair = attempt.credentials.pair
         executor = pair.hass.async_add_executor_job
         previous, recovery = await executor(_read_original_record, path, attempt.original)
         await verify()
@@ -600,7 +642,8 @@ class NativePairedTransport:
             try:
                 try:
                     attempt = await self._prepare(pair, pair_key, apns_environment, epoch,
-                                                  expired_predecessor_id=expired_predecessor_id)
+                                                  expired_predecessor_id=expired_predecessor_id,
+                                                  recapture=lambda: self._pair(headers))
                 except SurfacePushError:
                     raise
                 except (OSError, ValueError, TypeError, KeyError):
@@ -613,7 +656,7 @@ class NativePairedTransport:
         if expired_predecessor_id is not None:
             transcript = canonical([RECOVER_EXPIRED_EVIDENCE_DOMAIN, "POST", PREFIX + "challenge",
                 payload["operation_id"], expired_predecessor_id, payload["pair_binding"]]).encode("utf-8")
-            signature = await pair.hass.async_add_executor_job(_sign, attempt.key, transcript)
+            signature = await attempt.credentials.pair.hass.async_add_executor_job(_sign, attempt.key, transcript)
             payload.update(expired_predecessor_id=expired_predecessor_id, expired_predecessor_signature_b64url=signature)
         body = await self._post(attempt, "challenge", payload)
         profile = _profile_fields(attempt.original)
@@ -729,8 +772,8 @@ class NativePairedTransport:
                 and ordinary_alert_realm(pair.client_type, environment), ERROR, 403)
         return await self._registered_alert(pair, operation_id, environment, permit_renewal=permit_renewal)
 
-    async def registered_alert_event_evidence(self, pair):
-        return await self._registered_alert(pair, None, None)
+    async def registered_alert_event_evidence(self, pair, *, resolved=None):
+        return await self._registered_alert(pair, None, None, resolved=resolved)
 
     async def _registered_ios(self, pair, operation_id, environment):
         require(pair.client_type == "ios", ERROR, 403)

@@ -191,6 +191,47 @@ class ReadinessTests(fixture.DirectRichContextTests):
         self.assertEqual(response.status, 503)
         transport.assert_not_called()
 
+    async def test_direct_readiness_rechecks_consent_and_evidence_after_relay_cache_write(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.consent(True, 0)
+        initial = self.runtime.surface_pair_registration
+        evidence_reads = []
+
+        async def credential(pair, recapture):
+            return pair
+
+        async def evidence(pair, operation, environment, *, resolved):
+            self.assertIs(pair, resolved)
+            evidence_reads.append(pair.registration)
+
+            async def current():
+                self.assertTrue(pair.current())
+
+            return None, 100, current
+
+        def cache_write_once():
+            if self.runtime.surface_pair_registration is initial:
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                   field=CONF_LAST_DEVICE_STATUS, value={"ready": True})
+
+        relay = {**self.reply, "version": 1, "token_role": "live_activity_update", "terminal_end_only": True}
+        del relay["contract_version"]
+        session = self.reply_session(value=relay, before=cache_write_once)
+        neutral = SimpleNamespace(custody=SimpleNamespace(credential_for_status_read=credential),
+                                  direct_activity_evidence=evidence, _wall_ms=lambda: 1)
+        with self.transport(session):
+            result = await readiness.read_live_activity_readiness(
+                self.hass, self.headers, **self.scope, service_current=lambda: True, neutral=neutral,
+                transport_operation_id="00000000-0000-4000-8000-000000000001", consent_revision=1,
+            )
+        self.assertTrue(result["ready"])
+        self.assertEqual(len(session.calls), 2)
+        successor = self.runtime.surface_pair_registration
+        self.assertIs(initial.acknowledgement, successor.acknowledgement)
+        self.assertEqual(evidence_reads, [initial, successor])
+
     async def test_old_positive_readback_cannot_survive_live_activity_off_then_on(self):
         first = await self.consent(True, 0)
         entered, release = asyncio.Event(), asyncio.Event()

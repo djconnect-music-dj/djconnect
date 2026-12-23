@@ -262,6 +262,44 @@ class WatchMomentOwnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(self.authority.dispatches[0]), {"event", "challenge", "signature"})
         self.assertNotIn("bearer", str(self.authority.dispatches[0]))
 
+    async def test_committed_event_survives_status_cache_write_before_claim(self):
+        await self._assert_cache_write_during_verification(change_recipient=False)
+
+    async def test_status_cache_write_cannot_recover_changed_moment_recipient(self):
+        await self._assert_cache_write_during_verification(change_recipient=True)
+
+    async def _assert_cache_write_during_verification(self, *, change_recipient):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        original = self.watch_runtime.surface_pair_registration
+        persistence = original.journal.persistence
+        transaction = persistence.async_in_transaction
+
+        async def cache_write(read, *args, **kwargs):
+            result = await transaction(read, *args, **kwargs)
+            if (read.__qualname__.endswith("_durable_pair.<locals>.read")
+                    and self.watch_runtime.surface_pair_registration is original):
+                persist_pair_cache(
+                    self.watch_runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                if change_recipient:
+                    key = _DEVICE + "|watchos"
+                    status = self.watch_runtime.push_status[key]
+                    self.watch_runtime.push_status[key] = {**status, "registration_id": "replacement"}
+            return result
+
+        outcome = (PushOutcome.WITHHELD, None) if change_recipient else (PushOutcome.PROVIDER_ACCEPTED, 200)
+        with patch.object(persistence, "async_in_transaction", side_effect=cache_write):
+            self.assertEqual(await self._send(), outcome)
+            self.assertEqual(await self._send(), (PushOutcome.WITHHELD, None))
+        self.assertIsNot(self.watch_runtime.surface_pair_registration, original)
+        count = 0 if change_recipient else 1
+        self.assertEqual(len(self.authority.offered), count)
+        self.assertEqual(len(self.authority.dispatches), count)
+
     async def test_foreign_stale_or_unqualified_evidence_cannot_offer(self):
         self.domain[WATCH_MOMENT_OWNER] = self.owner
         invalid = (

@@ -90,6 +90,95 @@ class PushTest(unittest.TestCase):
         self.assertEqual(hass.session.calls, [])
         self.assertTrue(runtime.push_status[device + "|ios"]["push_registered"])
 
+    def _watch_owner_probe(self):
+        from unittest.mock import patch
+
+        runtime = self._runtime()
+        device = "djconnect-watchos-ABCDEFGHIJKL"
+        runtime.device_token = "synthetic-watch-pair"
+        runtime.entry.data.update(device_id=device, client_type="watchos")
+        scope = (object(), 1, "a" * 32, "synthetic-profile")
+        tag = self.push._watch_ask_dj_receipt_tag(
+            runtime, "ha-install-1", device, "watch-receipt", self.push._hash_value("watch-owner"), scope,
+        )
+        runtime.push_status = {device + "|watchos": {
+            "push_registered": True, "push_environment": "sandbox", "registration_id": "watch-receipt",
+            "watch_ask_dj_owner_tag": tag,
+        }}
+        profile = patch.object(self.push, "_watch_ask_dj_profile", return_value=scope)
+        profile.start()
+        self.addCleanup(profile.stop)
+        hass = types.SimpleNamespace(session=FakeSession(), data={"djconnect": {"entry-1": runtime}})
+        hass.session.response = FakeResponse(data={
+            "ok": True, "state": "active", "affected_categories": [], "ask_dj_v1": {"current": True},
+        })
+
+        def status(user_id="watch-owner"):
+            return asyncio.run(self.push.async_status(
+                hass, runtime, user_id=user_id, device_id=device, client_type="watchos",
+            ))
+
+        return hass, runtime, device, status
+
+    def test_watch_ask_dj_status_survives_device_cache_during_and_after_readback(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+
+        hass, runtime, _, status = self._watch_owner_probe()
+        response = hass.session.response
+
+        class CacheWritten(FakeResponse):
+            async def json(self):
+                runtime.entry.data = {**runtime.entry.data, CONF_LAST_DEVICE_STATUS: {"online": True}}
+                return await super().json()
+
+        hass.session.response = CacheWritten(data=response.data)
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        runtime.entry.data = {**runtime.entry.data, CONF_LAST_DEVICE_STATUS: {"online": False}}
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 1)
+
+    def test_watch_ask_dj_owner_check_has_own_probe_budget(self):
+        hass, runtime, _, status = self._watch_owner_probe()
+
+        self.assertFalse(status("other-user")["watch_ask_dj_owner_ready"])
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        runtime.push_registration_probe = None
+        self.assertFalse(status("other-user")["watch_ask_dj_owner_ready"])
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 3)
+        self.assertNotIn("ask_dj_v1", hass.session.calls[2]["json"])
+        self.assertNotIn("ask_dj_v1", hass.session.calls[0]["json"])
+        self.assertEqual(hass.session.calls[1]["json"]["ask_dj_v1"], {
+            "expected_ha_user_hash": self.push._hash_value("watch-owner"),
+        })
+
+    def test_watch_ask_dj_revocation_clears_proof_even_on_general_probe(self):
+        hass, _, _, status = self._watch_owner_probe()
+
+        self.assertTrue(status()["watch_ask_dj_owner_ready"])
+        hass.session.response = FakeResponse(data={
+            "ok": True, "state": "revoked", "affected_categories": ["ask_dj"],
+        })
+        other = status("other-user")
+        self.assertFalse(other["push_registered"])
+        self.assertFalse(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 2)
+
+    def test_watch_ask_dj_readback_does_not_authorize_replaced_registration(self):
+        hass, runtime, device, status = self._watch_owner_probe()
+        response = hass.session.response
+
+        class ReplacedReceipt(FakeResponse):
+            async def json(self):
+                runtime.push_status[device + "|watchos"] = {
+                    "push_registered": True, "push_environment": "sandbox", "registration_id": "replacement",
+                }
+                return await super().json()
+
+        hass.session.response = ReplacedReceipt(data=response.data)
+        self.assertFalse(status()["watch_ask_dj_owner_ready"])
+        self.assertEqual(len(hass.session.calls), 1)
+
     def test_only_exact_relay_revocation_clears_selected_categories_and_requires_replacement(self):
         runtime = self._runtime()
         device = "djconnect-ios-ABCDEFGHIJKL"
@@ -1199,6 +1288,59 @@ class PushTest(unittest.TestCase):
                     "registration_id": "test-receipt",
                 })
 
+    def test_mac_test_push_preserves_acceptance_during_device_status_write(self):
+        self._assert_mac_test_push_during_status_write(replace_receipt=False)
+
+    def test_mac_test_push_does_not_apply_acceptance_to_a_replaced_receipt(self):
+        self._assert_mac_test_push_during_status_write(replace_receipt=True)
+
+    def _assert_mac_test_push_during_status_write(self, *, replace_receipt):
+        const = importlib.import_module("custom_components.djconnect.const")
+        runtime = self._runtime()
+        device = "djconnect-macos-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="macos")
+        runtime.push_status = {device + "|macos": {"registration_id": "test-receipt", "push_registered": True}}
+        session = FakeSession()
+        hass = types.SimpleNamespace(session=session, data={"djconnect": {"entry-1": runtime}})
+
+        class StatusWrite(FakeResponse):
+            async def json(self):
+                runtime.entry.data = {**runtime.entry.data, const.CONF_LAST_DEVICE_STATUS: {"online": True}}
+                if replace_receipt:
+                    runtime.push_status[device + "|macos"] = {
+                        "registration_id": "replacement", "push_registered": True,
+                    }
+                return await super().json()
+
+        session.response = StatusWrite(data={"ok": True, "state": "accepted"})
+        result = asyncio.run(self.push.async_send_event(
+            hass, runtime, user_id=None, event_type="test_push",
+            source_device_id=device, client_type="macos", explicit_user_request=True,
+        ))
+        if replace_receipt:
+            self.assertEqual(result["error"], "test_push_delivery_unknown")
+        else:
+            self.assertTrue(result.get("provider_accepted"))
+        self.assertEqual(len(session.calls), 1)
+
+    def test_mac_discovery_error_cannot_erase_registered_push_state(self):
+        runtime = self._runtime()
+        device = "djconnect-macos-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="macos")
+        status = {"registration_id": "test-receipt", "push_registered": True, "push_environment": "sandbox"}
+        runtime.push_status = {device + "|macos": status}
+        session = FakeSession()
+        session.response = FakeResponse(status=400, data={"error": "invalid_event_type"})
+        hass = types.SimpleNamespace(session=session, data={"djconnect": {"entry-1": runtime}})
+
+        result = asyncio.run(self.push.async_send_event(
+            hass, runtime, user_id=None, event_type="music_discovery_ready",
+            source_device_id=device, client_type="macos",
+        ))
+        self.assertEqual(result["sent"], 0)
+        self.assertEqual(result["error"], "invalid_event_type")
+        self.assertIs(runtime.push_status[device + "|macos"], status)
+
     def test_registration_keeps_test_permission_independent_of_other_channels(self) -> None:
         runtime = self._runtime()
         payload = {"device_id": "djconnect-watchos-ABCDEFGHIJKL", "client_type": "watchos",
@@ -1256,6 +1398,7 @@ class PushTest(unittest.TestCase):
     def test_music_discovery_ready_posts_generic_refresh_payload(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession())
         runtime = self._runtime()
+        hass.session.response = FakeResponse(data={"ok": True, "matched": 1, "delivered": 1, "failed": 0})
 
         result = asyncio.run(
             self.push.async_send_event(

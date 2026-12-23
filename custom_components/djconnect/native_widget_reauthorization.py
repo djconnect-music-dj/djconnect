@@ -113,7 +113,7 @@ class NativeWidgetReauthorization:
         return record
 
     async def challenge(self, payload, headers):
-        from .native_pair_enrollment import ConsentFence, _durable_pair
+        from .native_pair_enrollment import ConsentFence
         from .native_widget_consent import read_widget_consent
         from .native_pair_retirement import NativePairRetirementJournal
         from .hybrid_service import PairedAuthority
@@ -167,8 +167,15 @@ class NativeWidgetReauthorization:
         self.operations[operation] = None
         self.deadlines[operation] = mono + 120
         try:
-            await _durable_pair(pair)
-            token, credential_id = await service.credential(pair)
+            # No operation has reached Relay. Its credential lookup may adopt
+            # a proven cache-only successor before capturing consent and the role.
+            resolved = await service._installation.credential_for_status_read(
+                pair, lambda: self._caller(payload, headers),
+            )
+            self._selected()
+            require(operation in self.operations and self.operations[operation] is None, _ERROR, 403)
+            pair = resolved.pair
+            token, credential_id = resolved.original[1], resolved.credential_id
             binding = pair.registration.binding
             fence = service.consent_fences.setdefault(binding, ConsentFence())
             def consent_current():

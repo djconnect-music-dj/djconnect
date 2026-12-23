@@ -5605,6 +5605,24 @@ def _safe_intra_track_insight(raw_insight: dict[str, Any]) -> dict[str, Any]:
     return {"track": safe_track, "analysis": safe_analysis}
 
 
+def _moment_notification_kind(moment: DJMoment) -> str:
+    """Select an existing catalogue label without exposing Moment content."""
+    from .requested_moment_inventory import MOMENT_TYPES
+    from .requested_moment_proof import proof
+
+    requested = proof(moment)
+    if requested is not None and MOMENT_TYPES.get(requested.type_id) == moment.moment_type.value:
+        return requested.type_id
+    return {
+        DJMomentType.ARTIST: "artist_story",
+        DJMomentType.MUSIC_ORIGIN: "music_origin",
+        DJMomentType.LIVE_IMPRESSION: "live_impression",
+        DJMomentType.ALBUM: "album_story",
+        DJMomentType.GENRE: "genre_context",
+        DJMomentType.DJ_BULLETIN: "dj_bulletin",
+    }.get(moment.moment_type, "music_announcement")
+
+
 @dataclass(frozen=True, repr=False)
 class WatchMomentPublication:
     """Original published Moment coordinates, before recipient admission."""
@@ -5616,6 +5634,8 @@ class WatchMomentPublication:
     created_at_ms: int
     expires_at_ms: int
     locale: str
+    moment_title_kind: str | None = None
+    dj_persona: DJPersona | None = None
 
     def envelope(self, *, ha_install_id: str, ha_user_hash: str, device_id: str) -> dict:
         """Render the wire only after the delivery owner admits these coordinates."""
@@ -5636,6 +5656,8 @@ class WatchMomentPublication:
             "created_at_ms": self.created_at_ms,
             "expires_at_ms": self.expires_at_ms,
             "locale": self.locale,
+            **({"moment_title_kind": self.moment_title_kind} if self.moment_title_kind is not None else {}),
+            **({"dj_persona": self.dj_persona.value} if self.dj_persona is not None else {}),
         }
 
     async def sign_core_challenge(
@@ -8558,8 +8580,12 @@ class SessionRuntimeManager:
                 return
             monotonic_deadline = self._monotonic_source() + (expires_at_ms - now_ms) / 1000
             event_id = hashlib.sha256(f"{original.session_id}/{moment.moment_id}".encode()).hexdigest()
-            event = WatchMomentPublication(owner_profile_id, original.session_id, moment.moment_id,
-                                           event_id, created_at_ms, expires_at_ms, original.locale)
+            event = WatchMomentPublication(
+                owner_profile_id, original.session_id, moment.moment_id,
+                event_id, created_at_ms, expires_at_ms, original.locale,
+                moment_title_kind=_moment_notification_kind(moment),
+                dj_persona=moment.presentation_intent.dj_persona,
+            )
 
             def current():
                 now_ms = time.time_ns() // 1_000_000

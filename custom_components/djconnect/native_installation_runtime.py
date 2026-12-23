@@ -25,7 +25,7 @@ from .native_installation_key_custody import _private_read
 from .surface_issuer_transport import IssuerHTTPS
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceService
 from .surface_pair_journal import credential_cache_projection
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
 
 _LOGGER = logging.getLogger(__name__)
@@ -143,12 +143,13 @@ class InstallationHTTPS(IssuerHTTPS):
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)
 
-    async def post_activity_playback_update(self, action, body, token, *, guard, deadline):
+    async def post_activity_playback_update(self, action, body, token, *, guard, deadline, receipt_guard=None):
         from .live_activity_target_wire import PLAYBACK_UPDATE_PATH
         require(action in ("challenge", "update"), _ERROR, 403)
         path = PLAYBACK_UPDATE_PATH if action == "update" else PLAYBACK_UPDATE_PATH + "/challenge"
+        receipt = {"receipt_guard": receipt_guard} if receipt_guard is not None else {}
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
-            guard=guard, deadline=deadline)
+            guard=guard, deadline=deadline, **receipt)
 
     async def post_host_wake_witness(self, action, body, token, *, guard, deadline):
         from .host_wake_ordinary_wire import OFFER_PATH, PREFIX, ROLE_PATH
@@ -269,6 +270,12 @@ class InstallationCredentialCustody:
 
         return await self._resolve_credential(pair, rebind_during_resolve=rebind)
 
+    async def credential_for_new_operation(self, pair, recapture):
+        """Resolve the current pair before an owner stages its original operation."""
+        record = await self.credential_for_status_read(pair, recapture)
+        self.tasks[asyncio.current_task()] = record
+        return record
+
     async def credential(self, pair):
         record = await self._resolve_credential(pair)
         self.tasks[asyncio.current_task()] = record
@@ -276,8 +283,22 @@ class InstallationCredentialCustody:
 
     async def _resolve_credential(self, pair, *, rebind_during_resolve=None):
         original = _loaded(pair.entry)
-        record = _OriginalCredential(pair, original, "")
-        await self.current(record)
+        async def verify_durable(credential_id):
+            nonlocal pair
+            record = _OriginalCredential(pair, original, credential_id)
+            try:
+                await self.current(record)
+            except SurfacePushError:
+                if rebind_during_resolve is None or pair.current():
+                    raise
+                # A proof-free status read can recapture an explicit non-authority
+                # cache successor. Repeat the durable check, never the Relay call.
+                pair = rebind_during_resolve()
+                record = _OriginalCredential(pair, original, credential_id)
+                await self.current(record)
+            return record
+
+        await verify_durable("")
         deadline = self.service.monotonic() + 10
 
         def guard():
@@ -292,15 +313,13 @@ class InstallationCredentialCustody:
 
         reply = await self.service.transport.resolve(original[1], guard=guard, deadline=deadline)
         guard()
-        rebind_during_resolve = None
         body = reply.body
         require(set(body) == {"contract_version", "install_credential_id", "ha_install_id"}
                 and type(body["contract_version"]) is int and body["contract_version"] == 1
                 and body["ha_install_id"] == original[2]
                 and type(body["install_credential_id"]) is str
                 and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", body["install_credential_id"]), _ERROR, 502)
-        record = _OriginalCredential(pair, original, body["install_credential_id"])
-        await self.current(record)
+        record = await verify_durable(body["install_credential_id"])
         guard()
         return record
 

@@ -329,6 +329,29 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.closed, 2)
         self.assertEqual(len(self.calls), 1)
 
+    async def test_activity_receipt_guard_cannot_authorize_sending_or_survive_owner_loss(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        owner_current = True
+
+        def send_guard():
+            self.assertFalse(self.calls, "Only the receipt guard may run after the POST starts")
+
+        def receipt_guard():
+            self.assertEqual(len(self.calls), 1)
+            if not owner_current:
+                raise SurfacePushError("original_owner_lost", 403)
+
+        async def revoke_owner():
+            nonlocal owner_current
+            owner_current = False
+
+        self.on_read = revoke_owner
+        with self.assertRaisesRegex(SurfacePushError, "original_owner_lost"):
+            await transport.post_activity_playback_update("update", {}, "djci_example",
+                guard=send_guard, receipt_guard=receipt_guard, deadline=110.0)
+        self.assertEqual(self.closed, 2)
+        self.assertEqual(len(self.calls), 1)
+
     async def test_cancellation_is_propagated_never_converted_to_ack_or_retry(self):
         async def cancelled():
             raise asyncio.CancelledError

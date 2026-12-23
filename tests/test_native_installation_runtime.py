@@ -236,7 +236,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         return self.service._paired_transport, calls
 
     async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False,
-                                      apns_environment="production", client_type="ios"):
+                                      apns_environment="production", client_type="ios", provider_receipt=None):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -307,6 +307,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             return pair_fixture.SimpleNamespace(status=200, body={
                 "event_id": event["event_id"], "expires_at_ms": event["expires_at_ms"],
                 "state": "provider_accepted", "provider_status": 200, "retry_at_ms": None,
+                **(provider_receipt or {}),
             })
 
         transport._post = api
@@ -380,6 +381,34 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         ])
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
         self.assertEqual(relay._ordinary_pending, set())
+
+    async def test_committed_mobile_moment_reports_confirmed_provider_rejection(self):
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+
+        _, publication, operation, calls = await self.portable_moment_fixture(
+            provider_receipt={"state": "provider_rejected", "provider_status": 410},
+        )
+        proofs = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "moment-rejected", "synthetic-moment-rejected")
+        proofs._store = lambda: store
+        capture = await proofs.capture(self.headers, self.alert_intent(
+            {"operation_id": operation}, channel="dj_moments_v1",
+        ))
+        await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+        tasks = []
+        self.hass.async_create_task = lambda item: tasks.append(asyncio.create_task(item))
+        relay = AppMomentRelay(self.hass)
+        self.domain["app_moment_relay"] = relay
+
+        async def current():
+            return True
+
+        with patch.object(relay, "_enqueue", side_effect=AssertionError("claimed route cannot fall back")):
+            with self.assertLogs("custom_components.djconnect.moment_app_relay", level="DEBUG") as evidence:
+                relay.publish(publication, current)
+                await asyncio.gather(*tasks)
+        self.assertIn("route=ordinary_ios state=provider_rejected provider_status=410", repr(evidence.output))
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
     async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False,
                                       apns_environment="production", client_type="ios"):
@@ -668,6 +697,59 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         ))["state"], "provider_accepted")
         self.assertEqual(calls, [f"/v1/push/moments/outbound/macos/{action}" for action in ("challenge", "dispatch")])
 
+    async def test_mac_moment_restores_recipient_during_device_status_write(self):
+        await self._mac_moment_with_device_status_write(cold=True)
+
+    async def test_mac_moment_checks_cached_recipient_during_device_status_write(self):
+        await self._mac_moment_with_device_status_write(cold=False)
+
+    async def test_mac_moment_never_rebinds_a_replaced_install_credential(self):
+        await self._mac_moment_with_device_status_write(cold=False, replace_credential=True)
+
+    async def _mac_moment_with_device_status_write(self, *, cold, replace_credential=False):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        neutral, publication, operation, calls = await self.portable_moment_fixture(
+            apns_environment="sandbox", client_type="macos",
+        )
+        transport = self.service.transport
+        post = transport._post
+        device = self.runtime.pairing_device_id
+        changes = []
+
+        async def cache_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve") and not changes:
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                changes.append(path)
+                if replace_credential:
+                    entry = self.runtime.entry
+                    entry.options = {**entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        async def current():
+            return True
+
+        with patch.object(transport, "_post", side_effect=cache_during_resolve):
+            if cold:
+                neutral.invalidate()
+                recipient = await neutral.restore_committed_alert_recipient(self.runtime, device, "macos")
+                self.assertEqual(recipient.operation_id, operation)
+            producer = self.service._portable_moments
+            if replace_credential:
+                with self.assertRaises(SurfacePushError):
+                    await producer.send_once(self.runtime, device, publication, current, client_type="macos")
+                self.assertEqual(len(changes), 1)
+                self.assertEqual(calls, [])
+                return
+            result = await producer.send_once(self.runtime, device, publication, current, client_type="macos")
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
+
     async def test_mac_moment_declines_mobile_audience_before_dispatch(self):
         _, publication, _, calls = await self.portable_moment_fixture(
             apns_environment="sandbox", client_type="macos",
@@ -764,6 +846,48 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         signed = await proofs.sign_challenge(captured, self.alert_challenge(original))
         self.assertEqual(signed["original"], original)
         self.assertNotIn(request["apns_token"], canonical(signed))
+
+    async def test_ordinary_ask_dj_survives_device_status_during_credential_resolve(self):
+        await self._assert_ask_dj_during_credential_resolve(change_credential=False)
+
+    async def test_mac_ask_dj_survives_device_status_during_credential_resolve(self):
+        await self._assert_ask_dj_during_credential_resolve(change_credential=False, client_type="macos")
+
+    async def test_ordinary_ask_dj_withholds_after_credential_change_during_resolve(self):
+        await self._assert_ask_dj_during_credential_resolve(change_credential=True)
+
+    async def _assert_ask_dj_during_credential_resolve(self, *, change_credential, client_type="ios"):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        _, calls = await self.ordinary_ask_dj_fixture(
+            client_type=client_type, apns_environment="sandbox" if client_type == "macos" else "production",
+        )
+        transport = self.service.transport
+        post = transport._post
+        resolves = []
+
+        async def change_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve"):
+                resolves.append(path)
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                if change_credential:
+                    entry = self.runtime.entry
+                    entry.options = {**entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        with patch.object(transport, "_post", side_effect=change_during_resolve):
+            if change_credential:
+                with self.assertRaises(SurfacePushError):
+                    await self.send_ordinary_ask_dj(client_type=client_type)
+            else:
+                result = await self.send_ordinary_ask_dj(client_type=client_type)
+                self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual(len(resolves), 1)
+        self.assertEqual([action for action, _ in calls], [] if change_credential else ["challenge", "dispatch"])
 
     async def test_ordinary_ask_dj_requires_unchanged_response_owner_at_signing(self):
         _, calls = await self.ordinary_ask_dj_fixture()
@@ -1246,6 +1370,84 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         with self.assertRaisesRegex(SurfacePushError, "ordinary_alert_consent_unavailable"):
             await proofs.capture(self.headers, self.alert_intent(pair))
         self.assertEqual(len(calls), count)
+
+    async def test_iphone_first_widget_challenge_survives_status_write(self):
+        await self.production()
+        changed = self._change_cache_during_next_resolve()
+        status, challenge = await self.post("challenge")
+        self.assertEqual(status, 200, challenge)
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(sum(path.endswith("/publisher/operation") for path, _ in self.production_calls), 1)
+        self.assertEqual(sum(path.endswith("/key/challenge") for path, _ in self.production_calls), 1)
+        status, receipt = await self.post("register", operation_id=challenge["operation_id"],
+                                          apple_proof=self.proof())
+        self.assertEqual(status, 200, receipt)
+        self.assertEqual(receipt["state"], "registered")
+
+    async def test_iphone_paired_transport_challenge_survives_status_write(self):
+        neutral, calls = await self.paired_transport_fixture()
+        changed = self._change_cache_during_next_resolve()
+        result = await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(result["original"]["client_type"], "ios")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in calls], ["challenge"])
+        receipt = await neutral.register(
+            self.headers, operation_id=result["original"]["operation_id"],
+            apple_proof={"key_id_b64": "A"*43+"=", "proof_b64": "QQ=="},
+        )
+        self.assertEqual(receipt["state"], "registered")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in calls], ["challenge", "register"])
+
+    async def test_iphone_paired_transport_rejects_replaced_credential_during_status_write(self):
+        neutral, calls = await self.paired_transport_fixture()
+        changed = self._change_cache_during_next_resolve(replace_credential=True)
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(calls, [])
+        self.assertEqual(neutral._attempts, {})
+
+    async def test_iphone_cache_recovery_does_not_replace_the_original_profile(self):
+        neutral, calls = await self.paired_transport_fixture()
+
+        async def change_profile():
+            await self.profiles.async_create_profile("Successor", profile_id="synthetic-successor")
+            await self.profiles.async_upsert_device(
+                self.runtime.pairing_device_id, "ios", linked_profile_id="synthetic-successor",
+            )
+
+        changed = self._change_cache_during_next_resolve(on_resolve=change_profile)
+        with self.assertRaises(SurfacePushError):
+            await neutral.challenge(self.headers, apns_environment="production")
+        self.assertEqual(len(changed), 1)
+        self.assertEqual(calls, [])
+        self.assertEqual(neutral._attempts, {})
+
+    def _change_cache_during_next_resolve(self, *, replace_credential=False, on_resolve=None):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        transport = self.service.transport
+        post = transport._post
+        changed = []
+
+        async def cache_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve") and not changed:
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                if replace_credential:
+                    self.entry.options = {**self.entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+                changed.append(path)
+                if on_resolve is not None:
+                    await on_resolve()
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        capture = patch.object(transport, "_post", side_effect=cache_during_resolve)
+        capture.start()
+        self.addCleanup(capture.stop)
+        return changed
 
     async def test_neutral_pair_uses_own_core_key_without_widget_and_retires_exact_original(self):
         from custom_components.djconnect.native_paired_transport import PREFIX
@@ -1770,6 +1972,64 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"])
         self.assertFalse(Path(self.key_store.path).exists())
         self.assertNotIn(asyncio.current_task(), self.service._installation.tasks)
+
+    async def test_widget_bootstrap_recovers_diagnostic_cache_during_both_durable_reads(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.native_pair_enrollment import _read_entry
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.production()
+        initial = self.runtime.surface_pair_registration
+        executor = self.hass.async_add_executor_job
+        for phase in ("before_relay", "after_relay"):
+            with self.subTest(phase=phase):
+                changes = []
+                first_call = len(self.production_calls)
+
+                async def write_during_read(function, *args):
+                    result = await executor(function, *args)
+                    after_relay = len(self.production_calls) > first_call
+                    if function is _read_entry and not changes and after_relay == (phase == "after_relay"):
+                        changes.append(phase)
+                        persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                           field=CONF_LAST_DEVICE_STATUS, value={"phase": phase})
+                        self.save_credential()
+                    return result
+
+                with patch.object(self.hass, "async_add_executor_job", side_effect=write_during_read):
+                    result = await self.post("bootstrap")
+                self.assertEqual(changes, [phase])
+                self.assertEqual(result, (200, {"contract_version": 1, "ready": True}))
+                self.assertEqual([path for path, _ in self.production_calls[first_call:]],
+                                 ["/v1/push/native/installation/resolve"])
+        self.assertIs(initial.acknowledgement, self.runtime.surface_pair_registration.acknowledgement)
+        self.assertFalse(Path(self.key_store.path).exists())
+        self.assertNotIn(asyncio.current_task(), self.service._installation.tasks)
+
+    async def test_widget_bootstrap_refuses_changed_push_authority_after_relay(self):
+        from custom_components.djconnect.const import CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.native_pair_enrollment import _read_entry
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.production()
+        initial = self.runtime.surface_pair_registration
+        executor = self.hass.async_add_executor_job
+
+        async def change_authority(function, *args):
+            result = await executor(function, *args)
+            if function is _read_entry and self.production_calls:
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                   field=CONF_LAST_PUSH_STATUS, value={})
+                self.save_credential()
+            return result
+
+        with patch.object(self.hass, "async_add_executor_job", side_effect=change_authority):
+            code, result = await self.post("bootstrap")
+        self.assertIn(code, (403, 503))
+        self.assertNotIn("ready", result)
+        self.assertFalse(initial.current_widget_pair())
+        self.assertEqual(len(self.production_calls), 1)
+        self.assertFalse(Path(self.key_store.path).exists())
 
     async def test_widget_bootstrap_denies_push_cache_and_pairing_changes(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
