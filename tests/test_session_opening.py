@@ -91,7 +91,7 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
     async def test_watch_handoff_requires_original_retained_publication(self):
         deliveries = []
         self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
-        session = await self.start()
+        session = await self.start(persona='festival_dj')
         self.assertEqual(deliveries, [])
         moment = await self.open(session)
         self.assertIsNotNone(moment)
@@ -113,9 +113,10 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(set(envelope), {"version", "event_type", "event_id", "ha_install_id",
                                  "ha_user_hash", "device_id", "session_id", "moment_id",
-                                 "created_at_ms", "expires_at_ms", "locale", "moment_title_kind"})
+                                 "created_at_ms", "expires_at_ms", "locale", "moment_title_kind", "dj_persona"})
                 self.assertEqual(envelope["event_type"], "dj_moment_published")
                 self.assertEqual(envelope["moment_title_kind"], "music_announcement")
+                self.assertEqual(envelope["dj_persona"], "festival_dj")
                 self.assertEqual(envelope["device_id"], target)
                 self.assertEqual(envelope["event_id"], event.event_id)
                 self.assertEqual(envelope["expires_at_ms"], event.expires_at_ms)
