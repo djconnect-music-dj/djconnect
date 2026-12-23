@@ -1771,6 +1771,64 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertFalse(Path(self.key_store.path).exists())
         self.assertNotIn(asyncio.current_task(), self.service._installation.tasks)
 
+    async def test_widget_bootstrap_recovers_diagnostic_cache_during_both_durable_reads(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.native_pair_enrollment import _read_entry
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.production()
+        initial = self.runtime.surface_pair_registration
+        executor = self.hass.async_add_executor_job
+        for phase in ("before_relay", "after_relay"):
+            with self.subTest(phase=phase):
+                changes = []
+                first_call = len(self.production_calls)
+
+                async def write_during_read(function, *args):
+                    result = await executor(function, *args)
+                    after_relay = len(self.production_calls) > first_call
+                    if function is _read_entry and not changes and after_relay == (phase == "after_relay"):
+                        changes.append(phase)
+                        persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                           field=CONF_LAST_DEVICE_STATUS, value={"phase": phase})
+                        self.save_credential()
+                    return result
+
+                with patch.object(self.hass, "async_add_executor_job", side_effect=write_during_read):
+                    result = await self.post("bootstrap")
+                self.assertEqual(changes, [phase])
+                self.assertEqual(result, (200, {"contract_version": 1, "ready": True}))
+                self.assertEqual([path for path, _ in self.production_calls[first_call:]],
+                                 ["/v1/push/native/installation/resolve"])
+        self.assertIs(initial.acknowledgement, self.runtime.surface_pair_registration.acknowledgement)
+        self.assertFalse(Path(self.key_store.path).exists())
+        self.assertNotIn(asyncio.current_task(), self.service._installation.tasks)
+
+    async def test_widget_bootstrap_refuses_changed_push_authority_after_relay(self):
+        from custom_components.djconnect.const import CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.native_pair_enrollment import _read_entry
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.production()
+        initial = self.runtime.surface_pair_registration
+        executor = self.hass.async_add_executor_job
+
+        async def change_authority(function, *args):
+            result = await executor(function, *args)
+            if function is _read_entry and self.production_calls:
+                persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                   field=CONF_LAST_PUSH_STATUS, value={})
+                self.save_credential()
+            return result
+
+        with patch.object(self.hass, "async_add_executor_job", side_effect=change_authority):
+            code, result = await self.post("bootstrap")
+        self.assertIn(code, (403, 503))
+        self.assertNotIn("ready", result)
+        self.assertFalse(initial.current_widget_pair())
+        self.assertEqual(len(self.production_calls), 1)
+        self.assertFalse(Path(self.key_store.path).exists())
+
     async def test_widget_bootstrap_denies_push_cache_and_pairing_changes(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
         from custom_components.djconnect.surface_pair_journal import persist_pair_cache
