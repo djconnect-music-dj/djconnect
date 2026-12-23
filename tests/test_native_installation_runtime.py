@@ -697,6 +697,59 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         ))["state"], "provider_accepted")
         self.assertEqual(calls, [f"/v1/push/moments/outbound/macos/{action}" for action in ("challenge", "dispatch")])
 
+    async def test_mac_moment_restores_recipient_during_device_status_write(self):
+        await self._mac_moment_with_device_status_write(cold=True)
+
+    async def test_mac_moment_checks_cached_recipient_during_device_status_write(self):
+        await self._mac_moment_with_device_status_write(cold=False)
+
+    async def test_mac_moment_never_rebinds_a_replaced_install_credential(self):
+        await self._mac_moment_with_device_status_write(cold=False, replace_credential=True)
+
+    async def _mac_moment_with_device_status_write(self, *, cold, replace_credential=False):
+        from custom_components.djconnect.const import CONF_DJCONNECT_INSTALL_TOKEN, CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        neutral, publication, operation, calls = await self.portable_moment_fixture(
+            apns_environment="sandbox", client_type="macos",
+        )
+        transport = self.service.transport
+        post = transport._post
+        device = self.runtime.pairing_device_id
+        changes = []
+
+        async def cache_during_resolve(origin, path, body, headers, *, guard, deadline):
+            if path.endswith("/resolve") and not changes:
+                persist_pair_cache(
+                    self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                    field=CONF_LAST_DEVICE_STATUS, value={"ready": True},
+                )
+                changes.append(path)
+                if replace_credential:
+                    entry = self.runtime.entry
+                    entry.options = {**entry.options, CONF_DJCONNECT_INSTALL_TOKEN: "djci_" + "Z" * 43}
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        async def current():
+            return True
+
+        with patch.object(transport, "_post", side_effect=cache_during_resolve):
+            if cold:
+                neutral.invalidate()
+                recipient = await neutral.restore_committed_alert_recipient(self.runtime, device, "macos")
+                self.assertEqual(recipient.operation_id, operation)
+            producer = self.service._portable_moments
+            if replace_credential:
+                with self.assertRaises(SurfacePushError):
+                    await producer.send_once(self.runtime, device, publication, current, client_type="macos")
+                self.assertEqual(len(changes), 1)
+                self.assertEqual(calls, [])
+                return
+            result = await producer.send_once(self.runtime, device, publication, current, client_type="macos")
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(result["state"], "provider_accepted")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
+
     async def test_mac_moment_declines_mobile_audience_before_dispatch(self):
         _, publication, _, calls = await self.portable_moment_fixture(
             apns_environment="sandbox", client_type="macos",

@@ -1199,6 +1199,59 @@ class PushTest(unittest.TestCase):
                     "registration_id": "test-receipt",
                 })
 
+    def test_mac_test_push_preserves_acceptance_during_device_status_write(self):
+        self._assert_mac_test_push_during_status_write(replace_receipt=False)
+
+    def test_mac_test_push_does_not_apply_acceptance_to_a_replaced_receipt(self):
+        self._assert_mac_test_push_during_status_write(replace_receipt=True)
+
+    def _assert_mac_test_push_during_status_write(self, *, replace_receipt):
+        const = importlib.import_module("custom_components.djconnect.const")
+        runtime = self._runtime()
+        device = "djconnect-macos-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="macos")
+        runtime.push_status = {device + "|macos": {"registration_id": "test-receipt", "push_registered": True}}
+        session = FakeSession()
+        hass = types.SimpleNamespace(session=session, data={"djconnect": {"entry-1": runtime}})
+
+        class StatusWrite(FakeResponse):
+            async def json(self):
+                runtime.entry.data = {**runtime.entry.data, const.CONF_LAST_DEVICE_STATUS: {"online": True}}
+                if replace_receipt:
+                    runtime.push_status[device + "|macos"] = {
+                        "registration_id": "replacement", "push_registered": True,
+                    }
+                return await super().json()
+
+        session.response = StatusWrite(data={"ok": True, "state": "accepted"})
+        result = asyncio.run(self.push.async_send_event(
+            hass, runtime, user_id=None, event_type="test_push",
+            source_device_id=device, client_type="macos", explicit_user_request=True,
+        ))
+        if replace_receipt:
+            self.assertEqual(result["error"], "test_push_delivery_unknown")
+        else:
+            self.assertTrue(result.get("provider_accepted"))
+        self.assertEqual(len(session.calls), 1)
+
+    def test_mac_discovery_error_cannot_erase_registered_push_state(self):
+        runtime = self._runtime()
+        device = "djconnect-macos-ABCDEFGHIJKL"
+        runtime.entry.data.update(device_id=device, client_type="macos")
+        status = {"registration_id": "test-receipt", "push_registered": True, "push_environment": "sandbox"}
+        runtime.push_status = {device + "|macos": status}
+        session = FakeSession()
+        session.response = FakeResponse(status=400, data={"error": "invalid_event_type"})
+        hass = types.SimpleNamespace(session=session, data={"djconnect": {"entry-1": runtime}})
+
+        result = asyncio.run(self.push.async_send_event(
+            hass, runtime, user_id=None, event_type="music_discovery_ready",
+            source_device_id=device, client_type="macos",
+        ))
+        self.assertEqual(result["sent"], 0)
+        self.assertEqual(result["error"], "invalid_event_type")
+        self.assertIs(runtime.push_status[device + "|macos"], status)
+
     def test_registration_keeps_test_permission_independent_of_other_channels(self) -> None:
         runtime = self._runtime()
         payload = {"device_id": "djconnect-watchos-ABCDEFGHIJKL", "client_type": "watchos",
@@ -1256,6 +1309,7 @@ class PushTest(unittest.TestCase):
     def test_music_discovery_ready_posts_generic_refresh_payload(self) -> None:
         hass = types.SimpleNamespace(session=FakeSession())
         runtime = self._runtime()
+        hass.session.response = FakeResponse(data={"ok": True, "matched": 1, "delivered": 1, "failed": 0})
 
         result = asyncio.run(
             self.push.async_send_event(
