@@ -1,0 +1,48 @@
+{
+  "approval": {
+    "authority_record": "The owner requested internal Apple signing for enrolled devices. The protected release descriptor and qualified controller must independently authorize this exact request.",
+    "effect": "Signing evidence only for macbook. No installation, delivery or distribution.",
+    "state": "REQUIRES_PROTECTED_DESCRIPTOR"
+  },
+  "artifact_bindings": [
+    {
+      "artifact_id": "928009186",
+      "artifact_sha256": "20f77ce6694fb23de39321c1f04f23a57f756ca950c0ffc4b2118c902d23fa31",
+      "github_release_asset_id": 928009186,
+      "github_repository_id": 1444773078,
+      "paired_watch_validation": "disabled",
+      "signing": "local_developer_provisioning_required",
+      "target": "apple_private_device",
+      "target_device": "macbook"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "macbook"
+    ]
+  },
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.49-40634-macbook",
+  "platform_version": "4.1",
+  "private_release_evidence": {
+    "main_ci_run": 51324709609,
+    "packaging_attempt": 3,
+    "packaging_evidence_artifact_id": 17661750658,
+    "packaging_run": 51326243454,
+    "release_id": 494577062,
+    "release_tag": "apple-internal-4.1.49-40634-31084ba5"
+  },
+  "release_profile": "INTERNAL_RELEASE",
+  "release_version": "4.1.49",
+  "repositories": [
+    {
+      "build_number": "40634",
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "31084ba5b7868409dd30563f2789e1af2c98bf65",
+      "version": "4.1.49"
+    }
+  ],
+  "schema_version": 1,
+  "status": "PROTECTED_CORE_REVIEW_REQUIRED"
+}
