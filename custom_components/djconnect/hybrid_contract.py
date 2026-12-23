@@ -108,6 +108,26 @@ def _encode_frame(item):
     return json.dumps(item, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
+_LIVE_MEDIA_PERMISSIONS = ("current_display_allowed", "active_flow_display_allowed")
+
+
+def _retained_session_media(rows, *, session_id, admissions):
+    """Keep only media the retained cards are still admitted to display."""
+    media = []
+    for row in rows:
+        admission = admissions.get(row.get("moment_id"))
+        if admission is None or row.get("session_id") != session_id:
+            continue
+        if not any(admission.get(permission) is True for permission in _LIVE_MEDIA_PERMISSIONS):
+            continue
+        artwork = row.get("artwork") or {}
+        if any(artwork.get(permission) is True and admission.get(permission) is not True
+               for permission in _LIVE_MEDIA_PERMISSIONS):
+            continue
+        media.append(row)
+    return media
+
+
 def _broadcast_frames(broadcast, *, watch=False):
     """Keep retained contributions and their original authority together."""
     delivery = broadcast.get("native_delivery") or {}
@@ -167,7 +187,20 @@ def _broadcast_frames(broadcast, *, watch=False):
                     if row["reference"].get("moment_id") in kept
                 ],
             }
+        if not watch and "session_media" in broadcast:
+            cards = {row["moment_id"] for row in compact["dj_moments"]}
+            admissions = {
+                row["moment_id"]: row for row in (compact.get("native_delivery") or {}).get("admissions", [])
+                if row["moment_id"] in cards
+            }
+            compact["session_media"] = _retained_session_media(
+                broadcast["session_media"], session_id=(broadcast.get("session") or {}).get("session_id"),
+                admissions=admissions,
+            )
         yield compact
+        # A current card can fit even when its optional media cannot.
+        if count == 1 and current and compact.get("session_media"):
+            yield {**compact, "session_media": []}
 
 
 def _active_session_frames(item, *, watch):
