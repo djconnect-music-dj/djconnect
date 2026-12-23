@@ -426,20 +426,13 @@ def _current_watch_ask_dj_readiness(runtime, user_id):
 
 async def _refresh_registration_status(hass, runtime, device_id, client_type, status, *, user_id=None):
     registration_id = _registration_id(status.get("registration_id"))
-    owner = _capture_registration_scope(hass, runtime, device_id, client_type)
+    watch = client_type == CLIENT_TYPE_WATCHOS
+    owner = _capture_registration_scope(hass, runtime, device_id, client_type, allow_device_status_cache=watch)
     if owner is None or not registration_id:
         return
     install_id = ensure_ha_install_id(runtime)
-    previous = getattr(runtime, "push_registration_probe", None)
-    now = time.monotonic()
-    if previous and previous[0] == registration_id and now - previous[1] < _REGISTRATION_STATUS_INTERVAL_SECONDS:
-        return
-    runtime.push_registration_probe = (registration_id, now)
     coordinates = {"ha_install_id": install_id, "device_id": device_id,
                    "client_type": client_type, "registration_id": registration_id}
-    watch = client_type == CLIENT_TYPE_WATCHOS
-    if watch:
-        runtime.watch_ask_dj_readiness = None
     profile_scope = _watch_ask_dj_profile(hass, device_id) if watch else None
     actor_hash = _hash_value(user_id) if profile_scope is not None else None
     if profile_scope is not None:
@@ -447,6 +440,17 @@ async def _refresh_registration_status(hass, runtime, device_id, client_type, st
         candidate = _watch_ask_dj_receipt_tag(runtime, install_id, device_id, registration_id, actor_hash, profile_scope)
         if candidate is None or type(stored_tag) is not str or not hmac.compare_digest(stored_tag, candidate):
             actor_hash = None
+    # An unqualified registration probe cannot spend the original owner's
+    # Ask DJ proof budget or discard a proof that is still current.
+    probe_attr = "watch_ask_dj_registration_probe" if actor_hash is not None else "push_registration_probe"
+    probe_scope = (registration_id, stored_tag) if actor_hash is not None else registration_id
+    previous = getattr(runtime, probe_attr, None)
+    now = time.monotonic()
+    if previous and previous[0] == probe_scope and now - previous[1] < _REGISTRATION_STATUS_INTERVAL_SECONDS:
+        return
+    setattr(runtime, probe_attr, (probe_scope, now))
+    if actor_hash is not None:
+        runtime.watch_ask_dj_readiness = None
     proof_request = (coordinates | {"ask_dj_v1": {"expected_ha_user_hash": actor_hash}}
                      if actor_hash is not None else coordinates)
     try:
@@ -474,15 +478,21 @@ async def _refresh_registration_status(hass, runtime, device_id, client_type, st
         readiness = result.get("ask_dj_v1")
         if (actor_hash is not None and type(readiness) is dict and readiness.keys() == {"current"}
                 and readiness["current"] is True and _watch_ask_dj_profile(hass, device_id) == profile_scope):
-            registration_current = _capture_registration_scope(hass, runtime, device_id, client_type)
+            registration_current = _capture_registration_scope(
+                hass, runtime, device_id, client_type, allow_device_status_cache=True,
+            )
             if registration_current is not None:
                 def current():
-                    return registration_current() and _watch_ask_dj_profile(hass, device_id) == profile_scope
+                    return (registration_current() and status.get("push_registered") is True
+                            and not status.get("revoked_categories")
+                            and _watch_ask_dj_profile(hass, device_id) == profile_scope)
 
                 runtime.watch_ask_dj_readiness = (current, actor_hash, now + _REGISTRATION_STATUS_INTERVAL_SECONDS)
     elif result.get("state") == "revoked":
         revoked = _revoked_categories(result.get("affected_categories"))
         if revoked:
+            if watch:
+                runtime.watch_ask_dj_readiness = None
             status["revoked_categories"] = sorted(set(revoked) | set(existing))
             status["push_registered"] = False
             status["last_push_error"] = "push_registration_revoked"
