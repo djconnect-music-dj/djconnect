@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class PassiveFieldExpiryContractTests(unittest.TestCase):
     def test_actual_original_frame_survives_only_shorter_field_expiry(self):
-        wire = json.loads((ROOT / 'examples/client_contracts/passive_field_expiry_v1/core-live-readiness-503-20261222-6ba8b7cf.json').read_text())
+        wire = json.loads((ROOT / 'examples/client_contracts/passive_field_expiry_v1/core-moment-title-kind-20261223-6ba8b7cf.json').read_text())
         self.assertTrue(wire['source_before_after_equal'])
         self.assertEqual(len(wire['source_pins']), 409)
         for name, digest in {**wire['source_pins'], **wire['harness_pins']}.items():
