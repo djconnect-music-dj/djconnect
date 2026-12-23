@@ -719,6 +719,8 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(self.calls), 2)
 
     async def test_existing_producer_and_composer_story_owners_are_explicitly_reachable(self):
+        from custom_components.djconnect.session_runtime import _moment_notification_kind
+
         prepare = (
             ("recording_story", base.PublicArtistNarrationTest.prepare_producer),
             ("work_composers", base.PublicArtistNarrationTest.prepare_composer),
@@ -734,6 +736,10 @@ class RequestedMomentsTest(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(result["result"]["moment"]["type"], "track")
                     self.assertEqual(result["result"]["moment"]["content"], self.answer)
                     self.assertEqual(result["type_id"], type_id)
+                    reference = result["result"]["moment"]["moment_id"]
+                    moment = next(item for item in self.session.broadcast.state.dj_moments
+                                  if item.moment_id == reference)
+                    self.assertEqual(_moment_notification_kind(moment), type_id)
                 # A newly loaded original credit is a new menu capture, not an
                 # alteration of the capture already handed to the first request.
                 self.hass.data["djconnect"]["requested_moments"].captures.clear()
