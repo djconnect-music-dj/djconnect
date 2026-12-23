@@ -269,6 +269,12 @@ class InstallationCredentialCustody:
 
         return await self._resolve_credential(pair, rebind_during_resolve=rebind)
 
+    async def credential_for_new_operation(self, pair, recapture):
+        """Resolve the current pair before an owner stages its original operation."""
+        record = await self.credential_for_status_read(pair, recapture)
+        self.tasks[asyncio.current_task()] = record
+        return record
+
     async def credential(self, pair):
         record = await self._resolve_credential(pair)
         self.tasks[asyncio.current_task()] = record

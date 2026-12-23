@@ -493,7 +493,10 @@ class NativePairEnrollment:
             deadline=min(deadline, self.monotonic() + (expiry - now_ms) / 1000))
 
     async def challenge(self, headers, *, device_id, client_type):
-        pair = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        def recapture():
+            return capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+
+        pair = recapture()
         require(client_type == "ios" or (client_type in {"macos", "watchos"} and self._installation is not None),
                 "native_platform_unavailable", 503)
         now = self.monotonic()
@@ -506,8 +509,14 @@ class NativePairEnrollment:
         reservation = (deadline, None)
         self.pending[device_id] = reservation
         try:
-            token, credential_id = await self.credential(pair)
+            if self._installation is None:
+                token, credential_id = await self.credential(pair)
+            else:
+                resolved = await self._installation.credential_for_new_operation(pair, recapture)
+                pair = resolved.pair
+                token, credential_id = resolved.original[1], resolved.credential_id
             require(self.hass.data.get("djconnect", {}).get(KEY) is self
+                    and self.pending.get(device_id) is reservation
                     and self.monotonic() < deadline, "native_pair_changed", 403)
             binding = pair.registration.binding
             fence = self.consent_fences.setdefault(binding, ConsentFence())
