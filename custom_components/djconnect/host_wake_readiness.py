@@ -21,6 +21,10 @@ _UNAVAILABLE = "native_live_activity_readiness_unavailable"
 _LOGGER = logging.getLogger(__name__)
 
 
+class _DiagnosticCacheChanged(Exception):
+    """Retry a read only after proving the exact recorded pair's cache successor."""
+
+
 async def _authority_readiness(entry, *, platform, apns_environment, current, transport_operation_id=None):
     """Ask the authenticated production authority, without a key or enrollment operation."""
     selected = _loaded(entry)
@@ -163,17 +167,37 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         original = await live_activity_consent_generation(pair, service_current=current)
         if neutral is not None:
             require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
-            resolved = await neutral.custody.credential_for_status_read(pair, recapture)
-            pair = context.pair
-            require(current(), _UNAVAILABLE, 503)
-            await live_activity_consent_generation(pair, service_current=current, expected=original)
-            _, evidence_expires, neutral_current = await neutral.direct_activity_evidence(
-                pair, transport_operation_id, apns_environment, resolved=resolved)
-            await neutral_current()
-        selected = await _authority_readiness(
-            pair.entry, platform=platform, apns_environment=apns_environment, current=current,
-            transport_operation_id=transport_operation_id,
-        )
+
+        def authority_current():
+            registration = pair.registration
+            if (registration is not None and registration.runtime.surface_pair_registration is not registration
+                    and registration.current_widget_pair()):
+                raise _DiagnosticCacheChanged
+            return current()
+
+        for remaining in (1, 0):
+            if neutral is not None:
+                resolved = await neutral.custody.credential_for_status_read(pair, recapture)
+                pair = context.pair
+                require(current(), _UNAVAILABLE, 503)
+                await live_activity_consent_generation(pair, service_current=current, expected=original)
+                _, evidence_expires, neutral_current = await neutral.direct_activity_evidence(
+                    pair, transport_operation_id, apns_environment, resolved=resolved)
+                await neutral_current()
+            try:
+                selected = await _authority_readiness(
+                    pair.entry, platform=platform, apns_environment=apns_environment, current=authority_current,
+                    transport_operation_id=transport_operation_id,
+                )
+                require(authority_current(), _UNAVAILABLE, 503)
+            except _DiagnosticCacheChanged:
+                require(remaining > 0, _UNAVAILABLE, 503)
+                pair = recapture()
+                require(current(), _UNAVAILABLE, 503)
+                await _durable_pair(pair)
+                await live_activity_consent_generation(pair, service_current=current, expected=original)
+                continue
+            break
         if neutral is not None:
             await neutral_current()
         await _durable_pair(pair)

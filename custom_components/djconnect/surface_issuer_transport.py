@@ -93,9 +93,12 @@ class IssuerHTTPS(IssuerTransport):
         return await self._post(capture.origin, path, envelope, {},
             guard=guard, deadline=deadline)
 
-    async def _post(self, origin, path, body, auth_headers, *, guard, deadline):
+    async def _post(self, origin, path, body, auth_headers, *, guard, deadline, receipt_guard=None):
         import aiohttp  # Supplied by HA; pure journal/owner users need no SDK.
 
+        # The receipt guard may differ only after the POST has started.
+        if receipt_guard is None:
+            receipt_guard = guard
         encoded = canonical(body).encode('utf-8')
         limit = {_FIRST_KEY_REGISTER: _FIRST_KEY_REGISTER_LIMIT,
                  _FIRST_KEY_PREFIX + "retire": 4096,
@@ -124,7 +127,7 @@ class IssuerHTTPS(IssuerTransport):
                                 'Accept-Encoding': 'identity', **registration_headers, **auth_headers},
                             allow_redirects=False, proxy=None, auth=None) as response:
                         phase, status = "response_status", response.status
-                        guard()
+                        receipt_guard()
                         if (path in _ACTIVITY_CHALLENGE_PATHS and type(response.status) is int
                                 and response.status in _ACTIVITY_CHALLENGE_BACKPRESSURE):
                             # This exact endpoint cannot submit an APNs effect. Don't
@@ -156,15 +159,15 @@ class IssuerHTTPS(IssuerTransport):
                         phase = "response_body"
                         raw = bytearray()
                         while True:
-                            guard()
+                            receipt_guard()
                             chunk = await response.content.read(min(2048, 8193 - len(raw)))
-                            guard()
+                            receipt_guard()
                             if not chunk:
                                 break
                             raw.extend(chunk)
                             require(len(raw) <= 8192, 'surface_issuer_response_invalid', 502)
                         body = strict_body(bytes(raw))
-                        guard()
+                        receipt_guard()
                         correlation = None
                         if path == ORDINARY_HOST_WAKE_TARGET_PATH + "confirm":
                             values = response.headers.getall(HOST_WAKE_CORRELATION_HEADER, [])

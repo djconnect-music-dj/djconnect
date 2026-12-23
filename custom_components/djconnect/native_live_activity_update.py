@@ -236,10 +236,10 @@ class ExistingActivityUpdates:
         return (self._playback() == update.semantic
                 and (self.pending is None or self.pending.revision <= update.revision))
 
-    def _guard(self, update):
+    def _guard(self, update, *, reading_receipt=False):
         target = self.target
         self._owned()
-        if not self._event_current(update):
+        if not reading_receipt and not self._event_current(update):
             raise _Superseded
         require(self.controller.service.monotonic() < update.deadline
             and update.captured_ms <= self.neutral._wall_ms() < update.deadline_ms, _ERROR, 403)
@@ -325,8 +325,8 @@ class ExistingActivityUpdates:
         pair, original = target.pair, target.original
         deadline, wall_limit = update.deadline, update.deadline_ms
 
-        def guard():
-            self._guard(update)
+        def guard(*, reading_receipt=False):
+            self._guard(update, reading_receipt=reading_receipt)
             require(self.controller.service.monotonic() < deadline and neutral._wall_ms() < wall_limit, _ERROR, 403)
             return True
 
@@ -377,11 +377,19 @@ class ExistingActivityUpdates:
         deadline = min(deadline, self.controller.service.monotonic() + (wall_limit - neutral._wall_ms()) / 1000)
         guard()
         self.phase = "dispatch"
+        private_playback = self.update_scope == PLAYBACK_UPDATE_SCOPE
+
+        def receipt_guard():
+            return guard(reading_receipt=private_playback)
+
         try:
+            # An accepted receipt still belongs to this single operation if a
+            # newer observation came in after the POST. Keep the owner fences.
+            dispatch_options = {"receipt_guard": receipt_guard} if private_playback else {}
             result = await post("update", {"version": 1, "request": request,
                 "challenge_id": reply.body["challenge_id"], "role_core_signature_b64url": _sign(key, transcript)},
-                credential, guard=guard, deadline=deadline)
-            guard()
+                credential, guard=guard, deadline=deadline, **dispatch_options)
+            receipt_guard()
             state, status = activity_effect_receipt(result, update.operation_id, _ERROR)
         except (Exception, asyncio.CancelledError) as error:
             log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, PushOutcome.UNKNOWN)
@@ -389,7 +397,12 @@ class ExistingActivityUpdates:
                 require(False, _ERROR, 503)
             raise
         log_push_evidence(_LOGGER, PushChannel.LIVE_ACTIVITY, PushRoute.ACTIVITYKIT_UPDATE, state, status)
-        if state is not PushOutcome.PROVIDER_ACCEPTED:
+        if private_playback and state is PushOutcome.PROVIDER_REJECTED and status == 429:
+            # APNs definitively rejected this operation. Use only a fresh
+            # source observation after cooldown, never replay the old event.
+            self.pending = self.last_playback_sample = None
+            self.challenge_after = self.controller.service.monotonic() + _CHALLENGE_COOLDOWN_SECONDS
+        elif state is not PushOutcome.PROVIDER_ACCEPTED:
             self.close()
         elif self.update_scope == PLAYBACK_UPDATE_SCOPE:
             self.accepted_playback = update if update.playback else None
