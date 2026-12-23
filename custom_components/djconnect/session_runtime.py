@@ -5610,6 +5610,10 @@ def _moment_notification_kind(moment: DJMoment) -> str:
     from .requested_moment_inventory import MOMENT_TYPES
     from .requested_moment_proof import proof
 
+    from .settings_confirmation import context as settings_context
+
+    if settings_context(moment) is not None:
+        return "dj_contribution"
     requested = proof(moment)
     if requested is not None and MOMENT_TYPES.get(requested.type_id) == moment.moment_type.value:
         return requested.type_id
@@ -5734,7 +5738,11 @@ class _RuntimeMomentPublication:
         self.accepted_semantic_commit = self.composition is not None
         from .settings_confirmation import context as settings_context
 
-        self.explicit_confirmation = settings_context(self.moment) is not None
+        confirmation = settings_context(self.moment)
+        self.explicit_confirmation = confirmation is not None
+        self.dj_choice_confirmation = confirmation is not None and bool(
+            {"persona", "presence"}.intersection(confirmation.data()["changed_fields"])
+        )
         from .track_start_announcement import contribution
 
         self.announcement = contribution(self.moment)
@@ -5795,8 +5803,7 @@ class _RuntimeMomentPublication:
         if (
             not self.explicit_request
             and runtime.watch_moment_published is not None
-            and self.retained
-            and (not self.explicit_confirmation)
+            and (self.dj_choice_confirmation or (self.retained and not self.explicit_confirmation))
             and (self.moment.observed_playback is None)
             and (self.moment.moment_type is not DJMomentType.SILENCE)
         ):

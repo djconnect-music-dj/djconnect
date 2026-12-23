@@ -92,6 +92,31 @@ class NativeWidgetReauthorizationTests(IsolatedAsyncioTestCase):
         return {key: value for key, value in self.payload.items() if key != "first_key_receipt"} | {
             "apple_proof": self.proof}
 
+    async def test_reauthorization_restarts_read_after_cache_only_update_before_challenge(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect import native_widget_consent
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        runtime = self.f.unit.f.runtime
+        original_registration = runtime.surface_pair_registration
+        read = native_widget_consent.read_widget_consent
+        changed = False
+
+        async def read_after_cache_write(pair, **kwargs):
+            nonlocal changed
+            if not changed:
+                changed = True
+                persist_pair_cache(runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                   field=CONF_LAST_DEVICE_STATUS, value={"ready": True})
+            return await read(pair, **kwargs)
+
+        with patch.object(native_widget_consent, "read_widget_consent", side_effect=read_after_cache_write):
+            await self.controller.challenge(self.payload, self.headers)
+        successor = runtime.surface_pair_registration
+        self.assertIsNot(successor, original_registration)
+        self.assertIs(successor.acknowledgement, original_registration.acknowledgement)
+        self.assertEqual(len([path for path, _ in self.calls if path.endswith("challenge")]), 1)
+
     async def test_actual_winning_ack_replaces_fenced_owner_and_status_retains_original(self):
         challenge = await self.controller.challenge(self.payload, self.headers)
         transcript = canonical([reauth._DOMAIN, "POST", reauth._PREFIX + "register", challenge["challenge"],

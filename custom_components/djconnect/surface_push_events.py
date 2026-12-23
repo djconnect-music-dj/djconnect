@@ -13,6 +13,7 @@ from datetime import datetime
 from uuid import UUID
 
 from .push_evidence import PushChannel
+from .surface_push_contract import SurfacePushError
 from .surface_push_wire import canonical
 
 _LOGGER = logging.getLogger(__name__)
@@ -20,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 CHANGES = frozenset({'playback_changed','track_changed','mood_changed','presence_changed',
     'persona_changed','dj_moment_published','session_flow_updated','presentation_published'})
 ENDED = frozenset({'runtime_ended','broadcast_stopped'})
+_REFRESH_AFTER_FAILURE_MS = 15_000
 
 
 def playback_seeked(previous, observed_ms, position_ms):
@@ -96,6 +98,7 @@ class WidgetSignals:
         initial = service.widget_signal_frame(row)
         self.last, self.sample = fingerprint(initial), _widget_sample(initial)
         self.window = _source_window(initial)
+        self.awaiting_new_sample = None
         self.subscription = broadcast.register_subscription(self.changed, fresh_playback=True)
         row.retire_callback = self.stop
         self._diagnostic("subscription_attached")
@@ -124,7 +127,7 @@ class WidgetSignals:
             self.task.cancel()
         # A retired watch must not keep the former owner/admission/Broadcast.
         self.row,self.broadcast,self.coordinate,self.last = None,None,{},""
-        self.sample = self.window = None
+        self.sample = self.window = self.awaiting_new_sample = None
 
     def changed(self, event):
         try:
@@ -144,13 +147,20 @@ class WidgetSignals:
             # a new source sample. Reads and renderer ticks confer no rights.
             refresh = (event_type == "playback_changed" and window and self.window
                        and window[0] >= self.window[0] + 90_000 and window[1] > self.window[1])
-            if signature == self.last and not refresh and not (sample and playback_seeked(self.sample, *sample[:2])):
+            recover = False
+            if (self.awaiting_new_sample is not None and window is not None
+                    and event_type == "playback_changed"):
+                previous_sample, retry_after = self.awaiting_new_sample
+                recover = (window[0] > previous_sample
+                           and self.service.registry.journal.now_ms() >= retry_after)
+            if (signature == self.last and not refresh and not recover
+                    and not (sample and playback_seeked(self.sample, *sample[:2]))):
                 if self.sample is None:
                     self.sample = sample
                 return
             previous = self.last, self.sample, self.window
             self.last, self.sample, self.window = signature, sample, window
-            self.pending = operation_id(self.service.registry.journal.now_ms())
+            self.pending = (operation_id(self.service.registry.journal.now_ms()), window)
             self._diagnostic("semantic_change_queued")
             if self.task is None or self.task.done():
                 self.task = self.service.spawn(self.work())
@@ -159,6 +169,10 @@ class WidgetSignals:
                     self.last, self.sample, self.window = previous
                     self.pending = None
                     self._diagnostic("dispatch_capacity_unavailable")
+        except SurfacePushError:
+            self._diagnostic("projection_unavailable")
+            if not self.current():
+                self.stop()
         except Exception:
             self._diagnostic("change_processing_failed")
             self.stop()
@@ -166,11 +180,27 @@ class WidgetSignals:
     async def work(self):
         try:
             while self.pending is not None and self.current():
-                original,self.pending = self.pending,None
-                await self.service.registry.signal_widget(self.row.admission,
-                    self.coordinate,operation_id=original)
+                (original, observed_window), self.pending = self.pending, None
+                try:
+                    result = await self.service.registry.signal_widget(
+                        self.row.admission, self.coordinate, operation_id=original)
+                    accepted = type(result) is dict and result.get("provider_accepted") is True
+                except (SurfacePushError, OSError, TimeoutError):
+                    accepted = False
+                if not self.current():
+                    self.stop()
+                    return
+                if accepted:
+                    self.awaiting_new_sample = None
+                else:
+                    self._diagnostic("dispatch_unconfirmed")
+                    # An unknown operation is never replayed. A later semantic
+                    # change or fresh accepted sample can ask for current state.
+                    original_sample = observed_window[0] if observed_window is not None else -1
+                    self.awaiting_new_sample = (
+                        original_sample, self.service.registry.journal.now_ms() + _REFRESH_AFTER_FAILURE_MS)
         except asyncio.CancelledError:
             raise
         except Exception:
             self._diagnostic("dispatch_failed")
-            self.stop()  # Unknown outcomes never trigger a new operation.
+            self.stop()

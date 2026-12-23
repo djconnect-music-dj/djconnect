@@ -139,7 +139,11 @@ class SurfacePushService:
         if self.closed or len(self._tasks)>=MAX_TASKS:
             coroutine.close()
             return None
-        task = self.hass.async_create_background_task(coroutine,"djconnect-widget-signal")
+        try:
+            task = self.hass.async_create_background_task(coroutine, "djconnect-widget-signal")
+        except RuntimeError:
+            coroutine.close()
+            return None
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return task

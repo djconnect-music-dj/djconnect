@@ -120,7 +120,8 @@ class InstallationHTTPS(IssuerHTTPS):
         from .native_alert_platform import ordinary_alert_outbound_prefix
         require(action in ("challenge", "dispatch", "status"), _ERROR, 403)
         path = ordinary_alert_outbound_prefix("ask-dj", client_type) + action
-        return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
+        return await self._post(self.origin, path, body,
+            {"Authorization": "Bearer " + token, "X-DJConnect-Push-Retry": "1"},
             guard=guard, deadline=deadline)
 
     async def post_activity_target(self, action, body, token, *, guard, deadline):

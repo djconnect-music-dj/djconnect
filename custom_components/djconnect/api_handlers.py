@@ -2096,10 +2096,11 @@ class _AskDjMessageRequest:
     def _notify_committed_response(self, result, validate_current, *, private_reply_expires_at=None):
         if self._ha_service_runtime is not None or self._mood_transition is not None:
             return
-        create_task = getattr(self.hass, "async_create_background_task", None)
-        if not callable(create_task) or self.client_type not in {"ios", "macos", "watchos"}:
+        if self.client_type not in {"ios", "macos", "watchos"}:
             return
         from .push import async_send_ask_dj_device_event
+        from .push_alert_recovery import schedule_committed_alert
+        from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence, ordinary_alert_route
 
         def is_current():
             try:
@@ -2117,10 +2118,14 @@ class _AskDjMessageRequest:
             paired_headers=self.headers, owner_profile_id=self.context.profile_id,
             committed_at_ms=time.time_ns() // 1_000_000,
         )
-        try:
-            create_task(task, "djconnect-ask-dj-device-push")
-        except RuntimeError:
-            task.close()
+        background = getattr(self.hass, "async_create_background_task", None)
+        if not schedule_committed_alert(
+            task,
+            (lambda work: background(work, "djconnect-ask-dj-device-push")) if callable(background) else None,
+            getattr(self.hass, "async_create_task", None),
+        ):
+            route = ordinary_alert_route(self.client_type) or PushRoute.RELAY_WATCHOS
+            log_push_evidence(_LOGGER, PushChannel.ASK_DJ, route, PushOutcome.WITHHELD)
 
     async def _run_exchange(self):
         result = await self.exchange(

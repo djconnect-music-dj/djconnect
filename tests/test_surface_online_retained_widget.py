@@ -40,6 +40,7 @@ class OnlineRetainedWidgetTests(unittest.IsolatedAsyncioTestCase):
         self.operations = []
         async def signal(admission, coordinate, *, operation_id):
             self.operations.append((operation_id, coordinate))
+            return {"provider_accepted": True}
         self.registry.signal_widget = signal
         self.service = SimpleNamespace(registry=self.registry, closed=False, spawn=asyncio.create_task)
         self.service.widget_signal_frame = lambda row: SurfacePushService.widget_signal_frame(self.service, row)

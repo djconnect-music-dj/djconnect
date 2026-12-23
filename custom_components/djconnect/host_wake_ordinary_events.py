@@ -3,16 +3,20 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import re
 import uuid
 
 from . import host_wake_target_wire as wire
-from .direct_rich_wire import canonical, safe_integer
+from .direct_rich_wire import RichError, canonical, safe_integer
 from .host_wake_ordinary_wire import WAKE_PATH
 from .host_wake_ordinary_witness import ERROR
 from .native_paired_transport import _sign
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 from .surface_push_events import ENDED
+
+_LOGGER = logging.getLogger(__name__)
+_RECOVERY_SECONDS = 15
 
 
 class OrdinaryLiveActivityWake:
@@ -35,8 +39,9 @@ class OrdinaryLiveActivityWake:
         self.playback = self._playback()
         self.contribution_id = self._contribution_id()
         self.pending = self.task = None
+        self.pending_source = self.recover_after = None
         self.closed = False
-        self.subscription = self.broadcast.register_subscription(self.changed)
+        self.subscription = self.broadcast.register_subscription(self.changed, fresh_playback=True)
         remaining = max(0, self.deadline - owner.service.monotonic())
         self.expiry = asyncio.get_running_loop().call_later(remaining, self.close)
 
@@ -73,6 +78,7 @@ class OrdinaryLiveActivityWake:
         self.expiry.cancel()
         self.broadcast.unsubscribe(self.subscription)
         task, self.task, self.pending = self.task, None, None
+        self.pending_source = self.recover_after = None
         if task is not None and task is not asyncio.current_task() and not task.done():
             task.cancel()
 
@@ -100,9 +106,16 @@ class OrdinaryLiveActivityWake:
             publication = self._contribution_id()
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
             return
+        source_serial = self.broadcast.passive_observation_serial
         if current == self.playback and publication == self.contribution_id:
-            return
+            if self.recover_after is None or self.pending is not None or self.task is not None:
+                return
+            previous_source, not_before = self.recover_after
+            if (kind != "playback_changed" or source_serial <= previous_source
+                    or self.owner.service.monotonic() < not_before):
+                return
         self.playback, self.contribution_id = current, publication
+        self.pending_source = source_serial
         self.pending = wire.request("wake", {
             "version": wire.VERSION,
             "purpose_id": self.original["core_purpose_id"],
@@ -112,22 +125,35 @@ class OrdinaryLiveActivityWake:
             "event": "direct_rich_refresh",
         })
         if self.task is None:
-            self.task = self.owner.service.hass.async_create_background_task(
-                self._run(), "djconnect-ordinary-live-activity-wake")
+            work = self._run()
+            try:
+                self.task = self.owner.service.hass.async_create_background_task(
+                    work, "djconnect-ordinary-live-activity-wake")
+            except RuntimeError:
+                work.close()
+                self.pending = self.pending_source = None
+                self.recover_after = (source_serial, self.owner.service.monotonic() + _RECOVERY_SECONDS)
 
     async def _run(self):
         try:
             while self.pending is not None:
                 # The Broadcast publishes under the Session manager lock.
                 async with asyncio.timeout(max(0, self.deadline - self.owner.service.monotonic())):
-                    lock = self.context.manager._lock
-                    await lock.acquire()
-                    lock.release()
+                    async with self.context.manager._lock:
+                        command, self.pending = self.pending, None
+                        source, self.pending_source = self.pending_source, None
                     self._current()
-                    command, self.pending = self.pending, None
-                    await self._send(command)
+                    try:
+                        await self._send(command)
+                    except (SurfacePushError, RichError, OSError, TimeoutError):
+                        self._current()
+                        # Never reissue this operation. A new accepted source
+                        # observation or semantic change can refresh current state.
+                        self.recover_after = (source, self.owner.service.monotonic() + _RECOVERY_SECONDS)
+                        _LOGGER.debug("Live Activity wake unconfirmed; awaiting current observation")
+                    else:
+                        self.recover_after = None
         except Exception:
-            # The same operation may already have reached APNs.
             self.close()
         finally:
             self.task = None
@@ -182,5 +208,8 @@ class OrdinaryLiveActivityWake:
         }, authority.token, guard=dispatch_current, deadline=deadline)
         require(reply.target_request_sha256 == request["wake_request_sha256"], ERROR, 503)
         result = wire.reply("wake", reply.status, reply.body, command, self.original, command["purpose_id"])
+        if result.get("state") in {"withdrawn", "unregistered", "expired"}:
+            self.close()
+            return
         require(result.get("operation_state") == "provider_accepted" and result.get("provider_status") == 200,
                 ERROR, 503)

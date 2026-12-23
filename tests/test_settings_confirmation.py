@@ -54,6 +54,33 @@ class SettingsConfirmationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.counts(), (1,1))
         self.assertEqual(a.broadcast._moment_delivery_boundaries, boundary)
 
+    async def test_dj_choice_hands_off_exact_committed_moment_once(self):
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
+        await self.manager.async_end(owner_profile_id="owner", session_id=self.active.session_id)
+        self.active = await self.manager.async_start(owner_profile_id="owner", selected_mood="chill", locale="nl")
+        self.now = int(self.r.time.time() * 1000)
+        first = await self.choose({"persona": "radio_dj", "presence": "presenter"})
+        self.assertEqual(len(deliveries), 1)
+        event, verify = deliveries[0]
+        self.assertEqual(event.moment_id, first["settings_confirmation"]["moment_id"])
+        self.assertEqual(event.moment_title_kind, "dj_contribution")
+        self.assertEqual(event.dj_persona.value, "radio_dj")
+        self.assertTrue(await verify())
+        self.assertTrue((await self.choose({"persona": "radio_dj", "presence": "presenter"}))["replayed"])
+        active = self.manager.current_active("owner")
+        await self.choose({"mood": "energy"}, expected_defaults=1, expected_session=self.expected(active), counter=2)
+        self.assertEqual(len(deliveries), 1)
+
+    async def test_dj_choice_without_history_cannot_send_push(self):
+        deliveries = []
+        self.manager._watch_moment_delivery = lambda event, verify: deliveries.append((event, verify))
+        await self.manager.async_end(owner_profile_id="owner", session_id=self.active.session_id)
+        self.active = await self.manager.async_start(owner_profile_id="owner", selected_mood="chill", history_enabled=False)
+        await self.choose({"presence": "presenter"})
+        self.assertEqual(len(deliveries), 1)
+        self.assertFalse(await deliveries[0][1]())
+
     async def test_failed_history_staging_rolls_back_settings_and_receipt(self):
         with closing(sqlite3.connect(self.path)) as db:
             db.execute("CREATE TRIGGER reject_confirmation BEFORE INSERT ON djconnect_session_entries WHEN NEW.kind='dj_moment' BEGIN SELECT RAISE(ABORT,'injected confirmation failure'); END")
@@ -201,9 +228,9 @@ class SettingsConfirmationTests(unittest.IsolatedAsyncioTestCase):
         for key in ('installed','native','audible'):
             self.assertEqual(d[key],'NOT_RUN')
         self.assertEqual(hashlib.sha256((root/'scripts/verification/verify_settings_confirmation_http.py').read_bytes()).hexdigest(),d['harness_sha256'])
-        current = json.loads((root / 'examples/client_contracts/settings_confirmation_v1/core-push-release-batch-20261223-fc590876.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/settings_confirmation_v1/core-push-recovery-20261223-fc590876.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
-        self.assertEqual(len(current['source_pins']), 409)
+        self.assertEqual(len(current['source_pins']), 410)
         self.assertEqual(hashlib.sha256((root / current['harness']).read_bytes()).hexdigest(), current['harness_sha256'])
         extension = current['receipt']['extension']
         self.assertEqual(extension['model_provider_calls'], 0)

@@ -283,6 +283,30 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(self.calls), before + 1)
         self.assertEqual(self.reads, 0)
 
+    async def test_host_wake_dispatch_retains_exact_relay_correlation(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        send = transport.post_host_wake_dispatch
+        with self.assertRaisesRegex(SurfacePushError, "surface_issuer_response_invalid"):
+            await send("dispatch", {}, "djci_example", guard=self.guard, deadline=110.0)
+        self.headers[CORRELATION_HEADER] = "a" * 64
+        reply = await send("dispatch", {}, "djci_example", guard=self.guard, deadline=110.0)
+        self.assertEqual(reply.target_request_sha256, "a" * 64)
+        self.status = 202
+        self.headers.pop(CORRELATION_HEADER)
+        reply = await send("dispatch", {}, "djci_example", guard=self.guard, deadline=110.0)
+        self.assertIsNone(reply.target_request_sha256)
+
+    async def test_explicit_activity_disposition_is_only_read_on_update_routes(self):
+        transport = InstallationHTTPS(monotonic=lambda: 100.0)
+        self.status = 409
+        self.raw = b'{"error":"live_activity_update_backpressure","retry_after_ms":100}'
+        result = await transport.post_activity_playback_update(
+            "update", {}, "djci_example", guard=self.guard, deadline=110.0)
+        self.assertEqual(result.status, 409)
+        self.assertEqual(result.body, {"error": "live_activity_update_backpressure", "retry_after_ms": 100})
+        with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown"):
+            await self.send()
+
     async def test_activity_challenge_connection_loss_never_reclassifies_dispatch(self):
         transport = InstallationHTTPS(monotonic=lambda: 100.0)
         async def offline():

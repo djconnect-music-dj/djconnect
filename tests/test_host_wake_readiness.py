@@ -169,6 +169,35 @@ class ReadinessTests(fixture.DirectRichContextTests):
         self.assertEqual(response.status, 200, response.body)
         self.assertEqual(reads, 3)
 
+    async def test_readiness_recovers_cache_only_replacement_during_consent_read(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        for field in (CONF_LAST_DEVICE_STATUS, CONF_LAST_PUSH_STATUS):
+            with self.subTest(field=field):
+                if field == CONF_LAST_DEVICE_STATUS:
+                    await self.consent(True, 0)
+                initial = self.runtime.surface_pair_registration
+                original = self.service.async_in_transaction
+                changed = False
+
+                async def transaction(operation, **kwargs):
+                    nonlocal changed
+                    if not changed and kwargs.get("finalize_authorize") is not None:
+                        changed = True
+                        persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                           field=field, value={"ready": True})
+                    return await original(operation, **kwargs)
+
+                session = self.reply_session()
+                with patch.object(self.service, "async_in_transaction", side_effect=transaction), self.transport(session):
+                    response = await self.get()
+                self.assertTrue(changed)
+                self.assertIsNot(self.runtime.surface_pair_registration, initial)
+                cache_only = field == CONF_LAST_DEVICE_STATUS
+                self.assertEqual(len(session.calls), int(cache_only))
+                self.assertEqual(response.status, 200 if cache_only else 503, response.body)
+
     async def test_durable_preflight_rejects_replaced_pair_authority(self):
         from custom_components.djconnect.const import CONF_LAST_PUSH_STATUS
         from custom_components.djconnect.native_pair_enrollment import _read_entry

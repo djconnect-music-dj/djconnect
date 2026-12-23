@@ -164,16 +164,24 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
             pair = recapture()
             require(current(), _UNAVAILABLE, 503)
             await _durable_pair(pair)
-        original = await live_activity_consent_generation(pair, service_current=current)
-        if neutral is not None:
-            require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
-
         def authority_current():
             registration = pair.registration
             if (registration is not None and registration.runtime.surface_pair_registration is not registration
                     and registration.current_widget_pair()):
                 raise _DiagnosticCacheChanged
             return current()
+
+        try:
+            original = await live_activity_consent_generation(pair, service_current=authority_current)
+        except _DiagnosticCacheChanged:
+            # The failed read granted no authority. Recheck the committed consent
+            # on the proven cache-only successor before any Relay readiness read.
+            pair = recapture()
+            require(current(), _UNAVAILABLE, 503)
+            await _durable_pair(pair)
+            original = await live_activity_consent_generation(pair, service_current=current)
+        if neutral is not None:
+            require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
 
         for remaining in (1, 0):
             if neutral is not None:

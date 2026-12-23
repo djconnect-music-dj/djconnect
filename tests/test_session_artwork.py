@@ -1,9 +1,10 @@
 """Subject and bounded resource invariants; real HA acceptance is separate."""
+import asyncio
 import importlib
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from tests import test_session_runtime as runtime_tests
 
@@ -21,6 +22,23 @@ class SessionArtworkTests(unittest.TestCase):
         import sys
         if cls.previous_const is not None:
             sys.modules['custom_components.djconnect.const'] = cls.previous_const
+
+    def test_playback_cover_prepares_current_entry_without_forecast_or_moments(self):
+        playback = SimpleNamespace(item_id="track", state="paused")
+        active = SimpleNamespace(session_id="session", broadcast=SimpleNamespace(
+            state=SimpleNamespace(playback=playback)))
+        history = SimpleNamespace(async_current_playback_entry=AsyncMock(return_value="entry"))
+        manager = SimpleNamespace(async_get_active=AsyncMock(return_value=active),
+                                  _historical_projections=history)
+        with (patch.object(self.runtime, "session_runtime_manager", return_value=manager),
+              patch.object(self.art, "_bound_owner_can_read", return_value=True),
+              patch.object(self.art, "prepare", new_callable=AsyncMock) as prepare):
+            asyncio.run(self.art.prepare_current_playback(None, None, "profile", "session", "track"))
+            self.assertEqual(prepare.await_args.kwargs["target"], {"entry_id": "entry"})
+            prepare.reset_mock()
+            playback.item_id = "next"
+            asyncio.run(self.art.prepare_current_playback(None, None, "profile", "session", "track"))
+            prepare.assert_not_awaited()
 
     def test_receiver_snapshot_and_real_incremental_events_never_carry_owner_media(self):
         import asyncio

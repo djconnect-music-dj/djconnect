@@ -5,11 +5,13 @@ Central API qualification stays separate from the local publication proof.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 
 from .native_installation_runtime import _loaded
 from .native_paired_transport import _closed, _digest, _sign_raw
+from .push_alert_recovery import reserve_alert_challenge
 from .push_evidence import PushOutcome, confirmed_push_outcome
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import safe_integer
@@ -95,10 +97,17 @@ class PortableAppMomentProducer:
         require(len(self._publications) < _MAX_IN_FLIGHT_AND_RECENT, _ERROR, 503)
         self._publications[publication_key] = service.monotonic() + _MOMENT_LIFETIME_MS / 1000
         dispatched = False
-        try:
+
+        async def verify_reservation():
             require(await verify(), _ERROR, 403)
-            reply = await neutral.transport.post_portable_moment(
-                "challenge", body, credential[1], guard=guard, deadline=deadline, client_type=client_type,
+
+        async def dispatch():
+            nonlocal dispatched
+            reply = await reserve_alert_challenge(
+                lambda: neutral.transport.post_portable_moment(
+                    "challenge", body, credential[1], guard=guard, deadline=deadline, client_type=client_type,
+                ),
+                verify=verify_reservation, deadline=deadline, clock=service.monotonic,
             )
             guard()
             require(reply.status == 200, _ERROR, 502)
@@ -114,8 +123,11 @@ class PortableAppMomentProducer:
                     and neutral._wall_ms() < end <= min(expires_at_ms, neutral._wall_ms() + _CHALLENGE_LIFETIME_MS)
                     and type(nonce) is str and re.fullmatch(r"[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]", nonce),
                     _ERROR, 502)
-            expires_at_ms = end
-            deadline = min(deadline, service.monotonic() + (end - neutral._wall_ms()) / 1000)
+            dispatch_deadline = min(deadline, service.monotonic() + (end - neutral._wall_ms()) / 1000)
+
+            def dispatch_guard():
+                guard()
+                require(service.monotonic() < dispatch_deadline and neutral._wall_ms() < end, _ERROR, 403)
 
             async def sign(transcript):
                 return await pair.hass.async_add_executor_job(_sign_raw, attempt.key, transcript)
@@ -127,23 +139,39 @@ class PortableAppMomentProducer:
                 )
             except (TimeoutError, PermissionError, ValueError):
                 raise SurfacePushError(_ERROR, 403) from None
-            guard()
+            dispatch_guard()
             dispatched = True
             sent = await neutral.transport.post_portable_moment(
                 "dispatch", {**body, "challenge": nonce, "deadline_ms": end,
                              "pairing_generation": attempt.original["pairing_generation"],
                              "signature": base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")},
-                credential[1], guard=guard, deadline=deadline, client_type=client_type,
+                credential[1], guard=dispatch_guard, deadline=dispatch_deadline, client_type=client_type,
             )
             guard()
             receipt = sent.body
             _closed(receipt, {"event_id", "state", "provider_status", "expires_at_ms", "retry_at_ms"}, _ERROR, 502)
-            outcome = confirmed_push_outcome(receipt["state"], receipt["provider_status"])
             require(sent.status == 200 and receipt["event_id"] == publication.event_id
-                    and outcome in (PushOutcome.PROVIDER_ACCEPTED, PushOutcome.PROVIDER_REJECTED)
-                    and receipt["expires_at_ms"] == publication.expires_at_ms
-                    and type(receipt["expires_at_ms"]) is int and receipt["retry_at_ms"] is None, _ERROR, 502)
-            return dict(receipt)
+                    and type(receipt["expires_at_ms"]) is int
+                    and receipt["expires_at_ms"] == publication.expires_at_ms, _ERROR, 502)
+            return receipt
+
+        try:
+            for index in range(3):
+                receipt = await dispatch()
+                outcome = confirmed_push_outcome(receipt["state"], receipt["provider_status"])
+                if outcome in (PushOutcome.PROVIDER_ACCEPTED, PushOutcome.PROVIDER_REJECTED):
+                    require(receipt["retry_at_ms"] is None, _ERROR, 502)
+                    return dict(receipt)
+
+                status, retry_at = receipt["provider_status"], receipt["retry_at_ms"]
+                require(receipt["state"] == "retryable" and type(status) is int
+                        and (status == 429 or 500 <= status <= 599)
+                        and safe_integer(retry_at, publication.created_at_ms)
+                        and retry_at < publication.expires_at_ms, _ERROR, 502)
+                delay = max(0, retry_at - neutral._wall_ms()) / 1000
+                if index == 2 or service.monotonic() + delay >= deadline or retry_at >= expires_at_ms:
+                    return {**receipt, "state": PushOutcome.PROVIDER_REJECTED, "retry_at_ms": None}
+                await asyncio.sleep(delay)
         finally:
             if not dispatched:
                 self._publications.pop(publication_key, None)

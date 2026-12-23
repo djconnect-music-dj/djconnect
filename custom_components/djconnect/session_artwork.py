@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import io
 import json
+import logging
 import re
 import secrets
 import time
@@ -14,6 +15,8 @@ from datetime import UTC, datetime
 from .discovery_artwork import provider_asset_id
 from .forecast_imagery import artist_authority, image_format
 from .image_proxy import session_images
+
+_LOGGER = logging.getLogger(__name__)
 
 URI = re.compile(r'spotify:(track|album|artist):([A-Za-z0-9]{22})\Z')
 TTL = 300
@@ -664,19 +667,49 @@ def project_history_media(hass, owner, row, entry):
     return entry
 
 
-async def prepare_visible(hass, runtime, owner, session_id):
-    """Reuse existing observation enrichment work, never create another scheduler."""
-    from types import SimpleNamespace
-    from .session_runtime import session_runtime_manager
+def _bound_owner_can_read(hass, runtime, owner):
     from .profile_context import profile_storage
     from .profile_privacy import resolve_profile_privacy_policy
 
     profile = profile_storage(hass).resolver().resolve_bound_device(
         str(({**runtime.entry.data, **runtime.entry.options}).get('device_id') or ''))
-    if profile.profile_id != owner or not resolve_profile_privacy_policy(profile, {}).allow_personal_read:
+    return profile.profile_id == owner and resolve_profile_privacy_policy(profile, {}).allow_personal_read
+
+
+async def prepare_current_playback(hass, runtime, owner, session_id, item_id):
+    """Prepare the accepted playback cover independently of Forecast and Moments."""
+    from types import SimpleNamespace
+    from .session_runtime import session_runtime_manager
+
+    try:
+        if not _bound_owner_can_read(hass, runtime, owner):
+            return
+        manager = session_runtime_manager(hass)
+        active = await manager.async_get_active(owner)
+        history = manager._historical_projections
+        if active is None or active.session_id != session_id or history is None:
+            return
+        playback = active.broadcast.state.playback
+        if playback.item_id != item_id or playback.state not in {"playing", "paused"}:
+            return
+        entry_id = await history.async_current_playback_entry(owner, session_id, item_id)
+        if (entry_id and await manager.async_get_active(owner) is active
+                and active.broadcast.state.playback.item_id == item_id
+                and _bound_owner_can_read(hass, runtime, owner)):
+            await prepare(hass, runtime, SimpleNamespace(profile_id=owner), session_id=session_id,
+                          target={"entry_id": entry_id})
+    except Exception:  # Existing media admission still owns the optional read.
+        _LOGGER.debug("DJConnect playback cover preparation unavailable")
+
+
+async def prepare_visible(hass, runtime, owner, session_id):
+    """Prepare the bounded contributions attached to the active Session."""
+    from types import SimpleNamespace
+    from .session_runtime import session_runtime_manager
+
+    if not _bound_owner_can_read(hass, runtime, owner):
         return
-    manager = session_runtime_manager(hass)
-    active = await manager.async_get_active(owner)
+    active = await session_runtime_manager(hass).async_get_active(owner)
     if active is None or active.session_id != session_id:
         return
     admitted = active.broadcast.native_delivery()
@@ -685,11 +718,6 @@ async def prepare_visible(hass, runtime, owner, session_id):
     context = SimpleNamespace(profile_id=owner)
     for identifier in moment_ids:
         await prepare(hass, runtime, context, session_id=session_id, target={'moment_id': identifier})
-    if manager._historical_projections is not None:
-        entry_id = await manager._historical_projections.async_current_playback_entry(
-            owner, session_id, active.broadcast.state.playback.item_id)
-        if entry_id:
-            await prepare(hass, runtime, context, session_id=session_id, target={'entry_id': entry_id})
 
 
 def alt_text(name, artist):
