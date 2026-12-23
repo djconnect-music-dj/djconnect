@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.16-api-worker-4e275655",
+  "generated_at": "2026-12-23T12:20:24Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.16",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The owner requested production installation of the shared Relay. Dispatch requires exact-head Owner Authorization, protected Core merge and an immediate production baseline check.",
+    "approved_statement": "Deploy exact standard public Relay 4.1.16 artifact 17662130616 without migrations to the existing production Worker."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "4e2756557ad90e4cfa2c23b0a67f572e8ce4edc9",
+      "tree": "e4da0aff73ed3d76ecec48364505bf93be3f5474",
+      "version": "4.1.16",
+      "validate_run": "51329534495",
+      "artifact_run": "51330357377",
+      "release_evidence_run": "51330357927"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "17662130616",
+      "artifact_sha256": "8ac9ccbaf456bbd0bb640ebb0e7da98506be8247465a8800e82341bc1fc725a1"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.15",
+    "source_sha": "6274944022c6a09eed32dd9eccd3eb8de0d647cc",
+    "cloudflare_version_prefix": "a83fab2b",
+    "health_check": "PASS",
+    "cloudflare_version_id": "a83fab2b-e0d2-4ba8-8af6-e1306a27422d",
+    "deployment_identity_source": "Read-only readiness run 51325614158 verified 100 percent traffic on Relay 4.1.15 and all 47 ordered D1 migrations. Run fresh official readiness immediately before dispatch.",
+    "rollback_artifact_id": "17553672785",
+    "rollback_artifact_sha256": "19aa0f3c49dbf1100d38663cae68226df46291cefae9eef5ab530dbd60367d94",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_62749440.json",
+      "sha256": "46f0ef5112e89fd1b36e856db414b39ec9de337a7d4f5a460426362b358ac446"
+    }
+  },
+  "next_authorized_action": "After exact-head Owner Authorization, protected Core merge and immediate live baseline and ledger readback, dispatch only Deploy API Worker release artifact on protected Relay main. Halt on baseline, provenance or migration drift. Independently verify the exact live SHA, 100% Worker traffic and 46 ordered migrations. Run the matching smoke and retain the prior Worker for rollback.",
+  "migration_boundary": {
+    "preflight_pending": [],
+    "pending_sha256": {}
+  }
+}
