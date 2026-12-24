@@ -1,3 +1,13 @@
+## 2026-12-24 — Live Activity consent after Widget recovery
+
+Use [Live Activity consent version 2](docs/product/NATIVE_SURFACE_PUSH_V1.md#live-activity-consent-version-2)
+in Core and the iPhone and iPad clients. Keep the existing pairing and require
+a separate choice for Live Activity when the Widget generation has changed.
+Confirm the exact operation, revision and pairing generation before enrollment.
+Scope the transport key to the returned Activity epoch when present.
+Test withdrawal while enrollment is in flight, recovery after a lost response,
+and retrieval of the current cover. Keep the Relay contract unchanged.
+
 ## 2026-12-24 — Push recovery and Session changes
 
 Use the [five-route inventory](docs/technical/inventory/push_routes.json).

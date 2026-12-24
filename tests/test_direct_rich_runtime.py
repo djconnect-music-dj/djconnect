@@ -227,6 +227,84 @@ class DirectRichRuntimeTests(context_fixture.DirectRichContextTests):
             self.assertEqual(first[field], second[field])
         self.assertEqual(second['frame']['now_playing']['track'], 'Synthetic track')
 
+    async def test_restored_widget_needs_independent_activity_consent_and_off_retires_read(self):
+        enrollment, choose = await self.restore_widget_only()
+        widget = await enrollment.consent(self.headers, contract_version=2)
+        self.assertTrue(widget["enabled"])
+        profile = {"contract_version": ACTIVITY_VERSION, "profile_id": ACTIVITY_PROFILE}
+        request = parse("authorize", canonical({**self.request, **profile,
+            "surface": "live_activity", "locked_display": True}))
+        with self.assertRaises(RichError) as denied:
+            await self.authorize(request)
+        self.assertEqual((denied.exception.code, denied.exception.status), ("rich_not_allowed", 403))
+        self.assertEqual(self.rich.scopes, {})
+
+        await choose(True, 0)
+        issued = await self.authorize({**request, "operation_id": str(uuid.uuid4())})
+        read = parse("read", canonical({**profile, "purpose_id": issued["purpose_id"]}))
+        self.assertEqual(self.read(issued, **read)["activity_clock"], issued["activity_clock"])
+        purpose = self.rich.purposes[issued["purpose_id"]]
+        self.assertTrue(purpose.read_secret and purpose.asset_secret)
+        await choose(False, 1)
+        # OFF must scrub the in-memory grant even if the device makes no more reads.
+        self.assertTrue(purpose.closed)
+        self.assertIsNone(purpose.context)
+        self.assertEqual((purpose.read_secret, purpose.asset_secret), ("", ""))
+        with self.assertRaises(RichError):
+            self.read(issued, **read)
+        self.assertEqual(await enrollment.consent(self.headers, contract_version=2), widget)
+        await choose(True, 2)
+        with self.assertRaises(RichError):
+            self.read(issued, **read)
+
+    async def test_recovered_activity_cannot_adopt_new_on_while_original_read_is_returning(self):
+        from custom_components.djconnect import native_live_activity_consent as consent
+
+        _, choose = await self.restore_widget_only()
+        original = await choose(True, 0)
+        read_generation = consent.live_activity_consent_generation
+        read, resume = asyncio.Event(), asyncio.Event()
+
+        async def delay_first_read(*args, **kwargs):
+            generation = await read_generation(*args, **kwargs)
+            if not read.is_set():
+                self.assertEqual(generation.operation_id, original["operation_id"])
+                read.set()
+                await resume.wait()
+            return generation
+
+        request = parse("authorize", canonical({**self.request, "contract_version": ACTIVITY_VERSION,
+            "profile_id": ACTIVITY_PROFILE, "surface": "live_activity", "locked_display": True}))
+        with patch.object(consent, "live_activity_consent_generation", side_effect=delay_first_read):
+            pending = asyncio.create_task(self.authorize(request))
+            try:
+                await asyncio.wait_for(read.wait(), 2)
+                await choose(False, 1)
+                renewed = await choose(True, 2)
+                self.assertNotEqual(renewed["operation_id"], original["operation_id"])
+            finally:
+                resume.set()
+            with self.assertRaises(RichError) as denied:
+                await pending
+        self.assertEqual(denied.exception.status, 403)
+        self.assertEqual(self.rich.purposes, {})
+        self.assertEqual(self.rich.scopes, {})
+        # The new choice can still obtain the Session's only original grant.
+        issued = await self.authorize({**request, "operation_id": str(uuid.uuid4())})
+        self.assertEqual(issued["profile_id"], ACTIVITY_PROFILE)
+
+    async def test_activity_consent_cannot_promote_restored_widget_to_ordinary_direct_pair(self):
+        _, choose = await self.restore_widget_only()
+        await choose(True, 0)
+        self.assertTrue(self.runtime.surface_pair_registration.widget_only)
+        with self.assertRaises(RichError):
+            capture_pair(self.hass, self.headers, device_id=self.device, client_type="ios")
+        for surface in ("widget", "live_activity"):
+            request = {**self.request, "surface": surface, "locked_display": surface == "live_activity"}
+            with self.subTest(surface=surface), self.assertRaises(RichError):
+                await self.authorize(parse("authorize", canonical(request)))
+        self.assertEqual(self.rich.scopes, {})
+
     async def test_direct_activity_target_selects_only_the_original_locked_activity_grant(self):
         display_request = {**self.request, "contract_version": ACTIVITY_VERSION,
             "profile_id": ACTIVITY_PROFILE, "surface": "live_activity", "locked_display": True}

@@ -586,7 +586,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             ("macos", "production", MAC_PROFILE_FIELDS),
         ]:
             with self.subTest(client=client, environment=environment, fields=fields):
-                pair = pair_fixture.SimpleNamespace(client_type=client)
+                pair = pair_fixture.SimpleNamespace(client_type=client,
+                    registration=pair_fixture.SimpleNamespace(widget_only=False))
                 with (patch.object(neutral, "_pair", return_value=pair),
                       patch.object(neutral, "_context", new_callable=AsyncMock) as context):
                     with self.assertRaises(SurfacePushError):
@@ -1510,6 +1511,112 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         capture.start()
         self.addCleanup(capture.stop)
         return changed
+
+    async def _activity_transport_fixture(self):
+        from custom_components.djconnect.native_pair_enrollment_http import NativePairedTransportView
+
+        neutral, calls = await self.paired_transport_fixture()
+        _, terminal = await self.retire_widget_for_v2()
+        widget = await self.widget_consent_v2(enabled=True, expected_revision=0, expected_epoch=terminal)
+        self.assertEqual(widget[0], 200)
+        self.assertTrue(self.runtime.surface_pair_registration.widget_only)
+        status, initial = await self.activity_v2()
+        self.assertEqual((status, initial["enabled"], initial["revision"]), (200, False, 0))
+        epoch = initial["activity_transport_epoch"]
+        self.assertEqual(epoch, initial["consent_epoch"])
+
+        async def post(action, *, scope=epoch, expected=200, **payload):
+            view = NativePairedTransportView(self.hass, action)
+            raw = canonical({"version": 1, **payload}).encode()
+            headers = {**self.headers, "Content-Type": "application/json"}
+            if scope is not None:
+                headers["X-DJConnect-Activity-Transport-Epoch"] = scope
+            response = await view.post(pair_fixture.SimpleNamespace(
+                raw_path=view.url, content=pair_fixture.Body(raw), content_length=len(raw),
+                headers=type(self.headers)(headers)))
+            body = json.loads(response.body)
+            self.assertEqual(response.status, expected, (action, body.get("error")))
+            if expected != 200:
+                self.assertEqual(set(body), {"error"})
+            self.assertIsNone(neutral.registered_ios_recipient(self.runtime, self.runtime.pairing_device_id))
+            return body
+
+        await post("bootstrap", expected=403)
+        await post("challenge", expected=403, apns_environment="sandbox")
+        self.assertFalse(calls)
+        status, enabled = await self.activity_v2(enabled=True, expected_revision=0, expected_epoch=epoch)
+        self.assertEqual((status, enabled["enabled"], enabled["activity_transport_epoch"]), (200, True, epoch))
+        return post, epoch, widget[1]["consent_epoch"], calls
+
+    async def test_activity_transport_needs_exact_header_at_each_step_and_never_grants_alerts(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+
+        post, epoch, widget_epoch, calls = await self._activity_transport_fixture()
+        environment = {"apns_environment": "sandbox"}
+
+        async def scoped(action, **payload):
+            for scope, status in ((None, 503), (widget_epoch, 403), ([epoch, epoch], 400)):
+                await post(action, scope=scope, expected=status, **payload)
+            return await post(action, **payload)
+
+        self.assertEqual(await scoped("bootstrap"), {"version": 1, "state": "ready"})
+        first = await scoped("challenge", **environment)
+        operation = first["original"]["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        receipt = await scoped("register", operation_id=operation, apple_proof=proof)
+        self.assertEqual((receipt["state"], receipt["operation_id"]), ("registered", operation))
+        status = await scoped("status", operation_id=operation, **environment)
+        self.assertEqual(status["state"], "registered")
+        self.assertEqual((await self.activity_v2(enabled=False, expected_revision=1, expected_epoch=epoch))[0], 200)
+        await post("bootstrap", expected=403)
+        await post("challenge", expected=403, **environment)
+        await post("register", expected=403, operation_id=operation, apple_proof=proof)
+        await post("status", expected=403, operation_id=operation, **environment)
+        self.assertEqual([path for path, _ in calls], [PREFIX + action for action in
+            ("challenge", "register", "status")])
+        self.assertTrue((await self.widget_consent_v2())[1]["enabled"])
+
+    async def test_activity_transport_reenabling_cannot_complete_pre_withdrawal_challenge(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+
+        post, epoch, _, calls = await self._activity_transport_fixture()
+        first = await post("challenge", apns_environment="sandbox")
+        operation = first["original"]["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        self.assertEqual((await self.activity_v2(enabled=False, expected_revision=1, expected_epoch=epoch))[0], 200)
+        # No transport request in the OFF window can help retire the old attempt.
+        status, enabled = await self.activity_v2(enabled=True, expected_revision=2, expected_epoch=epoch)
+        self.assertEqual((status, enabled["activity_transport_epoch"], enabled["revision"]), (200, epoch, 3))
+        await post("register", expected=409, operation_id=operation, apple_proof=proof)
+        await post("challenge", expected=409, apns_environment="sandbox")
+        self.assertEqual(calls[0][0], PREFIX + "challenge")
+        self.assertEqual({path for path, _ in calls[1:]}, {PREFIX + "status"})
+        self.paired_status_state = "expired"
+        successor = await post("challenge", apns_environment="sandbox")
+        self.assertNotEqual(successor["original"]["operation_id"], operation)
+        await post("register", expected=409, operation_id=operation, apple_proof=proof)
+
+    async def test_activity_transport_late_registration_cannot_outlive_off(self):
+        from custom_components.djconnect.native_paired_transport import PREFIX
+
+        post, epoch, _, calls = await self._activity_transport_fixture()
+        first = await post("challenge", apns_environment="sandbox")
+        operation = first["original"]["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        api = self.service.transport._post
+
+        async def withdraw_before_reply(origin, path, body, headers, *, guard, deadline):
+            reply = await api(origin, path, body, headers, guard=guard, deadline=deadline)
+            if path == PREFIX + "register":
+                self.assertEqual(reply.body["state"], "registered")
+                off = await self.activity_v2(enabled=False, expected_revision=1, expected_epoch=epoch)
+                self.assertEqual(off[0], 200)
+            return reply
+
+        self.service.transport._post = withdraw_before_reply
+        await post("register", expected=403, operation_id=operation, apple_proof=proof)
+        self.assertFalse((await self.activity_v2())[1]["enabled"])
+        self.assertEqual([path for path, _ in calls], [PREFIX + "challenge", PREFIX + "register"])
 
     async def test_neutral_pair_uses_own_core_key_without_widget_and_retires_exact_original(self):
         from custom_components.djconnect.native_paired_transport import PREFIX

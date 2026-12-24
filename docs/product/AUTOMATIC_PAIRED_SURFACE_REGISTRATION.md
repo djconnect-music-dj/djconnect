@@ -345,6 +345,31 @@ Moments delivery still requires the separate signed Watch preference for that
 recipient. Delayed registration or withdrawal responses cannot replace a
 receipt after its owning pair or recorded receipt changes.
 
+### Live Activity after Widget recovery
+
+An iPhone or iPad with a recovered Widget-only generation starts with Live
+Activities off. The user can opt in separately through [Live Activity consent
+version 2](NATIVE_SURFACE_PUSH_V1.md#live-activity-consent-version-2). Core
+checks the ordinary HA entry and verifies in the consent transaction that the
+recorded native generation still belongs to that exact ordinary pairing.
+The old generation stays retired. Recovery preserves the WidgetKit choice.
+
+Only when the consent response includes `activity_transport_epoch`, scope
+the app's separate Activity transport key to that value. After confirming ON,
+send exactly one `X-DJConnect-Activity-Transport-Epoch` with that value on each
+request under `/api/djconnect/v1/push/native/paired-transport/`. The paired
+request bodies keep version 1. This header belongs only to the client and
+Core. A missing, duplicate or mismatched value blocks this recovery path.
+Core rechecks the exact enabled Activity operation and revision. A transport
+receipt on this path cannot register an Ask DJ or Moments recipient.
+
+OFF closes earlier positive work immediately. The pairing epoch may remain
+the same after another ON, but an unfinished challenge from the previous ON
+cannot complete under the new consent. Use the existing authenticated
+transport status and expiry rules. A pending attempt stays pending until
+the relay can establish its outcome. Session, display, role, origin, target
+and provider checks still apply independently.
+
 ## Qualification and ownership
 
 Core owns committed pairing/epoch, actual scope and automatic server trigger;

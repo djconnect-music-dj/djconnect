@@ -48,6 +48,7 @@ class DirectRichPair:
     epoch: object = field(default_factory=lambda: _EPOCH)
     retired: bool = False
     on_retire: object = None
+    activity_recovery_consent: object = field(default=None, init=False, repr=False)
     activity_cache_continuity: bool = field(default=False, init=False)
 
     @property
@@ -68,7 +69,7 @@ class DirectRichPair:
         # the old ordinary bearer, entry dictionaries or owning object graph.
         for name in ("hass", "domain", "runtime", "entry", "data", "options",
                 "coordinates", "registration", "acknowledgement", "persistence",
-                "provider", "readiness", "path", "epoch"):
+                "provider", "readiness", "path", "epoch", "activity_recovery_consent"):
             setattr(self, name, None)
         if callback is not None:
             callback()  # Negative owning request closure only, after scrubbing.
@@ -107,6 +108,44 @@ class DirectRichPair:
 
 def capture_pair(hass, headers, *, device_id, client_type):
     return _capture_pair(hass, headers, device_id=device_id, client_type=client_type, allow_watch=False)
+
+
+def capture_activity_pair(hass, headers, *, device_id, client_type):
+    """Authenticate an iOS identity only. Recovered pairs still require Activity consent."""
+    return _capture_pair(hass, headers, device_id=device_id, client_type=client_type,
+                         allow_watch=client_type == "ios")
+
+
+async def bind_recovered_activity(pair, *, service_current):
+    """Pin explicit Activity ON before using a recovered identity for a positive action."""
+    from .native_live_activity_consent import live_activity_consent_generation
+    from .native_pair_enrollment import _durable_pair
+    from .surface_push_contract import require as check
+
+    check(pair.current() and pair.client_type == "ios" and pair.registration.widget_only,
+          "native_pair_changed", 403)
+    await _durable_pair(pair)
+    expected = pair.activity_recovery_consent
+    choice = await live_activity_consent_generation(pair, service_current=service_current, expected=expected)
+    check(pair.current(), "native_pair_changed", 403)
+    if expected is None:
+        # A committed OFF may have run between transaction completion and the
+        # first receipt reaching this task. Pin first, then close that window.
+        pair.activity_recovery_consent = choice
+        await live_activity_consent_generation(pair, service_current=service_current, expected=choice)
+        check(pair.current(), "native_pair_changed", 403)
+
+
+def retire_recovered_activity(pair, off_revision):
+    """Close earlier positive handles synchronously without closing withdrawal evidence."""
+    from .native_live_activity_consent import _pair_scope
+
+    scope = _pair_scope(pair)
+    for capture in tuple(_captures):
+        choice = capture.activity_recovery_consent
+        if (choice is not None and capture.hass is pair.hass and choice.pair_scope == scope
+                and choice.revision < off_revision):
+            capture.retire()
 
 
 def capture_widget_pair(hass, headers, *, device_id, client_type):

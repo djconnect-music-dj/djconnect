@@ -216,12 +216,19 @@ class NativeLiveActivityConsentView(HomeAssistantView):
     def __init__(self, hass):
         self.hass = hass
 
+    @staticmethod
+    def _version(headers):
+        values = headers.getall("X-DJConnect-Live-Activity-Consent-Contract", [])
+        require(values in ([], ["1"], ["2"]), "invalid_request")
+        return 2 if values == ["2"] else 1
+
     async def get(self, request):
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
             require(not request.can_read_body, "invalid_request")
-            return _response(await service.live_activity_consent(request.headers))
+            return _response(await service.live_activity_consent(
+                request.headers, contract_version=self._version(request.headers)))
         except Exception as error:
             return _failed(error)
 
@@ -229,11 +236,13 @@ class NativeLiveActivityConsentView(HomeAssistantView):
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
-            payload = await _payload(
-                request, limit=1024, fields={"enabled", "operation_id", "expected_revision"},
-            )
+            version = self._version(request.headers)
+            fields = {"enabled", "operation_id", "expected_revision"}
+            if version == 2:
+                fields.add("expected_epoch")
+            payload = await _payload(request, limit=1024, fields=fields, version=version)
             require(type(payload["operation_id"]) is str, "invalid_request")
-            return _response(await service.live_activity_consent(request.headers, **payload))
+            return _response(await service.live_activity_consent(request.headers, contract_version=version, **payload))
         except Exception as error:
             return _failed(error)
 

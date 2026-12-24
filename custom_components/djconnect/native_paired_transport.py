@@ -313,7 +313,8 @@ class NativePairedTransport:
         from .native_alert_platform import ordinary_alert_realm
 
         profile = attempt.original.get("attestation_profile", _OMITTED)
-        if not ordinary_alert_realm(pair.client_type, attempt.original["apns_environment"]) or not pair.current():
+        if (not pair.current() or pair.registration.widget_only
+                or not ordinary_alert_realm(pair.client_type, attempt.original["apns_environment"])):
             return
         _require_profile(pair.client_type, attempt.original["apns_environment"], profile)
         key = self._pair_key(pair)
@@ -342,8 +343,8 @@ class NativePairedTransport:
         if key in recipients or len(recipients) < _MAX_ATTEMPTS:
             recipients[key] = candidate
 
-    def _pair(self, headers):
-        from .direct_rich_pair import capture_pair
+    def _pair(self, headers, *, activity=False):
+        from .direct_rich_pair import capture_activity_pair, capture_pair
         from .direct_rich_wire import RichError
         from .surface_registration import RegistrationReadError, _header
         self.custody.selected()
@@ -353,9 +354,44 @@ class NativePairedTransport:
             raise SurfacePushError("invalid_request", 400) from None
         require(client in ("ios", "macos"), ERROR, 403)
         try:
-            return capture_pair(self.service.hass, headers, device_id=device, client_type=client)
+            capture = capture_activity_pair if activity else capture_pair
+            return capture(self.service.hass, headers, device_id=device, client_type=client)
         except RichError as error:
             raise SurfacePushError(error.code, error.status) from None
+
+    def _activity_pair(self, headers):
+        return self._pair(headers, activity=True)
+
+    def _transport_capture(self, headers, choice=None):
+        from .native_live_activity_consent import activity_epoch
+        from .surface_registration import RegistrationReadError, _header
+
+        name = "X-DJConnect-Activity-Transport-Epoch"
+        if name not in headers:
+            require(choice is None, ERROR, 403)
+            return self._pair(headers)
+        try:
+            epoch = _header(headers, name)
+        except RegistrationReadError:
+            raise SurfacePushError("invalid_request", 400) from None
+        pair = self._activity_pair(headers)
+        require(pair.client_type == "ios" and pair.registration.widget_only
+                and epoch == activity_epoch(pair), ERROR, 403)
+        pair.activity_recovery_consent = choice
+        return pair
+
+    async def _transport_pair(self, headers):
+        pair = self._transport_capture(headers)
+        if pair.registration.widget_only:
+            await self._check_activity(pair)
+        return pair
+
+    async def _check_activity(self, pair):
+        from .direct_rich_pair import bind_recovered_activity
+
+        epoch = self._epoch
+        await bind_recovered_activity(pair, service_current=lambda: epoch is self._epoch)
+        self.custody.selected()
 
     @staticmethod
     def _pair_key(pair):
@@ -424,7 +460,7 @@ class NativePairedTransport:
         from .central_api import async_ensure_install_token
         from .const import CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN
         from .native_pair_enrollment import _durable_pair
-        pair = self._pair(headers)
+        pair = await self._transport_pair(headers)
         epoch = self._epoch
         hass, entry = pair.hass, pair.entry
         config = {**pair.data, **pair.options}
@@ -436,7 +472,10 @@ class NativePairedTransport:
         _, owner_current, committed_owner = self._owner(pair)
         async def authorize():
             self.custody.selected()
-            await _durable_pair(pair)
+            if pair.activity_recovery_consent is not None:
+                await self._check_activity(pair)
+            else:
+                await _durable_pair(pair)
             await committed_owner()
             self.custody.selected()
             require(epoch is self._epoch and owner_current(), ERROR, 403)
@@ -483,6 +522,8 @@ class NativePairedTransport:
         async def verify():
             await committed_owner(pair)
             await self.custody.current(credential)
+            if pair.activity_recovery_consent is not None:
+                await self._check_activity(pair)
             require(epoch is self._epoch and owner_current(pair) and self.service.monotonic() < deadline
                     and self._wall_ms() < wall_end, ERROR, 403)
 
@@ -563,6 +604,7 @@ class NativePairedTransport:
     def _owned(self, pair, operation_id, *, allow_retired=False):
         attempt = self._attempts.get(self._pair_key(pair))
         require(attempt is not None and attempt.credentials.pair.registration is pair.registration
+                and attempt.credentials.pair.activity_recovery_consent == pair.activity_recovery_consent
                 and attempt.original["operation_id"] == operation_id
                 and (allow_retired or not attempt.retired), "native_transport_original_conflict", 409)
         return attempt
@@ -601,6 +643,8 @@ class NativePairedTransport:
         try:
             guard()
             await self.custody.current(record)
+            if record.pair.activity_recovery_consent is not None:
+                await self._check_activity(record.pair)
             guard()
             options = {"confirmed_expiry": True} if status_only and confirmed_expiry else {}
             if status_only and recover_expired_evidence:
@@ -611,6 +655,8 @@ class NativePairedTransport:
                 guard=guard, deadline=deadline, **options)
             guard()
             await self.custody.current(record)
+            if record.pair.activity_recovery_consent is not None:
+                await self._check_activity(record.pair)
             guard()
             if refreshing and reply.status != 200:
                 _LOGGER.debug("Native push refresh rejected lane=paired_transport phase=%s relay_http_status=%s",
@@ -623,7 +669,7 @@ class NativePairedTransport:
     async def challenge(self, headers, *, apns_environment, attestation_profile=_OMITTED,
                         expired_predecessor_id=_OMITTED):
         require(apns_environment in ("sandbox", "production"), "invalid_request")
-        pair = self._pair(headers)
+        pair = await self._transport_pair(headers)
         if expired_predecessor_id is _OMITTED:
             expired_predecessor_id = None
         else:
@@ -631,8 +677,10 @@ class NativePairedTransport:
                     and _ID.fullmatch(expired_predecessor_id), "invalid_request")
         _require_profile(pair.client_type, apns_environment, attestation_profile)
         pair_key = self._pair_key(pair)
+        choice = pair.activity_recovery_consent
         attempt = self._attempts.get(pair_key)
-        if attempt is not None and attempt.credentials.pair.registration is not pair.registration:
+        if attempt is not None and (attempt.credentials.pair.registration is not pair.registration
+                or attempt.credentials.pair.activity_recovery_consent != choice):
             require(not attempt.credentials.pair.current(), "native_transport_original_conflict", 409)
             self._attempts.pop(pair_key)
             attempt = None
@@ -652,7 +700,7 @@ class NativePairedTransport:
                 try:
                     attempt = await self._prepare(pair, pair_key, apns_environment, epoch,
                                                   expired_predecessor_id=expired_predecessor_id,
-                                                  recapture=lambda: self._pair(headers))
+                                                  recapture=lambda: self._transport_capture(headers, choice))
                 except SurfacePushError:
                     raise
                 except (OSError, ValueError, TypeError, KeyError):
@@ -735,7 +783,7 @@ class NativePairedTransport:
                      attestation_profile=_OMITTED, recover_expired_evidence=False):
         require(type(operation_id) is str and _ID.fullmatch(operation_id)
                 and apns_environment in ("sandbox", "production"), "invalid_request")
-        pair = self._pair(headers)
+        pair = await self._transport_pair(headers)
         _require_profile(pair.client_type, apns_environment, attestation_profile)
         attempt, path, verify = await self._context(pair, self._pair_key(pair), apns_environment,
                                                     self._epoch, existing_only=True)
@@ -819,7 +867,7 @@ class NativePairedTransport:
         _closed(apple_proof, {"key_id_b64", "proof_b64"}, "invalid_request", 400)
         _b64(apple_proof["key_id_b64"], 32, 32)
         _b64(apple_proof["proof_b64"], 1, 10_000)
-        pair = self._pair(headers)
+        pair = await self._transport_pair(headers)
         attempt = self._owned(pair, operation_id)
         _require_profile(pair.client_type, attempt.original["apns_environment"],
                          attempt.original.get("attestation_profile", _OMITTED))
@@ -849,7 +897,7 @@ class NativePairedTransport:
         _closed(apple_proof, {"key_id_b64", "proof_b64"}, "invalid_request", 400)
         _b64(apple_proof["key_id_b64"], 32, 32)
         _b64(apple_proof["proof_b64"], 1, 10_000)
-        pair = self._pair(headers)
+        pair = await self._transport_pair(headers)
         require(pair.client_type == "ios", ERROR, 403)
         pair_key = self._pair_key(pair)
         attempt, path, verify = await self._context(pair, pair_key, None, self._epoch, existing_only=True)
@@ -889,7 +937,7 @@ class NativePairedTransport:
 
     async def retire(self, headers, *, operation_id):
         require(type(operation_id) is str and _ID.fullmatch(operation_id), "invalid_request")
-        attempt = self._owned(self._pair(headers), operation_id, allow_retired=True)
+        attempt = self._owned(await self._transport_pair(headers), operation_id, allow_retired=True)
         attempt.retired = True  # Never re-open locally on an ambiguous API result.
         pair = attempt.credentials.pair
         self._observe_alert_receipt(pair, attempt, "retired", None)

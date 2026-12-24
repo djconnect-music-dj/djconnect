@@ -244,6 +244,38 @@ the recorded neutral transport key sign separate negative-only transcripts.
 The relay tombstones the previous consent generation. A fresh ON has its
 own generation and receives no authority from the withdrawal.
 
+### Live Activity consent version 2
+
+On iPhone and iPad use the existing paired bearer, `X-DJConnect-Device-ID`,
+`X-DJConnect-Client-Type: ios` and exactly one
+`X-DJConnect-Live-Activity-Consent-Contract: 2` on both methods at
+`/api/djconnect/v1/push/native/consent/live-activity`. GET has no body.
+Both methods return the same committed fields with `Cache-Control: no-store`.
+
+| Response field | Rule |
+|---|---|
+| `contract_version` | Integer 2 |
+| `enabled`, `revision` | Boolean choice and integer revision, initially false and 0 |
+| `consent_epoch` | Opaque 64-character lowercase hexadecimal value for this Activity pairing generation |
+| `operation_id` | Current canonical lowercase UUIDv4, present exactly when revision is positive |
+| `activity_transport_epoch` | Present only on a [recovered Widget-only generation](AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#live-activity-after-widget-recovery), equal to `consent_epoch` even while disabled |
+
+POST accepts exactly `contract_version` (2), `enabled`, `expected_revision`,
+`expected_epoch` and `operation_id` as JSON. Use the revision and Activity
+epoch returned by GET and a fresh UUIDv4 for each user choice. Core verifies
+the durable ordinary entry and the current native generation. Each accepted
+new operation advances the revision. Replaying the same current operation
+with its original inputs returns the committed result. A different valid
+epoch returns HTTP 409 `native_live_activity_consent_epoch_changed`. A stale
+revision or reused Activity operation on the same entry, including an earlier
+generation, returns HTTP 409 `native_live_activity_consent_conflict`.
+
+After an uncertain write, read back and compare the epoch, operation,
+revision and choice before enrollment. A changed generation requires a new
+explicit choice. Keep version 2 throughout recovery. The existing version 1
+contract remains available on ordinary pairings and cannot read or write a
+recovered Widget-only generation. The epoch alone confers no authority.
+
 ## Original widget issuer-to-service adoption — 23 October 2026
 
 This source candidate adds the internal WIDGET-ONLY join between the existing issuer lifecycle and the HA surface service. Ordinary startup still supplies no enrolled owner, retains an empty purpose map and advertises no operational push availability. There is no new HTTP/configuration/Store/client credential-import route, operator enrollment, signer factory, public API activation, provider call or Activity/external-content permission.
