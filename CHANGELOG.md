@@ -1,3 +1,7 @@
+## 4.1.36
+
+- Keep an active widget registration when an individual observation is cancelled during a track change. Existing expiry, permission and session checks still apply to the next request.
+
 ## 4.1.35
 
 - Record the first failed check when Core loses an active widget registration. Debug output uses fixed reason codes and contains no device, profile or session details.

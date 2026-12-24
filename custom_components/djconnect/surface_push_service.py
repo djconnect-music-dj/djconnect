@@ -16,7 +16,7 @@ import time
 
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_journal import SurfaceOperationStore
-from .surface_push_registry import SurfaceAdmission, SurfacePushRegistry, WidgetAdmissionLoss
+from .surface_push_registry import SurfaceAdmission, SurfacePushRegistry, WidgetAdmissionLoss, observer_cancelled
 from .surface_push_wire import canonical
 from .transport_operations import OperationJournal
 
@@ -303,7 +303,7 @@ class SurfacePushService:
         """Synchronous paired check before any bounded context reservation."""
         return self._context_runtime(payload, headers)
 
-    async def admission(self, payload, headers):
+    async def admission(self, payload, headers, *, observer=False):
         """Original paired/source/Session/issuer snapshot BEFORE async resolution."""
         from .const import DOMAIN
         from .domain.storage import STORE_KEY
@@ -333,6 +333,8 @@ class SurfacePushService:
             expected_source=self.manager._history_source_contexts.get(active.session_id,{}))
         authority = await PairedAuthority.resolve(self.hass,identity,headers)
         authority.validate_now()
+        if observer and observer_cancelled():
+            raise asyncio.CancelledError
         purpose = self._purposes.get((authority.owner,authority.device,authority.binding,active.session_id))
         require(type(purpose) is SurfacePurposeCredential and any(purpose is p for p in purposes),
             "surface_purpose_unavailable",503)

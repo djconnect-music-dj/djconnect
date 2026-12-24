@@ -106,6 +106,109 @@ class WidgetAdoptionTests(unittest.IsolatedAsyncioTestCase):
     def begin(self):
         return self.service.begin_widget_adoption(self.f.lifecycle, operation(START), self.identity, self.headers)
 
+    async def adopted_widget(self, *, online=True, broadcast=None):
+        from custom_components.djconnect.surface_push_registry import SurfaceAdmission, SurfaceRegistration
+        from tests.test_surface_push_broadcast import Broadcast
+
+        broadcast = self.active.broadcast = broadcast or Broadcast()
+        handle = self.begin()
+        purpose = await self.service.adopt_widget(handle)
+        admission = SurfaceAdmission(self.authority.owner, self.authority.device, self.authority.binding,
+            self.active.session_id, lambda: True, lambda: {'state': 'active'}, purpose, broadcast=broadcast)
+        row = SurfaceRegistration('widget', 'original', 1, 'target', admission,
+            {'platform': 'ios', 'token_role': 'widget', 'consent': {'background_read': True}},
+            purpose.original_expiry_ms(), 'synthetic-reader', phase='registered', online_widget=online)
+        self.service.registry.journal.now_ms = lambda: self.f.clock[0]
+        self.service.registry._entries[row.registration_id] = row
+        self.service.track_registration({'success': True, 'registration': row.coordinate()})
+        return handle, row, broadcast
+
+    async def test_cancelled_observer_cannot_withdraw_existing_online_widget(self):
+        handle, row, broadcast = await self.adopted_widget()
+        reader, expires = row.read_secret, row.expires_ms
+        def read():
+            return self.service.registry.read(row.registration_id, reader, online=True)
+        completed = []
+        async def interrupted(observe):
+            asyncio.current_task().cancel()
+            observe()
+            completed.append(True)
+        for observe in (read, lambda: row.receipt(START),
+                        lambda: self.service.registry.status(row.admission, row.registration_id)):
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.create_task(interrupted(observe))
+            self.assertFalse(completed)
+            self.assertTrue(handle.purpose.is_current())
+            self.assertEqual(read()['registration']['state'], 'registered')
+            self.assertEqual((row.read_secret, row.expires_ms), (reader, expires))
+            self.assertEqual(len(broadcast.callbacks), 1)
+            self.assertFalse(self.service._tasks)
+
+    async def test_cancelled_paired_status_cannot_withdraw_existing_online_widget(self):
+        handle, row, _ = await self.adopted_widget()
+        data = {**self.identity, 'contract_version': 1, 'session_id': self.active.session_id,
+                'registration_id': row.registration_id}
+        async def cancel_during_resolution():
+            asyncio.current_task().cancel()
+        self.paired_hook = cancel_during_resolution
+        with patch.dict(sys.modules, {'homeassistant.components.http': SimpleNamespace(HomeAssistantView=object)}):
+            from custom_components.djconnect.surface_push_http import handle as request
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.create_task(request(self.hass, 'status', data, self.headers))
+            self.paired_hook = None
+            self.assertTrue(handle.purpose.is_current())
+            reply, status = await request(self.hass, 'status', data, self.headers)
+            self.assertEqual((status, reply['registration']['state']), (200, 'registered'))
+
+    async def test_cancelled_retained_observer_cannot_project_or_withdraw(self):
+        from custom_components.djconnect.surface_push_registry import RetainedWidgetRead
+        handle, row, _ = await self.adopted_widget(online=False)
+        projections = []
+        row.retained_read = RetainedWidgetRead(row.coordinate(), object(), 'synthetic-retained',
+            lambda: projections.append(True))
+        async def interrupted(observe):
+            asyncio.current_task().cancel()
+            observe()
+        registry = self.service.registry
+        for observe in (lambda: registry.read_retained(row.registration_id, 'synthetic-retained'),
+                        lambda: registry.retained_projection(row)):
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.create_task(interrupted(observe))
+            self.assertFalse(projections)
+            self.assertTrue(handle.purpose.is_current())
+
+    async def test_cancellation_inside_owner_check_still_withdraws(self):
+        handle, row, _ = await self.adopted_widget()
+        purpose = handle.purpose
+        with patch.object(self.owner, 'validate_live', side_effect=asyncio.CancelledError):
+            with self.assertRaises(asyncio.CancelledError):
+                self.service.registry.read(row.registration_id, row.read_secret, online=True)
+        self.assertFalse(purpose.is_current())
+        self.assertFalse(row.live(START))
+        self.assertEqual(row.read_secret, '')
+
+    async def test_cancelled_observer_cannot_mask_concurrent_widget_withdrawal(self):
+        handle, row, broadcast = await self.adopted_widget()
+        reader, purpose = row.read_secret, handle.purpose
+        entered = asyncio.Event()
+        async def observe():
+            try:
+                entered.set()
+                await asyncio.Event().wait()
+            finally:
+                broadcast.emit('playback_changed')
+        task = asyncio.create_task(observe())
+        await entered.wait()
+        task.cancel()
+        self.service.withdraw_widget_adoption(handle)
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertFalse(purpose.is_current())
+        self.assertEqual((row.phase, row.read_secret), ('withdrawn', ''))
+        self.assertFalse(broadcast.callbacks)
+        with self.assertRaisesRegex(SurfacePushError, 'surface_read_unauthorized'):
+            self.service.registry.read(row.registration_id, reader, online=True)
+
     async def test_default_empty_has_no_signer_rpc_or_implicit_owner(self):
         self.assertFalse(self.service._purposes)
         self.assertFalse(self.f.transport.calls)
@@ -374,6 +477,55 @@ class WidgetAdoptionTests(unittest.IsolatedAsyncioTestCase):
         gc.collect()
         self.assertIsNone(capture_ref())
         self.assertIsNone(h.capture)
+
+
+class WidgetObserverRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cancelled_playback_sql_keeps_widget_and_other_broadcast_observers(self):
+        import threading
+        from tests.test_bulletin_runtime import BulletinRuntimeTests
+
+        BulletinRuntimeTests.setUpClass()
+        self.addCleanup(BulletinRuntimeTests.tearDownClass)
+        runtime = BulletinRuntimeTests()
+        await runtime.asyncSetUp()
+        self.addAsyncCleanup(runtime.asyncTearDown)
+        adopted = WidgetAdoptionTests()
+        await adopted.asyncSetUp()
+        self.addAsyncCleanup(adopted.asyncTearDown)
+        handle, row, broadcast = await adopted.adopted_widget(broadcast=runtime.active.broadcast)
+        events = []
+        broadcast.register_subscription(lambda event: events.append(event['event_type']))
+        broadcast.register_display_invalidation('synthetic', lambda: events.append('display'))
+        history = runtime.manager._historical_projections
+        append = history._append_entries_tx
+        entered, resume = asyncio.Event(), threading.Event()
+        loop = asyncio.get_running_loop()
+        def block(*args):
+            loop.call_soon_threadsafe(entered.set)
+            if not resume.wait(4):
+                raise TimeoutError
+            return append(*args)
+        async def change(item):
+            return await runtime.manager.async_update_playback_projection(
+                owner_profile_id=runtime.active.owner_profile_id, session_id=runtime.sid, state='playing',
+                media_identity=item, title='Synthetic track', artist='Synthetic artist',
+                target_name='Synthetic output', position_ms=1000, duration_ms=300000)
+        with patch.object(history, '_append_entries_tx', block):
+            task = asyncio.create_task(change('synthetic-second'))
+            try:
+                await asyncio.wait_for(entered.wait(), 3)
+                task.cancel()
+                await asyncio.sleep(0)
+            finally:
+                resume.set()
+            await task  # SQLite waits for commit and preserves cancellation count.
+        self.assertTrue(task.cancelling())
+        self.assertIn('playback_changed', events)
+        self.assertIn('display', events)
+        await change('synthetic-third')
+        self.assertTrue(handle.purpose.is_current())
+        self.assertTrue(row.live(START))
+        self.assertIn(row.registration_id, adopted.service._signals)
 
 
 class WidgetActualHAContractTests(unittest.TestCase):
