@@ -132,6 +132,12 @@ class WidgetSignals:
     def changed(self, event):
         try:
             event_type = event.get("event_type")
+            # Broadcast calls subscribers synchronously in the publisher's task.
+            # Skip only this observation and let the next subscriber run.
+            if not self.closed and self.row.widget_observer_cancelled():
+                if event_type in ENDED:
+                    self.stop()
+                return
             if not self.current() or event_type in ENDED:
                 self._diagnostic("session_ended" if event_type in ENDED else "registration_not_current")
                 self.stop()

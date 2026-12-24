@@ -162,6 +162,7 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
     turn = None
     future = None
     reserved = False
+    cancelled_after_commit = None
     try:
         await history_manager.async_load()
         await validate_owner()
@@ -675,8 +676,10 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 if recent_archive is not None:
                     recent_archive()
 
+            accepted_entries = None
+
             async def finish():
-                nonlocal saved
+                nonlocal saved, accepted_entries
                 if saved is None:
                     archival_result = {k: v for k, v in result.items() if k != RECENT_KEY}
                     if retained_recent is not None:
@@ -733,13 +736,23 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                     if new:
                         await history_manager.async_discard_session_exchange(scope, client_id, turn_record["turn_id"])
                     raise
+                accepted_entries = entries
                 return entries
-            if (style_session or settings_token is not None) and turn.accepted_lifecycle is None:
-                ids = await manager.async_accept_conversation(owner_profile_id=profile_id, session_id=style_session,
-                    playback_item_id=captured, track_bound=track_bound and not explicit_action,
-                    persona_revision=style_revision, settings_token=settings_token, commit=finish)
-            else:
-                ids = await async_complete_conversation_commit(finish)
+            try:
+                if (style_session or settings_token is not None) and turn.accepted_lifecycle is None:
+                    ids = await manager.async_accept_conversation(owner_profile_id=profile_id, session_id=style_session,
+                        playback_item_id=captured, track_bound=track_bound and not explicit_action,
+                        persona_revision=style_revision, settings_token=settings_token, commit=finish)
+                else:
+                    ids = await async_complete_conversation_commit(finish)
+            except asyncio.CancelledError as exc:
+                # The shield may have finished the entire acceptance while the
+                # HTTP caller left. Settle the original waiters and handoff once
+                # before propagating cancellation. A write alone is insufficient.
+                if accepted_entries is None or not new or on_committed_response is None:
+                    raise
+                ids = accepted_entries
+                cancelled_after_commit = exc
         if not saved or not result.get("deduplicated"):
             result["_dialogue_question"] = text
             history_manager.dialogue.complete(turn, result)
@@ -868,15 +881,28 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
                 response_admission.private_playback_origin = (turn.client_device_id, reference)
         future.set_result((deepcopy(response), response_admission))
         history_manager.dialogue.remember_catalogue_read(turn, response, future)
-        if new and on_committed_response is not None and response.get("success") and not response.get("deduplicated"):
-            row = frame.catalogue_replays.get(client_id)
-            if getattr(response_admission, "private_playback_origin", None) and row and row[1] is future:
-                remaining = row[4] - history_manager.dialogue.clock()
-                if remaining > 0:
-                    on_committed_response(response, response_now,
-                        private_reply_expires_at=int(time.time() + min(remaining, 300)))
-            else:
+        if (actor is None and on_committed_response is not None and response.get("success") is True
+                and not response.get("deduplicated")):
+            if new:
                 on_committed_response(response, response_now)
+            elif getattr(response_admission, "private_playback_origin", None):
+                # Only this exact live device-bound receipt can be reopened.
+                # Never fall back to history when its RAM slot has been evicted.
+                row = frame.catalogue_replays.get(client_id)
+                if row and row[1] is future:
+                    def private_now():
+                        response_now()
+                        if (frame.catalogue_replays.get(client_id) is not row
+                                or history_manager.dialogue.clock() >= row[4]
+                                or history_manager.dialogue.owners.get(scope, {}).get(thread) is not frame):
+                            raise SessionConversationError("ask_dj_private_reply_unavailable", 404)
+
+                    remaining = row[4] - history_manager.dialogue.clock()
+                    if remaining > 0:
+                        on_committed_response(response, private_now,
+                            private_reply_expires_at=int(time.time() + min(remaining, 300)))
+        if cancelled_after_commit is not None:
+            raise cancelled_after_commit
         if actor is not None:
             from ..guest_conversation import GuestServiceResult
             return GuestServiceResult(response, response_now)
@@ -890,6 +916,8 @@ async def async_exchange(hass, runtime, payload, *, profile_id, history_manager,
             future.exception()  # observed by the owner too, without unhandled-future noise
         raise SessionConversationError(exc.code, exc.status) from exc
     except BaseException as exc:
+        if exc is cancelled_after_commit:
+            raise
         if (turn is not None and turn.effect_started and frame.generation == turn.generation
                 and frame.read_context_revision == turn.read_context_revision and not requests_withdrawn()):
             frame.retry = {"text": text, "uncertain": True}

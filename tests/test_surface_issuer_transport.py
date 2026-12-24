@@ -282,6 +282,23 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.body, {'success': False})
         self.assertIs(self.settings[-1].get('auto_decompress'), False)
 
+    async def test_only_event_can_read_a_bounded_negative_provider_receipt(self):
+        self.status = 502
+        self.raw = b'{"success":false,"operation_state":"provider_rejected"}'
+
+        async def post(action):
+            return await self.transport._post("https://local.test", "/v1/push/surface/" + action, {}, {},
+                                              guard=self.guard, deadline=110.0)
+        with self.assertRaises(SurfacePushError):
+            await post("register")
+        self.assertEqual(self.reads, 0)
+        result = await post("event")
+        self.assertEqual(result.status, 502)
+        self.assertEqual(result.body["operation_state"], "provider_rejected")
+        self.raw = b'{"success":true,"operation_state":"provider_accepted"}'
+        with self.assertRaises(SurfacePushError):
+            await post("event")
+
     async def test_redirect_and_failure_are_unknown_without_retry_or_parsing_body(self):
         for code in (301, 302, 307, 308, 401, 404, 429, 500):
             self.status, self.raw = code, b'private upstream content'

@@ -499,6 +499,13 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                   "private_reply_expires_at": None, "is_current": lambda: True}
         return await self.service._ordinary_ask_dj.send_once(self.headers, self.runtime, **(inputs | overrides))
 
+    async def test_ordinary_ask_dj_requires_exact_locator_before_challenge(self):
+        _, calls = await self.ordinary_ask_dj_fixture()
+        for invalid in (None, "not-a-uuid", "a" * 36):
+            with self.assertRaisesRegex(SurfacePushError, "ordinary_ask_dj_unavailable"):
+                await self.send_ordinary_ask_dj(client_message_id=invalid)
+        self.assertFalse(calls)
+
     async def test_ordinary_ask_dj_recovers_pre_dispatch_without_sending_twice(self):
         _, calls = await self.ordinary_ask_dj_fixture(challenge_unavailable_once=True)
 
@@ -701,6 +708,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 await async_send_ask_dj_device_event(
                     self.hass, self.runtime, user_id="synthetic-user", device_id=self.runtime.pairing_device_id,
                     client_type="macos", history_revision=1, needs_confirmation=False, is_current=lambda: True,
+                    client_message_id="a0b1c2d3-0123-4567-89ab-cdef01234567",
                     paired_headers=self.headers, owner_profile_id="synthetic-owner", committed_at_ms=now,
                 )
                 relay.publish(publication, current)
@@ -833,6 +841,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await async_send_ask_dj_device_event(
                 self.hass, self.runtime, user_id="synthetic-user", device_id=self.runtime.pairing_device_id,
                 client_type="macos", owner_profile_id="synthetic-owner", history_revision=5,
+                client_message_id="a0b1c2d3-0123-4567-89ab-cdef01234567",
                 needs_confirmation=False, is_current=lambda: True, paired_headers=headers,
                 committed_at_ms=time.time_ns() // 1_000_000,
             )

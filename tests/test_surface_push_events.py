@@ -46,6 +46,48 @@ class SurfaceEventTests(unittest.IsolatedAsyncioTestCase):
     async def signal(self):
         return await self.f.registry.signal_widget(self.f.admission,self.expected,operation_id=self.operation)
 
+    async def test_exact_provider_revocation_closes_reader_and_blocks_resend(self):
+        async def rejected(action, request):
+            answer = self.f.ack("register", {**request, "expires_at_ms": self.coordinate["expires_at_ms"]})
+            return dict(answer, success=False, operation_state="provider_rejected",
+                        state="revoked", provider_status=410)
+
+        self.f.hook = rejected
+        row = self.f.registry._entries[self.expected["registration_id"]]
+        self.assertTrue(row.read_secret)
+        retired = []
+        row.retire_callback = lambda: retired.append(True)
+        result = await self.signal()
+        self.assertEqual(result["operation"]["phase"], "rejected")
+        self.assertFalse(result["provider_accepted"])
+        self.assertEqual(self.f.registry.status(self.f.admission, row.registration_id)["registration"]["state"], "revoked")
+        self.assertEqual((row.read_secret, row.retained_read, retired), ("", None, [True]))
+        self.operation = identifier(self.f.clock[0], 4)
+        with self.assertRaisesRegex(SurfacePushError, "surface_registration_not_current"):
+            await self.signal()
+        self.assertEqual(len([s for s, _ in self.f.calls if s == "event"]), 1)
+
+    async def test_provider_rejection_never_invalidates_other_generations_or_transient_failures(self):
+        for index, (patch, expected) in enumerate((
+            ({"state":"registered", "provider_status":503}, "rejected"),
+            ({"state":"registered", "provider_status":400}, "rejected"),
+            ({"state":"revoked", "provider_status":503}, "unknown"),
+            ({"operation_id":"different"}, "unknown"),
+            ({"generation":False}, "unknown"),
+            ({"current_revision":2}, "unknown"),
+            ({"expires_at_ms":1}, "unknown"),
+            ({"extra":False}, "unknown"),
+        )):
+            async def fail(action, request, changes=patch):
+                base = self.f.ack("register", {**request, "expires_at_ms": self.coordinate["expires_at_ms"]})
+                return {**base, "success":False, "operation_state":"provider_rejected",
+                        "state":"revoked", "provider_status":410, **changes}
+            self.f.hook = fail
+            self.operation = identifier(self.f.clock[0], index+3)
+            result = await self.signal()
+            self.assertEqual(result["operation"]["phase"], expected)
+            self.assertEqual(result["registration"]["state"], "registered")
+
     async def test_signal_only_once_no_content_or_deadline_renewal(self):
         with self.assertLogs("custom_components.djconnect.surface_push_registry", level="DEBUG") as evidence:
             result = await self.signal()

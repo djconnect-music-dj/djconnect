@@ -85,7 +85,7 @@ async def post_once(hass, runtime, action, payload, admission):
                 allow_redirects=False,
                 timeout=10,
             ) as response:
-                if not 200 <= response.status < 300:
+                if not 200 <= response.status < 300 and not (response.status == 502 and action == "event"):
                     return {"success": False, "error": "surface_relay_outcome_unknown"}
                 raw = bytearray()
                 while True:
@@ -100,7 +100,11 @@ async def post_once(hass, runtime, action, payload, admission):
                 purpose.authorize(action, body)
                 require(_api_base_url(runtime).rstrip("/") == purpose.origin,
                     "surface_purpose_origin_mismatch", 403)
-                return strict_response(raw)
+                decoded = strict_response(raw)
+                if response.status == 502 and not (decoded.get("success") is False
+                        and decoded.get("operation_state") == "provider_rejected"):
+                    return {"success": False, "error": "surface_relay_outcome_unknown"}
+                return decoded
     except asyncio.CancelledError:
         raise
     except SurfacePushError:

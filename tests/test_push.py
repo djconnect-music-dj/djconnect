@@ -448,6 +448,18 @@ class PushTest(unittest.TestCase):
         self.assertEqual(request["json"]["history_revision"], 12)
         self.assertEqual(request["json"]["client_message_id"], kwargs["client_message_id"].lower())
 
+    def test_ask_dj_push_requires_a_usable_reply_locator_before_any_send(self):
+        hass = types.SimpleNamespace(session=FakeSession())
+        runtime = self._runtime()
+        for platform in ("ios", "macos", "watchos"):
+            for locator in (None, "", "legacy-value", "a" * 36):
+                with self.subTest(platform=platform, locator=locator):
+                    asyncio.run(self.push.async_send_ask_dj_device_event(
+                        hass, runtime, user_id=None, device_id=f"djconnect-{platform}-ABCDEFGHIJKL",
+                        client_type=platform, history_revision=12, client_message_id=locator,
+                        needs_confirmation=False, is_current=lambda: self.fail("unusable locator")))
+        self.assertFalse(hass.session.calls)
+
     def test_ask_dj_push_logs_only_bounded_relay_counts(self) -> None:
         for response, expected in (
             ({"matched": 1, "delivered": 1, "failed": 0}, "matched=1 apns_accepted=1 failed=0"),
@@ -464,6 +476,7 @@ class PushTest(unittest.TestCase):
                         types.SimpleNamespace(session=session), self._runtime(),
                         user_id="test-owner", device_id="djconnect-ios-ABCDEFGHIJKL",
                         client_type="ios", history_revision=12,
+                        client_message_id="E38AA4F3-F86B-4C33-BDBA-A80578C628D7",
                         needs_confirmation=False, is_current=lambda: True,
                     ))
                 self.assertEqual(len(session.calls), 1)

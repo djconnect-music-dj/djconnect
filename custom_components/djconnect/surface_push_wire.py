@@ -162,3 +162,22 @@ def acknowledged(value, original, *, original_kind, original_expiry_ms):
             and value["expires_at_ms"] == original_expiry_ms
             and value["provider_status"] == (None if original_kind == "register" else 200))
     return value["success"] is True and exact and accepted
+
+
+def provider_rejection(value, request, expiry):
+    """Only a closed, exact event receipt can retire a widget registration."""
+    try:
+        # Validate all wire types, operation, registration, generation and revision.
+        acknowledged(value, request, original_kind="event", original_expiry_ms=expiry)
+    except SurfacePushError:
+        return None
+    status = value["provider_status"]
+    if (value["success"] is not False or value["operation_state"] != "provider_rejected"
+            or value["expires_at_ms"] != expiry or value["current_revision"] != request["revision"]
+            or status is None or status == 200):
+        return None
+    if value["state"] == "revoked" and status in (400, 410):
+        return status, True
+    if value["state"] == "registered":
+        return status, False
+    return None

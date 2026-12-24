@@ -17,7 +17,7 @@ from typing import Callable
 
 from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 from .surface_push_contract import RegistrationIntent, SurfacePushError, require
-from .surface_push_wire import acknowledged, operation_body
+from .surface_push_wire import acknowledged, operation_body, provider_rejection
 from .surface_push_purpose import SurfacePurposeCredential
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,6 +25,15 @@ MAX_REGISTRATIONS = 64
 MAX_OWNER_REGISTRATIONS = 16
 GRANT_SECONDS = 8 * 60 * 60
 RELAY_TIMEOUT_SECONDS = 10
+
+
+def observer_cancelled():
+    # Never catch cancellation raised *inside* an authority check.
+    try:
+        task = asyncio.current_task()
+    except RuntimeError:  # Synchronous callback outside an event loop.
+        return False
+    return task is not None and task.cancelling() > 0
 
 
 @dataclass(slots=True)
@@ -85,6 +94,10 @@ class SurfaceRegistration:
     retained_read: RetainedWidgetRead | None = field(default=None, repr=False)
     online_widget: bool = False
 
+    def widget_observer_cancelled(self):
+        return (self.phase == "registered" and not self.mutation_pending
+            and self.metadata.get("token_role") == "widget" and observer_cancelled())
+
     def current_projection(self):
         if self.online_widget and self.admission.online_widget_projection is not None:
             return self.admission.online_widget_projection()
@@ -113,6 +126,8 @@ class SurfaceRegistration:
         return live
 
     def receipt(self, now_ms):
+        if self.widget_observer_cancelled():
+            raise asyncio.CancelledError
         state = self.phase
         if now_ms >= self.expires_ms:
             state = "expired"
@@ -435,6 +450,8 @@ class SurfacePushRegistry:
             "surface_read_unauthorized",
             401,
         )
+        if row.widget_observer_cancelled():
+            raise asyncio.CancelledError
         require(
             row.metadata["consent"]["background_read"] and row.live(self.journal.now_ms()),
             "surface_read_withdrawn",
@@ -452,6 +469,8 @@ class SurfacePushRegistry:
 
     def status(self, admission, registration_id):
         self._require_open()
+        if observer_cancelled():
+            raise asyncio.CancelledError
         admission.validate()
         row = self._entries.get(registration_id)
         require(
@@ -500,6 +519,8 @@ class SurfacePushRegistry:
             "cache_policy": "private,no-store"}
 
     def retained_projection(self, row):
+        if row.widget_observer_cancelled():
+            raise asyncio.CancelledError
         current = row.retained_read
         require(current is not None and current.coordinate == row.coordinate()
             and row.live(self.journal.now_ms()), "surface_read_withdrawn", 403)
@@ -686,9 +707,19 @@ class SurfacePushRegistry:
             if self.journal.now_ms()>=operation["expires_at_ms"]:
                 self.journal.release(key)
                 raise SurfacePushError("surface_event_outcome_unknown",409)
-            operation = await self._terminal(key,"confirmed" if matched else "unknown",
-                response_status=200 if matched else None,
-                **({} if matched else {"error":"surface_event_outcome_unknown"}))
+            rejection = provider_rejection(result, request, row.expires_ms) if current and not matched else None
+            if rejection is not None:
+                status, revoked = rejection
+                if revoked:
+                    # No rotation of a revoked generation. A fresh, independently
+                    # authorized publication is required, even for the same token.
+                    self._latch_mutation(row, "revoked")
+                operation = await self._terminal(key, "rejected", response_status=status,
+                    error="surface_target_revoked" if revoked else "surface_provider_rejected")
+            else:
+                operation = await self._terminal(key,"confirmed" if matched else "unknown",
+                    response_status=200 if matched else None,
+                    **({} if matched else {"error":"surface_event_outcome_unknown"}))
             # A durable completion await can itself overlap withdrawal/rotation.
             matched = bool(matched and not self.closed and self._entries.get(row.registration_id) is row
                 and row.coordinate()==expected and row.live(self.journal.now_ms()) and admission.is_current())
@@ -696,8 +727,9 @@ class SurfacePushRegistry:
                        else PushChannel.WIDGETKIT)
             log_push_evidence(
                 _LOGGER, channel, PushRoute.WIDGET_SIGNAL,
-                PushOutcome.PROVIDER_ACCEPTED if matched else PushOutcome.UNKNOWN,
-                200 if matched else None,
+                PushOutcome.PROVIDER_ACCEPTED if matched else
+                PushOutcome.PROVIDER_REJECTED if rejection is not None else PushOutcome.UNKNOWN,
+                200 if matched else rejection[0] if rejection is not None else None,
             )
             return {"success":matched,"replayed":False,"provider_accepted":matched,
                 "operation":operation,"registration":row.receipt(self.journal.now_ms())}

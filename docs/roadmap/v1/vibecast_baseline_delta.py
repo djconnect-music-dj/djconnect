@@ -80,16 +80,10 @@ def validate(plan, previous_validator):
           and receipt.get("automatic_dispatch") is receipt.get("consumer_writes") is False,
           "software scope and open acceptance")
     retained = receipt.get("retained_files", [])
-    archived_inputs = {
-        "API_CONTRACT.md",
-        "SYNC_PROMPTS.md",
-        "docs/technical/MUSIC_CANVAS_V1_CONTRACT.md",
-        "docs/technical/VIBECAST_GUEST_PARTICIPATION_V1.md",
-        "tests/browser/vibecast_display_flow.cjs",
-    }
+    # All six baseline inputs now have a newer version in the working tree.
     check(len(retained) == len(FILES) and {row.get("path") for row in retained} == FILES
           and all(sha(SNAPSHOTS / row["path"]) == row.get("previous_sha256")
-                  and sha((BASELINE_ARCHIVE if row["path"] in archived_inputs else ROOT) / row["path"])
+                  and sha(BASELINE_ARCHIVE / row["path"])
                   == row.get("current_sha256") for row in retained),
           "current and historical documents and harness")
     evidence = receipt.get("evidence", {})
@@ -110,9 +104,9 @@ def validate(plan, previous_validator):
                for path in (ROOT / "custom_components/djconnect").rglob("*")
                if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
     successor_proof = json.loads(
-        (ROOT / "docs/verification/core-widget-diagnostics-shared-qualification-20261224.json").read_bytes()
+        (ROOT / "docs/verification/core-push-structural-shared-qualification-20261224.json").read_bytes()
     )
-    successor = ROOT / "docs/verification/core-widget-diagnostics-matrix-20261224.json"
+    successor = ROOT / "docs/verification/core-push-structural-matrix-20261224.json"
     successor_matrix = json.loads(successor.read_bytes())
     successor_rows = successor_matrix["results"]
     check(current == successor_matrix["source_pins"] == successor_proof["source_pins"]

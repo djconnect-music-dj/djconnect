@@ -444,6 +444,73 @@ class TargetTests(fixture.ReadinessTests):
         self.assertTrue(updates.closed)
         self.assertNotIn(UPDATE_PATH + "/challenge", self.api_calls)
 
+    async def test_subscription_recovers_locally_without_repeating_target_or_replaying_playback(self):
+        from custom_components.djconnect.native_live_activity_update import ExistingActivityUpdates
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        original = ExistingActivityUpdates.__init__
+        calls = []
+
+        def once(instance, *args, **kwargs):
+            calls.append(kwargs["registered_ms"])
+            if len(calls) == 1:
+                raise RuntimeError("synthetic subscription failure")
+            original(instance, *args, **kwargs)
+
+        with patch.object(ExistingActivityUpdates, "__init__", once):
+            await self.accept_terminal_target()
+            target, = self.neutral.service._live_activity_target.confirmed.values()
+            self.assertIsNone(target.updates)
+            self.cache_device_status(1000)
+            await asyncio.sleep(0)
+            self.assertIsNotNone(target.updates)
+            self.assertEqual(calls, [calls[0], calls[0]])
+        self.assertNotIn(PLAYBACK_UPDATE_PATH, self.api_calls)
+        await self.observe_update(position_ms=4200, item="spotify:track:"+"A"*22)
+        await asyncio.wait_for(target.updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+
+    async def test_subscription_retry_stops_on_revoke_and_never_extends_registration(self):
+        from custom_components.djconnect.native_live_activity_update import ExistingActivityUpdates
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        with patch.object(ExistingActivityUpdates, "__init__", side_effect=RuntimeError) as create:
+            await self.accept_terminal_target()
+            target, = self.neutral.service._live_activity_target.confirmed.values()
+            await asyncio.sleep(0)
+            handle = target.subscription_retry
+            self.assertIsNotNone(handle)
+            self.assertEqual(create.call_count, 2)
+            await self.neutral.service.live_activity_consent(self.headers,
+                enabled=False, expected_revision=1, operation_id=str(uuid.uuid4()))
+            await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+            self.assertTrue(handle.cancelled())
+            self.assertTrue(target.retired)
+            self.assertIsNone(target.updates)
+            self.assertIsNone(target.subscription_retry)
+        self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
+        self.assertNotIn(PLAYBACK_UPDATE_PATH, self.api_calls)
+
+    async def test_subscription_outage_preserves_terminal_dispatch_and_cancels_pending_repair(self):
+        from custom_components.djconnect.native_live_activity_update import ExistingActivityUpdates
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        with patch.object(ExistingActivityUpdates, "__init__", side_effect=RuntimeError):
+            await self.accept_terminal_target()
+            target, = self.neutral.service._live_activity_target.confirmed.values()
+            await asyncio.sleep(0)
+            handle = target.subscription_retry
+            await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+            await asyncio.wait_for(self.terminal_signal.wait(), 2)
+            self.assertTrue(handle.cancelled())
+            self.assertIsNone(target.subscription_retry)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+        self.assertNotIn(PLAYBACK_UPDATE_PATH, self.api_calls)
+
     async def test_registered_activity_keeps_update_and_end_across_device_status_cache_writes(self):
         await self.direct_fixture()
         self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE

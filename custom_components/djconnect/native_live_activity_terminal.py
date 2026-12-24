@@ -30,8 +30,12 @@ class ConfirmedActivityTarget:
     retired: bool = False
     expiration: object = None
     updates: object = None
+    subscription_retry: object = None
 
     def stop_updates(self):
+        if self.subscription_retry is not None:
+            self.subscription_retry.cancel()
+            self.subscription_retry = None
         updates, self.updates = self.updates, None
         if updates is not None:
             updates.close()

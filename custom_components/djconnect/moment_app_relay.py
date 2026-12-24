@@ -74,20 +74,26 @@ class _Pending:
     verify_original: object
 
 
-async def _moment_outcome(response, publication):
-    """The iOS relay uses the same bounded Moment receipt as the Watch."""
-    if getattr(response, "status", None) != 200 or response.content_type != "application/json":
-        return PushOutcome.UNKNOWN, None
+async def _moment_outcome(response, publication, transport_end):
+    """Correlate the HTTP status with the shared Moment receipt before retrying."""
+    unknown = (PushOutcome.UNKNOWN, None, None)
+    if getattr(response, "status", None) not in (200, 202) or response.content_type != "application/json":
+        return unknown
     raw = bytearray()
     async for chunk in response.content.iter_chunked(4096):
         if len(raw) + len(chunk) > MAX_RESPONSE_BYTES:
-            return PushOutcome.UNKNOWN, None
+            return unknown
         raw.extend(chunk)
     try:
         receipt = strict_response(bytes(raw))
     except SurfacePushError:
-        return PushOutcome.UNKNOWN, None
-    return _dispatch_outcome(receipt, publication.event_id, publication.expires_at_ms)
+        return unknown
+    outcome, status, retry = _dispatch_outcome(receipt, publication, transport_end)
+    if retry is not None and response.status == 202:
+        return outcome, status, (retry, receipt["transport_expires_at_ms"])
+    if retry is None and response.status == 200:
+        return outcome, status, None
+    return unknown
 
 
 class AppMomentRelay:
@@ -256,23 +262,34 @@ class AppMomentRelay:
 
     async def _send(self, digest, pending, authority):
         try:
-            if not self._recipient_is_current(digest, pending, authority) or not await pending.verify_original():
-                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
-                return
-            if not self._recipient_is_current(digest, pending, authority):
-                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
-                return
             origin, _install, bearer = pending.transport
-            remaining = pending.publication.expires_at_ms - time.time_ns() // 1_000_000
-            if remaining <= 0:
-                log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.WITHHELD)
-                return
-            async with async_get_clientsession(self.hass).post(
-                origin + "/v1/push/moments/" + pending.platform, json=pending.event,
-                headers={"Authorization": "Bearer " + bearer}, allow_redirects=False,
-                timeout=ClientTimeout(total=min(remaining / 1000, 25)),
-            ) as response:
-                outcome, status = await _moment_outcome(response, pending.publication)
+            loop = asyncio.get_running_loop()
+            timeout_at = loop.time() + 25
+            transport_end = pending.publication.expires_at_ms
+            outcome, status = PushOutcome.WITHHELD, None
+            for attempt in range(3):
+                if (not self._recipient_is_current(digest, pending, authority)
+                        or not await pending.verify_original()
+                        or not self._recipient_is_current(digest, pending, authority)):
+                    break
+                remaining = min((transport_end - time.time_ns() // 1_000_000) / 1000, timeout_at - loop.time())
+                if remaining <= 0:
+                    break
+                async with async_get_clientsession(self.hass).post(
+                    origin + "/v1/push/moments/" + pending.platform, json=pending.event,
+                    headers={"Authorization": "Bearer " + bearer}, allow_redirects=False,
+                    timeout=ClientTimeout(total=remaining),
+                ) as response:
+                    outcome, status, retry = await _moment_outcome(response, pending.publication, transport_end)
+                if retry is None or attempt == 2:
+                    break
+                retry_at, transport_end = retry
+                delay = max(0, retry_at - time.time_ns() // 1_000_000) / 1000
+                if loop.time() + delay >= timeout_at or not self._recipient_is_current(digest, pending, authority):
+                    break
+                await asyncio.sleep(delay)
+                if time.time_ns() // 1_000_000 < retry_at:
+                    break
             log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, outcome, status)
         except (ClientError, OSError, TimeoutError):
             log_push_evidence(_LOGGER, PushChannel.MOMENTS, PushRoute.RELAY_IOS, PushOutcome.UNKNOWN)

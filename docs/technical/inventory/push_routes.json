@@ -4,7 +4,89 @@
   "home_assistant_routes": [
     "/api/djconnect/v1/push/bootstrap",
     "/api/djconnect/v1/push/register",
-    "/api/djconnect/v1/push/unregister"
+    "/api/djconnect/v1/push/unregister",
+    "/api/djconnect/v1/pair",
+    "/api/djconnect/v1/status",
+    "/api/djconnect/v1/capabilities",
+    "/api/djconnect/v1/voice",
+    "/api/djconnect/v1/ask_dj/message",
+    "/api/djconnect/v1/ask_dj/history",
+    "/api/djconnect/v1/ask_dj/private_reply",
+    "/api/djconnect/v1/session/active",
+    "/api/djconnect/v1/session/history/open",
+    "/api/djconnect/v1/session/start",
+    "/api/djconnect/v1/session/mood",
+    "/api/djconnect/v1/session/persona",
+    "/api/djconnect/v1/session/end",
+    "/api/djconnect/v1/session/broadcast/{session_id}",
+    "/api/djconnect/v1/session/surface/authorize",
+    "/api/djconnect/v1/session/surface/read",
+    "/api/djconnect/v1/session/surface/image/{session_id}/{asset_id}",
+    "/api/djconnect/v1/push/moments/proof",
+    "/api/djconnect/v1/host-wake/operator/consent",
+    "/api/djconnect/v1/host-wake/operator/dispatch-consent",
+    "/api/djconnect/v1/native/widget/reauthorize/challenge",
+    "/api/djconnect/v1/native/widget/reauthorize/register",
+    "/api/djconnect/v1/native/widget/reauthorize/status",
+    "/api/djconnect/v1/push/channel-status",
+    "/api/djconnect/v1/push/native/consent/live-activity",
+    "/api/djconnect/v1/push/native/consent/widgetkit",
+    "/api/djconnect/v1/push/native/installation/alerts/consent",
+    "/api/djconnect/v1/push/native/installation/alerts/consent/status",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/origin/challenge",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/origin/confirm",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/role/challenge",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/role/complete",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/target/challenge",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/target/confirm",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/witness/challenge",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/witness/confirm",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/witness/renew/challenge",
+    "/api/djconnect/v1/push/native/live-activity/host-wake/witness/renew/confirm",
+    "/api/djconnect/v1/push/native/live-activity/target/challenge",
+    "/api/djconnect/v1/push/native/live-activity/target/confirm",
+    "/api/djconnect/v1/push/native/live-activity/target/cover-v1",
+    "/api/djconnect/v1/push/native/live-activity/target/readiness",
+    "/api/djconnect/v1/push/native/pair-witness/bootstrap",
+    "/api/djconnect/v1/push/native/pair-witness/challenge",
+    "/api/djconnect/v1/push/native/pair-witness/register",
+    "/api/djconnect/v1/push/native/pair-witness/status",
+    "/api/djconnect/v1/push/native/paired-transport/bootstrap",
+    "/api/djconnect/v1/push/native/paired-transport/challenge",
+    "/api/djconnect/v1/push/native/paired-transport/register",
+    "/api/djconnect/v1/push/native/paired-transport/restore-evidence",
+    "/api/djconnect/v1/push/native/paired-transport/retire",
+    "/api/djconnect/v1/push/native/paired-transport/status",
+    "/api/djconnect/v1/push/native/readiness/live-activity-host",
+    "/api/djconnect/v1/push/native/watch-moments/challenge",
+    "/api/djconnect/v1/push/native/watch-moments/preference",
+    "/api/djconnect/v1/push/native/watch-moments/register",
+    "/api/djconnect/v1/push/native/watch-moments/scope",
+    "/api/djconnect/v1/push/native/watch-moments/status",
+    "/api/djconnect/v1/push/surface/context",
+    "/api/djconnect/v1/push/surface/read",
+    "/api/djconnect/v1/push/surface/register",
+    "/api/djconnect/v1/push/surface/retained-authorize",
+    "/api/djconnect/v1/push/surface/retained-read",
+    "/api/djconnect/v1/push/surface/revoke",
+    "/api/djconnect/v1/push/surface/status",
+    "/api/djconnect/v1/push/surface/watch-read",
+    "/api/djconnect/v1/push/surface/widget/authorize-online-read",
+    "/api/djconnect/v1/push/surface/widget/prepare",
+    "/api/djconnect/v1/push/surface/widget/read-cover-v1",
+    "/api/djconnect/v1/push/surface/widget/read-online",
+    "/api/djconnect/v1/push/surface/widget/read-rendering-v1",
+    "/api/djconnect/v1/push/surface/widget/register-online",
+    "/api/djconnect/v1/session/rich/push/handoff",
+    "/api/djconnect/v1/session/rich/push/native/challenge",
+    "/api/djconnect/v1/session/rich/push/native/complete",
+    "/api/djconnect/v1/session/rich/push/native/status",
+    "/api/djconnect/v1/session/rich/push/prepare",
+    "/api/djconnect/v1/session/rich/push/register",
+    "/api/djconnect/v1/session/rich/push/status",
+    "/api/djconnect/v1/session/rich/push/withdraw",
+    "/api/djconnect/v1/surface_registration/status_activity_transport/state",
+    "/api/djconnect/v1/surface_registration/widget_transport/state"
   ],
   "central_api_routes": [
     "/v1/install/bootstrap-proof",
@@ -13,9 +95,391 @@
     "/v1/install/rotate",
     "/v1/push/register",
     "/v1/push/unregister",
-    "/v1/push/event"
+    "/v1/push/event",
+    "/v1/push/registration/status",
+    "/v1/push/test",
+    "/v1/push/native/installation/resolve",
+    "/v1/push/native/installation/transport/challenge",
+    "/v1/push/native/installation/transport/register",
+    "/v1/push/native/installation/transport/status",
+    "/v1/push/native/installation/transport/renew",
+    "/v1/push/native/installation/transport/restore-evidence",
+    "/v1/push/native/installation/transport/retire",
+    "/v1/push/native/installation/alerts/consent/challenge",
+    "/v1/push/native/installation/alerts/consent",
+    "/v1/push/native/installation/alerts/consent/status",
+    "/v1/push/ask-dj/outbound/ios/challenge",
+    "/v1/push/ask-dj/outbound/ios/dispatch",
+    "/v1/push/ask-dj/outbound/ios/status",
+    "/v1/push/ask-dj/outbound/macos/challenge",
+    "/v1/push/ask-dj/outbound/macos/dispatch",
+    "/v1/push/ask-dj/outbound/macos/status",
+    "/v1/push/moments/outbound/ios/challenge",
+    "/v1/push/moments/outbound/ios/dispatch",
+    "/v1/push/moments/outbound/macos/challenge",
+    "/v1/push/moments/outbound/macos/dispatch",
+    "/v1/push/moments/ios",
+    "/v1/push/moments/macos",
+    "/v1/watch/moments/machine",
+    "/v1/push/native/installation/publisher/operation",
+    "/v1/push/native/installation/publisher/withdraw",
+    "/v1/push/native/key/challenge",
+    "/v1/push/native/key/register",
+    "/v1/push/native/key/status/challenge",
+    "/v1/push/native/key/status",
+    "/v1/push/native/key/retire",
+    "/v1/push/native/installation/issuer/project-widget-role/status",
+    "/v1/push/native/installation/issuer/enrol",
+    "/v1/push/native/installation/issuer/reauthorize/challenge",
+    "/v1/push/native/installation/issuer/reauthorize/register",
+    "/v1/push/surface/issuer/challenge",
+    "/v1/push/surface/issuer/issue",
+    "/v1/push/surface/issuer/status",
+    "/v1/push/surface/issuer/withdraw",
+    "/v1/push/surface/register",
+    "/v1/push/surface/revoke",
+    "/v1/push/surface/event",
+    "/v1/push/surface/status",
+    "/v1/push/live-activity/ordinary/readiness",
+    "/v1/push/live-activity/ordinary/target/challenge",
+    "/v1/push/live-activity/ordinary/target/confirm",
+    "/v1/push/live-activity/ordinary/target/withdraw-first",
+    "/v1/push/live-activity/ordinary/update/challenge",
+    "/v1/push/live-activity/ordinary/update",
+    "/v1/push/live-activity/ordinary/playback-update/challenge",
+    "/v1/push/live-activity/ordinary/playback-update",
+    "/v1/push/live-activity/ordinary/dispatch/challenge",
+    "/v1/push/live-activity/ordinary/dispatch",
+    "/v1/push/live-activity/ordinary/dispatch/withdraw",
+    "/v1/push/host-app-wake/enrollment/readiness",
+    "/v1/push/host-app-wake/enrollment/ordinary/challenge",
+    "/v1/push/host-app-wake/enrollment/ordinary/confirm",
+    "/v1/push/host-app-wake/enrollment/ordinary/offer",
+    "/v1/push/host-app-wake/enrollment/ordinary/native/challenge",
+    "/v1/push/host-app-wake/enrollment/ordinary/native/complete",
+    "/v1/push/host-app-wake/enrollment/ordinary/origin/challenge",
+    "/v1/push/host-app-wake/enrollment/ordinary/origin/confirm",
+    "/v1/push/host-app-wake/enrollment/ordinary/withdraw",
+    "/v1/push/host-app-wake/enrollment/ordinary/target/policy",
+    "/v1/push/host-app-wake/enrollment/ordinary/target/challenge",
+    "/v1/push/host-app-wake/enrollment/ordinary/target/confirm",
+    "/v1/push/host-app-wake/enrollment/ordinary/wake/challenge",
+    "/v1/push/host-app-wake/enrollment/ordinary/wake/dispatch",
+    "/v1/push/host-app-wake/operator/consent-intents",
+    "/v1/push/host-app-wake/authorization/resolve",
+    "/v1/push/host-app-wake/issuer/issue",
+    "/v1/push/host-app-wake/issuer/status",
+    "/v1/push/host-app-wake/issuer/withdraw",
+    "/v1/push/host-app-wake/native/challenge",
+    "/v1/push/host-app-wake/native/complete",
+    "/v1/push/host-app-wake/native/status"
   ],
-  "supported_client_types": ["ios", "macos", "watchos"],
+  "supported_client_types": [
+    "ios",
+    "macos",
+    "watchos"
+  ],
   "storage": "Cloudflare D1 registrations with APNs token hash/encrypted fields",
-  "delivery": ["https://api.sandbox.push.apple.com/3/device/{token}", "https://api.push.apple.com/3/device/{token}"]
+  "delivery": [
+    "https://api.sandbox.push.apple.com/3/device/{token}",
+    "https://api.push.apple.com/3/device/{token}"
+  ],
+  "scope": "Core-facing Apple push contracts and supporting routes. Source coverage only. No deployment, device enrollment, APNs delivery or visible result is asserted.",
+  "transport": {
+    "pairing": "Bind installation, exact pair generation, device, authorized Profile and channel. Each paired iPad uses client_type ios with its own identity and authorization.",
+    "source_and_observation_paths": {
+      "P1": [
+        "/api/djconnect/v1/ask_dj/message",
+        "/api/djconnect/v1/voice"
+      ],
+      "P2": [
+        "/api/djconnect/v1/session/broadcast/{session_id}",
+        "/api/djconnect/v1/session/persona"
+      ],
+      "P3": [
+        "/api/djconnect/v1/session/broadcast/{session_id}"
+      ],
+      "P4": [
+        "/api/djconnect/v1/session/broadcast/{session_id}",
+        "/api/djconnect/v1/session/start",
+        "/api/djconnect/v1/session/end"
+      ],
+      "P5": [
+        "/api/djconnect/v1/session/broadcast/{session_id}"
+      ]
+    },
+    "conditional": {
+      "watch_machine": "Private Watch dispatch requires a protected machine binding. The first-key signing transcript is not a public HTTP route.",
+      "ordinary_alerts": "A current exact recipient receipt for each enabled channel is separate from the registration category and OS permission.",
+      "watch_alert": "A Watch app token is registered with Core. Only the signed Watch preference authorizes a native Moment.",
+      "widgets": "Use each parent bundle for the widgets topic and bind the actual extension bundle and kind as the target.",
+      "activity": "An existing ActivityKit update token is distinct from the UIKit host-app token. Target readiness alone cannot demonstrate an update."
+    },
+    "status": "/api/djconnect/v1/push/channel-status",
+    "diagnostic_only": "/v1/push/test",
+    "environment": "Match APNs to the signed application and current registration. Development signing uses sandbox APNs even with a production Relay. The Mac project uses sandbox APNs with a separate production App Attest policy.",
+    "auxiliary": "Surface registration state is passive. The separate session/rich/push and host-wake operator paths are protected support contracts. They grant no normal ActivityKit delivery authority.",
+    "legacy": "Relay also exposes the separately protected /v1/push/moments/macos contract. Core does not select it as a fallback. Compatibility senders never retry an uncertain ordinary dispatch. A test alert or mirrored presentation does not establish a native route.",
+    "evidence": [
+      "source_commit",
+      "recipient_and_consent",
+      "relay_dispatch",
+      "provider_result",
+      "device_processing",
+      "visible_result",
+      "exact_tap_when_applicable"
+    ]
+  },
+  "probes": {
+    "P1": {
+      "channel": "ask_dj",
+      "source": "Committed reply for the originating device. Match the exact client_message_id in the authorized history or unexpired private reply.",
+      "consent": "ask_dj",
+      "requirements": "OS alerts and current recipient choice. Private replies require private_reply_readback or the legacy ask_dj_private_reply_v1 category. The legacy Watch transport is not an ordinary Watch channel.",
+      "read_paths": [
+        "/api/djconnect/v1/ask_dj/history",
+        "/api/djconnect/v1/ask_dj/private_reply"
+      ],
+      "deliveries": [
+        {
+          "client_type": "ios",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/native/installation/alerts/consent",
+          "dispatch": "/v1/push/ask-dj/outbound/ios/dispatch",
+          "route": "ordinary_ios"
+        },
+        {
+          "client_type": "macos",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.mac",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/native/installation/alerts/consent",
+          "dispatch": "/v1/push/ask-dj/outbound/macos/dispatch",
+          "route": "ordinary_macos"
+        },
+        {
+          "client_type": "ios",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/register",
+          "dispatch": "/v1/push/event",
+          "route": "relay_ios",
+          "scope": "compatibility_only"
+        },
+        {
+          "client_type": "watchos",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios.watch",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/register",
+          "dispatch": "/v1/push/event",
+          "route": "relay_watchos",
+          "scope": "compatibility_only"
+        }
+      ],
+      "sources": [
+        "djconnect/custom_components/djconnect/push.py",
+        "djconnect-api/src/ordinary-alerts/ask-dj-outbound.ts",
+        "djconnect-api/src/ordinary-alerts/delivery.ts",
+        "djconnect-api/src/services/pushDelivery.ts",
+        "djconnect-api/src/apns.ts",
+        "djconnect-app/Sources/DJConnectCore/DJConnectClient.swift"
+      ]
+    },
+    "P2": {
+      "channel": "moments",
+      "source": "Authorized Session publication. Resolve the original session_id and moment_id. Check native Watch separately from iPhone mirroring.",
+      "consent": "dj_moments_v1",
+      "requirements": "OS alerts and current Moment opt-in for each recipient. The Watch also requires its own signed watch.moment.notifications.v1 preference, enrollment and protected owner. The compatibility iOS path requires a dedicated producer and proof callback.",
+      "read_paths": [
+        "/api/djconnect/v1/session/active",
+        "/api/djconnect/v1/session/history/open"
+      ],
+      "deliveries": [
+        {
+          "client_type": "ios",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/native/installation/alerts/consent",
+          "dispatch": "/v1/push/moments/outbound/ios/dispatch",
+          "route": "ordinary_ios"
+        },
+        {
+          "client_type": "macos",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.mac",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/native/installation/alerts/consent",
+          "dispatch": "/v1/push/moments/outbound/macos/dispatch",
+          "route": "ordinary_macos"
+        },
+        {
+          "client_type": "ios",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/register",
+          "dispatch": "/v1/push/moments/ios",
+          "route": "relay_ios",
+          "scope": "compatibility_only"
+        },
+        {
+          "client_type": "watchos",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios.watch",
+          "push_type": "alert",
+          "consent_path": "/api/djconnect/v1/push/native/watch-moments/preference",
+          "dispatch": "/v1/watch/moments/machine",
+          "route": "watch_moment_owned",
+          "role": "watch_moment_alert"
+        }
+      ],
+      "sources": [
+        "djconnect/custom_components/djconnect/moment_app_relay.py",
+        "djconnect/custom_components/djconnect/watch_moment_owner.py",
+        "djconnect-api/src/watch-moment/portable-composition.ts",
+        "djconnect-api/src/watch-moment/service.ts",
+        "djconnect-api/src/watch-lifecycle/owned-moment-channel.ts",
+        "djconnect-app/Sources/DJConnectCore/DJConnectWatchMomentPreference.swift"
+      ]
+    },
+    "P3": {
+      "channel": "widgetkit",
+      "source": "Session Broadcast revision, including a new contribution on the same track. A widget_reload hint carries no content.",
+      "consent": "widgetkit",
+      "requirements": "Current pairing-specific widget opt-in, placement, active Session, target generation and background read grant. Locked display and retained reads require their own grants.",
+      "read_paths": [
+        "/api/djconnect/v1/push/surface/widget/read-rendering-v1",
+        "/api/djconnect/v1/push/surface/widget/read-cover-v1",
+        "/api/djconnect/v1/push/surface/widget/read-online",
+        "/api/djconnect/v1/push/surface/read",
+        "/api/djconnect/v1/push/surface/retained-read"
+      ],
+      "deliveries": [
+        {
+          "client_type": "ios",
+          "token_class": "widget",
+          "topic": "dev.djconnect.ios.push-type.widgets",
+          "push_type": "widgets",
+          "consent_path": "/api/djconnect/v1/push/native/consent/widgetkit",
+          "dispatch": "/v1/push/surface/event",
+          "route": "widget_signal",
+          "extension_bundle": "dev.djconnect.ios.track-insight-widget",
+          "widget_kind": "DJConnectSessionWidget"
+        },
+        {
+          "client_type": "macos",
+          "token_class": "widget",
+          "topic": "dev.djconnect.mac.push-type.widgets",
+          "push_type": "widgets",
+          "consent_path": "/api/djconnect/v1/push/native/consent/widgetkit",
+          "dispatch": "/v1/push/surface/event",
+          "route": "widget_signal",
+          "extension_bundle": "dev.djconnect.mac.track-insight-widget",
+          "widget_kind": "DJConnectSessionWidget"
+        }
+      ],
+      "sources": [
+        "djconnect/custom_components/djconnect/surface_push_events.py",
+        "djconnect/custom_components/djconnect/surface_push_http.py",
+        "djconnect-api/src/native-push/project-widget-role.ts",
+        "djconnect-api/src/surface-push/apns.ts",
+        "djconnect-app/Sources/DJConnectCore/DJConnectSurfacePushHTTP.swift"
+      ]
+    },
+    "P4": {
+      "channel": "live_activity",
+      "source": "Local ActivityKit start. Remote updates and end target one existing Activity and current token. No remote start is authorized here.",
+      "consent": "live_activity",
+      "requirements": "Current per-pair Live Activity opt-in, OS authorization, Session, locked display grant and exact Activity binding. Private playback needs the corresponding content scope. Host wake has separate role and HTTPS origin checks.",
+      "read_paths": [
+        "/api/djconnect/v1/push/native/live-activity/target/readiness",
+        "/api/djconnect/v1/push/native/live-activity/target/cover-v1",
+        "/api/djconnect/v1/push/native/readiness/live-activity-host"
+      ],
+      "deliveries": [
+        {
+          "client_type": "ios",
+          "token_class": "live_activity_update",
+          "topic": "dev.djconnect.ios.push-type.liveactivity",
+          "push_type": "liveactivity",
+          "consent_path": "/api/djconnect/v1/push/native/consent/live-activity",
+          "dispatch": "/v1/push/live-activity/ordinary/update",
+          "route": "activitykit_update"
+        },
+        {
+          "client_type": "ios",
+          "token_class": "live_activity_update",
+          "topic": "dev.djconnect.ios.push-type.liveactivity",
+          "push_type": "liveactivity",
+          "consent_path": "/api/djconnect/v1/push/native/consent/live-activity",
+          "dispatch": "/v1/push/live-activity/ordinary/playback-update",
+          "route": "activitykit_update"
+        },
+        {
+          "client_type": "ios",
+          "token_class": "live_activity_update",
+          "topic": "dev.djconnect.ios.push-type.liveactivity",
+          "push_type": "liveactivity",
+          "consent_path": "/api/djconnect/v1/push/native/consent/live-activity",
+          "dispatch": "/v1/push/live-activity/ordinary/dispatch",
+          "route": "activitykit_end"
+        }
+      ],
+      "supporting": [
+        {
+          "client_type": "ios",
+          "token_class": "app_device",
+          "topic": "dev.djconnect.ios",
+          "push_type": "background",
+          "consent_path": "/api/djconnect/v1/push/native/consent/live-activity",
+          "dispatch": "/v1/push/host-app-wake/enrollment/ordinary/wake/dispatch",
+          "role": "host_app_wake",
+          "scope": "content_free_wake_only"
+        }
+      ],
+      "sources": [
+        "djconnect/custom_components/djconnect/live_activity_target_wire.py",
+        "djconnect/custom_components/djconnect/host_wake_ordinary_wire.py",
+        "djconnect-api/src/live-activity/ordinary-dispatch-support.ts",
+        "djconnect-api/src/live-activity/ordinary-update.ts",
+        "djconnect-api/src/live-activity/ordinary-end.ts",
+        "djconnect-api/src/host-wake-receiving/ordinary-wake.ts",
+        "djconnect-app/Sources/DJConnectCore/DJConnectNeutralPairedTransport.swift"
+      ]
+    },
+    "P5": {
+      "channel": "watch_smart_stack",
+      "source": "Watch WidgetKit reload and separate Watch projection. Observe the actual Smart Stack card. A complication or foreground app read cannot establish card rendering.",
+      "consent": "watch_smart_stack",
+      "requirements": "Own paired Watch widget choice, placement, watch_widget grant with locked display, exact Watch widget target and background read. No iPhone grant or Moment alert authority.",
+      "read_paths": [
+        "/api/djconnect/v1/push/surface/widget/read-online",
+        "/api/djconnect/v1/push/surface/watch-read"
+      ],
+      "deliveries": [
+        {
+          "client_type": "watchos",
+          "token_class": "widget",
+          "topic": "dev.djconnect.ios.watch.push-type.widgets",
+          "push_type": "widgets",
+          "consent_path": "/api/djconnect/v1/push/native/consent/widgetkit",
+          "dispatch": "/v1/push/surface/event",
+          "route": "widget_signal",
+          "extension_bundle": "dev.djconnect.ios.watch.complications",
+          "widget_kind": "DJConnectComplication"
+        }
+      ],
+      "sources": [
+        "djconnect/custom_components/djconnect/surface_push_service.py",
+        "djconnect-api/src/native-push/project-widget-role.ts",
+        "djconnect-api/src/surface-push/apns.ts",
+        "djconnect-app/Apps/DJConnectWatchComplications/DJConnectWatchComplications.swift"
+      ]
+    }
+  }
 }

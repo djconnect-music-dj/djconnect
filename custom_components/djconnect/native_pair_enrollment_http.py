@@ -376,7 +376,7 @@ class OrdinaryHostWakeView(HomeAssistantView):
         self.name = "api:djconnect:ordinary-host-wake:" + action.replace("/", ":")
 
     async def post(self, request):
-        from .host_wake_ordinary_role import OPERATIONS, OrdinaryHostWakeEnrollment
+        from .host_wake_ordinary_role import OPERATIONS, OPTIONAL_FIELDS, OrdinaryHostWakeEnrollment
 
         try:
             service = _selected_service(self.hass)
@@ -385,7 +385,7 @@ class OrdinaryHostWakeView(HomeAssistantView):
             require(type(controller) is OrdinaryHostWakeEnrollment, "host_wake_ordinary_witness_unavailable", 503)
             fields, limit = OPERATIONS[self.action]
             payload = await _payload(request, limit=limit, fields=fields,
-                optional_fields={"retain_session"} if self.action == "target/challenge" else frozenset())
+                optional_fields=OPTIONAL_FIELDS.get(self.action, frozenset()))
             return _response(await controller.perform(self.action, payload, request.headers))
         except Exception as error:
             return _failed(error)

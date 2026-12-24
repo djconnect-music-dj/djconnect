@@ -1,3 +1,14 @@
+## 4.1.37
+
+- Keep the notification handoff for a saved Ask DJ reply if the request disconnects. Require a valid original message identifier.
+- Retry explicitly refused temporary Watch deliveries only within their existing permission window.
+- Retire a rejected widget token only after matching the complete provider receipt. Preserve registration on uncertain results.
+- Recover a missing Live Activity subscription and keep its last update and end in order. Bind artwork refresh to the current session.
+
+## 4.1.36
+
+- Keep an active widget registration when an individual observation is cancelled during a track change. Existing expiry, permission and session checks still apply to the next request.
+
 ## 4.1.35
 
 - Record the first failed check when Core loses an active widget registration. Debug output uses fixed reason codes and contains no device, profile or session details.

@@ -9,6 +9,7 @@ from tests.test_surface_push_broadcast import Broadcast
 
 from custom_components.djconnect.surface_push_contract import SurfacePushError
 from custom_components.djconnect.surface_push_events import WidgetSignals
+from custom_components.djconnect.surface_push_registry import SurfaceRegistration
 
 
 class WidgetSourceRefreshTests(unittest.IsolatedAsyncioTestCase):
@@ -24,8 +25,11 @@ class WidgetSourceRefreshTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.frame = {"state": "active", "schema_version": 2}
         self.observe(0)
-        self.row = SimpleNamespace(metadata={"platform": "macos"}, registration_id="registered",
-                                   admission=object(), coordinate=lambda: {}, live=lambda now: True)
+        self.row = SurfaceRegistration(
+            "registered", "original", 1, "key", SimpleNamespace(is_current=lambda: True),
+            {"platform": "macos", "token_role": "widget"}, 3_600_000, "reader",
+            phase="registered", online_widget=True,
+        )
         self.wall_ms = 1
         registry = SimpleNamespace(_entries={"registered": self.row},
                                    signal_widget=AsyncMock(return_value={"provider_accepted": True}),
@@ -53,6 +57,22 @@ class WidgetSourceRefreshTests(unittest.IsolatedAsyncioTestCase):
         self.observe(275, deadline=300)
         await self.emit()
         self.assertEqual(self.send.await_count, 2)
+
+    async def test_cancelled_observation_does_not_consume_the_refresh_window(self):
+        async def interrupted():
+            asyncio.current_task().cancel()
+            self.broadcast.emit("playback_changed")
+            await asyncio.sleep(0)
+
+        self.observe(91)
+        with self.assertRaises(asyncio.CancelledError):
+            await asyncio.create_task(interrupted())
+        self.send.assert_not_awaited()
+        self.assertTrue(self.signals.current())
+        self.assertIsNone(self.signals.pending)
+        self.observe(93)
+        await self.emit()
+        self.send.assert_awaited_once()
 
     async def test_no_refresh_from_renderer_ticks_read_time_or_unqualified_dates(self):
         self.frame.update(as_of="2026-01-01T00:01:40Z", expires_at="2026-01-01T00:03:40Z")

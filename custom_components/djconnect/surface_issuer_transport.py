@@ -151,7 +151,8 @@ class IssuerHTTPS(IssuerTransport):
                                 if len(diagnostics) == 1 and diagnostics[0] in _REGISTRATION_DIAGNOSTICS:
                                     relay_diagnostic = diagnostics[0]
                         require(type(response.status) is int and (response.status in (200, 202)
-                                or response.status == 409 and path in _ACTIVITY_UPDATE_PATHS),
+                                or response.status == 409 and path in _ACTIVITY_UPDATE_PATHS
+                                or response.status == 502 and path == "/v1/push/surface/event"),
                             'surface_issuer_outcome_unknown', 502)
                         phase = "response_headers"
                         encodings = response.headers.getall('Content-Encoding', [])
@@ -173,6 +174,9 @@ class IssuerHTTPS(IssuerTransport):
                             raw.extend(chunk)
                             require(len(raw) <= 8192, 'surface_issuer_response_invalid', 502)
                         body = strict_body(bytes(raw))
+                        if status == 502:
+                            require(body.get("success") is False and body.get("operation_state") == "provider_rejected",
+                                "surface_issuer_outcome_unknown", 502)
                         receipt_guard()
                         correlation = None
                         if (path == ORDINARY_HOST_WAKE_TARGET_PATH + "confirm"

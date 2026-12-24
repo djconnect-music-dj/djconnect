@@ -31,7 +31,7 @@ _FIELDS = {
         "consent_revision", "transport_operation_id", "platform", "apns_environment"},
     "witness/confirm": {"operation_id", "apple_proof"},
     "role/challenge": {"operation_id", "native_key_id_b64", "host_installation_id"},
-    "role/complete": {"operation_id", "neutral_apple_proof", "native_attestation_b64"},
+    "role/complete": {"operation_id", "neutral_apple_proof"},
     "witness/renew/challenge": {"operation_id"},
     "witness/renew/confirm": {"operation_id", "apple_proof"},
     "origin/challenge": {"operation_id"},
@@ -41,6 +41,11 @@ _FIELDS = {
 }
 OPERATIONS = {action: (fields, 16_384 if action in {"role/complete", "target/confirm"} else 4096)
               for action, fields in _FIELDS.items()}
+OPTIONAL_FIELDS = {
+    "role/challenge": {"resume", "selected_ha_origin_sha256"},
+    "role/complete": {"native_attestation_b64", "native_assertion_b64"},
+    "target/challenge": {"retain_session"},
+}
 _DISPLAY_FIELDS = ("session_id", "purpose_id", "original_authorize_request_sha256")
 _NATIVE_FIELDS = ("transport_operation_id", "platform", "apns_environment")
 _DISPLAY_DIGEST_FIELDS = ("session_binding_sha256", "consent_generation", "original_authorize_request_sha256")
@@ -60,6 +65,8 @@ def _closed(value, expected, extra=()):
 class _OriginalRole:
     scope: tuple
     witness: OrdinaryHostWakeWitness
+    first_role: bool | None = None
+    resume_origin: str | None = None
     offer: dict | None = None
     challenge: dict | None = None
     neutral_identity: tuple[str, str] | None = None
@@ -99,6 +106,30 @@ class _TargetAttempt:
     state: str = "preparing"
     receipt: dict | None = None
     wake: object = None
+    expired_proofs: frozenset[str] | None = None
+
+    def require_successor(self, role, binding, now):
+        require(self.state == "expired" and self.wake is None and self.expired_proofs is not None
+            and self.binding.retain_session and binding.retain_session
+            and self.receipt["transport_expires_at_ms"] <= now < self.purpose_expires_at_ms
+            and role.first_role is False and role.resume_origin is not None
+            and self.binding.role_operation_id == binding.role_operation_id
+            and self.expired_proofs.isdisjoint(_proof_ids(role)), ERROR, 409)
+        old, fresh = self.binding.challenge_request(), binding.challenge_request()
+        original, successor = old["native_original"], fresh["native_original"]
+        # Compare the complete immutable native and paired coordinates. Only
+        # the registration operation and fresh issue/challenge windows move.
+        require(successor["operation_id"] != self.operation_id
+            and successor == {**original, "operation_id": successor["operation_id"],
+                "original_wake_issued_at_ms": successor["original_wake_issued_at_ms"]}
+            and fresh["current_witness"] == {**old["current_witness"],
+                **{k: fresh["current_witness"][k] for k in ("operation_id", "issued_at_ms", "expires_at_ms")}},
+            ERROR, 409)
+
+
+def _proof_ids(role):
+    return frozenset((role.witness.operation, role.successor.operation,
+        role.receipt["offer_id"], role.origin_receipt["challenge_id"]))
 
 
 class OrdinaryHostWakeEnrollment:
@@ -204,12 +235,33 @@ class OrdinaryHostWakeEnrollment:
             # Local OFF remains committed even if the relay does not acknowledge it.
             return
 
+    def _expire_transport(self, operation, wake):
+        # Only the natural lease timeout may release a registered target. A
+        # prior close (withdrawal, provider rejection, lost owner) cancels it.
+        if wake.closed:
+            return
+        role = self.originals.get(operation)
+        target = wake.target
+        wall = self.neutral._wall_ms()
+        if (role is wake.role and role.target is target and target.wake is wake
+                and target.state == "registered" and wake.retained_session
+                and target.receipt["transport_expires_at_ms"] == wake.wall_end
+                and self.service.monotonic() >= wake.deadline and wake.wall_end <= wall < target.purpose_expires_at_ms
+                and self.targets.get(wake.original["core_purpose_id"]) is target):
+            target.expired_proofs = _proof_ids(role)
+            target.state = "expired"
+        wake.close()
+        if role is wake.role:
+            self._discard(operation)
+
     def _retire_expired(self):
         now, wall = self.service.monotonic(), self.neutral._wall_ms()
         for operation, original in tuple(self.originals.items()):
             witness = original.witness
             wake = original.target.wake if original.target is not None else None
             if wake is not None and wake.retained_session and not wake.closed:
+                if now >= wake.deadline and wall >= wake.wall_end:
+                    wake.expire_transport()
                 continue  # The registered lease owns its own expiry and revocation fence.
             if (witness.state == "closed" or now >= witness.deadline or wall >= witness.wall_end
                     or witness.pair is None or not witness.pair.current()):
@@ -229,9 +281,7 @@ class OrdinaryHostWakeEnrollment:
             require(original_uuid(operation), "invalid_request")
             original = self.originals.get(operation)
             phases = {"witness/confirm": "challenged", "role/challenge": "offered", "role/complete": "role_challenged"}
-            retained = original.witness.pair if original is not None else None
-            require(retained is not None and pair.current() and retained.current()
-                and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
+            require(original is not None and original.witness.retains_pair(pair)
                 and original.scope == self.neutral._pair_key(pair), ERROR, 403)
             if action in _RENEW_PHASES:
                 require(original.witness.state == "role_verified", ERROR, 409)
@@ -299,11 +349,9 @@ class OrdinaryHostWakeEnrollment:
 
         def guard():
             self._selected()
-            retained = witness.pair
             require(self.originals.get(first.operation) is role and first.state == "role_verified"
                 and role.successor is witness and witness.state == "verified" and role.receipt is receipt
-                and retained is not None and retained.current() and pair.current()
-                and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
+                and witness.retains_pair(pair)
                 and role.scope == self.neutral._pair_key(pair) and self.service.monotonic() < deadline
                 and self.neutral._wall_ms() < wall_end, ERROR, 403)
             if registered_wake is None:
@@ -318,6 +366,7 @@ class OrdinaryHostWakeEnrollment:
         guard()
         origin = await self._origin_digest(pair)
         guard()
+        require(role.resume_origin is None or origin == role.resume_origin, ERROR, 403)
         require(sha256(spki).hexdigest() == receipt["role_core_key_thumbprint"], ERROR, 403)
         return _OriginAuthority(claims={"version": 1, "ha_install_id": neutral["ha_install_id"],
             "transport_operation_id": neutral["operation_id"], "pairing_generation": neutral["pairing_generation"],
@@ -424,7 +473,9 @@ class OrdinaryHostWakeEnrollment:
         wall = self.neutral._wall_ms()
         require(purpose is witness.purpose and parent.issued_ms <= wall < min(parent.expires_ms,
             origin["expires_at_ms"]), ERROR, 403)
-        require(parent.purpose_id not in self.targets and len(self.targets) < MAX_CHILDREN, ERROR, 409)
+        previous = self.targets.get(parent.purpose_id)
+        require(role.target is None and (len(self.targets) < MAX_CHILDREN if previous is None
+            else previous.state == "expired" and retain_session), ERROR, 409)
         attempt = _TargetAttempt(str(uuid.uuid4()), parent.expires_ms)
         self.targets[parent.purpose_id] = role.target = attempt
         try:
@@ -444,10 +495,15 @@ class OrdinaryHostWakeEnrollment:
             binding = OrdinaryHostWakeTarget.bind(original, role=receipt, role_witness=role.witness.original,
                 current_witness=witness.original, purpose_id=parent.purpose_id, display_expires_at_ms=parent.expires_ms,
                 now_ms=self.neutral._wall_ms(), retain_session=retain_session)
+            if previous is not None:
+                previous.require_successor(role, binding, self.neutral._wall_ms())
         except BaseException:
             # Policy is read-only. Retain the latch only once the relay may have issued a target challenge.
             if self.targets.get(parent.purpose_id) is attempt:
-                del self.targets[parent.purpose_id]
+                if previous is None:
+                    del self.targets[parent.purpose_id]
+                else:
+                    self.targets[parent.purpose_id] = previous
             if role.target is attempt:
                 role.target = None
             raise
@@ -530,17 +586,22 @@ class OrdinaryHostWakeEnrollment:
                 pair.retire()
             raise
 
-    @staticmethod
-    async def _send(witness, action, body, *, sign=None):
+    async def _send(self, witness, action, body, *, sign=None, resume_origin=None):
         attempt, _selection, verify, guard, key, spki = await witness._authority(existing_only=True)
         require(witness.original is not None
             and witness.original["role_core_key_thumbprint"] == sha256(spki).hexdigest(), ERROR, 403)
         await verify()
+        if resume_origin is not None:
+            require(await self._origin_digest(witness.pair) == resume_origin, ERROR, 403)
+            guard()
         if sign is not None:
             body["core_signature_b64url"] = _sign(key, sign)
         reply = await witness.neutral.transport.post_host_wake_witness(
             action, body, attempt.credentials.original[1], guard=guard, deadline=witness.deadline)
         await verify()
+        if resume_origin is not None:
+            require(await self._origin_digest(witness.pair) == resume_origin, ERROR, 403)
+            guard()
         require(reply.status == 200 and type(reply.body) is dict, ERROR, 503)
         return dict(reply.body)
 
@@ -548,7 +609,9 @@ class OrdinaryHostWakeEnrollment:
         witness, proof = original.witness, payload["apple_proof"]
         require(type(proof) is dict and type(proof.get("bundle_version")) is str
                 and re.fullmatch(r"[1-9][0-9]{0,15}", proof["bundle_version"]), "invalid_request")
+        first_role = witness.challenge["first_role"]
         verified = await witness.confirm(proof, retain_for_role=True)
+        original.first_role = first_role
         witness.state = "offering_role"
         offer = await self._send(witness, "offer", dict(witness.original))
         _closed(offer, {"version": 1, "state": "offered", "expires_at_ms": verified["expires_at_ms"]}, ("offer_id",))
@@ -565,15 +628,26 @@ class OrdinaryHostWakeEnrollment:
         require(payload["native_key_id_b64"] != original.neutral_identity[0]
             and type(payload["host_installation_id"]) is str and IDENTIFIER.fullmatch(payload["host_installation_id"]),
             "invalid_request")
-        role_id = str(uuid.uuid4())
-        body = {"version": 1, "offer_id": original.offer["offer_id"], "role_operation_id": role_id,
+        body = {"version": 1, "offer_id": original.offer["offer_id"],
             "current_witness": dict(witness.original), "native_key_id_b64": payload["native_key_id_b64"],
             "host_installation_id": payload["host_installation_id"]}
-        claim = await self._send(witness, "role/challenge", body)
+        resume_origin = None
+        if payload.keys() != _FIELDS["role/challenge"]:
+            resume_origin = payload.get("selected_ha_origin_sha256")
+            require(payload.get("resume") is True and type(resume_origin) is str and HASH.fullmatch(resume_origin),
+                "invalid_request")
+            require(original.first_role is False, ERROR, 403)
+            # Only Relay can select the already verified native role for this key.
+            body.update(resume=True, selected_ha_origin_sha256=resume_origin)
+        else:
+            require(original.first_role is True, ERROR, 403)
+            body["role_operation_id"] = str(uuid.uuid4())
+        claim = await self._send(witness, "role/challenge", body, resume_origin=resume_origin)
         _closed(claim, {key: value for key, value in body.items() if key != "current_witness"} | {
             "platform": witness.original["platform"], "apns_environment": witness.original["apns_environment"],
             "host_bundle_id": "dev.djconnect.ios", "signed_bundle_build": original.bundle_build},
-            ("signed_environment_receipt_sha256", "nonce", "expires_at_ms"))
+            ("signed_environment_receipt_sha256", "nonce", "expires_at_ms", "role_operation_id"))
+        require(original_uuid(claim["role_operation_id"]), ERROR, 503)
         require(type(claim["signed_environment_receipt_sha256"]) is str
             and HASH.fullmatch(claim["signed_environment_receipt_sha256"]), ERROR, 503)
         nonce = claim["nonce"]
@@ -582,6 +656,7 @@ class OrdinaryHostWakeEnrollment:
             ERROR, 503)
         require(safe_integer(claim["expires_at_ms"]) and claim["expires_at_ms"] <= witness.wall_end, ERROR, 503)
         witness._continue_until(claim["expires_at_ms"])
+        original.resume_origin = resume_origin
         original.challenge = claim
         witness.state = "role_challenged"
         return {"version": 1, "original": dict(witness.original), "challenge": dict(claim)}
@@ -592,12 +667,16 @@ class OrdinaryHostWakeEnrollment:
         require(type(proof) is dict and proof.keys() == {"key_id_b64", "public_key_spki_b64", "assertion_b64"}
             and (proof["key_id_b64"], proof["public_key_spki_b64"]) == original.neutral_identity, "invalid_request")
         _b64(proof["assertion_b64"], 1, 2048)
-        _b64(payload["native_attestation_b64"], 1, 9216)
+        # Select proof type from the accepted challenge, never the incoming proof.
+        resuming = original.resume_origin is not None
+        proof_field = "native_assertion_b64" if resuming else "native_attestation_b64"
+        require(payload.keys() == _FIELDS["role/complete"] | {proof_field}, "invalid_request")
+        _b64(payload[proof_field], 1, 2048 if resuming else 9216)
         response = await self._send(witness, "role/complete", {
             "version": 1, "offer_id": claim["offer_id"], "role_operation_id": claim["role_operation_id"],
             "current_witness": dict(witness.original), "neutral_apple_proof": dict(proof),
-            "native_attestation_b64": payload["native_attestation_b64"],
-        }, sign=role_signing_transcript(claim, witness.original))
+            proof_field: payload[proof_field],
+        }, sign=role_signing_transcript(claim, witness.original), resume_origin=original.resume_origin)
         _closed(response, {"version": 1, "state": "verified", **{key: claim[key] for key in (
             "offer_id", "role_operation_id", "apns_environment", "platform", "host_installation_id",
             "native_key_id_b64", "signed_environment_receipt_sha256")},

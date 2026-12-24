@@ -24,6 +24,10 @@ The central API verifies that scope, issues and revokes the credentials, and
 owns delivery to APNs. Apple owns native targets and rendering. Qualify the
 same flow on HA-dev and production. See [automatic Apple enrollment](docs/product/NATIVE_SURFACE_PUSH_V1.md#automatic-enrollment-for-apple-push).
 
+A retained Apple key identifies a device. Each new Session needs a fresh
+authorization, verified origin and recipient. A signed build alone cannot
+authorize an artwork refresh. See [Session-bound host wake](docs/product/RICH_SESSION_SURFACE_PUSH_CONTRACT_V1.md#session-bound-host-wake).
+
 ## Primary domain concepts
 
 ### Profile

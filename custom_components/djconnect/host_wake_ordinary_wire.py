@@ -68,8 +68,12 @@ def signing_transcripts(original, challenge, neutral, *, now_ms):
 
 
 def role_signing_transcript(challenge, original):
-    return canonical(["DJC-HOST-WAKE-ORDINARY-NATIVE-ROLE-V1", "POST", ROLE_PATH + "complete",
-        challenge, original])
+    domain = "DJC-HOST-WAKE-ORDINARY-NATIVE-ROLE-V1"
+    if "resume" in challenge or "selected_ha_origin_sha256" in challenge:
+        origin = challenge.get("selected_ha_origin_sha256")
+        require(challenge.get("resume") is True and type(origin) is str and HASH.fullmatch(origin))
+        domain = "DJC-HOST-WAKE-ORDINARY-NATIVE-ROLE-RESUME-V1"
+    return canonical([domain, "POST", ROLE_PATH + "complete", challenge, original])
 
 
 def paired_https_origin_digest(value):

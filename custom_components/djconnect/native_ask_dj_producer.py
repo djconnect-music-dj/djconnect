@@ -24,10 +24,10 @@ _NONCE = re.compile(r"[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]\Z")
 
 def _notification(history_revision, needs_confirmation, client_message_id, private_reply_expires_at):
     correlation = ask_dj_correlation(client_message_id)
-    require(type(needs_confirmation) is bool, _ERROR, 403)
+    require(type(needs_confirmation) is bool and correlation is not None, _ERROR, 403)
     if private_reply_expires_at is not None:
         require(safe_integer(private_reply_expires_at, 1) and history_revision is None
-                and correlation is not None and not needs_confirmation, _ERROR, 403)
+                and not needs_confirmation, _ERROR, 403)
         return {"kind": "private_reply", "client_message_id": correlation}
     require(safe_integer(history_revision, 1), _ERROR, 403)
     return {"kind": "history", "history_revision": history_revision,

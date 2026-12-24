@@ -1,3 +1,13 @@
+## 2026-12-24 — Push recovery and Session changes
+
+Use the [five-route inventory](docs/technical/inventory/push_routes.json).
+Keep a single Live Activity read authorization for its update and artwork paths.
+Implement [Session-bound host wake](docs/product/RICH_SESSION_SURFACE_PUSH_CONTRACT_V1.md#session-bound-host-wake)
+in Core, Relay and Apple before qualifying a second Session. Test prior
+withdrawal and interrupted delivery separately. Recover widget registrations
+from the exact [provider receipt](docs/product/NATIVE_SURFACE_PUSH_V1.md#widget-registration-recovery).
+Keep normal, cold-start and already-open notification taps separate.
+
 ## 2026-12-24 — Open retained Moments after delivery
 
 Use the [original Moment history read](docs/product/NATIVE_SURFACE_PUSH_V1.md#moment-taps-and-delivery-expiry)
