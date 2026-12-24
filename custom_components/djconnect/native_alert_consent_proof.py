@@ -251,10 +251,20 @@ class OrdinaryAlertConsentProofs:
             store = self._store()
             records = await self._records(store)
             guard()
-            now = self.neutral._wall_ms()
-            records = {key: value for key, value in records.items() if value["pair_expires_at_ms"] > now}
             original = capture.original
+            # The captured expiry belongs to one transport read. A renewal of
+            # that exact operation does not rewrite either consent receipt.
+            # Keep each device's last lane (including OFF) until superseded.
+            # Never collect the other lane on a write or a token rotation.
             key = _scope_key(original)
+            now = self.neutral._wall_ms()
+            for old_key, row in tuple(records.items()):
+                prior = row["proof"]["original"]
+                if (row["pair_expires_at_ms"] <= now and old_key != key
+                        and prior.get("channel") == original.get("channel")
+                        and all(prior[field] == original[field] for field in
+                                ("ha_install_id", "device_id", "client_type", "apns_environment"))):
+                    del records[old_key]
             saved = records.get(key)
             require(saved is None or saved["proof"]["original"]["operation_id"] != original["operation_id"],
                     "ordinary_alert_consent_already_captured", 409)
@@ -316,14 +326,17 @@ class OrdinaryAlertConsentProofs:
         async with self._store_lock:
             records = await self._records(self._store())
             guard()
-            eligible = [row["proof"] for row in records.values() if row["pair_expires_at_ms"] > neutral._wall_ms()
-                        and row["proof"]["original"]["operation_id"] == operation
+            # The current registered original bounds this read. A stored
+            # proof can identify the exact status but can never authorize a send.
+            eligible = [row["proof"] for row in records.values()
+                        if row["proof"]["original"]["operation_id"] == operation
                         and all(row["proof"]["original"][field] == value for field, value in expected.items())]
         require(len(eligible) == 1, _ERROR, 409)
         proof, = eligible
         await verify()
         guard()
         reply = await neutral.transport.post_alert_consent("status", proof, credential[1], guard=guard, deadline=deadline)
+        await verify()
         guard()
         return self._receipt(reply, proof["original"])
 
@@ -358,13 +371,14 @@ class OrdinaryAlertConsentProofs:
         proof = await self.sign_challenge(capture, challenge.body)
         guard()
         await self._remember(capture, proof)
+        await capture._verify()
         clock = self.neutral.service.monotonic
         remaining = (proof["challenge"]["deadline_ms"] - self.neutral._wall_ms()) / 1000
         require(remaining > 0, _ERROR, 403)
         deadline = min(claim.deadline, clock() + remaining)
         try:
             reply = await post("apply", {"proof": proof, **body}, token, guard=guard, deadline=deadline)
-            guard()
+            await capture._verify()
             if reply.status < 500:
                 return self._receipt(reply, original)
         except SurfacePushError as error:
@@ -374,7 +388,7 @@ class OrdinaryAlertConsentProofs:
         # exact proof on the same pair; never open a new mutation attempt.
         await capture._verify()
         reply = await post("status", proof, token, guard=guard, deadline=claim.deadline)
-        guard()
+        await capture._verify()
         return self._receipt(reply, original)
 
     @staticmethod

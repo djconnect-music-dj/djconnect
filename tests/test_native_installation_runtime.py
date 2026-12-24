@@ -1662,11 +1662,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertFalse((await self.activity_v2())[1]["enabled"])
         self.assertTrue((await self.widget_consent_v2())[1]["enabled"])
 
-        def detach(tx):
-            tx.execute("UPDATE djconnect_native_widget_epochs SET ordinary_binding=? WHERE entry_id=?",
-                       ("0" * 64, self.entry.entry_id))
-
-        await self.persistence.async_in_transaction(detach)
+        await self._detach_recovered_alert()
         before = len(calls)
         await self._alert_capability(expected=403)
         with self.assertRaises(SurfacePushError):
@@ -1693,30 +1689,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         for channel in ("ask_dj", "dj_moments_v1"):
             self.assertFalse(await controller.has_channel_claim(self.runtime, device, channel))
 
-        prefix = "/v1/push/native/installation/alerts/consent"
-        previous = self.service.transport._post
-        exchanges = []
-
-        async def relay(origin, path, body, headers, *, guard, deadline):
-            if not path.startswith(prefix):
-                return await previous(origin, path, body, headers, guard=guard, deadline=deadline)
-            guard()
-            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
-            exchanges.append(path)
-            if path == prefix + "/challenge":
-                return pair_fixture.SimpleNamespace(status=200, body=self.alert_challenge(body))
-            payload = (body.get("proof") or body)["original"]
-            self.assertEqual(payload["transport_operation_id"], operation)
-            self.assertEqual(payload["pairing_generation"], original["pairing_generation"])
-            channel = payload["channel"]
-            return pair_fixture.SimpleNamespace(status=200, body={
-                "version": 1, "state": "registered" if payload["action"] == "register" else "withdrawn",
-                "operation_id": payload["operation_id"], "pairing_generation": original["pairing_generation"],
-                "registration_id": "opaque-recipient", "channel": channel,
-                "consent_generation": ("a" if channel == "ask_dj" else "b") * 32,
-            })
-
-        self.service.transport._post = relay
+        exchanges = self._stub_alert_relay(original)
 
         async def scoped(name, data):
             view = self.views[name]
@@ -1743,6 +1716,119 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertTrue((await self.activity_v2())[1]["enabled"])
         self.assertTrue((await self.widget_consent_v2())[1]["enabled"])
         self.assertEqual(sum(path.endswith("/register") for path, _ in calls), 1)
+
+    async def _detach_recovered_alert(self):
+        def detach(tx):
+            tx.execute("UPDATE djconnect_native_widget_epochs SET ordinary_binding=? WHERE entry_id=?",
+                       ("0" * 64, self.entry.entry_id))
+
+        await self.persistence.async_in_transaction(detach)
+
+    def _stub_alert_relay(self, original):
+        operation = original["operation_id"]
+        prefix = "/v1/push/native/installation/alerts/consent"
+        previous = self.service.transport._post
+        exchanges = []
+
+        async def relay(origin, path, body, headers, *, guard, deadline):
+            if not path.startswith(prefix):
+                return await previous(origin, path, body, headers, guard=guard, deadline=deadline)
+            guard()
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            exchanges.append(path)
+            if path == prefix + "/challenge":
+                return pair_fixture.SimpleNamespace(status=200, body=self.alert_challenge(body))
+            payload = (body.get("proof") or body)["original"]
+            self.assertEqual(payload["transport_operation_id"], operation)
+            self.assertEqual(payload["pairing_generation"], original["pairing_generation"])
+            channel = payload["channel"]
+            return pair_fixture.SimpleNamespace(status=200, body={
+                "version": 1, "state": "registered" if payload["action"] == "register" else "withdrawn",
+                "operation_id": payload["operation_id"], "pairing_generation": original["pairing_generation"],
+                "registration_id": "opaque-recipient", "channel": channel,
+                "consent_generation": ("a" if channel == "ask_dj" else "b") * 32,
+            })
+
+        self.service.transport._post = relay
+        return exchanges
+
+    async def _recovered_alert_fixture(self):
+        neutral, paired_calls = await self.paired_transport_fixture()
+        headers = await self._recover_alert_transport()
+        original = (await neutral.challenge(headers, apns_environment="production"))["original"]
+        await neutral.register(headers, operation_id=original["operation_id"], apple_proof={
+            "key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="})
+        controller = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "alert-proof", "synthetic-alert-proof")
+        controller._store = lambda: store
+        return controller, headers, original, self._stub_alert_relay(original), paired_calls
+
+    async def test_recovered_alert_renewal_retains_other_channel_and_withdrawal_after_expiry(self):
+        controller, headers, original, calls, paired = await self._recovered_alert_fixture()
+        device = self.runtime.pairing_device_id
+        receipts = {}
+        for channel in ("ask_dj", "dj_moments_v1"):
+            intent = self.alert_intent(original, channel=channel)
+            receipts[channel] = await controller.submit(headers, intent)
+
+        def withdrawal(channel):
+            previous = {k: receipts[channel][k] for k in ("registration_id", "consent_generation")}
+            return self.alert_intent(original, action="withdraw", channel=channel, previous=previous)
+
+        receipts["ask_dj"] = await controller.submit(headers, withdrawal("ask_dj"))
+        self.assertEqual(receipts["ask_dj"]["state"], "withdrawn")
+        # Only the historical pair expiry has passed. The same independently
+        # verified paired original is still current at the simulated Relay.
+        store = controller._store()
+        records = await store.async_load()
+        self.assertEqual(len(records), 2)
+        for row in records.values():
+            row["pair_expires_at_ms"] = controller.neutral._wall_ms() - 1
+        await store.async_save(records)
+        controller.neutral.invalidate()
+
+        async def read_exact(channel):
+            lookup = {"version": 1, "operation_id": receipts[channel]["operation_id"],
+                      "transport_operation_id": original["operation_id"], "apns_environment": "production"}
+            initial = len(paired)
+            self.assertEqual(await controller.status(headers, lookup), receipts[channel])
+            self.assertEqual([path.rsplit("/", 1)[-1] for path, _ in paired[initial:]], ["status"])
+            self.assertEqual(paired[-1][1]["operation_id"], original["operation_id"])
+            self.assertTrue(calls[-1].endswith("/status"))
+
+        with self.subTest("original enabled receipt"):
+            await read_exact("dj_moments_v1")
+        self.assertEqual((await controller.submit(headers, withdrawal("dj_moments_v1")))["state"], "withdrawn")
+        self.assertTrue(await controller.has_channel_claim(self.runtime, device, "ask_dj"))
+        await read_exact("ask_dj")
+        self.assertEqual(sum(path.endswith("/consent") for path in calls), 4)
+
+    async def test_recovered_alert_detachment_after_remember_blocks_apply(self):
+        controller, headers, original, calls, _ = await self._recovered_alert_fixture()
+        remember = controller._remember
+
+        async def detach_after_remember(capture, proof):
+            await remember(capture, proof)
+            await self._detach_recovered_alert()
+
+        with patch.object(controller, "_remember", detach_after_remember), self.assertRaises(SurfacePushError):
+            await controller.submit(headers, self.alert_intent(original))
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge"])
+
+    async def test_recovered_alert_detachment_before_apply_reply_blocks_success(self):
+        controller, headers, original, calls, _ = await self._recovered_alert_fixture()
+        post = self.service.transport.post_alert_consent
+
+        async def detach_after_apply(action, *args, **kwargs):
+            result = await post(action, *args, **kwargs)
+            if action == "apply":
+                await self._detach_recovered_alert()
+            return result
+
+        with (patch.object(self.service.transport, "post_alert_consent", detach_after_apply),
+              self.assertRaises(SurfacePushError)):
+            await controller.submit(headers, self.alert_intent(original, channel="dj_moments_v1"))
+        self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "consent"])
 
     async def _activity_transport_fixture(self):
         from custom_components.djconnect.native_pair_enrollment_http import NativePairedTransportView

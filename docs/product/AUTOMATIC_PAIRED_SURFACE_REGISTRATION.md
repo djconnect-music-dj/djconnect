@@ -417,3 +417,10 @@ readbacks separate for Ask DJ and Moments. A local preference, a previous
 claim and a transport receipt cannot substitute for a channel receipt.
 Withdrawal and revoked choices remain effective across renewal and restart.
 A new owner cannot use the previous owner's authorization.
+
+A renewal can outlive the expiry observed when the consent was recorded.
+Keep the last independent channel claim, including a withdrawal, across
+unrelated writes. An exact pending readback requires a currently registered
+transport with the same original, owner, installation credential, environment
+and generation. Recheck the durable binding after persisting the proof, before
+applying it and after the Relay replies. A readback cannot extend a grant.
