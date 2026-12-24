@@ -836,8 +836,8 @@
     "custom_components/djconnect/host_wake_management.py": "7f383468179f3d8808f0882b2581de978ff0e04759a964d6995593a1bc87f862",
     "custom_components/djconnect/host_wake_operator_consent.py": "8d2c046582400f28d5f154b226a1b5e3afa447b71c223aa4dfc3195b5514b115",
     "custom_components/djconnect/host_wake_operator_consent_wire.py": "7b6ee310d6e639831135cbf934cbae714896602a444cc3a55d8ecece09d208aa",
-    "custom_components/djconnect/host_wake_ordinary_events.py": "38af962f22e9ee4b7a89011eabd92cf63c880b49b407d1876ccdb12192ed225b",
-    "custom_components/djconnect/host_wake_ordinary_role.py": "3fc558893f543a8f8b0434f4fb8af1b3326b3e50b5a0cfb15fc4db6a334ba26c",
+    "custom_components/djconnect/host_wake_ordinary_events.py": "56a9b404dc2054313c22d2c7956f208a45cd4cc939523883c6829b846c5c431d",
+    "custom_components/djconnect/host_wake_ordinary_role.py": "1a305b7e25ff60c3a35595e204c5fe117adedec8cc66697c556495c3c2fad544",
     "custom_components/djconnect/host_wake_ordinary_target_wire.py": "69e0ea1afca71793f1c86389bbf2fbae667161fbdea1d3f2d3c79cc4a82c35de",
     "custom_components/djconnect/host_wake_ordinary_wire.py": "c9cf24999ba20c42e494f19db6e30a546bf416608ebba699be7d9cb6568eb3bb",
     "custom_components/djconnect/host_wake_ordinary_witness.py": "552ba3a728717bfca5adea66e8df719171c3b485cbd707fa8ab7fed35ff3b944",
@@ -870,7 +870,7 @@
     "custom_components/djconnect/manifest.json": "944c1ba778915a93dd2756d081b19f8906850c46349c08368567dcb3f794b5cb",
     "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
     "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-    "custom_components/djconnect/moment_app_relay.py": "c2bbe4c06aef5f83a31122506845dd20d6179ed246db06b8566ef0c440c7affb",
+    "custom_components/djconnect/moment_app_relay.py": "724e30966a840500fe4c9eec2c84a0e637264d590a7cd2b8c074ff61eb556be5",
     "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
     "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
     "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
@@ -1082,7 +1082,7 @@
   },
   "source_requalification": {
     "matrix": "docs/verification/core-push-structural-matrix-20261224.json",
-    "matrix_sha256": "cc0f12cb24ff8945ed86d82105de30496a79340ecee275bc50bab6332b6f4b4c",
+    "matrix_sha256": "47557a9b07f38705254c652fc7c875d887920024d4e2040e8d6824c74b898fe2",
     "executions": [
       {
         "harness": "scripts/verification/verify_passive_progress_http.py",

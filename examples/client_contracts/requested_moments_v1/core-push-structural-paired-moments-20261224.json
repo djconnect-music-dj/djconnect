@@ -6,7 +6,7 @@
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
       "run_log_sha256": "aa87a9d00e9dfdadbace0cf075ccd697d4b306f733ef98ca88ff846621ef077d",
-      "raw_receipt_sha256": "14f2171a6a77642e04e38128e47e72b3e94a83577d82d906159f88b631059294",
+      "raw_receipt_sha256": "1d7474ea19b87e97adc2f0ed04faab137b1329c033928cb3a1ee87026ed0344e",
       "receipt": {
         "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
         "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -169,8 +169,8 @@
           "custom_components/djconnect/host_wake_management.py": "7f383468179f3d8808f0882b2581de978ff0e04759a964d6995593a1bc87f862",
           "custom_components/djconnect/host_wake_operator_consent.py": "8d2c046582400f28d5f154b226a1b5e3afa447b71c223aa4dfc3195b5514b115",
           "custom_components/djconnect/host_wake_operator_consent_wire.py": "7b6ee310d6e639831135cbf934cbae714896602a444cc3a55d8ecece09d208aa",
-          "custom_components/djconnect/host_wake_ordinary_events.py": "38af962f22e9ee4b7a89011eabd92cf63c880b49b407d1876ccdb12192ed225b",
-          "custom_components/djconnect/host_wake_ordinary_role.py": "3fc558893f543a8f8b0434f4fb8af1b3326b3e50b5a0cfb15fc4db6a334ba26c",
+          "custom_components/djconnect/host_wake_ordinary_events.py": "56a9b404dc2054313c22d2c7956f208a45cd4cc939523883c6829b846c5c431d",
+          "custom_components/djconnect/host_wake_ordinary_role.py": "1a305b7e25ff60c3a35595e204c5fe117adedec8cc66697c556495c3c2fad544",
           "custom_components/djconnect/host_wake_ordinary_target_wire.py": "69e0ea1afca71793f1c86389bbf2fbae667161fbdea1d3f2d3c79cc4a82c35de",
           "custom_components/djconnect/host_wake_ordinary_wire.py": "c9cf24999ba20c42e494f19db6e30a546bf416608ebba699be7d9cb6568eb3bb",
           "custom_components/djconnect/host_wake_ordinary_witness.py": "552ba3a728717bfca5adea66e8df719171c3b485cbd707fa8ab7fed35ff3b944",
@@ -199,7 +199,7 @@
           "custom_components/djconnect/manifest.json": "944c1ba778915a93dd2756d081b19f8906850c46349c08368567dcb3f794b5cb",
           "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
           "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-          "custom_components/djconnect/moment_app_relay.py": "c2bbe4c06aef5f83a31122506845dd20d6179ed246db06b8566ef0c440c7affb",
+          "custom_components/djconnect/moment_app_relay.py": "724e30966a840500fe4c9eec2c84a0e637264d590a7cd2b8c074ff61eb556be5",
           "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
           "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
           "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
@@ -440,9 +440,9 @@
           "fixture_public_reads": 3,
           "live_provider_calls": 0,
           "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
-          "operation_id": "01a2a8d4-2f75-71a3-8a1b-b7e973b91ef3",
-          "moment_id": "moment-93ab71b0316e55dea25c6b47453542c6",
-          "entry_id": "entry-40254873f0fc5e13980f2d624535653f",
+          "operation_id": "01a2a8f7-ddd1-734c-a3e7-7a755f38cd42",
+          "moment_id": "moment-49138b490cd057c1a8b1ed9b7e6a6933",
+          "entry_id": "entry-6d560706997954d3b17e6d06aae31e02",
           "inventory_count": 11,
           "proactive_ledger_unchanged": true,
           "installed_or_physical_acceptance": "NOT_CLAIMED"
@@ -455,7 +455,7 @@
       "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
       "exit_code": 0,
       "run_log_sha256": "6c3566aab2e390828cb15bc8863abf68ce9683974cfd5e018da220b5db73404c",
-      "raw_receipt_sha256": "dd84216f7ebdd21e74c7732a194fcdbf3182ca860543f3cd14aadac952f7fee0",
+      "raw_receipt_sha256": "710036b51e3fa218eac6f8884806a33d61b89aab89b4e046c911762906a83cd5",
       "receipt": {
         "qualification": "actual isolated HA SDK/verified TLS/paired auth/Hybrid/SQLite; declared offline public/model inputs",
         "legacy_turn_suite": "NOT_EXECUTED_BY_THIS_NEW_GATE; separate pristine baseline evidence retained",
@@ -618,8 +618,8 @@
           "custom_components/djconnect/host_wake_management.py": "7f383468179f3d8808f0882b2581de978ff0e04759a964d6995593a1bc87f862",
           "custom_components/djconnect/host_wake_operator_consent.py": "8d2c046582400f28d5f154b226a1b5e3afa447b71c223aa4dfc3195b5514b115",
           "custom_components/djconnect/host_wake_operator_consent_wire.py": "7b6ee310d6e639831135cbf934cbae714896602a444cc3a55d8ecece09d208aa",
-          "custom_components/djconnect/host_wake_ordinary_events.py": "38af962f22e9ee4b7a89011eabd92cf63c880b49b407d1876ccdb12192ed225b",
-          "custom_components/djconnect/host_wake_ordinary_role.py": "3fc558893f543a8f8b0434f4fb8af1b3326b3e50b5a0cfb15fc4db6a334ba26c",
+          "custom_components/djconnect/host_wake_ordinary_events.py": "56a9b404dc2054313c22d2c7956f208a45cd4cc939523883c6829b846c5c431d",
+          "custom_components/djconnect/host_wake_ordinary_role.py": "1a305b7e25ff60c3a35595e204c5fe117adedec8cc66697c556495c3c2fad544",
           "custom_components/djconnect/host_wake_ordinary_target_wire.py": "69e0ea1afca71793f1c86389bbf2fbae667161fbdea1d3f2d3c79cc4a82c35de",
           "custom_components/djconnect/host_wake_ordinary_wire.py": "c9cf24999ba20c42e494f19db6e30a546bf416608ebba699be7d9cb6568eb3bb",
           "custom_components/djconnect/host_wake_ordinary_witness.py": "552ba3a728717bfca5adea66e8df719171c3b485cbd707fa8ab7fed35ff3b944",
@@ -648,7 +648,7 @@
           "custom_components/djconnect/manifest.json": "944c1ba778915a93dd2756d081b19f8906850c46349c08368567dcb3f794b5cb",
           "custom_components/djconnect/moment_app_producer_runtime.py": "c96969a204b211b410f54590a04be1455203cbd8484d7561788623d6cd1e9968",
           "custom_components/djconnect/moment_app_proof_http.py": "c50ffad85dc4e87bccf0d063dbb3e722850a5040f163bd38d286b455e6418930",
-          "custom_components/djconnect/moment_app_relay.py": "c2bbe4c06aef5f83a31122506845dd20d6179ed246db06b8566ef0c440c7affb",
+          "custom_components/djconnect/moment_app_relay.py": "724e30966a840500fe4c9eec2c84a0e637264d590a7cd2b8c074ff61eb556be5",
           "custom_components/djconnect/moment_expression.py": "a87add87a29ba3e107503d6549d3348f94cb616005bf4cfe184e8dc4914b0a8b",
           "custom_components/djconnect/moment_navigation.py": "7c4d94c6d4ebe947abf083818a2264c28e9d2ae3b577b45c2009e72712412af6",
           "custom_components/djconnect/mood.py": "84aefec705178fe6b32f601771d6280e5eb788f161c8cff1fd106a061d792e8c",
@@ -904,9 +904,9 @@
           "fixture_public_reads": 3,
           "live_provider_calls": 0,
           "source_vector_sha256": "fe358eeafbde9a759d28f85edd7e6d2de5a44c9464b5ef9925eac354a7a2a567",
-          "operation_id": "01a2a8d4-5563-7603-ab1a-a7f00360c3a3",
-          "moment_id": "moment-6a330ede8722547985d381673521d7c6",
-          "entry_id": "entry-eb5b068fd8de5d72880b7cf8eac95475",
+          "operation_id": "01a2a8f8-0743-7356-87d9-3a104e03394c",
+          "moment_id": "moment-88357dc667415c108033f08cbe7eb743",
+          "entry_id": "entry-ee93bd59550350ba929729b3eada0748",
           "inventory_count": 11,
           "proactive_ledger_unchanged": true,
           "installed_or_physical_acceptance": "NOT_CLAIMED"
@@ -966,7 +966,7 @@
     "path": "examples/client_contracts/requested_moments_v1/core-widget-cancelled-request-paired-moments-20261224.json",
     "sha256": "85ce5fa6f28ea5e216c5f902bf39fec2a41311c196a4fa2399834b7824505300"
   },
-  "qualified_product_sha": "8f3c614a74ee93c97d4bf260577ad6bb7f4224b5",
+  "qualified_product_sha": "7a12797d108af355941bdbc921db96e402d8f62b",
   "scope": "Actual isolated Home Assistant verified paired HTTPS and Pi WSS with SQLite and declared offline model and source fixtures",
   "source_pins": {
     "custom_components/djconnect/AGENTS.md": "8fb8891e3a2cca055067fbbacafe6c189f38bc00c514a6bf6984639a182a70cf",
@@ -1333,7 +1333,7 @@
   },
   "source_requalification": {
     "matrix": "docs/verification/core-push-structural-matrix-20261224.json",
-    "matrix_sha256": "cc0f12cb24ff8945ed86d82105de30496a79340ecee275bc50bab6332b6f4b4c",
+    "matrix_sha256": "47557a9b07f38705254c652fc7c875d887920024d4e2040e8d6824c74b898fe2",
     "executions": [
       {
         "harness": "scripts/verification/verify_requested_moments_http.py",
@@ -1341,7 +1341,7 @@
         "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "exit_code": 0,
         "run_log_sha256": "aa87a9d00e9dfdadbace0cf075ccd697d4b306f733ef98ca88ff846621ef077d",
-        "raw_receipt_sha256": "14f2171a6a77642e04e38128e47e72b3e94a83577d82d906159f88b631059294"
+        "raw_receipt_sha256": "1d7474ea19b87e97adc2f0ed04faab137b1329c033928cb3a1ee87026ed0344e"
       },
       {
         "harness": "scripts/verification/verify_requested_moments_http.py",
@@ -1349,7 +1349,7 @@
         "image": "sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82",
         "exit_code": 0,
         "run_log_sha256": "6c3566aab2e390828cb15bc8863abf68ce9683974cfd5e018da220b5db73404c",
-        "raw_receipt_sha256": "dd84216f7ebdd21e74c7732a194fcdbf3182ca860543f3cd14aadac952f7fee0"
+        "raw_receipt_sha256": "710036b51e3fa218eac6f8884806a33d61b89aab89b4e046c911762906a83cd5"
       },
       {
         "harness": "scripts/verification/verify_hybrid_transport_http.py",
