@@ -27,6 +27,12 @@ GRANT_SECONDS = 8 * 60 * 60
 RELAY_TIMEOUT_SECONDS = 10
 
 
+@dataclass(slots=True)
+class WidgetAdmissionLoss:
+    """Only the fixed name of a failed check, never the checked values."""
+    reason: str | None = None
+
+
 @dataclass(frozen=True)
 class SurfaceAdmission:
     owner: str
@@ -41,6 +47,7 @@ class SurfaceAdmission:
     active_session: Callable[[], object] | None = field(default=None, repr=False)
     online_widget_projection: Callable[[], dict] | None = field(default=None, repr=False)
     widget_cover_projection: Callable[[], dict] | None = field(default=None, repr=False)
+    widget_loss: WidgetAdmissionLoss | None = field(default=None, repr=False, compare=False)
 
     def is_current(self):
         try:
@@ -91,12 +98,18 @@ class SurfaceRegistration:
         }
 
     def live(self, now_ms):
-        live = (self.phase == "registered" and not self.mutation_pending
-            and now_ms < self.expires_ms and self.admission.is_current())
+        registered = self.phase == "registered" and not self.mutation_pending
+        in_time = registered and now_ms < self.expires_ms
+        live = in_time and self.admission.is_current()
         if not live and self.phase == "registered" and not self.mutation_pending:
             self.phase = "expired" if now_ms >= self.expires_ms else "withdrawn"
             self.read_secret = ""
             self.retained_read = None
+        if registered and not live and self.online_widget and isinstance(self.admission, SurfaceAdmission):
+            loss = self.admission.widget_loss
+            if loss is not None:
+                reason = loss.reason or ("purpose" if in_time else "expired")
+                _LOGGER.debug("DJConnect widget signal: phase=registration_lost reason=%s", reason)
         return live
 
     def receipt(self, now_ms):

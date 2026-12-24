@@ -1,3 +1,7 @@
+## 4.1.35
+
+- Record the first failed check when Core loses an active widget registration. Debug output uses fixed reason codes and contains no device, profile or session details.
+
 ## 4.1.34
 
 - Preserve a verified Apple device registration through routine status writes while still rejecting revoked or changed pairings.

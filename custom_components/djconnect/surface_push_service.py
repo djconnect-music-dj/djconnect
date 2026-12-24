@@ -16,7 +16,7 @@ import time
 
 from .surface_push_contract import SurfacePushError, require
 from .surface_push_journal import SurfaceOperationStore
-from .surface_push_registry import SurfaceAdmission, SurfacePushRegistry
+from .surface_push_registry import SurfaceAdmission, SurfacePushRegistry, WidgetAdmissionLoss
 from .surface_push_wire import canonical
 from .transport_operations import OperationJournal
 
@@ -349,25 +349,46 @@ class SurfacePushService:
                 and watch_grant.locked_display and watch_grant.authority(),
                 "surface_watch_consent_required", 403)
         withdrawn = False
+        loss = WidgetAdmissionLoss()
         def current():
             nonlocal withdrawn
+            reason = "session_lookup"
             try:
                 latest = self.manager.current_active(profile.profile_id)
-                if (withdrawn or self.closed or data.get("surface_push_service") is not self
-                        or data.get("session_runtime_manager") is not self.manager
-                        or data.get(STORE_KEY) is not storage
-                        or storage.authority_revision != original[0]
-                        or not widget_entry_current(runtime, original[1], original_pair)
-                        or latest is None or latest.session_id!=active.session_id
-                        or latest.broadcast is not original[2] or latest.runtime_state.value!="active"
-                        or not source_guard()
-                        or (watch and (latest.broadcast.passive_grants.get(grant_key) is not watch_grant
-                            or not watch_grant.authority()))
-                        or self._purposes.get((authority.owner,authority.device,authority.binding,active.session_id)) is not purpose):
+                reason = "service"
+                if withdrawn or self.closed or data.get("surface_push_service") is not self:
                     raise PermissionError
+                reason = "manager"
+                if data.get("session_runtime_manager") is not self.manager:
+                    raise PermissionError
+                reason = "profile_store"
+                if data.get(STORE_KEY) is not storage or storage.authority_revision != original[0]:
+                    raise PermissionError
+                reason = "entry_lineage"
+                if not widget_entry_current(runtime, original[1], original_pair):
+                    raise PermissionError
+                reason = "session"
+                if latest is None or latest.session_id != active.session_id:
+                    raise PermissionError
+                reason = "broadcast"
+                if latest.broadcast is not original[2] or latest.runtime_state.value != "active":
+                    raise PermissionError
+                reason = "source"
+                if not source_guard():
+                    raise PermissionError
+                reason = "watch_grant"
+                if watch and (latest.broadcast.passive_grants.get(grant_key) is not watch_grant
+                              or not watch_grant.authority()):
+                    raise PermissionError
+                reason = "purpose_replaced"
+                if self._purposes.get((authority.owner,authority.device,authority.binding,active.session_id)) is not purpose:
+                    raise PermissionError
+                reason = "paired_authority"
                 authority.validate_now()
                 return True
             except Exception:
+                if not withdrawn:
+                    loss.reason = reason
                 withdrawn = True
                 purpose.withdraw()
                 return False
@@ -393,7 +414,8 @@ class SurfacePushService:
         result = SurfaceAdmission(authority.owner,authority.device,authority.binding,
             active.session_id,current,frame,purpose=purpose,runtime=runtime,broadcast=active.broadcast,
             active_session=lambda: self.manager.current_active(profile.profile_id),
-            online_widget_projection=online_widget_projection, widget_cover_projection=widget_cover_projection)
+            online_widget_projection=online_widget_projection, widget_cover_projection=widget_cover_projection,
+            widget_loss=loss)
         result.validate()
         return result
 
