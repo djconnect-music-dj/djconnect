@@ -236,7 +236,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         return self.service._paired_transport, calls
 
     async def portable_moment_fixture(self, *, change_challenge=None, lose_dispatch=False,
-                                      apns_environment="production", client_type="ios", provider_receipt=None):
+                                      apns_environment="production", client_type="ios", provider_receipt=None,
+                                      recovered=False):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -315,10 +316,11 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         publication = WatchMomentPublication("synthetic-owner", "session-original", "moment-original",
                                              "event-original", now, now + 60_000, "nl")
         profile = MAC_PROFILE_FIELDS if client_type == "macos" else {}
-        prepare = await neutral.challenge(self.headers, apns_environment=apns_environment, **profile)
+        self.alert_headers = await self._recover_alert_transport() if recovered else self.headers
+        prepare = await neutral.challenge(self.alert_headers, apns_environment=apns_environment, **profile)
         operation = prepare["original"]["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
-        await neutral.register(self.headers, operation_id=operation, apple_proof=proof)
+        await neutral.register(self.alert_headers, operation_id=operation, apple_proof=proof)
         return neutral, publication, operation, calls
 
     async def test_portable_moment_reopens_only_after_an_exact_retryable_receipt(self):
@@ -363,9 +365,20 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
 
     async def test_committed_mobile_moment_restores_paired_receiver_and_checks_its_own_channel(self):
+        await self._assert_moment_channel(recovered=False)
+
+    async def test_recovered_alert_moment_restores_recipient_only_with_a_moment_claim(self):
+        await self._assert_moment_channel(recovered=True)
+
+    async def test_recovered_alert_mac_moment_stays_on_mac_profile_after_restart(self):
+        await self._assert_moment_channel(recovered=True, client_type="macos")
+
+    async def _assert_moment_channel(self, *, recovered, client_type="ios"):
         from custom_components.djconnect.moment_app_relay import AppMomentRelay
 
-        neutral, publication, operation, calls = await self.portable_moment_fixture()
+        environment = "sandbox" if client_type == "macos" else "production"
+        neutral, publication, operation, calls = await self.portable_moment_fixture(
+            recovered=recovered, client_type=client_type, apns_environment=environment)
         proofs = self.service._ordinary_alert_consent
         store = fixture.PrivateStore(Path(self.temp.name) / "moment-alert-proof", "synthetic-moment-alert-proof")
         proofs._store = lambda: store
@@ -376,7 +389,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
 
         async def record(channel):
             change = self.alert_intent({"operation_id": operation}, channel=channel)
-            capture = await proofs.capture(self.headers, change)
+            change["apns_environment"] = environment
+            capture = await proofs.capture(self.alert_headers, change)
             await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
 
         async def current():
@@ -396,7 +410,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             await asyncio.gather(*tasks)
         self.assertEqual(evidence.output, [
             "DEBUG:custom_components.djconnect.moment_app_relay:DJConnect push evidence: "
-            "channel=moments route=ordinary_ios state=provider_accepted provider_status=200",
+            f"channel=moments route=ordinary_{client_type} state=provider_accepted provider_status=200",
         ])
         self.assertEqual([path.rsplit("/", 1)[-1] for path in calls], ["challenge", "dispatch"])
         self.assertEqual(relay._ordinary_pending, set())
@@ -431,18 +445,18 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
 
     async def ordinary_ask_dj_fixture(self, *, lose_dispatch=False, unclaimed=False,
                                       challenge_unavailable_once=False, provider_rejected_once=False,
-                                      apns_environment="production", client_type="ios"):
+                                      apns_environment="production", client_type="ios", recovered=False):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
         PREFIX = f"/v1/push/ask-dj/outbound/{client_type}/"
 
         neutral, _, operation, _ = await self.portable_moment_fixture(
-            apns_environment=apns_environment, client_type=client_type,
+            apns_environment=apns_environment, client_type=client_type, recovered=recovered,
         )
-        attempt, _, _ = await neutral.registered_alert_evidence(
-            neutral._pair(self.headers), operation, apns_environment,
-        )
+        pair = (neutral._committed_alert_pair(self.runtime, self.runtime.pairing_device_id, client_type)
+                if recovered else neutral._pair(self.headers))
+        attempt, _, _ = await neutral.registered_alert_evidence(pair, operation, apns_environment)
         key = attempt.key.public_key()
         transport = self.service._installation.transport
         previous = transport._post
@@ -977,22 +991,36 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual([action for action, _ in calls], ["challenge"])
 
     async def test_committed_ask_dj_uses_only_the_claimed_channel_after_core_restart(self):
+        await self._assert_committed_ask_channel(recovered=False)
+
+    async def test_recovered_alert_ask_uses_exact_claim_despite_lost_response_and_restart(self):
+        await self._assert_committed_ask_channel(recovered=True)
+
+    async def test_recovered_alert_mac_ask_requires_own_claim_and_never_uses_legacy(self):
+        await self._assert_committed_ask_channel(recovered=True, client_type="macos")
+
+    async def _assert_committed_ask_channel(self, *, recovered, client_type="ios"):
         from custom_components.djconnect.push import async_send_ask_dj_device_event
 
-        neutral, calls = await self.ordinary_ask_dj_fixture(lose_dispatch=True)
+        environment = "sandbox" if client_type == "macos" else "production"
+        neutral, calls = await self.ordinary_ask_dj_fixture(
+            lose_dispatch=True, recovered=recovered, client_type=client_type, apns_environment=environment)
         proofs = self.service._ordinary_alert_consent
         store = fixture.PrivateStore(Path(self.temp.name) / "alert-proof", "synthetic-alert-proof")
         proofs._store = lambda: store
-        attempt, _, _ = await neutral.registered_ios_event_evidence(neutral._pair(self.headers))
         device = self.runtime.pairing_device_id
+        pair = neutral._committed_alert_pair(self.runtime, device, client_type) if recovered else neutral._pair(self.headers)
+        attempt, _, _ = await neutral.registered_alert_event_evidence(pair)
 
         async def record(channel):
-            capture = await proofs.capture(self.headers, self.alert_intent(attempt.original, channel=channel))
+            change = self.alert_intent(attempt.original, channel=channel)
+            change["apns_environment"] = environment
+            capture = await proofs.capture(self.alert_headers, change)
             await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
 
         async def publish():
             await async_send_ask_dj_device_event(
-                self.hass, self.runtime, user_id="synthetic-user", device_id=device, client_type="ios",
+                self.hass, self.runtime, user_id="synthetic-user", device_id=device, client_type=client_type,
                 owner_profile_id="synthetic-owner", history_revision=5, needs_confirmation=False,
                 client_message_id="a0b1c2d3-0123-4567-89ab-cdef01234567", is_current=lambda: True,
                 paired_headers=self.headers, committed_at_ms=time.time_ns() // 1_000_000,
@@ -1004,7 +1032,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             legacy.return_value = {"success": True, "ok": True}
             await record("dj_moments_v1")
             await publish()
-            legacy.assert_awaited_once()
+            self.assertEqual(legacy.await_count, 1 if client_type == "ios" else 0)
             self.assertEqual(calls, [])
             await record("ask_dj")
             neutral.invalidate()
@@ -1012,9 +1040,9 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
                 await publish()
             self.assertEqual(evidence.output, [
                 "DEBUG:custom_components.djconnect.push:DJConnect push evidence: "
-                "channel=ask_dj route=ordinary_ios state=provider_accepted provider_status=200",
+                f"channel=ask_dj route=ordinary_{client_type} state=provider_accepted provider_status=200",
             ])
-            legacy.assert_awaited_once()
+            self.assertEqual(legacy.await_count, 1 if client_type == "ios" else 0)
             self.assertEqual([action for action, _ in calls], ["challenge", "dispatch", "status"])
 
     async def test_portable_moment_ambiguous_dispatch_remains_spent_after_pair_status(self):
@@ -1512,6 +1540,210 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.addCleanup(capture.stop)
         return changed
 
+    async def _alert_capability(self, version="2", *, expected=200, extra=None, body=False):
+        view = self.views["native-alert-consent"]
+        headers = type(self.headers)({**self.headers, **(extra or {})})
+        if version is not None:
+            headers["X-DJConnect-Alert-Consent-Contract"] = version
+        response = await view.get(pair_fixture.SimpleNamespace(
+            raw_path=view.url, can_read_body=body, headers=headers))
+        self.assertEqual(response.status, expected)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        return json.loads(response.body)
+
+    async def _recover_alert_transport(self):
+        _, terminal = await self.retire_widget_for_v2()
+        status, _ = await self.widget_consent_v2(enabled=True, expected_revision=0, expected_epoch=terminal)
+        self.assertEqual(status, 200)
+        self.assertTrue(self.runtime.surface_pair_registration.widget_only)
+        await self._alert_capability(None, expected=503)
+        support = await self._alert_capability()
+        epoch = support.pop("alert_transport_epoch")
+        self.assertEqual(support, {"version": 2, "not_dispatched_readback": True})
+        self.assertRegex(epoch, r"^[a-f0-9]{64}$")
+        if self.headers["X-DJConnect-Client-Type"] == "ios":
+            _, activity = await self.activity_v2()
+            self.assertFalse(activity["enabled"])
+            self.assertEqual(epoch, activity["activity_transport_epoch"])
+        return type(self.headers)({**self.headers, "X-DJConnect-Alert-Transport-Epoch": epoch})
+
+    async def test_recovered_alert_capability_only_reads_an_existing_generation(self):
+        neutral, calls = await self.paired_transport_fixture()
+        self.assertEqual(await self._alert_capability(None), {"version": 1, "not_dispatched_readback": True})
+        self.assertEqual(await self._alert_capability(), {"version": 2, "not_dispatched_readback": True})
+        await self._alert_capability(["2", "2"], expected=400)
+        headers = await self._recover_alert_transport()
+        self.assertEqual((await self._alert_capability())["alert_transport_epoch"],
+                         headers["X-DJConnect-Alert-Transport-Epoch"])
+        self.assertIsNone(neutral.registered_ios_recipient(self.runtime, self.runtime.pairing_device_id))
+        self.assertFalse(calls)
+
+    async def test_recovered_alert_discovery_restores_only_committed_runtime_without_widget_read(self):
+        from tests.test_push_channel_status import PushChannelStatusTests
+
+        _, calls = await self.paired_transport_fixture()
+        headers = await self._recover_alert_transport()
+        epoch = headers["X-DJConnect-Alert-Transport-Epoch"]
+        alert = "X-DJConnect-Alert-Transport-Epoch"
+        activity = "X-DJConnect-Activity-Transport-Epoch"
+        original = self.runtime.surface_pair_registration
+        snapshot = await PushChannelStatusTests._database_snapshot(self)
+        self.runtime.surface_pair_registration = None
+        self.runtime.surface_registration_retirement = pair_fixture.fixtures.PairingRetirement()
+        for selectors in ({alert: epoch}, {activity: epoch}, {alert: epoch, activity: epoch}):
+            await self._alert_capability(expected=400, extra=selectors)
+        await self._alert_capability(expected=400, body=True)
+        await self._alert_capability(expected=401, extra={"Authorization": "Bearer synthetic-other"})
+        self.assertIsNone(self.runtime.surface_pair_registration)
+        self.assertEqual((await self._alert_capability())["alert_transport_epoch"], epoch)
+        restored = self.runtime.surface_pair_registration
+        self.assertTrue(restored.widget_only)
+        self.assertEqual(restored.binding, original.binding)
+        self.assertEqual(restored.acknowledgement, original.acknowledgement)
+        self.assertEqual(await PushChannelStatusTests._database_snapshot(self), snapshot)
+        self.assertFalse(calls)
+
+    async def test_recovered_alert_never_inherits_retired_transport_or_prior_channel_receipt(self):
+        neutral, proofs, prior, calls = await self.alert_consent_fixture()
+        device = self.runtime.pairing_device_id
+        self.assertIsNotNone(neutral.registered_ios_recipient(self.runtime, device))
+        intent = self.alert_intent(prior)
+        capture = await proofs.capture(self.headers, intent)
+        await proofs._remember(capture, await proofs.sign_challenge(capture, self.alert_challenge(capture.original)))
+        headers = await self._recover_alert_transport()
+        before = len(calls)
+        self.assertTrue(await proofs.has_channel_claim(self.runtime, device, "ask_dj"))
+        self.assertIsNone(neutral.registered_ios_recipient(self.runtime, device))
+        with self.assertRaises(SurfacePushError):
+            await neutral.restore_committed_alert_recipient(self.runtime, device, "ios")
+        with self.assertRaises(SurfacePushError):
+            await proofs.status(headers, {k: intent[k] for k in (
+                "version", "operation_id", "transport_operation_id", "apns_environment")})
+        self.assertEqual(len(calls), before)
+
+    async def _scoped_alert_post(self, view, headers, body, *, allowed=True):
+        raw = canonical({"version": 1, **body}).encode()
+        response = await view.post(pair_fixture.SimpleNamespace(
+            raw_path=view.url, content=pair_fixture.Body(raw), content_length=len(raw),
+            headers=type(self.headers)({**headers, "Content-Type": "application/json"})))
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertIn(response.status, (200,) if allowed else (400, 403, 409, 503))
+        return json.loads(response.body)
+
+    def _wrong_alert_scopes(self, epoch):
+        name = "X-DJConnect-Alert-Transport-Epoch"
+        activity = "X-DJConnect-Activity-Transport-Epoch"
+        wrong = ("0" if epoch[0] != "0" else "1") + epoch[1:]
+        return (self.headers, {**self.headers, name: wrong}, {**self.headers, name: [epoch, epoch]},
+                {**self.headers, activity: epoch, name: epoch})
+
+    async def test_recovered_alert_transport_checks_generation_on_every_step_and_after_detachment(self):
+        from custom_components.djconnect.native_pair_enrollment_http import NativePairedTransportView
+
+        neutral, calls = await self.paired_transport_fixture()
+        headers = await self._recover_alert_transport()
+        epoch = headers["X-DJConnect-Alert-Transport-Epoch"]
+
+        async def submit(action, **payload):
+            view = NativePairedTransportView(self.hass, action)
+            before = len(calls)
+            for wrong in self._wrong_alert_scopes(epoch):
+                await self._scoped_alert_post(view, wrong, payload, allowed=False)
+            self.assertEqual(len(calls), before)
+            return await self._scoped_alert_post(view, headers, payload)
+
+        self.assertEqual(await submit("bootstrap"), {"version": 1, "state": "ready"})
+        original = (await submit("challenge", apns_environment="sandbox"))["original"]
+        operation = original["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        self.assertEqual((await submit("register", operation_id=operation, apple_proof=proof))["state"], "registered")
+        self.assertEqual((await submit("status", operation_id=operation, apns_environment="sandbox"))["state"],
+                         "registered")
+        self.assertFalse((await self.activity_v2())[1]["enabled"])
+        self.assertTrue((await self.widget_consent_v2())[1]["enabled"])
+
+        def detach(tx):
+            tx.execute("UPDATE djconnect_native_widget_epochs SET ordinary_binding=? WHERE entry_id=?",
+                       ("0" * 64, self.entry.entry_id))
+
+        await self.persistence.async_in_transaction(detach)
+        before = len(calls)
+        await self._alert_capability(expected=403)
+        with self.assertRaises(SurfacePushError):
+            await neutral.status(headers, operation_id=operation, apns_environment="sandbox")
+        self.assertEqual(len(calls), before)
+
+    async def test_recovered_alert_consent_requires_own_channel_and_readback_despite_activity(self):
+        post, epoch, _, calls = await self._activity_transport_fixture()
+        headers = {**self.headers, "X-DJConnect-Alert-Transport-Epoch": epoch}
+        activity = {**self.headers, "X-DJConnect-Activity-Transport-Epoch": epoch}
+        original = (await post("challenge", apns_environment="production"))["original"]
+        operation = original["operation_id"]
+        proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
+        await post("register", operation_id=operation, apple_proof=proof)
+        self.assertEqual((await self._alert_capability())["alert_transport_epoch"], epoch)
+        neutral = self.service._paired_transport
+        neutral.invalidate()
+        status = await neutral.status(type(self.headers)(headers), operation_id=operation, apns_environment="production")
+        self.assertEqual(status["state"], "registered")
+        controller = self.service._ordinary_alert_consent
+        store = fixture.PrivateStore(Path(self.temp.name) / "alert-proof", "synthetic-alert-proof")
+        controller._store = lambda: store
+        device = self.runtime.pairing_device_id
+        for channel in ("ask_dj", "dj_moments_v1"):
+            self.assertFalse(await controller.has_channel_claim(self.runtime, device, channel))
+
+        prefix = "/v1/push/native/installation/alerts/consent"
+        previous = self.service.transport._post
+        exchanges = []
+
+        async def relay(origin, path, body, headers, *, guard, deadline):
+            if not path.startswith(prefix):
+                return await previous(origin, path, body, headers, guard=guard, deadline=deadline)
+            guard()
+            self.assertEqual(headers, {"Authorization": "Bearer " + TOKEN})
+            exchanges.append(path)
+            if path == prefix + "/challenge":
+                return pair_fixture.SimpleNamespace(status=200, body=self.alert_challenge(body))
+            payload = (body.get("proof") or body)["original"]
+            self.assertEqual(payload["transport_operation_id"], operation)
+            self.assertEqual(payload["pairing_generation"], original["pairing_generation"])
+            channel = payload["channel"]
+            return pair_fixture.SimpleNamespace(status=200, body={
+                "version": 1, "state": "registered" if payload["action"] == "register" else "withdrawn",
+                "operation_id": payload["operation_id"], "pairing_generation": original["pairing_generation"],
+                "registration_id": "opaque-recipient", "channel": channel,
+                "consent_generation": ("a" if channel == "ask_dj" else "b") * 32,
+            })
+
+        self.service.transport._post = relay
+
+        async def scoped(name, data):
+            view = self.views[name]
+            count = len(exchanges)
+            for wrong in (*self._wrong_alert_scopes(epoch), activity):
+                await self._scoped_alert_post(view, wrong, data, allowed=False)
+            self.assertEqual(len(exchanges), count)
+            return await self._scoped_alert_post(view, headers, data)
+
+        receipts = {}
+        for channel in ("ask_dj", "dj_moments_v1"):
+            intent = self.alert_intent(original, channel=channel)
+            self.assertFalse(await controller.has_channel_claim(self.runtime, device, channel))
+            receipts[channel] = await scoped("native-alert-consent", intent)
+            self.assertEqual((receipts[channel]["state"], receipts[channel]["channel"]), ("registered", channel))
+            self.assertTrue(await controller.has_channel_claim(self.runtime, device, channel))
+            neutral.invalidate()
+            lookup = {k: intent[k] for k in ("operation_id", "transport_operation_id", "apns_environment")}
+            self.assertEqual(await scoped("native-alert-consent-status", lookup), receipts[channel])
+        withdraw = self.alert_intent(original, action="withdraw", previous={
+            k: receipts["ask_dj"][k] for k in ("registration_id", "consent_generation")})
+        self.assertEqual((await scoped("native-alert-consent", withdraw))["state"], "withdrawn")
+        self.assertEqual(await scoped("native-alert-consent-status", lookup), receipts["dj_moments_v1"])
+        self.assertTrue((await self.activity_v2())[1]["enabled"])
+        self.assertTrue((await self.widget_consent_v2())[1]["enabled"])
+        self.assertEqual(sum(path.endswith("/register") for path, _ in calls), 1)
+
     async def _activity_transport_fixture(self):
         from custom_components.djconnect.native_pair_enrollment_http import NativePairedTransportView
 
@@ -1662,6 +1894,15 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual([path for path, _ in calls], [paired.PREFIX + "challenge", paired.PREFIX + "status"])
 
     async def test_neutral_expired_apple_recovery_reuses_successor_after_lost_reply(self):
+        await self._prove_apple_recovery(None)
+
+    async def test_recovered_selector_from_activity_to_alert_keeps_original_after_expiry(self):
+        await self._prove_apple_recovery("activity")
+
+    async def test_recovered_selector_from_alert_to_activity_keeps_original_after_expiry(self):
+        await self._prove_apple_recovery("alert")
+
+    async def _prove_apple_recovery(self, first_role):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -1669,10 +1910,20 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         from custom_components.djconnect import native_paired_transport as paired
 
         emitter, calls = await self.paired_transport_fixture()
-        original = (await emitter.challenge(self.headers, apns_environment="sandbox"))["original"]
+        initial = successor = self.headers
+        if first_role:
+            alert = await self._recover_alert_transport()
+            epoch = alert["X-DJConnect-Alert-Transport-Epoch"]
+            self.assertEqual((await self.activity_v2(enabled=True, expected_revision=0, expected_epoch=epoch))[0], 200)
+            activity = {**self.headers, "X-DJConnect-Activity-Transport-Epoch": epoch}
+            initial, successor = (alert, activity) if first_role == "alert" else (activity, alert)
+        original = (await emitter.challenge(initial, apns_environment="sandbox"))["original"]
         predecessor = original["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
-        await emitter.register(self.headers, operation_id=predecessor, apple_proof=proof)
+        if first_role:
+            with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
+                await emitter.register(successor, operation_id=predecessor, apple_proof=proof)
+        await emitter.register(initial, operation_id=predecessor, apple_proof=proof)
         core_key = load_der_public_key(base64.b64decode(calls[-1][1]["core_public_key_spki_b64"]))
         previous_api = self.service.transport._post
         expired = int(self.service.wall() * 1000) - 1
@@ -1720,17 +1971,17 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.service.transport._post = recovery_api
         self.addCleanup(setattr, self.service.transport, "_post", previous_api)
         with self.assertRaisesRegex(SurfacePushError, "native_transport_original_conflict"):
-            await emitter.challenge(self.headers, apns_environment="sandbox", expired_predecessor_id=predecessor)
+            await emitter.challenge(successor, apns_environment="sandbox", expired_predecessor_id=predecessor)
         self.assertEqual(challenges_sent, [])
         terminal_state = "expired_apple_evidence"
-        observed = await emitter.status(self.headers, operation_id=predecessor, apns_environment="sandbox",
+        observed = await emitter.status(successor, operation_id=predecessor, apns_environment="sandbox",
                                         recover_expired_evidence=True)
         self.assertEqual(observed["state"], terminal_state)
         with self.assertRaisesRegex(SurfacePushError, "native_transport_unavailable"):
-            await emitter.challenge(self.headers, apns_environment="sandbox", expired_predecessor_id=predecessor)
+            await emitter.challenge(successor, apns_environment="sandbox", expired_predecessor_id=predecessor)
         restarted = paired.NativePairedTransport(self.service._installation)
         with patch.object(paired, "_new_signing_key", side_effect=AssertionError("Must keep the paired Core key")):
-            resumed = await restarted.challenge(self.headers, apns_environment="sandbox",
+            resumed = await restarted.challenge(successor, apns_environment="sandbox",
                                                 expired_predecessor_id=predecessor)
         self.assertEqual(challenges_sent, [staged["operation_id"]] * 2)
         self.assertEqual(resumed, {"version": 1, "original": {**original, "operation_id": staged["operation_id"]},
@@ -1793,7 +2044,10 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
     async def test_mac_revoked_install_grant_does_not_restore_or_replace_registration(self):
         await self._prove_exact_transport_renewal("macos", revoke=True)
 
-    async def _prove_exact_transport_renewal(self, client_type, *, revoke=False):
+    async def test_recovered_alert_renews_only_its_original_key_after_restart(self):
+        await self._prove_exact_transport_renewal("ios", recovered=True)
+
+    async def _prove_exact_transport_renewal(self, client_type, *, revoke=False, recovered=False):
         from cryptography.hazmat.primitives import hashes
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
@@ -1802,11 +2056,12 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         from custom_components.djconnect import native_paired_transport as paired
         emitter, calls = await self.paired_transport_fixture(client_type=client_type)
         profile = MAC_PROFILE_FIELDS if client_type == "macos" else {}
-        start = await emitter.challenge(self.headers, apns_environment="sandbox", **profile)
+        headers = await self._recover_alert_transport() if recovered else self.headers
+        start = await emitter.challenge(headers, apns_environment="sandbox", **profile)
         original = start["original"]
         operation = original["operation_id"]
         proof = {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}
-        await emitter.register(self.headers, operation_id=operation, apple_proof=proof)
+        await emitter.register(headers, operation_id=operation, apple_proof=proof)
         register = calls[-1][1]
         self.paired_status_state = "stale"
         initial_expiry = int(self.service.wall() * 1000) - 1
@@ -1842,7 +2097,7 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
 
         self.service.transport._post = api
         restarted = paired.NativePairedTransport(self.service._installation)
-        readback = await restarted.status(self.headers, operation_id=operation, apns_environment="sandbox", **profile)
+        readback = await restarted.status(headers, operation_id=operation, apns_environment="sandbox", **profile)
         self.assertEqual(readback["state"], "stale")
         self.assertFalse(renewed)
         if client_type == "macos":
@@ -1858,7 +2113,8 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
             self.assertLogs(paired.__name__, level="DEBUG") as logs,
             patch.object(paired, "_new_signing_key", side_effect=AssertionError("Must retain the original key")),
         ):
-            pair = restarted._pair(self.headers)
+            pair = (restarted._committed_alert_pair(self.runtime, self.runtime.pairing_device_id, client_type)
+                    if recovered else restarted._pair(self.headers))
             evidence = (restarted.registered_ios_event_evidence if client_type == "ios"
                         else restarted.registered_alert_event_evidence)
             if revoke:

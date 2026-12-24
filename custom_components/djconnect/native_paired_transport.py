@@ -32,6 +32,9 @@ RESTORE_EVIDENCE_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RESTORE-EVIDENCE-V1
 RECOVER_EXPIRED_EVIDENCE_DOMAIN = "DJC-INSTALLATION-PAIRED-TRANSPORT-RECOVER-EXPIRED-V1"
 RESTORE_RECEIPT_HEADER = "X-DJConnect-Paired-Transport-Restore-Receipt"
 ERROR = "native_transport_unavailable"
+_ACTIVITY_HEADER = "X-DJConnect-Activity-Transport-Epoch"
+_ALERT_HEADER = "X-DJConnect-Alert-Transport-Epoch"
+_ALERT_CONTRACT = "X-DJConnect-Alert-Consent-Contract"
 _ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 _MAX_ATTEMPTS = 64
 _RENEWAL_LEAD_MS = 30_000
@@ -40,6 +43,14 @@ _RESTORE_RENEWAL_LEAD_MS = 300_000
 MACOS_ATTESTATION_PROFILE = "macos_project_release_v1"
 _OMITTED = object()
 _LOGGER = logging.getLogger(__name__)
+
+
+def _selector(headers, name):
+    from .surface_registration import RegistrationReadError, _header
+    try:
+        return _header(headers, name)
+    except RegistrationReadError:
+        raise SurfacePushError("invalid_request", 400) from None
 
 
 def _require_profile(client_type, apns_environment, profile):
@@ -264,7 +275,8 @@ class NativePairedTransport:
         from .direct_rich_wire import RichError
 
         try:
-            return capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type)
+            pair = capture_committed_alert_pair(self.service.hass, runtime, device_id, client_type, recovered=True)
+            return self._mark_alert_pair(pair)
         except RichError as error:
             raise SurfacePushError(error.code, error.status) from None
 
@@ -313,7 +325,7 @@ class NativePairedTransport:
         from .native_alert_platform import ordinary_alert_realm
 
         profile = attempt.original.get("attestation_profile", _OMITTED)
-        if (not pair.current() or pair.registration.widget_only
+        if (not pair.current() or (pair.registration.widget_only and pair.alert_recovery_epoch is None)
                 or not ordinary_alert_realm(pair.client_type, attempt.original["apns_environment"])):
             return
         _require_profile(pair.client_type, attempt.original["apns_environment"], profile)
@@ -343,8 +355,8 @@ class NativePairedTransport:
         if key in recipients or len(recipients) < _MAX_ATTEMPTS:
             recipients[key] = candidate
 
-    def _pair(self, headers, *, activity=False):
-        from .direct_rich_pair import capture_activity_pair, capture_pair
+    def _pair(self, headers, *, activity=False, alert=False):
+        from .direct_rich_pair import capture_activity_pair, capture_alert_pair, capture_pair
         from .direct_rich_wire import RichError
         from .surface_registration import RegistrationReadError, _header
         self.custody.selected()
@@ -354,37 +366,98 @@ class NativePairedTransport:
             raise SurfacePushError("invalid_request", 400) from None
         require(client in ("ios", "macos"), ERROR, 403)
         try:
-            capture = capture_activity_pair if activity else capture_pair
+            capture = capture_alert_pair if alert else capture_activity_pair if activity else capture_pair
             return capture(self.service.hass, headers, device_id=device, client_type=client)
         except RichError as error:
             raise SurfacePushError(error.code, error.status) from None
 
     def _activity_pair(self, headers):
+        require(_ALERT_HEADER not in headers and _ALERT_CONTRACT not in headers, "invalid_request")
         return self._pair(headers, activity=True)
 
-    def _transport_capture(self, headers, choice=None):
-        from .native_live_activity_consent import activity_epoch
-        from .surface_registration import RegistrationReadError, _header
+    @staticmethod
+    def _mark_alert_pair(pair):
+        from .direct_rich_pair import transport_epoch
+        if pair.registration.widget_only:
+            pair.alert_recovery_epoch = transport_epoch(pair)
+        return pair
 
-        name = "X-DJConnect-Activity-Transport-Epoch"
-        if name not in headers:
-            require(choice is None, ERROR, 403)
-            return self._pair(headers)
+    async def alert_capability(self, headers):
+        """Discovery never accepts a channel selector or acquires a new pairing."""
+        from .native_pair_enrollment import _durable_pair
+        require(_ACTIVITY_HEADER not in headers and _ALERT_HEADER not in headers, "invalid_request")
+        if _ALERT_CONTRACT not in headers:
+            pair = self._pair(headers)
+            require(pair.current(), ERROR, 403)
+            return {"version": 1, "not_dispatched_readback": True}
+        require(_selector(headers, _ALERT_CONTRACT) == "2", "invalid_request")
+        epoch = self._epoch
         try:
-            epoch = _header(headers, name)
-        except RegistrationReadError:
-            raise SurfacePushError("invalid_request", 400) from None
+            pair = self._pair(headers, alert=True)
+        except SurfacePushError as error:
+            if error.code != "rich_unavailable":
+                raise
+            # Reattach a recorded successor after a RAM-only loss. No new
+            # UUID, native generation, channel operation or user choice.
+            from .native_widget_reenrollment import enroll_or_restore_widget
+            def still_selected():
+                self.custody.selected()
+                return self._epoch is epoch
+            await enroll_or_restore_widget(self.service.hass, headers, enabled=None,
+                operation_id=None, expected_revision=None, service_current=still_selected)
+            pair = self._pair(headers, alert=True)
+        pair = self._mark_alert_pair(pair)
+        result = {"version": 2, "not_dispatched_readback": True}
+        if pair.alert_recovery_epoch is not None:
+            await self._check_recovery(pair)
+            result["alert_transport_epoch"] = pair.alert_recovery_epoch
+        else:
+            await _durable_pair(pair)
+        self.custody.selected()
+        require(pair.current() and self._epoch is epoch, ERROR, 403)
+        return result
+
+    def _alert_pair(self, headers, *, event=False):
+        # Only a committed event may resolve the active alert identity from
+        # its authenticated source. It can never register or change a choice.
+        require(_ACTIVITY_HEADER not in headers and _ALERT_CONTRACT not in headers, "invalid_request")
+        if event:
+            require(_ALERT_HEADER not in headers, "invalid_request")
+            return self._mark_alert_pair(self._pair(headers, alert=True))
+        if _ALERT_HEADER not in headers:
+            return self._pair(headers)
+        epoch = _selector(headers, _ALERT_HEADER)
+        pair = self._mark_alert_pair(self._pair(headers, alert=True))
+        require(pair.alert_recovery_epoch == epoch, ERROR, 403)
+        return pair
+
+    def _transport_capture(self, headers, choice=None):
+        from .direct_rich_pair import transport_epoch
+        require(_ALERT_CONTRACT not in headers, "invalid_request")
+        if _ACTIVITY_HEADER not in headers:
+            require(choice is None, ERROR, 403)
+            return self._alert_pair(headers)
+        require(_ALERT_HEADER not in headers, "invalid_request")
+        epoch = _selector(headers, _ACTIVITY_HEADER)
         pair = self._activity_pair(headers)
         require(pair.client_type == "ios" and pair.registration.widget_only
-                and epoch == activity_epoch(pair), ERROR, 403)
+                and epoch == transport_epoch(pair), ERROR, 403)
         pair.activity_recovery_consent = choice
         return pair
 
     async def _transport_pair(self, headers):
         pair = self._transport_capture(headers)
         if pair.registration.widget_only:
-            await self._check_activity(pair)
+            await self._check_recovery(pair)
         return pair
+
+    async def _check_recovery(self, pair):
+        if pair.alert_recovery_epoch is None:
+            return await self._check_activity(pair)
+        from .direct_rich_pair import verify_recovered_alert_pair
+        epoch = self._epoch
+        await verify_recovered_alert_pair(pair, service_current=lambda: epoch is self._epoch)
+        self.custody.selected()
 
     async def _check_activity(self, pair):
         from .direct_rich_pair import bind_recovered_activity
@@ -472,8 +545,8 @@ class NativePairedTransport:
         _, owner_current, committed_owner = self._owner(pair)
         async def authorize():
             self.custody.selected()
-            if pair.activity_recovery_consent is not None:
-                await self._check_activity(pair)
+            if pair.activity_recovery_consent is not None or pair.alert_recovery_epoch is not None:
+                await self._check_recovery(pair)
             else:
                 await _durable_pair(pair)
             await committed_owner()
@@ -522,8 +595,8 @@ class NativePairedTransport:
         async def verify():
             await committed_owner(pair)
             await self.custody.current(credential)
-            if pair.activity_recovery_consent is not None:
-                await self._check_activity(pair)
+            if pair.activity_recovery_consent is not None or pair.alert_recovery_epoch is not None:
+                await self._check_recovery(pair)
             require(epoch is self._epoch and owner_current(pair) and self.service.monotonic() < deadline
                     and self._wall_ms() < wall_end, ERROR, 403)
 
@@ -605,6 +678,7 @@ class NativePairedTransport:
         attempt = self._attempts.get(self._pair_key(pair))
         require(attempt is not None and attempt.credentials.pair.registration is pair.registration
                 and attempt.credentials.pair.activity_recovery_consent == pair.activity_recovery_consent
+                and attempt.credentials.pair.alert_recovery_epoch == pair.alert_recovery_epoch
                 and attempt.original["operation_id"] == operation_id
                 and (allow_retired or not attempt.retired), "native_transport_original_conflict", 409)
         return attempt
@@ -643,8 +717,8 @@ class NativePairedTransport:
         try:
             guard()
             await self.custody.current(record)
-            if record.pair.activity_recovery_consent is not None:
-                await self._check_activity(record.pair)
+            if record.pair.activity_recovery_consent is not None or record.pair.alert_recovery_epoch is not None:
+                await self._check_recovery(record.pair)
             guard()
             options = {"confirmed_expiry": True} if status_only and confirmed_expiry else {}
             if status_only and recover_expired_evidence:
@@ -655,8 +729,8 @@ class NativePairedTransport:
                 guard=guard, deadline=deadline, **options)
             guard()
             await self.custody.current(record)
-            if record.pair.activity_recovery_consent is not None:
-                await self._check_activity(record.pair)
+            if record.pair.activity_recovery_consent is not None or record.pair.alert_recovery_epoch is not None:
+                await self._check_recovery(record.pair)
             guard()
             if refreshing and reply.status != 200:
                 _LOGGER.debug("Native push refresh rejected lane=paired_transport phase=%s relay_http_status=%s",
@@ -680,7 +754,8 @@ class NativePairedTransport:
         choice = pair.activity_recovery_consent
         attempt = self._attempts.get(pair_key)
         if attempt is not None and (attempt.credentials.pair.registration is not pair.registration
-                or attempt.credentials.pair.activity_recovery_consent != choice):
+                or attempt.credentials.pair.activity_recovery_consent != choice
+                or attempt.credentials.pair.alert_recovery_epoch != pair.alert_recovery_epoch):
             require(not attempt.credentials.pair.current(), "native_transport_original_conflict", 409)
             self._attempts.pop(pair_key)
             attempt = None
@@ -799,6 +874,20 @@ class NativePairedTransport:
         require(not historical or result["state"] in ("expired", "expired_unregistered", "retired",
                                                        "expired_apple_evidence"),
                 "native_transport_original_conflict", 409)
+        # Both selectors use one neutral original. Only a verified terminal
+        # status for that exact original releases its in-memory challenge.
+        # The successor still has to recheck the predecessor with Relay.
+        if (not historical and pair.registration.widget_only
+                and result["state"] in ("expired_unregistered", "expired_apple_evidence")
+                and result["expires_at_ms"] <= self._wall_ms()):
+            await verify()
+            key = self._pair_key(pair)
+            previous = self._attempts.get(key)
+            if (previous is not None and not previous.busy and not previous.retired
+                    and previous.epoch is self._epoch and previous.original == original
+                    and previous.credentials.pair.registration is pair.registration
+                    and key not in self._preparing):
+                del self._attempts[key]
         if not historical:
             self._observe_alert_receipt(pair, attempt, result["state"], result["expires_at_ms"])
         return result

@@ -1,3 +1,10 @@
+## 2026-12-24 — Alert recovery after Widget recovery
+
+Use [paired alert discovery](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#alert-recovery-on-a-restored-pair)
+for Ask DJ and Moments. Preserve the current HA pairing and a single neutral
+transport per generation. Verify each channel independently with its existing
+alert consent protocol. Keep retired owners, choices and targets closed.
+
 ## 2026-12-24 — Live Activity consent after Widget recovery
 
 Use [Live Activity consent version 2](docs/product/NATIVE_SURFACE_PUSH_V1.md#live-activity-consent-version-2)

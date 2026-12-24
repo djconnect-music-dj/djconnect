@@ -146,7 +146,9 @@ class OrdinaryAlertConsentProofs:
         del input  # The proof retains only a digest of a registration token.
         neutral = self.neutral
         epoch = neutral._epoch
-        pair = neutral._pair(headers)
+        pair = neutral._alert_pair(headers)
+        if pair.alert_recovery_epoch is not None:
+            await neutral._check_recovery(pair)
         client_type = pair.client_type
         require(ordinary_alert_realm(client_type, original["apns_environment"]) and pair.current(), _ERROR, 403)
         hass, runtime, device = pair.hass, pair.runtime, pair.device_id
@@ -276,7 +278,9 @@ class OrdinaryAlertConsentProofs:
                 and environment in ("sandbox", "production"), "invalid_request", 400)
         neutral = self.neutral
         epoch = neutral._epoch
-        pair = neutral._pair(headers)
+        pair = neutral._alert_pair(headers)
+        if pair.alert_recovery_epoch is not None:
+            await neutral._check_recovery(pair)
         client_type = pair.client_type
         require(ordinary_alert_realm(client_type, environment) and pair.current(), _ERROR, 403)
         hass, runtime, device = pair.hass, pair.runtime, pair.device_id

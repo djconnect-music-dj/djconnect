@@ -345,9 +345,8 @@ class NativeAlertConsentView(HomeAssistantView):
             service = _selected_service(self.hass)
             controller = getattr(service, "_ordinary_alert_consent", None)
             require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
-            pair = controller.neutral._pair(request.headers)
-            require(pair.client_type in ("ios", "macos") and pair.current(), "ordinary_alert_consent_unavailable", 403)
-            return _response({"version": 1, "not_dispatched_readback": True})
+            require(not getattr(request, "can_read_body", False), "invalid_request")
+            return _response(await controller.neutral.alert_capability(request.headers))
         except Exception as error:
             return _failed(error)
 

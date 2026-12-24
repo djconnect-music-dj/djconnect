@@ -1,11 +1,12 @@
 """Current Live Activity consent for one original paired iOS installation."""
 
 from dataclasses import dataclass, field
-import hashlib
 
-from .direct_rich_wire import HASH, canonical, original_uuid
+from .direct_rich_wire import HASH, original_uuid
 from .native_widget_consent import validate_native_consent_operation
-from .surface_pair_journal import local_pair_binding
+from .direct_rich_pair import (
+    assert_recorded_binding, pair_scope as _pair_scope, transport_epoch as activity_epoch,
+)
 from .surface_push_contract import require
 
 
@@ -16,47 +17,8 @@ class LiveActivityConsentGeneration:
     pair_scope: tuple = field(repr=False)
 
 
-def _pair_scope(pair):
-    acknowledgement = pair.acknowledgement
-    return (pair.registration.binding, pair.entry.entry_id,
-        acknowledgement.auth_generation, acknowledgement.instance_id)
-
-
-def _ordinary_binding(pair):
-    return local_pair_binding(pair.entry.entry_id, pair.registration.coordinates)
-
-
-def activity_epoch(pair):
-    """Opaque Activity coordinate. Only assert_activity_binding proves it current."""
-    binding, _, generation, instance = _pair_scope(pair)
-    return hashlib.sha256(b"DJC-LIVE-ACTIVITY-CONSENT-EPOCH-V2\n" + canonical([
-        _ordinary_binding(pair), binding, instance, generation, "recorded",
-    ])).hexdigest()
-
-
-def assert_activity_binding(tx, pair):
-    """Prove the current local generation. A Widget choice grants no Activity rights."""
-    acknowledgement = pair.acknowledgement
-    binding = pair.registration.binding
-    original = tx.fetchone(
-        """SELECT 1 FROM djconnect_surface_pairs p
-           JOIN djconnect_surface_pair_store s ON s.singleton=1
-           WHERE p.binding=? AND p.entry_id=? AND p.auth_generation=?
-           AND p.state='recorded' AND s.instance_id=?""",
-        (binding, pair.entry.entry_id, acknowledgement.auth_generation, acknowledgement.instance_id),
-    )
-    require(original is not None, "native_pair_changed", 403)
-    if pair.registration.widget_only:
-        mapped = tx.fetchone(
-            """SELECT 1 FROM djconnect_native_widget_epochs
-               WHERE ordinary_binding=? AND native_binding=? AND entry_id=?""",
-            (_ordinary_binding(pair), binding, pair.entry.entry_id),
-        )
-        require(mapped is not None, "native_pair_changed", 403)
-
-
 def _current_choice(tx, pair):
-    assert_activity_binding(tx, pair)
+    assert_recorded_binding(tx, pair)
     row = tx.fetchone(
         """SELECT enabled, revision, operation_id
            FROM djconnect_native_live_activity_consent

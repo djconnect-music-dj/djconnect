@@ -8,13 +8,14 @@ captures synchronously, including an auth A-to-B-to-A transition.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
 import hmac
 import re
 import weakref
 
-from .direct_rich_wire import DEVICE, RichError, original_uuid, require
+from .direct_rich_wire import DEVICE, RichError, canonical, original_uuid, require
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceService
-from .surface_pair_journal import LocalPairRecord, PairRegistration
+from .surface_pair_journal import LocalPairRecord, PairRegistration, local_pair_binding
 from .surface_registration import PairingRetirement, _coordinates, _header
 
 _EPOCH = object()
@@ -50,6 +51,7 @@ class DirectRichPair:
     on_retire: object = None
     activity_recovery_consent: object = field(default=None, init=False, repr=False)
     activity_cache_continuity: bool = field(default=False, init=False)
+    alert_recovery_epoch: str | None = field(default=None, init=False, repr=False)
 
     @property
     def device_id(self):
@@ -69,7 +71,7 @@ class DirectRichPair:
         # the old ordinary bearer, entry dictionaries or owning object graph.
         for name in ("hass", "domain", "runtime", "entry", "data", "options",
                 "coordinates", "registration", "acknowledgement", "persistence",
-                "provider", "readiness", "path", "epoch", "activity_recovery_consent"):
+                "provider", "readiness", "path", "epoch", "activity_recovery_consent", "alert_recovery_epoch"):
             setattr(self, name, None)
         if callback is not None:
             callback()  # Negative owning request closure only, after scrubbing.
@@ -113,7 +115,74 @@ def capture_pair(hass, headers, *, device_id, client_type):
 def capture_activity_pair(hass, headers, *, device_id, client_type):
     """Authenticate an iOS identity only. Recovered pairs still require Activity consent."""
     return _capture_pair(hass, headers, device_id=device_id, client_type=client_type,
-                         allow_watch=client_type == "ios")
+                         allow_watch=False, allow_recovered=client_type == "ios")
+
+
+def capture_alert_pair(hass, headers, *, device_id, client_type):
+    """Authenticate an app. A recovered identity still needs its own signed alert proofs."""
+    require(client_type in ("ios", "macos"), "rich_not_allowed", 403)
+    return _capture_pair(hass, headers, device_id=device_id, client_type=client_type,
+                         allow_watch=False, allow_recovered=True)
+
+
+def pair_scope(pair):
+    acknowledgement = pair.acknowledgement
+    return (pair.registration.binding, pair.entry.entry_id,
+        acknowledgement.auth_generation, acknowledgement.instance_id)
+
+
+def _ordinary_binding(pair):
+    return local_pair_binding(pair.entry.entry_id, pair.registration.coordinates)
+
+
+def transport_epoch(pair):
+    """Retain the original v2 journal coordinate. It conveys no channel choice."""
+    binding, _, generation, instance = pair_scope(pair)
+    return hashlib.sha256(b"DJC-LIVE-ACTIVITY-CONSENT-EPOCH-V2\n" + canonical([
+        _ordinary_binding(pair), binding, instance, generation, "recorded",
+    ])).hexdigest()
+
+
+def assert_recorded_binding(tx, pair):
+    """Verify the durable identity and successor mapping without granting a channel."""
+    from .surface_push_contract import require as check
+
+    acknowledgement = pair.acknowledgement
+    binding = pair.registration.binding
+    original = tx.fetchone(
+        """SELECT 1 FROM djconnect_surface_pairs p
+           JOIN djconnect_surface_pair_store s ON s.singleton=1
+           WHERE p.binding=? AND p.entry_id=? AND p.auth_generation=?
+           AND p.state='recorded' AND s.instance_id=?""",
+        (binding, pair.entry.entry_id, acknowledgement.auth_generation, acknowledgement.instance_id),
+    )
+    check(original is not None, "native_pair_changed", 403)
+    if pair.registration.widget_only:
+        mapped = tx.fetchone(
+            """SELECT 1 FROM djconnect_native_widget_epochs
+               WHERE ordinary_binding=? AND native_binding=? AND entry_id=?""",
+            (_ordinary_binding(pair), binding, pair.entry.entry_id),
+        )
+        check(mapped is not None, "native_pair_changed", 403)
+
+
+async def verify_recovered_alert_pair(pair, *, service_current):
+    """The original journal, entry, and presently mapped successor must all agree."""
+    from .native_pair_enrollment import _durable_pair
+    from .surface_push_contract import require as check
+
+    def current():
+        return (service_current() and pair.current() and pair.client_type in ("ios", "macos")
+                and pair.registration.widget_only and pair.activity_recovery_consent is None
+                and pair.alert_recovery_epoch == transport_epoch(pair))
+
+    check(current(), "native_pair_changed", 403)
+    await _durable_pair(pair)
+    check(current(), "native_pair_changed", 403)
+    await pair.persistence.async_in_transaction(
+        lambda tx: assert_recorded_binding(tx, pair), authorize=current, finalize_authorize=current,
+    )
+    check(current(), "native_pair_changed", 403)
 
 
 async def bind_recovered_activity(pair, *, service_current):
@@ -138,9 +207,7 @@ async def bind_recovered_activity(pair, *, service_current):
 
 def retire_recovered_activity(pair, off_revision):
     """Close earlier positive handles synchronously without closing withdrawal evidence."""
-    from .native_live_activity_consent import _pair_scope
-
-    scope = _pair_scope(pair)
+    scope = pair_scope(pair)
     for capture in tuple(_captures):
         choice = capture.activity_recovery_consent
         if (choice is not None and capture.hass is pair.hass and choice.pair_scope == scope
@@ -158,7 +225,7 @@ def capture_watch_moment_pair(hass, headers, *, device_id):
     return _capture_pair(hass, headers, device_id=device_id, client_type="watchos", allow_watch=True)
 
 
-def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
+def _capture_pair(hass, headers, *, device_id, client_type, allow_watch, allow_recovered=False):
     """Lookup only, before the caller's first await. No positive policy result.
 
     The older surface family's retired bit is not an ordinary credential
@@ -198,7 +265,7 @@ def _capture_pair(hass, headers, *, device_id, client_type, allow_watch):
         and config.get("device_token") == known, "unauthorized", 401)
     require(config.get("client_type") == client and runtime.pairing_device_id == device,
         "rich_not_allowed", 403)
-    return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=allow_watch)
+    return _capture_recorded_pair(hass, domain, runtime, entry, allow_recovered=allow_watch or allow_recovered)
 
 
 def capture_committed_ios_pair(hass, runtime, device_id):
@@ -206,19 +273,23 @@ def capture_committed_ios_pair(hass, runtime, device_id):
     return capture_committed_alert_pair(hass, runtime, device_id, "ios")
 
 
-def capture_committed_alert_pair(hass, runtime, device_id, client_type):
+def capture_committed_alert_pair(hass, runtime, device_id, client_type, *, recovered=False):
     """Recover a committed original without manufacturing client headers."""
     entry = runtime.entry
     config = {**entry.data, **entry.options}
     domain = hass.data.get("djconnect", {})
     known = getattr(runtime, "device_token", None)
     match = DEVICE.fullmatch(device_id) if type(device_id) is str else None
+    if recovered:
+        from .client_retirement import is_retired_entry
+        require(entry.disabled_by is None and entry.state.value == "loaded" and not is_retired_entry(entry),
+                "rich_unavailable", 503)
     require(client_type in ("ios", "macos") and match is not None and match[1] == client_type
             and config.get("client_type") == client_type
             and config.get("device_id") == device_id and runtime.pairing_device_id == device_id
             and type(known) is str and bool(known) and config.get("device_token") == known
             and domain.get(entry.entry_id) is runtime, "rich_unavailable", 503)
-    return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=False)
+    return _capture_recorded_pair(hass, domain, runtime, entry, allow_recovered=recovered)
 
 
 def capture_committed_watch_moment_pair(hass, runtime, device_id):
@@ -235,16 +306,16 @@ def capture_committed_watch_moment_pair(hass, runtime, device_id):
             and config.get("device_id") == device_id and runtime.pairing_device_id == device_id
             and type(known) is str and bool(known) and config.get("device_token") == known
             and domain.get(entry.entry_id) is runtime, "rich_unavailable", 503)
-    return _capture_recorded_pair(hass, domain, runtime, entry, allow_watch=True)
+    return _capture_recorded_pair(hass, domain, runtime, entry, allow_recovered=True)
 
 
-def _capture_recorded_pair(hass, domain, runtime, entry, *, allow_watch):
+def _capture_recorded_pair(hass, domain, runtime, entry, *, allow_recovered):
     registration = getattr(runtime, "surface_pair_registration", None)
     persistence = domain.get(PERSISTENCE_SERVICE_KEY)
     require(type(registration) is PairRegistration and type(persistence) is PersistenceService
         and registration.hass is hass and registration.runtime is runtime
         and registration.entry is entry and registration.phase == "recorded"
-        and (allow_watch or not registration.widget_only)
+        and (allow_recovered or not registration.widget_only)
         and registration.current() and not registration.retired
         and type(registration.fence) is PairingRetirement,
         "rich_unavailable", 503)

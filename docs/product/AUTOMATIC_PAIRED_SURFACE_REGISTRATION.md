@@ -387,3 +387,33 @@ during commit; expiry versus unknown outcome; re-pair with the same actual key;
 and late A-to-B-to-A responses. Original failures and all existing contracts
 retain their own scopes. Normal exact reviews, protected source, separate Final
 and original qualification are required before any successor delivery claim.
+
+### Alert recovery on a restored pair
+
+The paired iOS and Mac clients can negotiate discovery on the existing
+bodyless GET at `/api/djconnect/v1/push/native/installation/alerts/consent`.
+Use exactly one `X-DJConnect-Alert-Consent-Contract: 2`. The no-store JSON
+response contains `version: 2` and `not_dispatched_readback: true`. Only a
+restored registration also returns `alert_transport_epoch`, an opaque
+64-character lowercase hexadecimal generation identifier. The original GET
+without negotiation stays unchanged. Discovery grants no alert permission.
+
+On restored registrations send one `X-DJConnect-Alert-Transport-Epoch`
+with that value on each alert-scoped paired-transport request, alert
+confirmation and alert status request. Do not mix it with the Activity
+header. Reject stale, missing, duplicate and foreign selectors. The app
+can discover the generation even while Live Activity is off. Core verifies
+the paired credential, the saved native generation and its relationship
+to the current HA entry. A change invalidates outstanding work.
+
+Use the same neutral paired key and journal for the same recovered HA
+generation. The epoch identifies that generation across purposes. Relay
+requires a unique active transport for the physical device. Retain the
+existing device binding, attested original, signed status checks, renewal
+protocol and expiry. Never revive a retired transport or copy an Activity
+or Widget choice into either alert channel. The Activity header cannot
+authorize an alert operation. Keep consent proofs and exact operation
+readbacks separate for Ask DJ and Moments. A local preference, a previous
+claim and a transport receipt cannot substitute for a channel receipt.
+Withdrawal and revoked choices remain effective across renewal and restart.
+A new owner cannot use the previous owner's authorization.
