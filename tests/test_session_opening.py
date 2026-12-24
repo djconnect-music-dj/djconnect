@@ -224,7 +224,8 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
         from types import SimpleNamespace
         from custom_components.djconnect.moment_app_relay import _moment_outcome
 
-        publication = SimpleNamespace(event_id="original", expires_at_ms=9000)
+        from custom_components.djconnect.session_runtime import WatchMomentPublication
+        publication = WatchMomentPublication("owner", "session", "moment", "original", 1000, 9000, "nl")
         valid = dict(version="djc-watch-moment/1", event_id="original", state="provider_accepted",
                      provider_status=200, transport_expires_at_ms=9000, retry_at_ms=None)
         for status, raw, expected in (
@@ -233,6 +234,10 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
             (202, json.dumps(valid), ("unknown", None)),
             (200, json.dumps(valid | dict(event_id="another")), ("unknown", None)),
             (200, json.dumps(valid | dict(transport_expires_at_ms=9001)), ("unknown", None)),
+            (200, json.dumps(valid | dict(transport_expires_at_ms=1000)), ("unknown", None)),
+            (200, json.dumps(valid | dict(state="retryable", provider_status=429, retry_at_ms=4000)), ("unknown", None)),
+            (202, json.dumps(valid | dict(state="retryable", provider_status=410, retry_at_ms=4000)), ("unknown", None)),
+            (202, json.dumps(valid | dict(state="retryable", provider_status=503, retry_at_ms=9000)), ("unknown", None)),
             (200, json.dumps(valid)[:-1] + ', "provider_status":200}', ("unknown", None)),
             (200, " " * 8192 + json.dumps(valid), ("unknown", None)),
         ):
@@ -241,7 +246,60 @@ class SessionOpeningTests(unittest.IsolatedAsyncioTestCase):
                     yield raw[offset:offset + size].encode()
             response = SimpleNamespace(status=status, content_type="application/json",
                                        content=SimpleNamespace(iter_chunked=chunks))
-            self.assertEqual(await _moment_outcome(response, publication), expected)
+            self.assertEqual(await _moment_outcome(response, publication, publication.expires_at_ms), (*expected, None))
+
+    async def test_app_moment_retries_only_the_same_proven_rejection_with_live_consent(self):
+        import json
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+        from custom_components.djconnect.moment_app_relay import AppMomentRelay
+        from custom_components.djconnect.session_runtime import WatchMomentPublication
+
+        now = time.time_ns() // 1_000_000
+        publication = WatchMomentPublication("owner", "session", "moment", "original", now - 1000, now + 9000, "nl")
+        pending = SimpleNamespace(transport=("https://relay.example", "install", "test"), event={"event_id": "original"},
+                                  platform="ios", publication=publication)
+        relay = AppMomentRelay(SimpleNamespace(data={}))
+
+        class Reply:
+            content_type = "application/json"
+
+            def __init__(inner, index):
+                inner.index = index
+                inner.status = 202 if index == 0 else 200
+                inner.content = inner
+
+            async def __aenter__(inner):
+                return inner
+
+            async def __aexit__(inner, *_error):
+                return None
+
+            async def iter_chunked(inner, _size):
+                retry = inner.index == 0
+                yield json.dumps(dict(version="djc-watch-moment/1", event_id="original",
+                    state="retryable" if retry else "provider_accepted",
+                    provider_status=503 if retry else 200, retry_at_ms=now if retry else None,
+                    transport_expires_at_ms=now + (8000 if retry or not extend else 8500))).encode()
+
+        for consent, extend, result in ((True, False, "provider_accepted"), (False, False, "provider_rejected"),
+                                        (True, True, "unknown")):
+            calls = []
+            pending.verify_original = AsyncMock(side_effect=[True, consent])
+
+            def post(url, **options):
+                calls.append((url, options["json"]))
+                return Reply(len(calls) - 1)
+
+            with (patch.object(relay, "_recipient_is_current", return_value=True),
+                  patch("custom_components.djconnect.moment_app_relay.async_get_clientsession",
+                        return_value=SimpleNamespace(post=post)),
+                  patch("custom_components.djconnect.moment_app_relay.log_push_evidence") as evidence):
+                await relay._send("digest", pending, object())
+            self.assertEqual(len(calls), 2 if consent else 1)
+            self.assertTrue(all(event is pending.event for _, event in calls))
+            self.assertEqual(evidence.call_args.args[3], result)
 
     async def test_app_moment_relay_sends_and_rechecks_the_exact_paired_recipient(self):
         import base64
