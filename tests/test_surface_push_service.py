@@ -6,6 +6,7 @@ import hashlib
 import json
 from types import SimpleNamespace
 import unittest
+from unittest.mock import AsyncMock, Mock, patch
 
 from tests import test_bulletin_runtime as runtime_fixture
 from tests import test_surface_push_registry as registry_fixture
@@ -39,6 +40,53 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.service._purposes)
         self.assertFalse(self.tasks)
         self.assertFalse(self.fixture.calls)
+
+    async def test_online_widget_records_only_the_first_failed_guard_without_rechecking(self):
+        from custom_components.djconnect.domain.storage import STORE_KEY
+        from custom_components.djconnect.hybrid_service import PairedAuthority
+        from custom_components.djconnect.surface_push_registry import SurfaceRegistration
+
+        service, active = self.service, self.runtime.active
+        profile = SimpleNamespace(profile_id=active.owner_profile_id)
+        runtime = SimpleNamespace(entry=SimpleNamespace(entry_id="entry", modified_at=1))
+        store = SimpleNamespace(authority_revision=1,
+            resolver=lambda: SimpleNamespace(resolve_bound_device=lambda _: profile))
+        service.hass.data = {"djconnect": {STORE_KEY: store, "surface_push_service": service,
+            "session_runtime_manager": service.manager}}
+        authority = SimpleNamespace(owner="owner", device="device", binding="binding", validate_now=Mock())
+        payload = {"device_id": "device", "client_type": "ios", "session_id": active.session_id}
+        source = Mock(return_value=True)
+        with patch.object(service, "_context_runtime", return_value=runtime), \
+                patch.object(PairedAuthority, "resolve", new=AsyncMock(return_value=authority)), \
+                patch("custom_components.djconnect.forecast_imagery.artist_authority", return_value=source):
+            for cause in ("entry_lineage", "source", "paired_authority", "purpose", "expired"):
+                with self.subTest(cause=cause):
+                    runtime.entry.modified_at = 1
+                    purpose = replace(self.fixture.purpose)
+                    service._purposes[("owner", "device", "binding", active.session_id)] = purpose
+                    source.return_value = True
+                    authority.validate_now.side_effect = None
+                    admission = await service.admission(payload, {})
+                    row = SurfaceRegistration("id", "generation", 1, "key", admission,
+                        {"token_role": "widget"}, 100, "private-reader", phase="registered", online_widget=True)
+                    self.assertTrue(row.live(1))
+                    source.reset_mock()
+                    authority.validate_now.reset_mock()
+                    if cause == "entry_lineage":
+                        runtime.entry.modified_at += 1
+                    source.return_value = cause not in {"entry_lineage", "source"}
+                    if cause == "paired_authority":
+                        authority.validate_now.side_effect = ValueError("private-error")
+                    if cause == "purpose":
+                        purpose.withdraw()
+                    with self.assertLogs("custom_components.djconnect", level="DEBUG") as events:
+                        self.assertFalse(row.live(100 if cause == "expired" else 2))
+                        self.assertFalse(row.live(101))
+                    self.assertEqual([r.getMessage() for r in events.records],
+                        ["DJConnect widget signal: phase=registration_lost reason=" + cause])
+                    self.assertEqual(source.call_count, int(cause not in {"expired", "entry_lineage"}))
+                    self.assertEqual(authority.validate_now.call_count, int(cause in {"paired_authority", "purpose"}))
+                    self.assertEqual(row.read_secret, "")
 
     async def test_watch_background_read_is_own_target_with_original_cover_and_withdrawal(self):
         fixture = self.fixture
