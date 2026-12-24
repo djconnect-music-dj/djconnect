@@ -17,6 +17,7 @@ from .host_wake_ordinary_wire import TARGET_PATH as ORDINARY_HOST_WAKE_TARGET_PA
 from .host_wake_ordinary_wire import WAKE_PATH as ORDINARY_HOST_WAKE_DISPATCH_PATH
 from .host_wake_target_wire import CORRELATION_HEADER as HOST_WAKE_CORRELATION_HEADER
 from .live_activity_target_wire import PLAYBACK_UPDATE_PATH, UPDATE_PATH
+from .native_widget_project_role import PATH as PROJECT_ROLE_STATUS, READ_DEFERRED as PROJECT_ROLE_READ_DEFERRED
 from .surface_issuer_owner import DNS_HOST, IssuerOwnerCapture
 from .surface_issuer_wire import PREFIX, signing_bytes
 from .surface_push_contract import SurfacePushError, require
@@ -130,6 +131,8 @@ class IssuerHTTPS(IssuerTransport):
                             allow_redirects=False, proxy=None, auth=None) as response:
                         phase, status = "response_status", response.status
                         receipt_guard()
+                        if path == PROJECT_ROLE_STATUS and type(status) is int and status in (502, 503, 504):
+                            raise SurfacePushError(PROJECT_ROLE_READ_DEFERRED, status)
                         if (path in _ACTIVITY_CHALLENGE_PATHS and type(response.status) is int
                                 and response.status in _ACTIVITY_CHALLENGE_BACKPRESSURE):
                             # This exact endpoint cannot submit an APNs effect. Don't
@@ -201,6 +204,10 @@ class IssuerHTTPS(IssuerTransport):
                     failure = "connection"
                 _LOGGER.warning("Native push relay registration failed lane=%s phase=%s http_status=%s "
                               "failure=%s relay_ray=%s", lane, phase, status, failure, relay_ray)
+            if (path == PROJECT_ROLE_STATUS and isinstance(error, (TimeoutError, ConnectionError))
+                    and not isinstance(error, getattr(aiohttp, "ClientSSLError", ()))):
+                guard()
+                raise SurfacePushError(PROJECT_ROLE_READ_DEFERRED, 503) from None
             if path in _ACTIVITY_CHALLENGE_PATHS and (
                     isinstance(error, (TimeoutError, OSError))
                     or isinstance(error, getattr(aiohttp, "ClientConnectionError", ()))):

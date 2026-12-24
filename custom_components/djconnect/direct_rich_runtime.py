@@ -175,7 +175,12 @@ class DirectRichService:
         require(purpose is not None and purpose.context is not None and purpose.issued
             and self._purpose_current(purpose), "rich_not_allowed", 403)
         context = purpose.context
-        context._inspect()
+        # A device status write can occur before enrollment or any update.
+        # Check the issued purpose's own unchanged ACK and lineage too. Never
+        # mark its shared pair or any Direct frame read as cache-tolerant.
+        retained = (purpose.profile == ACTIVITY_PROFILE and surface == "live_activity"
+            and pair.activity_cache_continuity and pair.acknowledgement is context.pair.acknowledgement)
+        context._inspect(retained_activity=retained)
         scope, ownership = _binding(pair, context.owner, session_id, surface)
         original = purpose.original
         require(self.scopes.get(scope) is purpose

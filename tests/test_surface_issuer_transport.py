@@ -111,6 +111,27 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone((await transport.post_host_wake_target("challenge", {}, "djci_example",
             guard=self.guard, deadline=110.0)).target_request_sha256)
 
+    async def test_only_transient_role_reads_are_eligible_for_retry(self):
+        from custom_components.djconnect.native_widget_project_role import PATH, READ_DEFERRED
+
+        async def send(path):
+            with self.assertRaises(SurfacePushError) as error:
+                await self.transport._post(self.original.origin, path, {}, {}, guard=self.guard, deadline=110.0)
+            return error.exception.code
+
+        for status in (403, 429, 500, 502, 503, 504):
+            self.status = status
+            self.assertEqual(await send(PATH) == READ_DEFERRED, status in (502, 503, 504))
+            self.assertNotEqual(await send("/v1/push/native/key/register"), READ_DEFERRED)
+        self.status, self.raw = 200, b"invalid"
+        self.assertNotEqual(await send(PATH), READ_DEFERRED)
+
+        async def timeout():
+            raise TimeoutError
+
+        self.on_read = timeout
+        self.assertEqual(await send(PATH), READ_DEFERRED)
+
     async def test_registration_diagnostics_distinguish_relay_response_and_timeout(self):
         transport = InstallationHTTPS(monotonic=lambda: 100.0)
         self.status = 403

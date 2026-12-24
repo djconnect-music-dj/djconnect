@@ -41,6 +41,7 @@ async def read_cover(controller, payload, headers):
         if not matches(update):
             update = updates.dispatching_playback
         require(matches(update), _DENIED, 403)
+        pair.activity_cache_continuity = True
 
         def current():
             updates._owned()

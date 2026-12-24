@@ -21,6 +21,9 @@ _LOGGER = logging.getLogger(__name__)
 URI = re.compile(r'spotify:(track|album|artist):([A-Za-z0-9]{22})\Z')
 TTL = 300
 PREPARE_TIMEOUT = 20
+# Source observations schedule preparation at most once per 15 s. Leave room
+# for a full 20 s fetch/decode before the independent 120 s passive cap.
+_PLAYBACK_REFRESH_AGE = 75
 MAX_BYTES = 2 * 1024 * 1024
 PATH = '/api/djconnect/v1/session/media/image/{session_id}/{asset_id}'
 
@@ -187,7 +190,7 @@ async def _fetch(hass, backend, uri, *, guard, expected_album_uri=""):
     return _FetchedImage((body, mime, source, album_uri, width, height, name), witness)
 
 
-async def prepare(hass, runtime, context, *, session_id, target, contract_version=1):
+async def prepare(hass, runtime, context, *, session_id, target, contract_version=1, refresh_playback=None):
     """Explicit bounded owner action; all identity and scope selected server-side."""
     if contract_version == 3:
         from .live_impression_media import prepare as prepare_live
@@ -196,12 +199,14 @@ async def prepare(hass, runtime, context, *, session_id, target, contract_versio
     try:
         async with asyncio.timeout_at(complete_deadline):
             return await _prepare(hass, runtime, context, session_id=session_id,
-                                  target=target, complete_deadline=complete_deadline,contract_version=contract_version)
+                                  target=target, complete_deadline=complete_deadline, contract_version=contract_version,
+                                  refresh_playback=refresh_playback)
     except TimeoutError:
         return unavailable(session_id, target, 'source_unavailable',contract_version=contract_version)
 
 
-async def _prepare(hass, runtime, context, *, session_id, target, complete_deadline,contract_version=1):
+async def _prepare(hass, runtime, context, *, session_id, target, complete_deadline, contract_version=1,
+                   refresh_playback=None):
     from .persistence.service import PersistenceError
 
     try:
@@ -249,14 +254,26 @@ async def _prepare(hass, runtime, context, *, session_id, target, complete_deadl
     registry = session_images(hass)
     key = target_key(context.profile_id,session_id,target,contract_version)
     cached = registry.get(key)
+    replacing = False
+
+    def replacement_current():
+        return (registry.get(key) is cached and refresh_playback(cached)
+                and delivery_scope() == (True, False))
+
     if cached and cached['subject'] == uri and await cached['allowed']():
         fresh_current = await fresh_scope()
         if fresh_current is not None and registry.get(key) is cached and authority():
-            return project(cached, current=fresh_current, historical=historical)
+            replacing = (refresh_playback is not None and role == "playback_thumbnail" and fresh_current
+                         and not historical and cached["expected_source"] == expected_source
+                         and replacement_current())
+            if not replacing:
+                return project(cached, current=fresh_current, historical=historical)
     if key in registry.inflight:
         return await asyncio.shield(registry.inflight[key])
     if not authority() or not await allowed():
         return unavailable(session_id, target, 'source_withdrawn',contract_version=contract_version)
+    if key in registry.inflight:
+        return await asyncio.shield(registry.inflight[key])
     registry.collect()
     if key in registry.negative:
         return unavailable(session_id, target, 'backoff',contract_version=contract_version)
@@ -267,7 +284,7 @@ async def _prepare(hass, runtime, context, *, session_id, target, complete_deadl
         from .spotify_backend import SpotifyBackend
         try:
             async with asyncio.timeout_at(complete_deadline), registry.semaphore:
-                if not authority() or not await allowed():
+                if not authority() or not await allowed() or (replacing and not replacement_current()):
                     return unavailable(session_id, target, 'source_withdrawn',contract_version=contract_version)
                 attribution=None
                 validated_bytes = None
@@ -287,7 +304,8 @@ async def _prepare(hass, runtime, context, *, session_id, target, complete_deadl
                     attribution=photo.metadata()
                     source,album,width,height,name=attribution['url'],'',photo.width,photo.height,identity.name
                 fresh_current = await fresh_scope()
-                if fresh_current is None or not authority():
+                if (fresh_current is None or not authority()
+                        or (replacing and (not fresh_current or not replacement_current()))):
                     return unavailable(session_id, target, 'source_withdrawn',contract_version=contract_version)
                 wall, mono = time.time(), time.monotonic()
                 asset_id = secrets.token_urlsafe(24)
@@ -696,8 +714,26 @@ async def prepare_current_playback(hass, runtime, owner, session_id, item_id):
         if (entry_id and await manager.async_get_active(owner) is active
                 and active.broadcast.state.playback.item_id == item_id
                 and _bound_owner_can_read(hass, runtime, owner)):
+            def refresh_playback(asset):
+                from .passive_session import _music
+
+                broadcast = active.broadcast
+                if (not broadcast._fresh_playback_subscriptions or manager._active_by_profile.get(owner) is not active
+                        or not _bound_owner_can_read(hass, runtime, owner)):
+                    return False
+                music, _ = _music(broadcast, time.monotonic())
+                if (music is None or music["item_id"] != item_id or music["subject_uri"] != asset["subject"]
+                        or asset["historical"]):
+                    return False
+                observed, wall, _ = broadcast.passive_observation
+                captured = datetime.fromisoformat(asset["projection"]["artwork"]["captured_at"]).timestamp()
+                return (observed >= asset["captured_monotonic"] + _PLAYBACK_REFRESH_AGE
+                        and wall >= captured + _PLAYBACK_REFRESH_AGE and wall <= time.time())
+
+            # Only the existing observation producer can request a new source
+            # fetch. Reads, cache hits and renderer ticks cannot renew pixels.
             await prepare(hass, runtime, SimpleNamespace(profile_id=owner), session_id=session_id,
-                          target={"entry_id": entry_id})
+                          target={"entry_id": entry_id}, refresh_playback=refresh_playback)
     except Exception:  # Existing media admission still owns the optional read.
         _LOGGER.debug("DJConnect playback cover preparation unavailable")
 

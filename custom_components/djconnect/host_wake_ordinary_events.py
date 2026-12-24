@@ -115,6 +115,31 @@ class OrdinaryLiveActivityWake:
                     or self.owner.service.monotonic() < not_before):
                 return
         self.playback, self.contribution_id = current, publication
+        self._queue(source_serial)
+
+    def accepted_cover_revision(self, updates):
+        """An exact same-track Activity revision invalidates the old host image."""
+        from .direct_rich_frame import _qualified_rich_artwork
+        from .passive_session import _music
+
+        update = updates.accepted_playback
+        if (self.closed or self.pending is not None or update is None
+                or self.witness.purpose is not updates.purpose or updates.broadcast is not self.broadcast
+                or not updates._event_current(update) or self.owner.neutral._wall_ms() >= update.stale_ms):
+            return
+        self._current()
+        updates._owned()
+        now = self.owner.service.monotonic()
+        active = self.context.manager.current_active(self.context.owner)
+        music, _ = _music(self.broadcast, now)
+        if (active is None or active.broadcast is not self.broadcast or music is None
+                or music["item_id"] != update.playback["item_id"]):
+            return
+        covers, _, _ = _qualified_rich_artwork(self.context, active, None, music, now, update.stale_ms)
+        if any(c["slot"] == "now_playing" and c["subject"]["uri"] == music["subject_uri"] for c in covers):
+            self._queue(self.broadcast.passive_observation_serial)
+
+    def _queue(self, source_serial):
         self.pending_source = source_serial
         self.pending = wire.request("wake", {
             "version": wire.VERSION,

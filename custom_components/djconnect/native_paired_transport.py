@@ -575,11 +575,20 @@ class NativePairedTransport:
         retiring = action == "retire"
         status_only = action == "status"
         refreshing = action in ("renew", "restore-evidence")
+        refresh_registration = (getattr(record.pair.runtime, "surface_pair_registration", None)
+            if refreshing and record.pair.activity_cache_continuity else None)
         read_or_renew = status_only or refreshing
         deadline = self.service.monotonic() + 10 if retiring or read_or_renew else attempt.deadline
 
         def guard():
             self.custody.selected()
+            # A proof renewal can already have mutated the remote original.
+            # Even a diagnostic successor must not carry this attempt through
+            # that boundary or let the same handle recover a lost response.
+            if (refresh_registration is not None
+                    and refresh_registration.runtime.surface_pair_registration is not refresh_registration):
+                record.pair.retire()
+                raise SurfacePushError(ERROR, 403)
             require(attempt.epoch is self._epoch and record.pair.current() and _loaded(record.pair.entry) == original
                     and self.service.monotonic() < deadline and (retiring or attempt.owner_current())
                     and (not refreshing or not self._retiring_original(

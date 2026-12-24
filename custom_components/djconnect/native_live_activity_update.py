@@ -453,4 +453,16 @@ class ExistingActivityUpdates:
             else:
                 self.close()
         elif self.update_scope == PLAYBACK_UPDATE_SCOPE:
+            previous = self.accepted_playback
             self.accepted_playback = update if update.playback else None
+            if (previous is not None and update.playback and previous.revision < update.revision
+                    and previous.semantic == update.semantic):
+                # New metadata and newly prepared assets already signal the
+                # registered host. An unchanged renewal or seek does not.
+                host = getattr(self.controller.service, "_ordinary_host_wake", None)
+                registered = host.targets.get(target.display["purpose_id"]) if host is not None else None
+                if registered is not None and registered.wake is not None:
+                    try:
+                        registered.wake.accepted_cover_revision(self)
+                    except (SurfacePushError, RichError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                        _LOGGER.debug("Live Activity cover wake withheld after playback acceptance")

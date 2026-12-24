@@ -50,9 +50,10 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             serialization.PublicFormat.SubjectPublicKeyInfo)
         self.target_native_key_id = base64.b64encode(hashlib.sha256(spki).digest()).decode()
 
-        async def route(origin, path, body, headers, *, guard, deadline):
+        async def route(origin, path, body, headers, *, guard, deadline, receipt_guard=None):
             if not path.startswith(PREFIX):
-                return await upstream(origin, path, body, headers, guard=guard, deadline=deadline)
+                return await upstream(origin, path, body, headers, guard=guard, deadline=deadline,
+                                      receipt_guard=receipt_guard)
             self.host_wake_calls.append(path)
             self.assertEqual(headers, {"Authorization": "Bearer djci_" + "A" * 43})
             guard()
@@ -458,6 +459,55 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             wake.changed(event)
             self.assertIs(wake.pending, original)
         wake.close()
+
+    async def test_registered_wake_for_same_track_only_after_accepted_revision_and_qualified_cover(self):
+        from unittest.mock import AsyncMock
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        wake = owner.originals[operation].target.wake
+        self.hass.async_create_background_task = lambda work, _name: asyncio.create_task(work)
+        self.request["update_scope"] = fixture.PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        updates = next(iter(self.neutral.service._live_activity_target.confirmed.values())).updates
+        self.assertIs(wake.witness.purpose, updates.purpose)
+        uri = "spotify:track:"+"A"*22
+        ready = [{"slot": "now_playing", "asset_id": "private-cover", "subject": {"uri": uri}}]
+        with (patch.object(wake, "_send", new_callable=AsyncMock) as send,
+              patch("custom_components.djconnect.direct_rich_frame._qualified_rich_artwork",
+                    return_value=(ready, {}, {}))):
+            await self.observe_update(position_ms=1_000, item=uri)
+            await asyncio.wait_for(updates.task, 2)
+            if wake.task is not None:
+                await wake.task
+            self.assertEqual(send.await_count, 1)
+            first = updates.accepted_playback
+            self.update_signal.clear()
+            self.hold_update_receipt = True
+            await self.observe_update(position_ms=42_000, item=uri)
+            try:
+                await asyncio.wait_for(self.update_signal.wait(), 2)
+                self.assertEqual(send.await_count, 1)
+            finally:
+                self.update_receipt_release.set()
+                if updates.task is not None:
+                    await updates.task
+            if wake.task is not None:
+                await wake.task
+            self.assertGreater(updates.accepted_playback.revision, first.revision)
+            self.assertEqual(send.await_count, 2)
+            command = send.await_args.args[0]
+            self.assertEqual(set(command), {"version", "purpose_id", "operation_id", "generation", "revision", "event"})
+            self.assertNotIn("private-cover", str(command))
+            self.assertNotIn(uri, str(command))
+            ready.clear()
+            await self.observe_update(position_ms=67_000, item=uri)
+            if updates.task is not None:
+                await updates.task
+            if wake.task is not None:
+                await wake.task
+            self.assertEqual(send.await_count, 2)
+            wake.close()
 
     async def test_prepared_cover_and_mood_wake_without_track_change(self):
         from unittest.mock import patch

@@ -113,9 +113,11 @@ class RichReadAttempt:
             self.context.attempts.discard(self)
         self.context = self.snapshot = self.active = self.stamp = None
 
-    def session_current(self):
+    def session_current(self, *, source=None):
         """Check the original owner and session without pinning a playback frame."""
-        if self.closed or not self.snapshot.current():
+        if self.closed or (source is not None and source.original is not self.snapshot):
+            return False
+        if not (source if source is not None else self.snapshot).current():
             return False
         try:
             _snapshot, active = self.context._inspect()
@@ -186,7 +188,7 @@ class DirectRichContext:
             if name != "retired":
                 setattr(self, name, None)
 
-    def _inspect(self):
+    def _inspect(self, *, retained_activity=False):
         from .profile_observation import ProfileObservationUnavailable
         from .profile_backend import profile_backend_entry_id
         from .client_retirement import is_retired_entry
@@ -194,7 +196,9 @@ class DirectRichContext:
         if self.retired:
             raise RichError("rich_unavailable", 503)
         try:
-            require(self.epoch is _EPOCH and self.pair.current(), "rich_unavailable", 503)
+            retained_activity = retained_activity or self.pair.activity_cache_continuity
+            require(self.epoch is _EPOCH and self.pair.current(allow_widget_cache_successor=retained_activity),
+                "rich_unavailable", 503)
             snapshot = self.profile.attempt()
             if snapshot is None:
                 raise RichError("rich_frame_unavailable", 503)
@@ -218,7 +222,9 @@ class DirectRichContext:
                 and entry.disabled_by is None and entry.state.value == "loaded"
                 and not is_retired_entry(entry)
                 and entry.entry_id not in domain.get(TRANSFER_FENCE, set())
-                and entry.data is self.provider_data and entry.options is self.provider_options
+                and (entry.data is self.provider_data or (
+                    retained_activity and entry is self.pair.entry and self.provider_data is self.pair.data))
+                and entry.options is self.provider_options
                 and getattr(provider, "_receiver_end_generation", 0) == self.provider_generation
                 and self.manager.receiver_entry_generation(entry.entry_id) == self.provider_generation
                 and profile_backend_entry_id(self.pair.hass, self.owner) == entry.entry_id,

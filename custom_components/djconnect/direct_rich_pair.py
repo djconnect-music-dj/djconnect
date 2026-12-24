@@ -48,6 +48,7 @@ class DirectRichPair:
     epoch: object = field(default_factory=lambda: _EPOCH)
     retired: bool = False
     on_retire: object = None
+    activity_cache_continuity: bool = field(default=False, init=False)
 
     @property
     def device_id(self):
@@ -79,7 +80,11 @@ class DirectRichPair:
             registration, persistence = self.registration, self.persistence
             same_registration = (self.entry.data is self.data
                 and self.runtime.surface_pair_registration is registration and registration.current())
-            cache_successor = allow_widget_cache_successor and registration.current_widget_pair()
+            # Only Activity readiness/target handles share the widget reader's
+            # recorded cache-lineage proof. Ordinary requests stay strict.
+            cache_successor = (not same_registration
+                and (allow_widget_cache_successor or self.activity_cache_continuity)
+                and registration.current_widget_pair())
             valid = (self.epoch is _EPOCH and not self.hass.is_stopping
                 and self.hass.data.get("djconnect") is self.domain
                 and self.domain.get(self.entry.entry_id) is self.runtime

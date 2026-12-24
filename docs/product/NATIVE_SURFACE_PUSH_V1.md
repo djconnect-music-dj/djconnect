@@ -28,6 +28,20 @@ Unknown, revoked, expired or wrong-session locators never open a latest-Moment
 substitute. Neither this selection nor source tests establishes APNs acceptance
 or physical Watch rendering.
 
+### Moment taps and delivery expiry
+
+The existing `transport_expires_at_ms` limits dispatch, foreground presentation
+and retries. When a user taps a delivered notification, iOS, iPadOS, macOS
+and watchOS can ask the existing paired reader for the original Session and
+Moment regardless of notification age. A tap never extends transport,
+authorizes a new notification, replays a command or renews display rights.
+
+Only the original, still authorized entry may open. Check the current pairing,
+device preference, Profile, exact Session, Moment, retention and withdrawal
+before accepting the answer. Reject malformed identifiers and invalid timestamps.
+If the original is gone, leave it unavailable. A newer Moment cannot replace it.
+A delayed tap alone confers no right to persist or restore a pending navigation.
+
 ## Automatic Core key custody selection — 23 November 2026
 
 The requested production-equivalent enrollment must not depend on an operator

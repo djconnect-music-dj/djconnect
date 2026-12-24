@@ -74,10 +74,17 @@ class ReadinessTests(fixture.DirectRichContextTests):
         finally:
             context.retire()
 
-    def reply_session(self, *, value=None, headers=None, status=200, raw=None, before=None):
+    def reply_session(self, *, value=None, headers=None, status=200, raw=None, before=None, before_headers=None):
         value = value if value is not None else self.reply
         body = raw if raw is not None else json.dumps(value).encode()
-        response = Reply(body, status, Headers(self.api_headers if headers is None else headers), before)
+
+        class ReadinessReply(Reply):
+            async def __aenter__(self):
+                if before_headers is not None:
+                    await before_headers()
+                return await super().__aenter__()
+
+        response = ReadinessReply(body, status, Headers(self.api_headers if headers is None else headers), before)
         return ReadinessSession(response)
 
     async def test_paired_request_uses_exact_fresh_core_authority_without_creating_child(self):
@@ -102,6 +109,52 @@ class ReadinessTests(fixture.DirectRichContextTests):
         for table in ("djconnect_host_wake_children", "djconnect_host_wake_attempts"):
             rows = await self.service.async_in_transaction(lambda tx: tx.fetchall(f"SELECT 1 FROM {table}"))
             self.assertEqual(len(rows), 0)
+
+    async def test_readiness_distinguishes_cached_profile_reads_from_writes_before_relay_headers(self):
+        await self.consent(True, 0)
+        for access, expected in ((self.storage.async_load, 200), (self.storage.async_save, 503)):
+            with self.subTest(access=access.__name__):
+                session = self.reply_session(before_headers=access)
+                with self.transport(session):
+                    response = await self.get()
+                self.assertEqual(len(session.calls), 1)
+                self.assertEqual(response.status, expected, response.body)
+                self.assertEqual("ready" in json.loads(response.body), expected == 200)
+
+    async def test_cached_read_continuity_is_exclusive_to_the_original_readiness_attempt(self):
+        context = self.capture()
+        try:
+            attempt, source = readiness._readiness_attempt(context)
+            await self.storage.async_load()
+            self.assertTrue(attempt.session_current(source=source))
+            self.assertFalse(attempt.session_current())
+            self.assertFalse(context.attempt().session_current(source=source))
+            self.assertFalse(attempt.current())
+            self.assertFalse(attempt.session_current(source=source))
+        finally:
+            context.retire()
+
+    async def test_diagnostic_pair_recapture_does_not_adopt_a_profile_write(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        await self.consent(True, 0)
+        for access, expected, calls in ((self.storage.async_load, 200, 2), (self.storage.async_save, 503, 1)):
+            with self.subTest(access=access.__name__):
+                initial = self.runtime.surface_pair_registration
+
+                async def before_headers():
+                    await access()
+                    if self.runtime.surface_pair_registration is initial:
+                        persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                                           field=CONF_LAST_DEVICE_STATUS, value={"ready": expected == 200})
+
+                session = self.reply_session(before_headers=before_headers)
+                with self.transport(session):
+                    response = await self.get()
+                self.assertIsNot(self.runtime.surface_pair_registration, initial)
+                self.assertEqual(len(session.calls), calls)
+                self.assertEqual(response.status, expected, response.body)
 
     async def test_playback_observation_during_readiness_keeps_the_same_session_eligible(self):
         await self.consent(True, 0)
