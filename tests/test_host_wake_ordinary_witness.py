@@ -98,6 +98,13 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                     entered.set()
                     await release.wait()
                 values = {key: value for key, value in body.items() if key != "current_witness"}
+                if body.get("resume") is True:
+                    self.assertNotIn("role_operation_id", body)
+                    self.assertEqual(body["selected_ha_origin_sha256"], self.resume_origin)
+                    self.assertEqual(body["native_key_id_b64"], self.target_native_key_id)
+                    values["role_operation_id"] = self.resume_role_id
+                    if self.bad_resume_origin:
+                        values["selected_ha_origin_sha256"] = "0" * 64
                 result = self.host_wake_role_challenge = {**values, "platform": self.request["platform"],
                     "apns_environment": self.request["apns_environment"], "host_bundle_id": "dev.djconnect.ios",
                     "signed_bundle_build": self.proof()["bundle_version"],
@@ -107,8 +114,18 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
                 claim = self.host_wake_role_challenge
                 self.assertEqual(body["current_witness"], self.host_wake_original)
                 self.assertNotIn("apns_token", body)
-                self.verify_signature(self.host_wake_spki, body["core_signature_b64url"],
-                    role_signing_transcript(claim, self.host_wake_original))
+                if claim.get("resume") is True:
+                    self.assertEqual(set(body), {"version", "offer_id", "role_operation_id", "current_witness",
+                        "neutral_apple_proof", "core_signature_b64url", "native_assertion_b64"})
+                    self.assertEqual(body["role_operation_id"], self.resume_role_id)
+                    transcript = self.resume_signing_bytes()
+                    self.target_native_key.public_key().verify(base64.b64decode(body["native_assertion_b64"]),
+                        transcript, ec.ECDSA(hashes.SHA256()))
+                else:
+                    self.assertIn("native_attestation_b64", body)
+                    self.assertNotIn("native_assertion_b64", body)
+                    transcript = role_signing_transcript(claim, self.host_wake_original)
+                self.verify_signature(self.host_wake_spki, body["core_signature_b64url"], transcript)
                 result = {key: claim[key] for key in ("offer_id", "role_operation_id", "platform", "apns_environment",
                     "host_installation_id", "native_key_id_b64", "signed_environment_receipt_sha256", "expires_at_ms")}
                 result.update(version=1, state="verified", **{key: self.host_wake_original[key] for key in (
@@ -828,6 +845,109 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertEqual(repeated.status, 409)
         self.assertEqual(self.host_wake_calls,
             [PREFIX+"challenge", PREFIX+"confirm", OFFER_PATH, ROLE_PATH+"challenge", ROLE_PATH+"complete"])
+
+    async def resume_witness(self):
+        owner, previous, role = await self.paired_origin_role()
+        owner._discard(previous)
+        self.initial_role_witness = None
+        self.host_wake_offer_id = str(uuid.uuid4())
+        self.bad_resume_origin = False
+        self.resume_role_id = role["role_operation_id"]
+        self.resume_origin = paired_https_origin_digest(self.hass.config.external_url)
+        operation = await self.paired_witness()
+        self.assertIs(self.host_wake_nonce["first_role"], False)
+        return operation, {**self.role_request(operation), "resume": True, "selected_ha_origin_sha256": self.resume_origin}
+
+    def resume_signing_bytes(self):
+        return canonical(["DJC-HOST-WAKE-ORDINARY-NATIVE-ROLE-RESUME-V1", "POST",
+            ROLE_PATH + "complete", self.host_wake_role_challenge, self.host_wake_original])
+
+    def resume_proof(self, operation):
+        proof = self.role_proof(operation)
+        del proof["native_attestation_b64"]
+        assertion = self.target_native_key.sign(self.resume_signing_bytes(), ec.ECDSA(hashes.SHA256()))
+        return {**proof, "native_assertion_b64": base64.b64encode(assertion).decode()}
+
+    async def resume_challenge(self):
+        operation, request = await self.resume_witness()
+        reply = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), request)
+        self.assertEqual(reply.status, 200, reply.body)
+        self.assertEqual(json.loads(reply.body), {"version": 1, "original": self.host_wake_original,
+            "challenge": self.host_wake_role_challenge})
+        return operation
+
+    async def test_resume_uses_existing_key_then_requires_new_witness_origin_and_target(self):
+        operation = await self.resume_challenge()
+        complete = OrdinaryHostWakeView(self.hass, "role/complete")
+        proof = self.resume_proof(operation)
+        reply = await self.post_view(complete, proof)
+        self.assertEqual(reply.status, 200, reply.body)
+        role = json.loads(reply.body)
+        self.assertEqual(role["role_operation_id"], self.resume_role_id)
+        self.assertEqual(role["offer_id"], self.host_wake_offer_id)
+        self.assertNotIn("resume", role)
+        self.assertEqual((await self.post_view(complete, proof)).status, 409)
+        self.assertEqual((await self.paired_origin_challenge(operation)).status, 409)
+        self.assertEqual((await self.successor_challenge(operation)).status, 200)
+        self.assertEqual((await self.successor_confirm(operation)).status, 200)
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 409)
+        self.assertEqual((await self.paired_origin_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_origin_confirm(operation)).status, 200)
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+
+    async def test_resume_cannot_create_a_first_role(self):
+        await self.set_up_host_wake()
+        operation = await self.paired_witness()
+        reply = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"),
+            {**self.role_request(operation), "resume": True, "selected_ha_origin_sha256": "a" * 64})
+        self.assertEqual(reply.status, 403)
+        self.assertNotIn(ROLE_PATH + "challenge", self.host_wake_calls)
+
+    async def test_resume_existing_role_cannot_fallback_to_attestation(self):
+        operation, request = await self.resume_witness()
+        view = OrdinaryHostWakeView(self.hass, "role/challenge")
+        self.assertEqual((await self.post_view(view, self.role_request(operation))).status, 403)
+        self.assertEqual((await self.post_view(view, request)).status, 403)
+        self.assertEqual(self.host_wake_calls.count(ROLE_PATH + "challenge"), 1)
+
+    async def test_resume_rejects_caller_chosen_role_and_other_origin(self):
+        _operation, request = await self.resume_witness()
+        view = OrdinaryHostWakeView(self.hass, "role/challenge")
+        self.assertEqual((await self.post_view(view, {**request, "role_operation_id": self.resume_role_id})).status, 400)
+        self.assertEqual((await self.post_view(view, {**request, "selected_ha_origin_sha256": "b" * 64})).status, 403)
+        self.assertEqual(self.host_wake_calls.count(ROLE_PATH + "challenge"), 1)
+
+    async def test_resume_rejects_mismatched_relay_origin(self):
+        _operation, request = await self.resume_witness()
+        self.bad_resume_origin = True
+        reply = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), request)
+        self.assertEqual(reply.status, 503)
+        self.assertEqual(self.host_wake_calls.count(ROLE_PATH + "complete"), 1)
+
+    async def test_resume_rejects_an_attestation_instead_of_an_assertion(self):
+        operation = await self.resume_challenge()
+        complete = OrdinaryHostWakeView(self.hass, "role/complete")
+        self.assertEqual((await self.post_view(complete, self.role_proof(operation))).status, 400)
+        self.assertEqual((await self.post_view(complete, self.resume_proof(operation))).status, 403)
+        self.assertEqual(self.host_wake_calls.count(ROLE_PATH + "complete"), 1)
+
+    async def test_resume_stops_before_signing_if_origin_changed_after_challenge(self):
+        operation = await self.resume_challenge()
+        self.hass.config.external_url = "https://changed.example.test"
+        reply = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.resume_proof(operation))
+        self.assertEqual(reply.status, 403)
+        self.assertEqual(self.host_wake_calls.count(ROLE_PATH + "complete"), 1)
+
+    async def test_resume_owner_cannot_rebind_the_verified_role_to_another_origin(self):
+        operation = await self.resume_challenge()
+        reply = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.resume_proof(operation))
+        self.assertEqual(reply.status, 200, reply.body)
+        self.assertEqual((await self.successor_challenge(operation)).status, 200)
+        self.assertEqual((await self.successor_confirm(operation)).status, 200)
+        self.hass.config.external_url = "https://changed.example.test"
+        self.assertEqual((await self.paired_origin_challenge(operation)).status, 403)
+        self.assertNotIn(PREFIX + "origin/challenge", self.host_wake_calls)
 
     async def test_role_for_other_session_does_not_bind_and_cannot_repeat(self):
         await self.set_up_host_wake()

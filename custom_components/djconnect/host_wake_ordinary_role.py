@@ -31,7 +31,7 @@ _FIELDS = {
         "consent_revision", "transport_operation_id", "platform", "apns_environment"},
     "witness/confirm": {"operation_id", "apple_proof"},
     "role/challenge": {"operation_id", "native_key_id_b64", "host_installation_id"},
-    "role/complete": {"operation_id", "neutral_apple_proof", "native_attestation_b64"},
+    "role/complete": {"operation_id", "neutral_apple_proof"},
     "witness/renew/challenge": {"operation_id"},
     "witness/renew/confirm": {"operation_id", "apple_proof"},
     "origin/challenge": {"operation_id"},
@@ -41,6 +41,11 @@ _FIELDS = {
 }
 OPERATIONS = {action: (fields, 16_384 if action in {"role/complete", "target/confirm"} else 4096)
               for action, fields in _FIELDS.items()}
+OPTIONAL_FIELDS = {
+    "role/challenge": {"resume", "selected_ha_origin_sha256"},
+    "role/complete": {"native_attestation_b64", "native_assertion_b64"},
+    "target/challenge": {"retain_session"},
+}
 _DISPLAY_FIELDS = ("session_id", "purpose_id", "original_authorize_request_sha256")
 _NATIVE_FIELDS = ("transport_operation_id", "platform", "apns_environment")
 _DISPLAY_DIGEST_FIELDS = ("session_binding_sha256", "consent_generation", "original_authorize_request_sha256")
@@ -60,6 +65,8 @@ def _closed(value, expected, extra=()):
 class _OriginalRole:
     scope: tuple
     witness: OrdinaryHostWakeWitness
+    first_role: bool | None = None
+    resume_origin: str | None = None
     offer: dict | None = None
     challenge: dict | None = None
     neutral_identity: tuple[str, str] | None = None
@@ -314,6 +321,7 @@ class OrdinaryHostWakeEnrollment:
         guard()
         origin = await self._origin_digest(pair)
         guard()
+        require(role.resume_origin is None or origin == role.resume_origin, ERROR, 403)
         require(sha256(spki).hexdigest() == receipt["role_core_key_thumbprint"], ERROR, 403)
         return _OriginAuthority(claims={"version": 1, "ha_install_id": neutral["ha_install_id"],
             "transport_operation_id": neutral["operation_id"], "pairing_generation": neutral["pairing_generation"],
@@ -526,17 +534,22 @@ class OrdinaryHostWakeEnrollment:
                 pair.retire()
             raise
 
-    @staticmethod
-    async def _send(witness, action, body, *, sign=None):
+    async def _send(self, witness, action, body, *, sign=None, resume_origin=None):
         attempt, _selection, verify, guard, key, spki = await witness._authority(existing_only=True)
         require(witness.original is not None
             and witness.original["role_core_key_thumbprint"] == sha256(spki).hexdigest(), ERROR, 403)
         await verify()
+        if resume_origin is not None:
+            require(await self._origin_digest(witness.pair) == resume_origin, ERROR, 403)
+            guard()
         if sign is not None:
             body["core_signature_b64url"] = _sign(key, sign)
         reply = await witness.neutral.transport.post_host_wake_witness(
             action, body, attempt.credentials.original[1], guard=guard, deadline=witness.deadline)
         await verify()
+        if resume_origin is not None:
+            require(await self._origin_digest(witness.pair) == resume_origin, ERROR, 403)
+            guard()
         require(reply.status == 200 and type(reply.body) is dict, ERROR, 503)
         return dict(reply.body)
 
@@ -544,7 +557,9 @@ class OrdinaryHostWakeEnrollment:
         witness, proof = original.witness, payload["apple_proof"]
         require(type(proof) is dict and type(proof.get("bundle_version")) is str
                 and re.fullmatch(r"[1-9][0-9]{0,15}", proof["bundle_version"]), "invalid_request")
+        first_role = witness.challenge["first_role"]
         verified = await witness.confirm(proof, retain_for_role=True)
+        original.first_role = first_role
         witness.state = "offering_role"
         offer = await self._send(witness, "offer", dict(witness.original))
         _closed(offer, {"version": 1, "state": "offered", "expires_at_ms": verified["expires_at_ms"]}, ("offer_id",))
@@ -561,15 +576,26 @@ class OrdinaryHostWakeEnrollment:
         require(payload["native_key_id_b64"] != original.neutral_identity[0]
             and type(payload["host_installation_id"]) is str and IDENTIFIER.fullmatch(payload["host_installation_id"]),
             "invalid_request")
-        role_id = str(uuid.uuid4())
-        body = {"version": 1, "offer_id": original.offer["offer_id"], "role_operation_id": role_id,
+        body = {"version": 1, "offer_id": original.offer["offer_id"],
             "current_witness": dict(witness.original), "native_key_id_b64": payload["native_key_id_b64"],
             "host_installation_id": payload["host_installation_id"]}
-        claim = await self._send(witness, "role/challenge", body)
+        resume_origin = None
+        if payload.keys() != _FIELDS["role/challenge"]:
+            resume_origin = payload.get("selected_ha_origin_sha256")
+            require(payload.get("resume") is True and type(resume_origin) is str and HASH.fullmatch(resume_origin),
+                "invalid_request")
+            require(original.first_role is False, ERROR, 403)
+            # Only Relay can select the already verified native role for this key.
+            body.update(resume=True, selected_ha_origin_sha256=resume_origin)
+        else:
+            require(original.first_role is True, ERROR, 403)
+            body["role_operation_id"] = str(uuid.uuid4())
+        claim = await self._send(witness, "role/challenge", body, resume_origin=resume_origin)
         _closed(claim, {key: value for key, value in body.items() if key != "current_witness"} | {
             "platform": witness.original["platform"], "apns_environment": witness.original["apns_environment"],
             "host_bundle_id": "dev.djconnect.ios", "signed_bundle_build": original.bundle_build},
-            ("signed_environment_receipt_sha256", "nonce", "expires_at_ms"))
+            ("signed_environment_receipt_sha256", "nonce", "expires_at_ms", "role_operation_id"))
+        require(original_uuid(claim["role_operation_id"]), ERROR, 503)
         require(type(claim["signed_environment_receipt_sha256"]) is str
             and HASH.fullmatch(claim["signed_environment_receipt_sha256"]), ERROR, 503)
         nonce = claim["nonce"]
@@ -578,6 +604,7 @@ class OrdinaryHostWakeEnrollment:
             ERROR, 503)
         require(safe_integer(claim["expires_at_ms"]) and claim["expires_at_ms"] <= witness.wall_end, ERROR, 503)
         witness._continue_until(claim["expires_at_ms"])
+        original.resume_origin = resume_origin
         original.challenge = claim
         witness.state = "role_challenged"
         return {"version": 1, "original": dict(witness.original), "challenge": dict(claim)}
@@ -588,12 +615,16 @@ class OrdinaryHostWakeEnrollment:
         require(type(proof) is dict and proof.keys() == {"key_id_b64", "public_key_spki_b64", "assertion_b64"}
             and (proof["key_id_b64"], proof["public_key_spki_b64"]) == original.neutral_identity, "invalid_request")
         _b64(proof["assertion_b64"], 1, 2048)
-        _b64(payload["native_attestation_b64"], 1, 9216)
+        # Select proof type from the accepted challenge, never the incoming proof.
+        resuming = original.resume_origin is not None
+        proof_field = "native_assertion_b64" if resuming else "native_attestation_b64"
+        require(payload.keys() == _FIELDS["role/complete"] | {proof_field}, "invalid_request")
+        _b64(payload[proof_field], 1, 2048 if resuming else 9216)
         response = await self._send(witness, "role/complete", {
             "version": 1, "offer_id": claim["offer_id"], "role_operation_id": claim["role_operation_id"],
             "current_witness": dict(witness.original), "neutral_apple_proof": dict(proof),
-            "native_attestation_b64": payload["native_attestation_b64"],
-        }, sign=role_signing_transcript(claim, witness.original))
+            proof_field: payload[proof_field],
+        }, sign=role_signing_transcript(claim, witness.original), resume_origin=original.resume_origin)
         _closed(response, {"version": 1, "state": "verified", **{key: claim[key] for key in (
             "offer_id", "role_operation_id", "apns_environment", "platform", "host_installation_id",
             "native_key_id_b64", "signed_environment_receipt_sha256")},
