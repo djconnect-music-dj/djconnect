@@ -507,3 +507,19 @@ version 1 response and can continue their version 1 writes until that pairing
 adopts version 2. A transient provider or network failure supplies no terminal
 epoch. The generation binding changes no native first-key, device, issuer,
 placement or clock authority.
+
+## Widget registration recovery
+
+Check the whole receipt, including the original operation, generation,
+revision and target, before accepting a definitive token rejection. HTTP 502
+alone has no revocation meaning. A transport failure or provider refusal
+without a proved withdrawal cannot authorize replacement. Keep the last
+confirmed reference through a temporary inventory gap. Require fresh native
+inventory, current consent and exact online status before reuse or rotation.
+After an uncertain publication, a status read may identify the same live
+winner within the original limits. Never reissue a consumed assertion.
+
+The Watch checks its own pairing and current passive grant when the last
+rectangular Smart Stack card is removed or added. A new grant invalidates
+the old local registration claim. The extension cannot renew a host grant.
+A mirrored alert, foreground app and complication have separate results.

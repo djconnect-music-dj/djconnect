@@ -317,3 +317,37 @@ deadline. No contribution, alternate slot, arbitrary URL, widget grant or
 Watch replication is admitted. Missing covers do not affect playback information.
 An independently registered content-free wake can prompt this read. It never
 selects a target, enrolls a device or supplies a new playback observation.
+
+## Session-bound host wake
+
+For the protected internal iOS and iPadOS builds, use the signed project
+catalog's private playback scope only for an existing Activity. Require a live
+target on the same pair, platform, credential, app key, Session, consent
+generation, original authorization digest and current release. Repeat the
+checks when claiming delivery. Preserve the existing separate host app token,
+key, provider configuration, paired HTTPS proof and content-free background
+payload. A catalog entry alone grants no permission. A failed artwork read
+must leave valid playback text available.
+
+The first role uses a new native key and attestation. When the paired witness
+reports an existing role, use only its exact retained Keychain reference.
+The ordinary `role/challenge` body adds `resume: true` and
+`selected_ha_origin_sha256`. Core verifies its configured HTTPS origin.
+Relay selects the retained role ID and signs no new grant from the old
+receipt. The challenge includes both fields and the stable role ID. The
+canonical array for the Core signature and both Apple assertions contains
+`DJC-HOST-WAKE-ORDINARY-NATIVE-ROLE-RESUME-V1`, `POST`,
+`/v1/push/host-app-wake/enrollment/ordinary/native/complete`, the complete
+challenge and the current original witness, in that order. On this path only,
+`role/complete` takes `native_assertion_b64` in place of
+`native_attestation_b64`. The two fields are mutually exclusive.
+
+Verify both assertion counters, the same native key, Core key, installation,
+pairing generation, build and origin. Retain the original native evidence
+deadline. Retire superseded targets and require a fresh successor witness,
+origin proof and target registration before any provider dispatch. A missing
+key reference, expired evidence or uncertain first attestation cannot
+authorize replacement. Earlier releases that lack this mode must refuse it.
+Test two Sessions on one pairing, concurrent completion, replay, withdrawal,
+different origins and an app upgrade. A registered end target remains
+independent of the update subscription and background image delivery.
