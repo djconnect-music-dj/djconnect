@@ -139,7 +139,10 @@ async def handle(hass, kind, data, headers):
         return await service.run(service.contexts.acquire(data, headers)), 200
     if kind == "register":
         return await service.run(service.contexts.register(data["context_handle"], intent, headers)), 200
-    admission = await service.admission(data, headers)
+    if kind == "status":
+        admission = await service.admission(data, headers, observer=True)
+    else:
+        admission = await service.admission(data, headers)
     if kind == "widget/authorize-online-read":
         return service.registry.authorize_online_widget_read(admission, data["registration_id"]), 200
     if kind == "retained-authorize":
