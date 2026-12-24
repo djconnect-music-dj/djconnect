@@ -80,16 +80,10 @@ def validate(plan, previous_validator):
           and receipt.get("automatic_dispatch") is receipt.get("consumer_writes") is False,
           "software scope and open acceptance")
     retained = receipt.get("retained_files", [])
-    archived_inputs = {
-        "API_CONTRACT.md",
-        "SYNC_PROMPTS.md",
-        "docs/technical/MUSIC_CANVAS_V1_CONTRACT.md",
-        "docs/technical/VIBECAST_GUEST_PARTICIPATION_V1.md",
-        "tests/browser/vibecast_display_flow.cjs",
-    }
+    # All six baseline inputs now have a newer version in the working tree.
     check(len(retained) == len(FILES) and {row.get("path") for row in retained} == FILES
           and all(sha(SNAPSHOTS / row["path"]) == row.get("previous_sha256")
-                  and sha((BASELINE_ARCHIVE if row["path"] in archived_inputs else ROOT) / row["path"])
+                  and sha(BASELINE_ARCHIVE / row["path"])
                   == row.get("current_sha256") for row in retained),
           "current and historical documents and harness")
     evidence = receipt.get("evidence", {})
