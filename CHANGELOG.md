@@ -1,3 +1,9 @@
+## 4.1.34
+
+- Preserve a verified Apple device registration through routine status writes while still rejecting revoked or changed pairings.
+- Refresh the current cover from a newly authorized playback observation before passive display expires. Notify the registered Live Activity host after a matching playback revision is accepted.
+- Keep the original widget registration across a diagnostic status write and retry a transient role lookup within its original deadline.
+
 ## 4.1.33
 
 - Keep Live Activity registration ready during a track change in the same DJ session. Consent, the session and the active provider remain checked.

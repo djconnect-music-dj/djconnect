@@ -315,6 +315,231 @@ class TargetTests(fixture.ReadinessTests):
         controller = self.neutral.service._live_activity_target
         return next(iter(controller.confirmed.values())).updates
 
+    def cache_device_status(self, progress):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+        persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                           field=CONF_LAST_DEVICE_STATUS, value={"progress_ms": progress})
+
+    async def direct_readiness(self, **hooks):
+        self.view = NativeLiveActivityReadinessView(self.hass, direct=True)
+        params = dict(self.scope, platform="ios", consent_revision=1,
+                      transport_operation_id=self.request["transport_operation_id"])
+        reply = self.reply_session(value={"version": 1, "ready": True, "installation_id": "synthetic-ha",
+            "platform": "ios", "apns_environment": "production",
+            "token_role": "live_activity_update", "terminal_end_only": True}, **hooks)
+        with fixture.ReadinessTests.transport(self, reply):
+            return await self.get(query=urlencode(params)), reply
+
+    async def test_device_cache_continuity_during_each_direct_readiness_consent_readback(self):
+        await self.direct_fixture()
+        original = self.service.async_in_transaction
+        for stage in (2, 3):
+            with self.subTest(stage=stage):
+                reads = 0
+
+                async def transaction(operation, **kwargs):
+                    nonlocal reads
+                    result = await original(operation, **kwargs)
+                    if kwargs.get("finalize_authorize") is not None:
+                        reads += 1
+                        if reads == stage:
+                            self.cache_device_status(1000 * stage)
+                    return result
+
+                with patch.object(self.service, "async_in_transaction", side_effect=transaction):
+                    response, relay = await self.direct_readiness()
+                self.assertGreaterEqual(reads, stage)
+                self.assertEqual(response.status, 200, response.body)
+                self.assertTrue(json.loads(response.body)["ready"])
+                self.assertEqual(len(relay.calls), 1)
+                self.assertNotIn(PREFIX + "challenge", self.api_calls)
+
+    async def test_device_cache_continuity_during_direct_readiness_evidence(self):
+        await self.direct_fixture()
+        upstream = self.transport._post
+        changed = False
+
+        async def cache_at_status(*args, **kwargs):
+            nonlocal changed
+            result = await upstream(*args, **kwargs)
+            if not changed and args[1] == neutral.PREFIX + "status":
+                changed = True
+                self.cache_device_status(1000)
+            return result
+
+        self.transport._post = cache_at_status
+        response, relay = await self.direct_readiness()
+        self.assertTrue(changed)
+        self.assertEqual(response.status, 200, response.body)
+        self.assertEqual(len(relay.calls), 1)
+        self.assertNotIn(PREFIX + "challenge", self.api_calls)
+
+    async def test_device_cache_continuity_during_rechecked_direct_readiness(self):
+        await self.direct_fixture()
+        original = self.service.async_in_transaction
+        reads = 0
+
+        async def transaction(operation, **kwargs):
+            nonlocal reads
+            result = await original(operation, **kwargs)
+            if kwargs.get("finalize_authorize") is not None:
+                reads += 1
+                self.cache_device_status(1000 * reads)
+            return result
+
+        with patch.object(self.service, "async_in_transaction", side_effect=transaction):
+            response, relay = await self.direct_readiness()
+        self.assertGreaterEqual(reads, 2)
+        self.assertEqual(response.status, 200, response.body)
+        self.assertEqual(len(relay.calls), 1)
+
+    async def test_device_cache_continuity_does_not_adopt_reenabled_consent_during_readiness(self):
+        await self.direct_fixture()
+        changed = False
+
+        async def revoke():
+            nonlocal changed
+            if not changed:
+                changed = True
+                self.cache_device_status(1000)
+                await self.consent(False, 1)
+                await self.consent(True, 2)
+
+        response, relay = await self.direct_readiness(before_headers=revoke)
+        self.assertTrue(changed)
+        self.assertEqual(response.status, 403, response.body)
+        self.assertNotIn("ready", json.loads(response.body))
+        self.assertEqual(len(relay.calls), 1)
+
+    async def test_device_cache_continuity_from_issued_purpose_to_first_registration(self):
+        await self.direct_fixture()
+        upstream = self.transport._post
+
+        async def status_at_reply(*args, **kwargs):
+            reply = await upstream(*args, **kwargs)
+            if args[1] in (PREFIX + "challenge", PREFIX + "confirm"):
+                self.cache_device_status(1000 * len(self.api_calls))
+            return reply
+
+        self.transport._post = status_at_reply
+        self.cache_device_status(1000)
+        self.request["update_scope"] = UPDATE_SCOPE
+        payload = await self.direct_confirmation_payload()
+        self.cache_device_status(2000)
+        self.assertFalse(self.neutral.service._live_activity_target.confirmed)
+        result = await self.request_target("confirm", payload)
+        self.assertEqual(result.status, 200, result.body)
+        target, = self.neutral.service._live_activity_target.confirmed.values()
+        self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
+        self.assertEqual(target.original["operation_id"], self.registered_original["operation_id"])
+
+    async def test_device_cache_continuity_rejects_an_untracked_equal_replacement(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.cache_device_status(1000)
+        self.entry.data = dict(self.entry.data)
+        await self.observe_update()
+        await asyncio.wait_for(updates.task, 2)
+        self.assertTrue(updates.closed)
+        self.assertNotIn(UPDATE_PATH + "/challenge", self.api_calls)
+
+    async def test_registered_activity_keeps_update_and_end_across_device_status_cache_writes(self):
+        await self.direct_fixture()
+        self.request["update_scope"] = PLAYBACK_UPDATE_SCOPE
+        await self.accept_terminal_target()
+        target, = self.neutral.service._live_activity_target.confirmed.values()
+        original = target.original["operation_id"]
+        updates = target.updates
+        strict = self.capture()
+        self.cache_device_status(1000)
+        self.assertFalse(strict.pair.current())
+        strict.retire()
+        self.assertTrue(target.pair.registration.current_widget_pair())
+        await self.observe_update(position_ms=1000, item="spotify:track:" + "A" * 22)
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(PLAYBACK_UPDATE_PATH), 1)
+        self.assertEqual(self.update_request["registration_operation_id"], original)
+        self.cache_device_status(2000)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        await asyncio.wait_for(self.terminal_signal.wait(), 2)
+        self.assertEqual(self.api_calls.count(END_PATH), 1)
+        self.assertEqual(self.terminal_request["registration_operation_id"], original)
+        self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
+
+    async def test_registration_replacement_after_diagnostic_refresh_uses_exact_predecessor(self):
+        await self.direct_fixture()
+        previous = await self.owned_updates()
+        original = self.registered_original["operation_id"]
+        self.cache_device_status(1000)
+        self.raw_token = b"B" * 32
+        self.request.update(expected_registration_operation_id=original,
+                            native_token_sha256=hashlib.sha256(self.raw_token).hexdigest())
+        await self.accept_terminal_target()
+        self.assertTrue(previous.closed)
+        target, = self.neutral.service._live_activity_target.confirmed.values()
+        self.assertNotEqual(target.original["operation_id"], original)
+        self.assertEqual(target.original["expected_registration_operation_id"], original)
+        self.cache_device_status(2000)
+        await self.observe_update()
+        await asyncio.wait_for(target.updates.task, 2)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        self.assertEqual(self.update_request["registration_operation_id"], target.original["operation_id"])
+
+    async def test_device_cache_continuity_never_adopts_push_authority_change(self):
+        from custom_components.djconnect.const import CONF_LAST_PUSH_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.cache_device_status(1000)
+        persist_pair_cache(self.runtime, lambda entry, *, data: setattr(entry, "data", data),
+                           field=CONF_LAST_PUSH_STATUS, value={"ios": {"push_registered": False}})
+        self.cache_device_status(2000)
+        await self.observe_update()
+        await asyncio.wait_for(updates.task, 2)
+        self.assertTrue(updates.closed)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        self.assertNotIn(UPDATE_PATH + "/challenge", self.api_calls)
+        self.assertNotIn(END_PATH + "/challenge", self.api_calls)
+
+    async def test_device_cache_continuity_preserves_revocation_during_update(self):
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.hold_update_challenge = True
+        await self.observe_update()
+        await asyncio.wait_for(self.update_challenge_entered.wait(), 2)
+        self.cache_device_status(1000)
+        try:
+            await self.neutral.service.live_activity_consent(self.headers,
+                enabled=False, expected_revision=1, operation_id=str(uuid.uuid4()))
+            await asyncio.wait_for(self.withdrawal_signal.wait(), 2)
+        finally:
+            self.update_challenge_release.set()
+        self.assertTrue(updates.closed)
+        self.assertNotIn(UPDATE_PATH, self.api_calls)
+        self.assertEqual(self.api_calls.count(END_PATH + "/withdraw"), 1)
+
+    async def test_device_cache_continuity_does_not_replace_a_separate_provider(self):
+        provider = SimpleNamespace(entry_id="synthetic-provider", disabled_by=None,
+            state=SimpleNamespace(value="loaded"), options={}, data={
+                "profile_id": "synthetic-owner", "music_backend": "spotify_direct",
+                "music_account_id": "synthetic-account", "spotify_refresh_token": "SYNTHETIC-NOT-SENT"})
+        self.domain[provider.entry_id] = SimpleNamespace(entry=provider)
+        self.hass.config_entries.async_entries = lambda _: [self.entry, provider]
+        self.entry.options["profile_backend_entry_id"] = provider.entry_id
+        self.manager._history_source_contexts[self.active.session_id]["provider_entry_id"] = provider.entry_id
+        await self.direct_fixture()
+        updates = await self.owned_updates()
+        self.cache_device_status(1000)
+        await self.observe_update()
+        await asyncio.wait_for(updates.task, 2)
+        self.assertEqual(self.api_calls.count(UPDATE_PATH), 1)
+        provider.data = dict(provider.data)
+        self.cache_device_status(2000)
+        await self.manager.async_end(owner_profile_id="synthetic-owner", session_id=self.active.session_id)
+        self.assertFalse(self.neutral.service._live_activity_target.ending)
+        self.assertNotIn(END_PATH + "/challenge", self.api_calls)
+
     async def test_scoped_target_preserves_legacy_separation_and_exact_update(self):
         await self.direct_fixture()
         updates = await self.owned_updates()
@@ -922,6 +1147,12 @@ class TargetTests(fixture.ReadinessTests):
         self.assertEqual(url, "https://api.djconnect.dev/v1/push/live-activity/ordinary/readiness")
         self.assertEqual(args["params"], {key: params[key] for key in
             ("platform", "apns_environment", "transport_operation_id")})
+        cached_read = self.reply_session(value=value, before_headers=self.storage.async_load)
+        with fixture.ReadinessTests.transport(self, cached_read):
+            cached = await view.get(request())
+        self.assertEqual(cached.status, 200, cached.body)
+        self.assertEqual(json.loads(cached.body), json.loads(result.body))
+        self.assertEqual(len(cached_read.calls), 1)
         unavailable = self.reply_session(value=value | {"terminal_end_only": False})
         with fixture.ReadinessTests.transport(self, unavailable):
             self.assertEqual((await view.get(request())).status, 503)
@@ -976,6 +1207,7 @@ class TargetTests(fixture.ReadinessTests):
                        registration_operation_id=self.registered_original["operation_id"])
         missing = await self.request_target("cover-v1", request)
         self.assertEqual(missing.status, 404, missing.body)
+        self.cache_device_status(5000)
         descriptor = {"slot": "now_playing", "subject": {"uri": uri}, "asset_id": "cover",
                       "expires_at": "2099-01-01T00:00:00+00:00", "height": 72, "width": 72,
                       "bytes_sha256": hashlib.sha256(b"image").hexdigest()}

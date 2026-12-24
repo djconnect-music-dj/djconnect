@@ -174,6 +174,7 @@ class NativeLiveActivityTarget:
             target["update_scope"] = payload["update_scope"]
         attributes = _attributes(payload["attributes_utf8_b64u"], payload["presentation_id"])
         pair = self.neutral._pair(headers)
+        pair.activity_cache_continuity = True
         marker = None
         try:
             require("update_scope" not in target or pair.client_type == "ios", ERROR, 403)
@@ -239,6 +240,7 @@ class NativeLiveActivityTarget:
         _b64(proof["public_key_spki_b64"], 91, 91)
         _b64(proof["assertion_b64"], 1, 2048)
         pair = self.neutral._pair(headers)
+        pair.activity_cache_continuity = True
         marker = None
         retained = False
         try:

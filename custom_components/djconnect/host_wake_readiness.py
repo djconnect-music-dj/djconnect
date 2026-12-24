@@ -12,6 +12,7 @@ from .host_wake_api import _loaded
 from .host_wake_proxy_wire import decode_json
 from .native_live_activity_consent import live_activity_consent_generation
 from .native_pair_enrollment import _durable_pair
+from .profile_observation import CommittedSourceObservation
 from .surface_push_contract import SurfacePushError, require
 
 _AUTHORITY_ROUTE = "/v1/push/host-app-wake/enrollment/readiness"
@@ -23,6 +24,15 @@ _LOGGER = logging.getLogger(__name__)
 
 class _DiagnosticCacheChanged(Exception):
     """Retry a read only after proving the exact recorded pair's cache successor."""
+
+
+def _readiness_attempt(context):
+    # Session availability grants no frame. Pin the original committed source
+    # across cached Profile reads only. A write, even of identical values,
+    # invalidates it. The separate rich frame still requires its exact snapshot.
+    attempt = context.attempt()
+    snapshot = attempt.snapshot
+    return attempt, CommittedSourceObservation(snapshot, snapshot.owner.source_revision)
 
 
 async def _authority_readiness(entry, *, platform, apns_environment, current, transport_operation_id=None):
@@ -115,15 +125,16 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         client_type=client_type, session_id=session_id,
     )
     try:
-        attempt = context.attempt()
+        attempt, profile_snapshot = _readiness_attempt(context)
         pair = context.pair
         task = asyncio.current_task()
 
         def current():
-            return task is not None and not task.cancelling() and service_current() and attempt.session_current()
+            return (task is not None and not task.cancelling() and service_current()
+                    and attempt.session_current(source=profile_snapshot))
 
         pair_device = pair.device_id
-        profile_snapshot = attempt.snapshot
+        original_profile = profile_snapshot
         active = attempt.active
         owner_source = (context.relation, context.source, context.provider_generation)
         provider, provider_entry = context.provider, context.provider_entry
@@ -131,12 +142,12 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
         provider_is_receiver = context.provider_entry is pair.entry
 
         def recapture():
-            nonlocal context, attempt
-            require(profile_snapshot.current(), _UNAVAILABLE, 503)
+            nonlocal context, attempt, profile_snapshot
+            require(original_profile.current(), _UNAVAILABLE, 503)
             successor = capture_context(hass, headers, device_id=pair_device, client_type=client_type,
                                         session_id=session_id)
             try:
-                next_attempt = successor.attempt()
+                next_attempt, next_profile = _readiness_attempt(successor)
                 require(next_attempt.active is active
                         and (successor.relation, successor.source, successor.provider_generation) == owner_source
                         and successor.provider is provider and successor.provider_entry is provider_entry
@@ -146,8 +157,15 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
                 successor.retire()
                 raise
             context.retire()
-            context, attempt = successor, next_attempt
+            context, attempt, profile_snapshot = successor, next_attempt, next_profile
             return successor.pair
+
+        async def recheck_durable():
+            successor = recapture()
+            successor.activity_cache_continuity = True
+            require(current(), _UNAVAILABLE, 503)
+            await _durable_pair(successor)
+            return successor
 
         require(current(), _UNAVAILABLE, 503)
         registration = pair.registration
@@ -161,24 +179,21 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
                     or registration.runtime.surface_pair_registration is registration
                     or not registration.current_widget_pair()):
                 raise
-            pair = recapture()
-            require(current(), _UNAVAILABLE, 503)
-            await _durable_pair(pair)
+            pair = await recheck_durable()
+
         def authority_current():
-            registration = pair.registration
             if (registration is not None and registration.runtime.surface_pair_registration is not registration
-                    and registration.current_widget_pair()):
+                    and pair.registration is not None and pair.registration.current_widget_pair()):
                 raise _DiagnosticCacheChanged
             return current()
 
+        registration = pair.registration
         try:
             original = await live_activity_consent_generation(pair, service_current=authority_current)
         except _DiagnosticCacheChanged:
             # The failed read granted no authority. Recheck the committed consent
             # on the proven cache-only successor before any Relay readiness read.
-            pair = recapture()
-            require(current(), _UNAVAILABLE, 503)
-            await _durable_pair(pair)
+            pair = await recheck_durable()
             original = await live_activity_consent_generation(pair, service_current=current)
         if neutral is not None:
             require(original.revision == consent_revision, "native_live_activity_consent_required", 403)
@@ -187,11 +202,17 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
             if neutral is not None:
                 resolved = await neutral.custody.credential_for_status_read(pair, recapture)
                 pair = context.pair
-                require(current(), _UNAVAILABLE, 503)
+            # Only this request's read handle survives recorded diagnostic
+            # writes during evidence, the final journal read and consent checks.
+            # Consent generation, durable pair, owner and expiry stay pinned.
+            pair.activity_cache_continuity = True
+            require(current(), _UNAVAILABLE, 503)
+            if neutral is not None:
                 await live_activity_consent_generation(pair, service_current=current, expected=original)
                 _, evidence_expires, neutral_current = await neutral.direct_activity_evidence(
                     pair, transport_operation_id, apns_environment, resolved=resolved)
                 await neutral_current()
+            registration = pair.runtime.surface_pair_registration
             try:
                 selected = await _authority_readiness(
                     pair.entry, platform=platform, apns_environment=apns_environment, current=authority_current,
@@ -200,9 +221,7 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
                 require(authority_current(), _UNAVAILABLE, 503)
             except _DiagnosticCacheChanged:
                 require(remaining > 0, _UNAVAILABLE, 503)
-                pair = recapture()
-                require(current(), _UNAVAILABLE, 503)
-                await _durable_pair(pair)
+                pair = await recheck_durable()
                 await live_activity_consent_generation(pair, service_current=current, expected=original)
                 continue
             break

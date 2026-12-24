@@ -1,3 +1,10 @@
+## 2026-12-24 — Open retained Moments after delivery
+
+Use the [original Moment history read](docs/product/NATIVE_SURFACE_PUSH_V1.md#moment-taps-and-delivery-expiry)
+on explicit taps. Preserve the existing transport window, APNs expiration and
+Core receipt. Check the original entry after arbitrary delays and on cold start,
+including revoked access and a different Session or Profile.
+
 ## iPhone Live Activity cover read
 
 Use the paired [current Activity cover contract](docs/product/RICH_SESSION_SURFACE_PUSH_CONTRACT_V1.md#iphone-live-activity-cover-read).

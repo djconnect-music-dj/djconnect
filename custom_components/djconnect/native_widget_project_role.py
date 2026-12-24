@@ -11,7 +11,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
 
 PATH = "/v1/push/native/installation/issuer/project-widget-role/status"
@@ -19,6 +19,7 @@ DOMAIN = "DJC-MAC-PROJECT-WIDGET-ROLE-STATUS-V1"
 MOBILE_DOMAIN = "DJC-MOBILE-PROJECT-WIDGET-ROLE-STATUS-V1"
 SUFFIX = "djc-project-widget-role/1"
 ERROR = "native_project_widget_role_unavailable"
+READ_DEFERRED = "native_project_widget_role_read_temporarily_unavailable"
 COORDINATES = {
     "role": "widgetkit", "platform": "macos", "apns_environment": "sandbox",
     "app_attest_environment": "production",
@@ -114,10 +115,22 @@ async def read_selection(service, token, receipt, publication, build, sign, *, g
     signature = await sign(content)
     guard_exact()
     require(type(signature) is str and re.fullmatch(r"[A-Za-z0-9_-]{86}", signature), ERROR, 503)
-    reply = await transport._post(transport.origin, PATH,
-        {"contract_version": 1, "first_key_receipt": receipt, "publication_operation_id": publication,
-         "project_release_build": build, "nonce": nonce, "core_signature_b64url": signature, **extra},
-        {"Authorization": "Bearer " + token}, guard=guard_exact, deadline=deadline)
+    request = {"contract_version": 1, "first_key_receipt": receipt, "publication_operation_id": publication,
+               "project_release_build": build, "nonce": nonce, "core_signature_b64url": signature, **extra}
+
+    async def read_once():
+        guard_exact()
+        return await transport._post(transport.origin, PATH, request,
+            {"Authorization": "Bearer " + token}, guard=guard_exact, deadline=deadline)
+
+    try:
+        reply = await read_once()
+    except SurfacePushError as error:
+        # Only the pure selection before the original enrolment. Keep the
+        # exact RAM witness, signed nonce and deadline. Never retry a write.
+        if linked or error.code != READ_DEFERRED:
+            raise
+        reply = await read_once()
     guard_exact()
     body = reply.body
     now = int(wall() * 1000)

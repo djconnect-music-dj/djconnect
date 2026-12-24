@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
 import hashlib
@@ -607,11 +607,31 @@ class NativePairEnrollment:
     def original(self, headers, device_id, client_type, operation_id, *, recoverable):
         caller = capture_widget_pair(self.hass, headers, device_id=device_id, client_type=client_type)
         deadline, original = self.pending.get(device_id, (0, None))
-        require(original is not None and original.recoverable is recoverable
-                and caller.registration is original.pair.registration
-                and caller.acknowledgement is original.pair.acknowledgement
-                and original.challenge["operation_id"] == operation_id,
-                "native_pair_operation_unavailable", 409)
+        reason = None
+        if original is None:
+            reason = "busy" if device_id in self.pending else "absent"
+        elif original.challenge["operation_id"] != operation_id:
+            reason = "different_operation"
+        elif original.recoverable is not recoverable:
+            reason = "wrong_phase"
+        elif caller.acknowledgement is not original.pair.acknowledgement:
+            reason = "changed_ack"
+        elif caller.registration is not original.pair.registration:
+            # At the boundary between requests only, adopt the fresh capture
+            # after a proven diagnostic-only cache write. Keep the exact ACK,
+            # challenge, credential digest, signer, Profile, consent and clocks.
+            previous = original.pair
+            if (caller.domain is previous.domain and caller.epoch is previous.epoch
+                    and caller.registration is previous.runtime.surface_pair_registration
+                    and caller.registration.widget_only is previous.registration.widget_only
+                    and previous.current(allow_widget_cache_successor=True)):
+                original = replace(original, pair=caller)
+            else:
+                reason = "changed_registration"
+        if reason is not None:
+            _LOGGER.debug("Native push first key operation unavailable action=%s reason=%s",
+                          "status" if recoverable else "register", reason)
+            raise SurfacePushError("native_pair_operation_unavailable", 409)
         self.guard(original.pair, original.authority, deadline, original.consent_current)
         return deadline, original
 

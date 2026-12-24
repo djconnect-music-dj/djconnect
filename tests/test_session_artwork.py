@@ -244,6 +244,110 @@ class ManagedSessionExpiryAsyncTests(unittest.IsolatedAsyncioTestCase):
         return {'asset_id':'asset-unit','deadline':time.monotonic()+delay,'body':b'private pixels',
                 'mime':'image/png','authority':authority,'allowed':allowed,'expected_source':{}}
 
+    async def _long_track_cover(self, scenario):
+        import sys
+        from custom_components.djconnect import passive_session as passive, direct_rich_frame as rich
+        from tests.test_direct_rich_frame import PNG
+
+        initial = time.monotonic(), time.time()
+        offset = 0
+        clock = SimpleNamespace(monotonic=lambda: initial[0]+offset, time=lambda: initial[1]+offset)
+        uri = "spotify:track:"+"A"*22
+        item = passive.digest_identity(uri)
+        playback = SimpleNamespace(item_id=item, state="playing", title="Track", artist="Artist", album="Album",
+                                   source_url="https://open.spotify.com/track/"+"A"*22)
+        events = []
+        broadcast = SimpleNamespace(state=SimpleNamespace(playback=playback, session_flow=SimpleNamespace(as_dict=dict)),
+            _fresh_playback_subscriptions={"host"}, _publish=lambda event, data: events.append(str(event)))
+        active = SimpleNamespace(session_id=self.key[1], broadcast=broadcast)
+        manager = SimpleNamespace(async_get_active=AsyncMock(return_value=active),
+            _active_by_profile={self.key[0]: active},
+            _historical_projections=SimpleNamespace(async_current_playback_entry=AsyncMock(return_value="entry-unit")))
+        source = dict.fromkeys(("backend_id", "music_account_id", "provider_entry_id", "provider_account_id"), "unit")
+        resolved = (uri, source, AsyncMock(return_value=True), True, False, "", "playback_thumbnail", lambda: (True, False))
+        storage = SimpleNamespace(household=SimpleNamespace(profiles={self.key[0]: SimpleNamespace()}))
+        reads = []
+
+        async def fetch(*args, **kwargs):
+            reads.append(offset)
+            if len(reads) == 2:
+                if scenario == "failure":
+                    raise ValueError("source_unavailable")
+                if scenario == "withdrawal":
+                    broadcast._fresh_playback_subscriptions.clear()
+                if scenario == "new_track":
+                    playback.item_id = "B"*24
+            body = bytes(bytearray(PNG))
+            _, witness = self.art._decode_prepared(body)
+            return self.art._FetchedImage((body, "image/png", playback.source_url, "", 1, 1, "Track"), witness)
+
+        async def observe():
+            if not (scenario == "old_sample" and offset > 42):
+                broadcast.passive_observation = clock.monotonic(), clock.time(), playback
+            await self.art.prepare_current_playback(self.hass, None, self.key[0], self.key[1], item)
+
+        with (patch.object(self.runtime, "session_runtime_manager", return_value=manager),
+              patch.object(self.art, "time", clock), patch.object(passive, "time", clock),
+              patch.object(self.art, "_bound_owner_can_read", return_value=True),
+              patch.object(self.art, "resolve_target", AsyncMock(return_value=resolved)),
+              patch.object(self.art, "artist_authority", lambda *a, **k: lambda: True),
+              patch.object(self.art, "_fetch", fetch),
+              patch.dict(sys.modules, {"custom_components.djconnect.profile_context":
+                  SimpleNamespace(profile_storage=lambda h: storage),
+                  "custom_components.djconnect.spotify_backend": SimpleNamespace(SpotifyBackend=lambda *a: None)})):
+            await observe()
+            old = self.registry.assets[self.key]
+            old_deadline = old["deadline"]
+            offset = 42
+            await observe()
+            self.assertEqual(reads, [0])
+            self.assertIs(self.registry.assets[self.key], old)
+            if scenario == "no_subscription":
+                broadcast._fresh_playback_subscriptions.clear()
+            offset = 81
+            before = len(events)
+            await observe()
+            self.assertEqual(old["deadline"], old_deadline)
+            if scenario in ("old_sample", "no_subscription"):
+                self.assertEqual(reads, [0])
+            else:
+                self.assertEqual(reads, [0, 81])
+            if scenario == "new_track":
+                self.assertIs(self.registry.assets[self.key], old)
+                return
+            offset = 121
+            broadcast.passive_observation = clock.monotonic(), clock.time(), playback
+            music, _ = passive._music(broadcast, clock.monotonic())
+            self.assertEqual(passive._passive_cover_source_reason(old, clock.monotonic()), "original_deadline_expired")
+            context = SimpleNamespace(owner=self.key[0], pair=SimpleNamespace(domain=self.hass.data["djconnect"]))
+            covers, _, _ = rich._qualified_rich_artwork(context, active, None, music, clock.monotonic(),
+                                                        int((clock.time()+120)*1000))
+            if scenario == "success":
+                self.assertNotEqual(old["asset_id"], self.registry.assets[self.key]["asset_id"])
+                self.assertIn("session_flow_updated", events[before:])
+                self.assertEqual([cover["asset_id"] for cover in covers], [self.registry.assets[self.key]["asset_id"]])
+            else:
+                self.assertIs(self.registry.assets[self.key], old)
+                self.assertEqual(covers, [])
+
+    async def test_long_track_gets_fresh_original_cover_before_passive_expiry(self):
+        await self._long_track_cover("success")
+
+    async def test_new_clock_without_new_observation_cannot_refresh_cover(self):
+        await self._long_track_cover("old_sample")
+
+    async def test_no_passive_subscriber_no_early_source_read(self):
+        await self._long_track_cover("no_subscription")
+
+    async def test_failed_refresh_leaves_original_cover_deadline(self):
+        await self._long_track_cover("failure")
+
+    async def test_withdrawn_subscription_fences_cover_replacement(self):
+        await self._long_track_cover("withdrawal")
+
+    async def test_new_track_fences_cover_replacement(self):
+        await self._long_track_cover("new_track")
+
     async def test_idle_expiry_removes_actual_resident_bytes_without_any_read(self):
         import asyncio
         async def allowed():

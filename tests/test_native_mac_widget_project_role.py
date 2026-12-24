@@ -178,6 +178,158 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
         await self.native.consent(self.fixture.headers, enabled=True, operation_id=str(uuid.uuid4()), expected_revision=2)
         return payload
 
+    def record_device_status(self):
+        from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
+        from custom_components.djconnect.surface_pair_journal import persist_pair_cache
+
+        runtime = self.fixture.runtime
+        before = runtime.surface_pair_registration
+        persist_pair_cache(runtime, lambda entry, *, data: setattr(entry, "data", data),
+                           field=CONF_LAST_DEVICE_STATUS, value={"ready": True})
+        self.assertIsNot(before, runtime.surface_pair_registration)
+        self.assertIs(before.acknowledgement, runtime.surface_pair_registration.acknowledgement)
+
+    async def test_device_status_between_challenge_and_original_registration_keeps_exact_owner(self):
+        f = self.fixture
+        code, challenge = await f.post("challenge", client_type=self.client)
+        self.assertEqual(code, 200)
+        self.record_device_status()
+        code, result = await f.post("register", operation_id=challenge["operation_id"], client_type=self.client,
+                                    apple_proof=f.proof(), project_release_build="40601", **self.locator)
+        self.assertEqual(code, 200, result)
+        self.assertEqual(result["project_widget_role"]["publication_operation_id"], challenge["operation_id"])
+        self.assertEqual(self.calls.count("/v1/push/native/key/register"), 1)
+        self.assertEqual(self.calls.count(issuer._ENROL), 1)
+        self.assertEqual((await f.post("register", operation_id=challenge["operation_id"], client_type=self.client,
+                                      apple_proof=f.proof()))[0], 409)
+        self.assertEqual(self.calls.count("/v1/push/native/key/register"), 1)
+
+    async def test_device_status_after_ack_permits_receipt_only_not_a_second_role(self):
+        f = self.fixture
+        receipt = (await self.enrol())["first_key_receipt"]
+        self.record_device_status()
+        post = self.native.transport._post
+
+        async def status_reply(origin, path, body, headers, *, guard, deadline):
+            guard()
+            if path == "/v1/push/native/key/status/challenge":
+                self.calls.append(path)
+                return IssuerHTTPReply(200, {**body, "api_audience": "djc-native-push/1",
+                    **{k: receipt[k] for k in ("install_credential_id", "pairing_generation",
+                                               "core_key_thumbprint", "expires_at_ms")},
+                    "status_nonce_id": "test-status", "status_nonce": "A"*43,
+                    "status_nonce_expires_at_ms": int(self.clock[0]*1000)+5000})
+            if path == "/v1/push/native/key/status":
+                self.calls.append(path)
+                return IssuerHTTPReply(200, receipt)
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        self.native.transport._post = status_reply
+        self.assertEqual(await f.post("status", operation_id=receipt["operation_id"], client_type=self.client),
+                         (200, receipt))
+        self.assertEqual(self.calls.count("/v1/push/native/key/status"), 1)
+        self.assertEqual(self.calls.count("/v1/push/native/key/register"), 1)
+        self.assertEqual(self.calls.count(issuer._ENROL), 1)
+        with self.assertRaises(SurfacePushError):
+            await self.native.take_registered_enrollment(receipt["operation_id"])
+
+    async def test_changed_lineage_even_with_same_ack_cannot_continue_registration(self):
+        f = self.fixture
+        _, challenge = await f.post("challenge", client_type=self.client)
+        self.record_device_status()
+        f.runtime.surface_pair_registration.credential_cache_lineage = object()
+        code, result = await f.post("register", operation_id=challenge["operation_id"], client_type=self.client,
+                                    apple_proof=f.proof())
+        self.assertEqual((code, result), (409, {"error": "native_pair_operation_unavailable"}))
+        self.assertNotIn("/v1/push/native/key/register", self.calls)
+
+    async def test_device_status_cannot_turn_unsubmitted_challenge_into_status_or_extend_deadline(self):
+        f = self.fixture
+        _, challenge = await f.post("challenge", client_type=self.client)
+        self.record_device_status()
+        operation = {"operation_id": challenge["operation_id"], "client_type": self.client}
+        self.assertEqual((await f.post("status", **operation))[0], 409)
+        self.clock[1] += 121
+        self.assertEqual((await f.post("register", **operation, apple_proof=f.proof()))[0], 403)
+        self.assertNotIn("/v1/push/native/key/register", self.calls)
+        self.assertNotIn("/v1/push/native/key/status/challenge", self.calls)
+
+    async def test_device_status_followed_by_consent_withdrawal_blocks_original_proof(self):
+        f = self.fixture
+        _, challenge = await f.post("challenge", client_type=self.client)
+        self.record_device_status()
+        await self.native.consent(f.headers, enabled=False, operation_id=str(uuid.uuid4()), expected_revision=1)
+        code, _ = await f.post("register", operation_id=challenge["operation_id"], client_type=self.client,
+                               apple_proof=f.proof())
+        self.assertIn(code, (403, 409))
+        self.assertNotIn("/v1/push/native/key/register", self.calls)
+
+    async def test_status_conflict_logs_only_static_reason_and_keeps_wire_opaque(self):
+        f = self.fixture
+        _, challenge = await f.post("challenge", client_type=self.client)
+        device = f.runtime.pairing_device_id
+        operation = challenge["operation_id"]
+        expected = (409, {"error": "native_pair_operation_unavailable"})
+        with self.assertLogs("custom_components.djconnect.native_pair_enrollment", "DEBUG") as logs:
+            for requested in (operation, str(uuid.uuid4())):
+                self.assertEqual(await f.post("status", operation_id=requested, client_type=self.client), expected)
+            self.native.pending[device] = (self.clock[1]+1, None)
+            self.assertEqual(await f.post("status", operation_id=operation, client_type=self.client), expected)
+            self.native.pending.clear()
+            self.assertEqual(await f.post("status", operation_id=operation, client_type=self.client), expected)
+        self.assertEqual([record.getMessage() for record in logs.records],
+            ["Native push first key operation unavailable action=status reason=" + reason
+             for reason in ("wrong_phase", "different_operation", "busy", "absent")])
+        self.assertNotIn("/v1/push/native/key/status/challenge", self.calls)
+
+    def interrupt_role_read(self, *, twice=False, expire=False, withdraw=False):
+        post = self.native.transport._post
+        reads = []
+
+        async def transient(origin, path, body, headers, *, guard, deadline):
+            if path == project.PATH:
+                reads.append((canonical(body), deadline))
+                if expire:
+                    self.clock[1] = deadline
+                if withdraw:
+                    self.source_is_current = False
+                if twice or len(reads) == 1:
+                    raise SurfacePushError(project.READ_DEFERRED, 503)
+            return await post(origin, path, body, headers, guard=guard, deadline=deadline)
+
+        self.native.transport._post = transient
+        return reads
+
+    async def test_transient_role_read_before_enrol_reuses_original_signature_and_deadline(self):
+        reads = self.interrupt_role_read()
+        result = await self.enrol()
+        self.assertIn("project_widget_role", result)
+        self.assertEqual(len(reads), 2)
+        self.assertEqual(reads[0], reads[1])
+        self.assertEqual(self.calls.count("/v1/push/native/key/register"), 1)
+        self.assertEqual(self.calls.count(issuer._ENROL), 1)
+
+    async def test_role_read_retry_bound(self):
+        reads = self.interrupt_role_read(twice=True)
+        with self.assertRaises(SurfacePushError):
+            await self.enrol()
+        self.assertEqual(len(reads), 2)
+        self.assertNotIn(issuer._ENROL, self.calls)
+
+    async def test_role_read_cannot_outlive_deadline(self):
+        reads = self.interrupt_role_read(expire=True)
+        with self.assertRaises(SurfacePushError):
+            await self.enrol()
+        self.assertEqual(len(reads), 1)
+        self.assertNotIn(issuer._ENROL, self.calls)
+
+    async def test_role_read_cannot_outlive_source(self):
+        reads = self.interrupt_role_read(withdraw=True)
+        with self.assertRaises(SurfacePushError):
+            await self.enrol()
+        self.assertEqual(len(reads), 1)
+        self.assertNotIn(issuer._ENROL, self.calls)
+
     async def test_real_core_key_and_signed_role_admit_distinct_future_build(self):
         positive = await self.enrol()
         first = positive["first_key_receipt"]
@@ -197,7 +349,7 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
     async def test_build_only_never_falls_back_to_legacy_or_fabricates_ready(self):
         with self.assertRaises(SurfacePushError):
             await self.enrol("40625")
-        self.assertIn(project.PATH, self.calls)
+        self.assertEqual(self.calls.count(project.PATH), 1)
         self.assertNotIn(issuer._ENROL, self.calls)
         self.assertFalse(self.role_exists)
 
