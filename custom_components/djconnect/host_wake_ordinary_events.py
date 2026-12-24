@@ -41,9 +41,34 @@ class OrdinaryLiveActivityWake:
         self.pending = self.task = None
         self.pending_source = self.recover_after = None
         self.closed = False
+        self.dispatch_uncertain = False
         self.subscription = self.broadcast.register_subscription(self.changed, fresh_playback=True)
         remaining = max(0, self.deadline - owner.service.monotonic())
-        self.expiry = asyncio.get_running_loop().call_later(remaining, self.close)
+        self.expiry = asyncio.get_running_loop().call_later(remaining,
+            self.expire_transport if self.retained_session else self.close)
+
+    def expire_transport(self, *, recheck=True):
+        if self.closed:
+            return
+        try:
+            # The loop may run a timer a fraction early. Keep the original
+            # send fences and allow one bounded recheck, never an extension.
+            self.owner._selected()
+            require(self.role.target is self.target and self.target.wake is self
+                    and self.role.successor is self.witness
+                    and self.witness._retained_display_current() is self.witness.purpose, ERROR, 403)
+            remaining = max(self.deadline - self.owner.service.monotonic(),
+                (self.wall_end - self.owner.neutral._wall_ms()) / 1000)
+            if recheck and 0 < remaining <= 1:
+                self.expiry.cancel()
+                self.expiry = asyncio.get_running_loop().call_later(
+                    max(0.01, remaining), lambda: self.expire_transport(recheck=False))
+                return
+            if remaining <= 0 and not self.dispatch_uncertain:
+                self.owner._expire_transport(self.role.witness.operation, self)
+        except Exception:
+            _LOGGER.debug("Live Activity wake expiry authority unavailable")
+        self.close()
 
     def _playback(self):
         from .passive_session import _covers, _music
@@ -228,11 +253,17 @@ class OrdinaryLiveActivityWake:
         transcript = canonical(["DJC-HOST-WAKE-ORDINARY-OUTBOUND-DISPATCH-V1",
                                 "POST", WAKE_PATH + "dispatch", challenge, command])
         dispatch_current()
+        # A later event can deliver independently, but cannot resolve a lost
+        # acknowledgement for an earlier operation or release its target.
+        prior_uncertain = self.dispatch_uncertain
+        self.dispatch_uncertain = True
         reply = await post("dispatch", {
             **challenge, "command": command, "role_core_signature_b64url": _sign(authority.role_key, transcript),
         }, authority.token, guard=dispatch_current, deadline=deadline)
         require(reply.target_request_sha256 == request["wake_request_sha256"], ERROR, 503)
         result = wire.reply("wake", reply.status, reply.body, command, self.original, command["purpose_id"])
+        if result.get("operation_state") != "unknown":
+            self.dispatch_uncertain = prior_uncertain
         if result.get("state") in {"withdrawn", "unregistered", "expired"}:
             self.close()
             return

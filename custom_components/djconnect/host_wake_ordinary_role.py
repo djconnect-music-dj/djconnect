@@ -106,6 +106,30 @@ class _TargetAttempt:
     state: str = "preparing"
     receipt: dict | None = None
     wake: object = None
+    expired_proofs: frozenset[str] | None = None
+
+    def require_successor(self, role, binding, now):
+        require(self.state == "expired" and self.wake is None and self.expired_proofs is not None
+            and self.binding.retain_session and binding.retain_session
+            and self.receipt["transport_expires_at_ms"] <= now < self.purpose_expires_at_ms
+            and role.first_role is False and role.resume_origin is not None
+            and self.binding.role_operation_id == binding.role_operation_id
+            and self.expired_proofs.isdisjoint(_proof_ids(role)), ERROR, 409)
+        old, fresh = self.binding.challenge_request(), binding.challenge_request()
+        original, successor = old["native_original"], fresh["native_original"]
+        # Compare the complete immutable native and paired coordinates. Only
+        # the registration operation and fresh issue/challenge windows move.
+        require(successor["operation_id"] != self.operation_id
+            and successor == {**original, "operation_id": successor["operation_id"],
+                "original_wake_issued_at_ms": successor["original_wake_issued_at_ms"]}
+            and fresh["current_witness"] == {**old["current_witness"],
+                **{k: fresh["current_witness"][k] for k in ("operation_id", "issued_at_ms", "expires_at_ms")}},
+            ERROR, 409)
+
+
+def _proof_ids(role):
+    return frozenset((role.witness.operation, role.successor.operation,
+        role.receipt["offer_id"], role.origin_receipt["challenge_id"]))
 
 
 class OrdinaryHostWakeEnrollment:
@@ -211,12 +235,33 @@ class OrdinaryHostWakeEnrollment:
             # Local OFF remains committed even if the relay does not acknowledge it.
             return
 
+    def _expire_transport(self, operation, wake):
+        # Only the natural lease timeout may release a registered target. A
+        # prior close (withdrawal, provider rejection, lost owner) cancels it.
+        if wake.closed:
+            return
+        role = self.originals.get(operation)
+        target = wake.target
+        wall = self.neutral._wall_ms()
+        if (role is wake.role and role.target is target and target.wake is wake
+                and target.state == "registered" and wake.retained_session
+                and target.receipt["transport_expires_at_ms"] == wake.wall_end
+                and self.service.monotonic() >= wake.deadline and wake.wall_end <= wall < target.purpose_expires_at_ms
+                and self.targets.get(wake.original["core_purpose_id"]) is target):
+            target.expired_proofs = _proof_ids(role)
+            target.state = "expired"
+        wake.close()
+        if role is wake.role:
+            self._discard(operation)
+
     def _retire_expired(self):
         now, wall = self.service.monotonic(), self.neutral._wall_ms()
         for operation, original in tuple(self.originals.items()):
             witness = original.witness
             wake = original.target.wake if original.target is not None else None
             if wake is not None and wake.retained_session and not wake.closed:
+                if now >= wake.deadline and wall >= wake.wall_end:
+                    wake.expire_transport()
                 continue  # The registered lease owns its own expiry and revocation fence.
             if (witness.state == "closed" or now >= witness.deadline or wall >= witness.wall_end
                     or witness.pair is None or not witness.pair.current()):
@@ -428,7 +473,9 @@ class OrdinaryHostWakeEnrollment:
         wall = self.neutral._wall_ms()
         require(purpose is witness.purpose and parent.issued_ms <= wall < min(parent.expires_ms,
             origin["expires_at_ms"]), ERROR, 403)
-        require(parent.purpose_id not in self.targets and len(self.targets) < MAX_CHILDREN, ERROR, 409)
+        previous = self.targets.get(parent.purpose_id)
+        require(role.target is None and (len(self.targets) < MAX_CHILDREN if previous is None
+            else previous.state == "expired" and retain_session), ERROR, 409)
         attempt = _TargetAttempt(str(uuid.uuid4()), parent.expires_ms)
         self.targets[parent.purpose_id] = role.target = attempt
         try:
@@ -448,10 +495,15 @@ class OrdinaryHostWakeEnrollment:
             binding = OrdinaryHostWakeTarget.bind(original, role=receipt, role_witness=role.witness.original,
                 current_witness=witness.original, purpose_id=parent.purpose_id, display_expires_at_ms=parent.expires_ms,
                 now_ms=self.neutral._wall_ms(), retain_session=retain_session)
+            if previous is not None:
+                previous.require_successor(role, binding, self.neutral._wall_ms())
         except BaseException:
             # Policy is read-only. Retain the latch only once the relay may have issued a target challenge.
             if self.targets.get(parent.purpose_id) is attempt:
-                del self.targets[parent.purpose_id]
+                if previous is None:
+                    del self.targets[parent.purpose_id]
+                else:
+                    self.targets[parent.purpose_id] = previous
             if role.target is attempt:
                 role.target = None
             raise

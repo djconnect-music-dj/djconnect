@@ -351,3 +351,29 @@ authorize replacement. Earlier releases that lack this mode must refuse it.
 Test two Sessions on one pairing, concurrent completion, replay, withdrawal,
 different origins and an app upgrade. A registered end target remains
 independent of the update subscription and background image delivery.
+
+### Renewal of a confirmed transport
+
+After either native role completion, Apple must call
+`witness/renew/challenge` and `witness/renew/confirm` in that order before
+`origin/challenge`. Route both requests through the first operation. Sign the
+distinct successor operation with the paired key. Require the same paired
+transport, role key, Session, permission and display purpose, and require
+`first_role` to be false. The target must carry that exact successor. Keep the
+origin and registration deadlines within the corresponding verified bounds.
+
+A retained background transport may expire during the original Activity.
+Only a confirmed registration whose transport ended naturally can be
+succeeded on the same purpose. In the foreground check the paired receipt,
+original owner, Session, token, consent and both clocks. Repeat role, successor,
+origin and target verification. Serialize attempts and keep the original
+display deadline. A missing target acknowledgement, withdrawal, early
+retirement or uncertain dispatch cannot release the registration. A background
+hint can only use an already registered, current reader.
+
+Relay checks the current status of both public Apple receipt certificates
+within the original evidence lifetime. Only the exact retained role with
+fresh evidence may update its shorter status deadline. A legacy record with
+no independent ceiling cannot be extended. Replace an expired confirmed
+target atomically and discard its sealed token. Restrict pending sends to
+the targets eligible when each challenge was issued.

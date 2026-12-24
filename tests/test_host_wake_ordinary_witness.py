@@ -669,6 +669,11 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertEqual(calls, ["challenge", "dispatch"] * 3)
         self.assertEqual(len(set(operations)), 3)
         self.assertFalse(wake.closed)
+        if retain_session:
+            self.advance_lease_clocks()
+            wake.expire_transport()
+            self.assertTrue(wake.closed)
+            self.assertIsNone(role.target.expired_proofs)
 
     async def test_withdrawing_consent_during_wake_challenge_blocks_dispatch(self):
         owner, operation = await self.paired_target_inputs()
@@ -849,6 +854,9 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
     async def resume_witness(self):
         owner, previous, role = await self.paired_origin_role()
         owner._discard(previous)
+        return await self.fresh_witness(role)
+
+    async def fresh_witness(self, role):
         self.initial_role_witness = None
         self.host_wake_offer_id = str(uuid.uuid4())
         self.bad_resume_origin = False
@@ -895,6 +903,178 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertEqual((await self.paired_origin_confirm(operation)).status, 200)
         self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
         self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+
+    async def retained_lease(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        return owner, owner.originals[operation]
+
+    def advance_lease_clocks(self):
+        wall, mono = self.neutral._wall_ms, self.neutral.service.monotonic
+        self.enterContext(patch.object(self.neutral, "_wall_ms", side_effect=lambda: wall() + 46_000))
+        self.enterContext(patch.object(self.neutral.service, "monotonic", side_effect=lambda: mono() + 46))
+
+    async def renewed_target_inputs(self, previous):
+        operation, request = await self.fresh_witness(previous.receipt)
+        self.assertEqual((await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), request)).status, 200)
+        self.assertEqual((await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"),
+            self.resume_proof(operation))).status, 200)
+        self.assertEqual((await self.successor_challenge(operation)).status, 200)
+        self.assertEqual((await self.successor_confirm(operation)).status, 200)
+        self.assertEqual((await self.paired_origin_challenge(operation)).status, 200)
+        self.assertEqual((await self.paired_origin_confirm(operation)).status, 200)
+        return operation
+
+    async def test_retained_lease_can_be_replaced_once_for_the_same_live_display(self):
+        owner, previous = await self.retained_lease()
+        first = previous.target
+        wake, display = first.wake, previous.successor.purpose
+        self.advance_lease_clocks()
+        operation = await self.renewed_target_inputs(previous)
+        self.assertTrue(wake.closed)
+        self.assertTrue(wake.expiry.cancelled())
+        self.assertIsNone(first.wake)
+        self.assertIs(owner.originals[operation].successor.purpose, display)
+        replies = await asyncio.gather(*(self.paired_target_challenge(operation, retain_session=True) for _ in range(2)))
+        self.assertEqual(sorted(r.status for r in replies), [200, 409])
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        replacement = owner.targets[display.original.purpose_id]
+        self.assertIsNot(replacement, first)
+        self.assertNotEqual(first.operation_id, replacement.operation_id)
+        self.assertEqual(replacement.purpose_expires_at_ms, display.original.expires_ms)
+        self.assertEqual(first.receipt["expires_at_ms"], replacement.receipt["expires_at_ms"])
+        self.assertGreater(replacement.wake.wall_end, wake.wall_end)
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 2)
+
+    async def test_retained_lease_rejects_a_live_transport_or_only_one_expired_clock(self):
+        owner, previous = await self.retained_lease()
+        wake = previous.target.wake
+        self.assertEqual((await self.paired_target_challenge(previous.witness.operation, retain_session=True)).status, 409)
+        with patch.object(self.neutral, "_wall_ms", return_value=wake.wall_end):
+            owner._retire_expired()
+        with patch.object(owner.service, "monotonic", return_value=wake.deadline):
+            owner._retire_expired()
+        self.assertIs(previous.target.wake, wake)
+        self.assertFalse(wake.closed)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 1)
+
+    async def test_retained_lease_timer_rechecks_an_early_monotonic_callback_without_moving_deadlines(self):
+        owner, previous = await self.retained_lease()
+        wake = previous.target.wake
+        deadline, end, timer = wake.deadline, wake.wall_end, wake.expiry
+        with patch.object(self.neutral, "_wall_ms", return_value=end), \
+                patch.object(owner.service, "monotonic", return_value=deadline - 0.001):
+            wake.expire_transport()
+            self.assertTrue(timer.cancelled())
+            self.assertFalse(wake.closed)
+            self.assertNotEqual(wake.expiry, timer)
+            self.assertEqual((wake.deadline, wake.wall_end), (deadline, end))
+        with patch.object(self.neutral, "_wall_ms", return_value=end), \
+                patch.object(owner.service, "monotonic", return_value=deadline):
+            wake.expire_transport(recheck=False)
+        self.assertTrue(wake.closed)
+        self.assertEqual(previous.target.state, "expired")
+
+    async def test_retained_lease_timer_bounds_a_lagging_wall_clock_and_never_renews_on_clock_loss(self):
+        owner, previous = await self.retained_lease()
+        wake = previous.target.wake
+        with patch.object(self.neutral, "_wall_ms", return_value=wake.wall_end - 1), \
+                patch.object(owner.service, "monotonic", return_value=wake.deadline):
+            wake.expire_transport()
+            self.assertFalse(wake.closed)
+            wake.expire_transport(recheck=False)
+        self.assertTrue(wake.closed)
+        self.assertIsNone(previous.target.expired_proofs)
+
+    async def test_retained_lease_lost_display_is_closed_and_never_replaceable(self):
+        _owner, previous = await self.retained_lease()
+        wake = previous.target.wake
+        previous.successor.purpose.retire()
+        self.advance_lease_clocks()
+        wake.expire_transport()
+        self.assertTrue(wake.closed)
+        self.assertIsNone(previous.target.expired_proofs)
+
+    async def test_retained_lease_rejects_changed_target_or_authority_before_mutating_the_relay(self):
+        owner, previous = await self.retained_lease()
+        self.advance_lease_clocks()
+        operation = await self.renewed_target_inputs(previous)
+        binding = previous.target.binding
+        request = binding.challenge_request()
+        for field in ("core_purpose_id", "generation", "native_key_id_b64", "target", "platform",
+                      "selected_ha_origin_sha256", "original_display_expires_at_ms", "source_binding"):
+            altered = replace(binding, _native_original=canonical({**request["native_original"], field: "foreign"}))
+            with self.subTest(field=field), patch.object(previous.target, "binding", altered):
+                self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        for field in ("session_binding_sha256", "consent_generation", "original_authorize_request_sha256",
+                      "role_core_key_thumbprint", "transport_operation_id"):
+            altered = replace(binding, _witness=canonical({**request["current_witness"], field: "foreign"}))
+            with self.subTest(field=field), patch.object(previous.target, "binding", altered):
+                self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        self.assertIs(owner.targets[self.request["purpose_id"]], previous.target)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 1)
+
+    async def test_retained_lease_preserves_prior_latch_on_policy_failure_and_requires_same_token(self):
+        owner, previous = await self.retained_lease()
+        wake, purpose_id = previous.target.wake, self.request["purpose_id"]
+        self.advance_lease_clocks()
+        wake.expire_transport()
+        self.assertTrue(wake.closed)
+        operation = await self.renewed_target_inputs(previous)
+        self.bad_target_policy = True
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 503)
+        self.bad_target_policy = False
+        self.assertIs(owner.targets[purpose_id], previous.target)
+        self.assertEqual((await self.paired_target_challenge(operation)).status, 409)
+        with patch.object(self, "raw_token", b"B" * 32):
+            self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        self.assertIs(owner.targets[purpose_id], previous.target)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 1)
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.target_confirm_mode = "uncertain"
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 503)
+        self.assertEqual(owner.targets[purpose_id].state, "unknown")
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 2)
+
+    async def test_retained_lease_early_close_cannot_turn_into_expiry(self):
+        owner, previous = await self.retained_lease()
+        wake = previous.target.wake
+        wake.close()
+        self.advance_lease_clocks()
+        operation = await self.renewed_target_inputs(previous)
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        self.assertIs(owner.targets[self.request["purpose_id"]], previous.target)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 1)
+
+    async def test_retained_lease_withdrawal_cannot_turn_into_expiry(self):
+        owner, previous = await self.retained_lease()
+        wake = previous.target.wake
+        await owner.service.live_activity_consent(self.headers, enabled=False, operation_id=str(uuid.uuid4()),
+            expected_revision=1)
+        self.assertTrue(wake.closed)
+        await asyncio.gather(*owner.withdrawals.values())
+        await self.consent(True, 2)
+        self.request["consent_revision"] = 3
+        self.advance_lease_clocks()
+        operation = await self.renewed_target_inputs(previous)
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 409)
+        self.assertIs(owner.targets[self.request["purpose_id"]], previous.target)
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 1)
+
+    async def test_retained_lease_uncertain_registration_never_becomes_replaceable(self):
+        owner, operation = await self.paired_target_inputs()
+        previous = owner.originals[operation]
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.target_confirm_mode = "uncertain"
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 503)
+        self.advance_lease_clocks()
+        new_operation = await self.renewed_target_inputs(previous)
+        self.assertEqual((await self.paired_target_challenge(new_operation, retain_session=True)).status, 409)
+        self.assertEqual(owner.targets[self.request["purpose_id"]].state, "unknown")
+        self.assertEqual(self.host_wake_calls.count(TARGET_PATH + "challenge"), 1)
 
     async def test_resume_cannot_create_a_first_role(self):
         await self.set_up_host_wake()
