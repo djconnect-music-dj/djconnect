@@ -72,6 +72,102 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(publications, [(result["history_revision"], result["assistant_message"]["id"])])
         self.assertTrue(repeated["deduplicated"])
 
+    async def test_cancel_after_append_publishes_once_only_after_full_acceptance(self):
+        from custom_components.djconnect.ask_dj import service
+
+        entered, release = asyncio.Event(), asyncio.Event()
+        publications = []
+        original = self.history.async_append_exchange
+
+        async def hold(*args, **kwargs):
+            result = await original(*args, **kwargs)
+            entered.set()
+            await release.wait()
+            return result
+
+        async def owner():
+            return None
+
+        async def delegate(*args):
+            return {"success": True, "text": "A repeated musical phrase."}
+
+        def committed(response, is_current):
+            is_current()
+            publications.append((response["history_revision"], response["assistant_message"]["id"]))
+
+        identifier = "81c00645-cea9-4ab1-9cce-a512440f1947"
+        payload = {"client_message_id": identifier, "text": "What is an ostinato? Give a short example."}
+        options = dict(profile_id="profile-a", history_manager=self.history, delegate=delegate,
+                       validate_owner=owner, on_committed_response=committed)
+        with patch.object(self.history, "async_append_exchange", side_effect=hold):
+            request = asyncio.create_task(service.async_exchange(self.hass, self.runtime, payload, **options))
+            try:
+                await asyncio.wait_for(entered.wait(), 2)
+                request.cancel()
+                await asyncio.sleep(0)
+                request.cancel()
+                self.assertEqual(publications, [])
+            finally:
+                release.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(request, 2)
+        saved = await self.history.async_saved_exchange("profile:profile-a", identifier)
+        revision = (await self.history.async_history("profile:profile-a"))["history_revision"]
+        self.assertEqual(publications, [(revision, saved["assistant_message"]["id"])])
+        replay = await service.async_exchange(self.hass, self.runtime, payload, **options)
+        self.assertTrue(replay["deduplicated"])
+        self.assertEqual(len(publications), 1)
+
+    async def test_private_push_requires_live_exact_origin_without_history_or_replay(self):
+        from custom_components.djconnect.ask_dj import service
+
+        publications = []
+        frames = []
+
+        async def owner():
+            return None
+
+        async def delegate(*args):
+            # Synthetic provider admission only, without invoking playback.
+            turn = service.current_turn.get()
+            turn.effect_started = turn.accepted_playback_narration = True
+            turn.playback_reply_deadline = self.history.dialogue.clock() + 120
+            frames.append(turn.frame)
+            return {"success": True, "text": "fixture", "_private_current_context": True,
+                    "playback_outcome": {"state": "accepted"}}
+
+        def committed(response, is_current, *, private_reply_expires_at):
+            is_current()
+            self.assertNotIn("history_revision", response)
+            self.assertLessEqual(private_reply_expires_at, int(time.time()) + 120)
+            self.assertGreater(private_reply_expires_at, int(time.time()))
+            publications.append(is_current)
+
+        identifier = "81c00645-cea9-4ab1-9cce-a512440f1947"
+        device = "djconnect-ios-000000000001"
+        payload = {"client_message_id": identifier, "text": "What is an ostinato? Give a short example."}
+        options = dict(profile_id="profile-a", history_manager=self.history, delegate=delegate,
+                       validate_owner=owner, on_committed_response=committed, client_device_id=device)
+        await service.async_exchange(self.hass, self.runtime, payload, **options)
+        self.assertEqual(len(publications), 1)
+        self.assertIsNone(await self.history.async_saved_exchange("profile:profile-a", identifier))
+        read = self.history.dialogue.read_private_playback_reply
+        checks = dict(validate_owner=owner, validate_now=lambda: None)
+        with self.assertRaises(service.DialogueError):
+            await read("profile:profile-a", "other-device", identifier, **checks)
+        with self.assertRaises(service.DialogueError):
+            await read("profile:profile-b", device, identifier, **checks)
+        self.assertTrue((await read("profile:profile-a", device, identifier, **checks))["success"])
+        await service.async_exchange(self.hass, self.runtime, payload, **options)
+        self.assertEqual((len(publications), len(frames)), (1, 1))
+        frames[0].catalogue_replays.pop(identifier)
+        with self.assertRaises(service.SessionConversationError):
+            publications[0]()
+        with patch.object(self.history.dialogue, "remember_catalogue_read", return_value=None):
+            await service.async_exchange(self.hass, self.runtime, {**payload,
+                "client_message_id": "81c00645-cea9-4ab1-9cce-a512440f1948"}, **options)
+        self.assertEqual(len(publications), 1)
+
     async def _assert_final_commit_rejects_withdrawn_frame(self, change):
         from custom_components.djconnect.ask_dj import service
         archived = await self.fixture.manager.async_start(owner_profile_id='profile-a', locale='en')
@@ -94,13 +190,14 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
                 await release.wait()
         async def delegate(*args):
             return {'success': True, 'text': 'Synthetic local answer.'}
+        publications = []
         identifier = 'post-save-withdrawal-' + change
         payload = {'client_message_id': identifier, 'text': 'What is an ostinato? Give a short example.',
                    'conversation_context': {'session_id': live.session_id}}
         with patch.object(service, 'query_service', return_value=query), patch.object(repository, 'async_append_entries', append):
             task = asyncio.create_task(service.async_exchange(self.hass, self.runtime, payload,
                 profile_id='profile-a', history_manager=self.history,
-                delegate=delegate, validate_owner=owner))
+                delegate=delegate, validate_owner=owner, on_committed_response=lambda *args: publications.append(args)))
             try:
                 await asyncio.wait_for(entered.wait(), 2)
                 rows = await repository.async_entry_records('profile-a', live.session_id)
@@ -126,6 +223,7 @@ class SharedDialogueTest(unittest.IsolatedAsyncioTestCase):
         messages = (await self.history.async_history('profile:profile-a'))['messages']
         self.assertFalse([m for m in messages if m.get('client_message_id') == identifier])
         self.assertEqual(self.effects, [])
+        self.assertFalse(publications)
 
     async def test_post_save_zero_removal_erasure_rejects_final_commit_and_rolls_back(self):
         await self._assert_final_commit_rejects_withdrawn_frame('read_revision')

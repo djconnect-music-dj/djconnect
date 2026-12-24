@@ -482,7 +482,8 @@ class WatchMomentOwner:
             remaining_ms = publication.expires_at_ms - _now_ms()
             if not 0 < remaining_ms <= 300_000:
                 return PushOutcome.WITHHELD, None
-            async with asyncio.timeout(min(remaining_ms / 1000, 25)):
+            timeout_at = asyncio.get_running_loop().time() + min(remaining_ms / 1000, 25)
+            async with asyncio.timeout_at(timeout_at):
                 if not await verify(recover_cache_write=True):
                     return PushOutcome.WITHHELD, None
                 event = publication.envelope(ha_install_id=evidence.scope.installation,
@@ -494,58 +495,84 @@ class WatchMomentOwner:
                 )
                 if claimed is not True or not await verify():
                     return PushOutcome.WITHHELD, None
-                offered = _challenge_reply(await self.authority.challenge(event.copy()), event, _now_ms())
-                if offered is None or not same_recipient():
-                    return PushOutcome.WITHHELD, None
-                challenge, deadline = offered
 
                 async def sign(transcript):
                     return await self.authority.sign_publication(evidence.receiver, transcript)
 
-                signature = await publication.sign_core_challenge(
-                    audience=WATCH_PUBLICATION_AUDIENCE, challenge=challenge, action="send", deadline_ms=deadline,
-                    ha_install_id=evidence.scope.installation, ha_user_hash=evidence.owner_hash,
-                    device_id=evidence.scope.device, verify_current=verify, sign=sign,
-                )
-                if not same_recipient() or _now_ms() >= deadline:
-                    return PushOutcome.WITHHELD, None
+                # One durable claim for the entire operation. Only an explicit
+                # temporary provider rejection can authorize a fresh challenge.
+                # A short proof limits sender entry, not APNs retention.
+                spent = set()
+                transport_end = publication.expires_at_ms
+                for attempt in range(3):
+                    offered = _challenge_reply(await self.authority.challenge(event.copy()), event, _now_ms())
+                    if offered is None or offered[0] in spent or not same_recipient():
+                        return PushOutcome.WITHHELD, None
+                    challenge, deadline = offered
+                    spent.add(challenge)
 
-                async def dispatch():
-                    if not await verify() or _now_ms() >= deadline:
-                        return None
-                    return await self.authority.dispatch({
-                        "event": event, "challenge": challenge,
-                        "signature": base64.urlsafe_b64encode(signature).decode().rstrip("="),
-                    })
+                    signature = await publication.sign_core_challenge(
+                        audience=WATCH_PUBLICATION_AUDIENCE, challenge=challenge, action="send", deadline_ms=deadline,
+                        ha_install_id=evidence.scope.installation, ha_user_hash=evidence.owner_hash,
+                        device_id=evidence.scope.device, verify_current=verify, sign=sign,
+                    )
+                    if not same_recipient() or _now_ms() >= min(deadline, transport_end):
+                        return PushOutcome.WITHHELD, None
 
-                task = asyncio.create_task(dispatch())
-                active = self._inflight_dispatch.setdefault(evidence.scope, set())
-                active.add(task)
-                try:
-                    receipt = await task
-                except asyncio.CancelledError:
-                    if not same_recipient() and not asyncio.current_task().cancelling():
-                        return PushOutcome.UNKNOWN, None  # The actor might already have consumed it.
-                    raise
-                finally:
-                    active.discard(task)
-                    if not active:
-                        self._inflight_dispatch.pop(evidence.scope, None)
-                return _dispatch_outcome(receipt, publication.event_id, deadline)
+                    async def dispatch():
+                        if not await verify() or _now_ms() >= min(deadline, transport_end):
+                            return None
+                        return await self.authority.dispatch({
+                            "event": event.copy(), "challenge": challenge,
+                            "signature": base64.urlsafe_b64encode(signature).decode().rstrip("="),
+                        })
+
+                    task = asyncio.create_task(dispatch())
+                    active = self._inflight_dispatch.setdefault(evidence.scope, set())
+                    active.add(task)
+                    try:
+                        receipt = await task
+                    except asyncio.CancelledError:
+                        if not same_recipient() and not asyncio.current_task().cancelling():
+                            return PushOutcome.UNKNOWN, None  # The actor might already have consumed it.
+                        raise
+                    finally:
+                        active.discard(task)
+                        if not active:
+                            self._inflight_dispatch.pop(evidence.scope, None)
+                    outcome, status, retry_at = _dispatch_outcome(receipt, publication, transport_end)
+                    if retry_at is None or attempt == 2:
+                        return outcome, status
+                    transport_end = receipt["transport_expires_at_ms"]
+                    end = min(transport_end, evidence.expires_at_ms)
+                    delay = max(0, retry_at - _now_ms()) / 1000
+                    if (retry_at >= end or asyncio.get_running_loop().time() + delay >= timeout_at
+                            or not same_recipient()):
+                        return outcome, status
+                    await asyncio.sleep(delay)
+                    # No refresh, re-pair, extended lease or second local claim.
+                    if not retry_at <= _now_ms() < end or not await verify():
+                        return outcome, status
         except (OSError, RichError, SurfacePushError, ValueError):
             return PushOutcome.UNKNOWN, None
         finally:
             pair.retire()
 
 
-def _dispatch_outcome(receipt, event_id, deadline):
-    # Provider acceptance is not a Watch display receipt.
+def _dispatch_outcome(receipt, publication, transport_end):
+    # Provider acceptance is not a Watch display receipt. APNs retention
+    # cannot outlive this original event or a previously shorter receipt.
     if (type(receipt) is not dict or set(receipt) != {
             "version", "event_id", "state", "provider_status", "transport_expires_at_ms", "retry_at_ms",
-        } or receipt["version"] != _WIRE_VERSION or receipt["event_id"] != event_id
+        } or receipt["version"] != _WIRE_VERSION or receipt["event_id"] != publication.event_id
             or type(receipt["transport_expires_at_ms"]) is not int
-            or not 0 < receipt["transport_expires_at_ms"] <= deadline
-            or receipt["retry_at_ms"] is not None):
-        return PushOutcome.UNKNOWN, None
-    result = confirmed_push_outcome(receipt["state"], receipt["provider_status"])
-    return (result, receipt["provider_status"]) if result is not None else (PushOutcome.UNKNOWN, None)
+            or not publication.created_at_ms < receipt["transport_expires_at_ms"] <= transport_end):
+        return PushOutcome.UNKNOWN, None, None
+    status, retry = receipt["provider_status"], receipt["retry_at_ms"]
+    if retry is not None:
+        if (receipt["state"] == "retryable" and type(status) is int and (status == 429 or 500 <= status <= 599)
+                and type(retry) is int and publication.created_at_ms <= retry < receipt["transport_expires_at_ms"]):
+            return PushOutcome.PROVIDER_REJECTED, status, retry
+        return PushOutcome.UNKNOWN, None, None
+    result = confirmed_push_outcome(receipt["state"], status)
+    return (result, status, None) if result is not None else (PushOutcome.UNKNOWN, None, None)

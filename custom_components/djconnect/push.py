@@ -578,7 +578,8 @@ async def async_send_ask_dj_device_event(
     # Apple can focus the exact committed reply using its opaque correlation ID.
     # Arbitrary client strings are never copied into this notification.
     correlation = ask_dj_correlation(client_message_id)
-    if private_reply_expires_at is not None and correlation is None:
+    if correlation is None:
+        log_push_evidence(_LOGGER, PushChannel.ASK_DJ, route, PushOutcome.WITHHELD)
         return
     event = EVENT_ASK_DJ_CONFIRM if needs_confirmation else EVENT_ASK_DJ_RESPONSE
     if not is_current():

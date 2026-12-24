@@ -230,6 +230,37 @@ class NativeLiveActivityTarget:
             self.preparing.discard(marker)
             pair.retire()
 
+    def _subscribe_updates(self, target, activity, purpose, registered_ms, attempt=0):
+        """Repair only a local subscription. Never replay a registration or source event."""
+        from .native_live_activity_update import ExistingActivityUpdates
+        if attempt:
+            target.subscription_retry = None
+            if (self.confirmed.get(activity) is not target or target.retired
+                    or target.updates is not None or not purpose.context):
+                return
+            try:
+                target.current()
+                if (self._purpose(target.pair, target.display, target.original["operation_id"]) is not purpose
+                        or purpose.context.broadcast is not target.broadcast):
+                    return
+            except Exception:
+                return
+        try:
+            target.updates = ExistingActivityUpdates(target, activity, purpose, registered_ms=registered_ms)
+        except Exception:
+            # A confirmed end target remains valid even when update delivery is
+            # unavailable. Keep at most one callback until the original expiry.
+            if not attempt:
+                _LOGGER.warning("Live Activity update subscription unavailable phase=subscribe")
+            loop = asyncio.get_running_loop()
+            args = (target, activity, purpose, registered_ms, attempt + 1)
+            if not attempt:
+                target.subscription_retry = loop.call_soon(self._subscribe_updates, *args)
+            else:
+                delay = min(60, 2 ** min(attempt - 1, 6))
+                if self.service.monotonic() + delay < target.clock_end:
+                    target.subscription_retry = loop.call_later(delay, self._subscribe_updates, *args)
+
     async def confirm(self, payload, headers):
         self._selected()
         challenge_id, token, proof = (payload[key] for key in ("challenge_id", "apns_token", "apple_proof"))
@@ -292,12 +323,7 @@ class NativeLiveActivityTarget:
                 float(purpose.mono_end - self.service.monotonic()), target.close)
             self.confirmed[activity] = target
             if original.get("update_scope") in UPDATE_SCOPES:
-                from .native_live_activity_update import ExistingActivityUpdates
-                try:
-                    target.updates = ExistingActivityUpdates(target, activity, purpose, registered_ms=self.neutral._wall_ms())
-                except Exception:
-                    # Optional updates cannot invalidate a valid end registration.
-                    _LOGGER.warning("Live Activity update subscription unavailable phase=subscribe")
+                self._subscribe_updates(target, activity, purpose, self.neutral._wall_ms())
             retained = True
             return expected
         finally:

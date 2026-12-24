@@ -284,9 +284,15 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             "neutral_apple_proof": {key: value for key, value in self.proof().items() if key != "bundle_version"},
             "native_attestation_b64": "QQ=="}
 
-    async def paired_origin_role(self):
+    async def paired_origin_role(self, *, status_writes=False):
         await self.set_up_host_wake()
+        if status_writes:
+            self.request["update_scope"] = fixture.PLAYBACK_UPDATE_SCOPE
+            await self.accept_terminal_target()
+            self.cache_device_status(1000)
         operation = await self.paired_witness()
+        if status_writes:
+            self.cache_device_status(2000)
         requested = await self.post_view(OrdinaryHostWakeView(self.hass, "role/challenge"), self.role_request(operation))
         self.assertEqual(requested.status, 200, requested.body)
         completed = await self.post_view(OrdinaryHostWakeView(self.hass, "role/complete"), self.role_proof(operation))
@@ -303,8 +309,10 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         return await self.post_view(OrdinaryHostWakeView(self.hass, "witness/renew/confirm"), {
             "contract_version": 1, "operation_id": operation, "apple_proof": self.proof() if proof is None else proof})
 
-    async def paired_origin_inputs(self):
-        owner, operation, role = await self.paired_origin_role()
+    async def paired_origin_inputs(self, *, status_writes=False):
+        owner, operation, role = await self.paired_origin_role(status_writes=status_writes)
+        if status_writes:
+            self.cache_device_status(3000)
         offered = await self.successor_challenge(operation)
         self.assertEqual(offered.status, 200, offered.body)
         verified = await self.successor_confirm(operation)
@@ -398,8 +406,10 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             "apns_token_b64": base64.b64encode(self.raw_token if token is None else token).decode(),
             "native_assertion_b64": base64.b64encode(signature).decode()})
 
-    async def paired_target_inputs(self):
-        owner, operation, _challenge, _original, _now = await self.paired_origin_inputs()
+    async def paired_target_inputs(self, *, status_writes=False):
+        owner, operation, _challenge, _original, _now = await self.paired_origin_inputs(status_writes=status_writes)
+        if status_writes:
+            self.cache_device_status(4000)
         self.assertEqual((await self.paired_target_challenge(operation)).status, 409)
         self.assertEqual((await self.paired_origin_challenge(operation)).status, 200)
         self.assertEqual((await self.paired_origin_confirm(operation)).status, 200)
@@ -509,6 +519,34 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             self.assertEqual(send.await_count, 2)
             wake.close()
 
+    async def test_retained_wake_survives_only_proven_status_writes_across_enrollment_and_dispatch(self):
+        await self.assert_track_changes_wake_once(retain_session=True, status_writes=True)
+
+    async def test_retained_wake_rejects_unproven_pair_write_after_status_successor(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        wake = owner.originals[operation].target.wake
+        self.cache_device_status(1000)
+        wake._current()
+        self.entry.data = dict(self.entry.data)
+        with self.assertRaises((fixture.rich.RichError, SurfacePushError)):
+            wake._current()
+        self.assertTrue(wake.closed)
+
+    async def test_retained_wake_rejects_replacement_ack_after_status_successor(self):
+        owner, operation = await self.paired_target_inputs()
+        self.assertEqual((await self.paired_target_challenge(operation, retain_session=True)).status, 200)
+        self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
+        wake = owner.originals[operation].target.wake
+        self.cache_device_status(1000)
+        wake._current()
+        current = self.runtime.surface_pair_registration
+        current.acknowledgement = replace(current.acknowledgement)
+        with self.assertRaises((fixture.rich.RichError, SurfacePushError)):
+            wake._current()
+        self.assertTrue(wake.closed)
+
     async def test_prepared_cover_and_mood_wake_without_track_change(self):
         from unittest.mock import patch
         owner, operation = await self.paired_target_inputs()
@@ -547,9 +585,13 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
         self.assertNotIn("late-cover", str(wake.pending))
         wake.close()
 
-    async def assert_track_changes_wake_once(self, *, retain_session):
-        owner, operation = await self.paired_target_inputs()
+    async def assert_track_changes_wake_once(self, *, retain_session, status_writes=False):
+        owner, operation = await self.paired_target_inputs(status_writes=status_writes)
+        if status_writes:
+            self.cache_device_status(5000)
         self.assertEqual((await self.paired_target_challenge(operation, retain_session=retain_session)).status, 200)
+        if status_writes:
+            self.cache_device_status(6000)
         self.assertEqual((await self.paired_target_confirm(operation)).status, 200)
         role = owner.originals[operation]
         wake = role.target.wake
@@ -591,6 +633,11 @@ class OrdinaryHostWakeWitnessTests(fixture.TargetTests):
             })
 
         self.transport.post_host_wake_dispatch = route
+        if status_writes:
+            self.cache_device_status(7000)
+            target, = self.neutral.service._live_activity_target.confirmed.values()
+            self.assertIs(target.updates.purpose, wake.witness.purpose)
+            wake._current()
         playback = replace(broadcast.state.playback, state="playing", item_id="new-track")
         broadcast.update_playback(playback)
         await asyncio.wait_for(wake.task, 2)

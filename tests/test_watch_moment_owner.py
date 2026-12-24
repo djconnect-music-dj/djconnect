@@ -71,8 +71,9 @@ class SyntheticWatchOwnerAuthority(WatchMomentAuthority):
     async def challenge(self, event):
         self.offered.append(event)
         self.deadline_ms = _now_ms() + 4_000
+        challenge = base64.urlsafe_b64encode(bytes(range(len(self.offered)-1, len(self.offered)+31))).decode().rstrip("=")
         return {"version": "djc-watch-moment/1", "audience": WATCH_PUBLICATION_AUDIENCE,
-                "challenge": _B64_CHALLENGE, "deadline_ms": self.deadline_ms,
+                "challenge": challenge, "deadline_ms": self.deadline_ms,
                 "event_sha256": hashlib.sha256(json.dumps(event, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
                 **self.challenge_overrides}
 
@@ -398,12 +399,90 @@ class WatchMomentOwnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.authority.signed)
         self.assertFalse(self.authority.dispatches)
         self.authority.challenge_overrides = {}
-        self.authority.receipt_overrides = {"state": "retryable", "provider_status": 503, "retry_at_ms": _now_ms() + 20}
+        self.authority.receipt_overrides = {"state": "unknown", "provider_status": 503, "retry_at_ms": _now_ms() + 20}
         self.assertEqual(await self._send(), (PushOutcome.UNKNOWN, None))
         self.assertEqual(await self._send(), (PushOutcome.WITHHELD, None))
         self.assertEqual(len(self.authority.dispatches), 1)
         self.authority.receipt_overrides = {}
         self.assertEqual(await self._send(self.event("next")), (PushOutcome.PROVIDER_ACCEPTED, 200))
+
+    async def test_explicit_rejections_get_new_challenges_same_original_and_one_claim(self):
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        dispatch = self.authority.dispatch
+
+        async def respond(command):
+            receipt = await dispatch(command)
+            receipt["transport_expires_at_ms"] = self.original.expires_at_ms
+            if len(self.authority.dispatches) < 3:
+                return {**receipt, "state": "retryable", "retry_at_ms": _now_ms() + 10,
+                        "provider_status": 429 if len(self.authority.dispatches) == 1 else 503}
+            return receipt
+
+        with patch.object(self.authority, "dispatch", side_effect=respond):
+            self.assertEqual(await self._send(), (PushOutcome.PROVIDER_ACCEPTED, 200))
+        self.assertEqual(len(self.authority.claims), 1)
+        self.assertEqual(len(self.authority.dispatches), 3)
+        self.assertEqual(len({command["challenge"] for command in self.authority.dispatches}), 3)
+        self.assertEqual(self.authority.offered, [self.authority.offered[0]] * 3)
+        self.assertEqual(len(self.authority.signed), 3)
+        self.assertGreater(self.original.expires_at_ms, self.authority.deadline_ms)
+        self.assertEqual(await self._send(), (PushOutcome.WITHHELD, None))
+        self.assertEqual(self.authority.provider_effects, 3)
+
+    async def test_rejection_retry_budget_is_bounded_and_replay_stays_consumed(self):
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        self.authority.receipt_overrides = {"state": "retryable", "provider_status": 503,
+            "transport_expires_at_ms": self.original.expires_at_ms, "retry_at_ms": _now_ms()}
+        self.assertEqual(await self._send(), (PushOutcome.PROVIDER_REJECTED, 503))
+        self.assertEqual(await self._send(), (PushOutcome.WITHHELD, None))
+        self.assertEqual(self.authority.provider_effects, 3)
+
+    async def test_retry_rechecks_original_and_stops_on_withdrawal_or_repeated_challenge(self):
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        self.authority.receipt_overrides = {"state": "retryable", "provider_status": 429,
+            "transport_expires_at_ms": self.original.expires_at_ms, "retry_at_ms": _now_ms() + 5}
+
+        async def withdrawn_original():
+            return not self.authority.dispatches
+
+        result = await self.owner.send_once(self.watch_runtime, _DEVICE, self.original, withdrawn_original)
+        self.assertEqual(result, (PushOutcome.PROVIDER_REJECTED, 429))
+        self.assertEqual(len(self.authority.offered), 1)
+        second = self.event("second")
+        self.authority.receipt_overrides.update(retry_at_ms=_now_ms())
+        self.authority.challenge_overrides = {"challenge": _B64_CHALLENGE}
+        self.assertEqual(await self._send(second), (PushOutcome.WITHHELD, None))
+        self.assertEqual(len(self.authority.offered), 3)
+        self.assertEqual(len(self.authority.dispatches), 2)
+        self.authority.challenge_overrides = {}
+        third = self.event("third")
+        self.authority.receipt_overrides.update(retry_at_ms=_now_ms())
+        dispatch = self.authority.dispatch
+
+        async def off(command):
+            receipt = await dispatch(command)
+            self.authority.evidence = replace(self.evidence, enabled=False)
+            return receipt
+
+        with patch.object(self.authority, "dispatch", side_effect=off):
+            self.assertEqual(await self._send(third), (PushOutcome.PROVIDER_REJECTED, 429))
+        self.assertEqual(len(self.authority.dispatches), 3)
+        self.assertEqual(len(self.authority.offered), 4)
+
+    async def test_malformed_or_ambiguous_retry_receipts_cannot_grant_a_second_attempt(self):
+        self.domain[WATCH_MOMENT_OWNER] = self.owner
+        for index, invalid in enumerate((
+            {"state": "unknown"}, {"state": "provider_accepted", "provider_status": 200},
+            {"provider_status": 400}, {"provider_status": True}, {"provider_status": 600},
+            {"event_id": "different"}, {"retry_at_ms": None}, {"retry_at_ms": True},
+            {"retry_at_ms": self.original.expires_at_ms}, {"transport_expires_at_ms": self.original.expires_at_ms + 90000},
+        )):
+            with self.subTest(invalid=invalid):
+                event = self.event("malformed-" + str(index))
+                self.authority.receipt_overrides = {"state": "retryable", "provider_status": 503,
+                    "retry_at_ms": _now_ms(), **invalid}
+                self.assertEqual(await self._send(event), (PushOutcome.UNKNOWN, None))
+                self.assertEqual(self.authority.provider_effects, index + 1)
 
     async def test_off_during_signing_wins_before_preference_transport_starts(self):
         self.domain[WATCH_MOMENT_OWNER] = self.owner

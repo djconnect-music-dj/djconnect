@@ -229,9 +229,7 @@ class OrdinaryHostWakeEnrollment:
             require(original_uuid(operation), "invalid_request")
             original = self.originals.get(operation)
             phases = {"witness/confirm": "challenged", "role/challenge": "offered", "role/complete": "role_challenged"}
-            retained = original.witness.pair if original is not None else None
-            require(retained is not None and pair.current() and retained.current()
-                and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
+            require(original is not None and original.witness.retains_pair(pair)
                 and original.scope == self.neutral._pair_key(pair), ERROR, 403)
             if action in _RENEW_PHASES:
                 require(original.witness.state == "role_verified", ERROR, 409)
@@ -299,11 +297,9 @@ class OrdinaryHostWakeEnrollment:
 
         def guard():
             self._selected()
-            retained = witness.pair
             require(self.originals.get(first.operation) is role and first.state == "role_verified"
                 and role.successor is witness and witness.state == "verified" and role.receipt is receipt
-                and retained is not None and retained.current() and pair.current()
-                and pair.registration is retained.registration and pair.acknowledgement is retained.acknowledgement
+                and witness.retains_pair(pair)
                 and role.scope == self.neutral._pair_key(pair) and self.service.monotonic() < deadline
                 and self.neutral._wall_ms() < wall_end, ERROR, 403)
             if registered_wake is None:

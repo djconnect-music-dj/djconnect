@@ -17,7 +17,7 @@ from typing import Callable
 
 from .push_evidence import PushChannel, PushOutcome, PushRoute, log_push_evidence
 from .surface_push_contract import RegistrationIntent, SurfacePushError, require
-from .surface_push_wire import acknowledged, operation_body
+from .surface_push_wire import acknowledged, operation_body, provider_rejection
 from .surface_push_purpose import SurfacePurposeCredential
 
 _LOGGER = logging.getLogger(__name__)
@@ -707,9 +707,19 @@ class SurfacePushRegistry:
             if self.journal.now_ms()>=operation["expires_at_ms"]:
                 self.journal.release(key)
                 raise SurfacePushError("surface_event_outcome_unknown",409)
-            operation = await self._terminal(key,"confirmed" if matched else "unknown",
-                response_status=200 if matched else None,
-                **({} if matched else {"error":"surface_event_outcome_unknown"}))
+            rejection = provider_rejection(result, request, row.expires_ms) if current and not matched else None
+            if rejection is not None:
+                status, revoked = rejection
+                if revoked:
+                    # No rotation of a revoked generation. A fresh, independently
+                    # authorized publication is required, even for the same token.
+                    self._latch_mutation(row, "revoked")
+                operation = await self._terminal(key, "rejected", response_status=status,
+                    error="surface_target_revoked" if revoked else "surface_provider_rejected")
+            else:
+                operation = await self._terminal(key,"confirmed" if matched else "unknown",
+                    response_status=200 if matched else None,
+                    **({} if matched else {"error":"surface_event_outcome_unknown"}))
             # A durable completion await can itself overlap withdrawal/rotation.
             matched = bool(matched and not self.closed and self._entries.get(row.registration_id) is row
                 and row.coordinate()==expected and row.live(self.journal.now_ms()) and admission.is_current())
@@ -717,8 +727,9 @@ class SurfacePushRegistry:
                        else PushChannel.WIDGETKIT)
             log_push_evidence(
                 _LOGGER, channel, PushRoute.WIDGET_SIGNAL,
-                PushOutcome.PROVIDER_ACCEPTED if matched else PushOutcome.UNKNOWN,
-                200 if matched else None,
+                PushOutcome.PROVIDER_ACCEPTED if matched else
+                PushOutcome.PROVIDER_REJECTED if rejection is not None else PushOutcome.UNKNOWN,
+                200 if matched else rejection[0] if rejection is not None else None,
             )
             return {"success":matched,"replayed":False,"provider_accepted":matched,
                 "operation":operation,"registration":row.receipt(self.journal.now_ms())}

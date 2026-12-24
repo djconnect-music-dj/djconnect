@@ -20,6 +20,9 @@ class OrdinaryHostWakeWitness:
 
     def __init__(self, neutral, pair, *, display, transport_operation_id, platform, apns_environment):
         self.neutral, self.pair, self.display = neutral, pair, dict(display)
+        # A dedicated iOS Activity witness owns this handle. Its original
+        # Direct Rich context and unrelated request handles remain strict.
+        pair.activity_cache_continuity = True
         self.service = neutral.service
         self.epoch = neutral._epoch
         self.native = {"transport_operation_id": transport_operation_id,
@@ -30,6 +33,16 @@ class OrdinaryHostWakeWitness:
         self.operation = str(uuid.uuid4())
         self.original = self.challenge = self.consent = self.purpose = None
         self.state = "open"
+
+    def retains_pair(self, pair):
+        retained = self.pair
+        # Each handle must independently reach the exact current recorded
+        # PairRegistration. A matching ACK alone cannot bridge an owner change.
+        return (retained is not None and retained.current() and pair.current()
+            and retained.acknowledgement is pair.acknowledgement
+            and retained.runtime is pair.runtime
+            and (retained.registration is pair.registration
+                or (retained.registration.current_widget_pair() and pair.registration.current_widget_pair())))
 
     def close(self):
         self.state = "closed"
@@ -83,12 +96,9 @@ class OrdinaryHostWakeWitness:
             self.purpose = self._display_current()
             previous_consent = role_thumbprint = None
             if predecessor is not None:
-                previous_pair = predecessor.pair
                 require(predecessor.neutral is self.neutral and predecessor.state == "role_verified"
                     and predecessor.consent is not None and type(predecessor.original) is dict
-                    and previous_pair is not None and previous_pair.current() and self.pair.current()
-                    and previous_pair.registration is self.pair.registration
-                    and previous_pair.acknowledgement is self.pair.acknowledgement
+                    and predecessor.retains_pair(self.pair)
                     and predecessor._display_current() is self.purpose and predecessor.purpose is self.purpose
                     and predecessor.operation != self.operation and predecessor.native == self.native, ERROR, 403)
                 previous_consent = predecessor.consent
