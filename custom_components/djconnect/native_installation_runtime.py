@@ -12,7 +12,6 @@ from dataclasses import dataclass
 import hashlib
 import json
 import logging
-from pathlib import Path
 import re
 from weakref import WeakKeyDictionary
 
@@ -20,7 +19,7 @@ from .const import (
     CONF_API_BASE_URL, CONF_DJCONNECT_INSTALL_TOKEN, CONF_HA_INSTALL_ID,
     DEFAULT_API_BASE_URL,
 )
-from .native_pair_enrollment import KEY, NativePairEnrollment, _durable_pair
+from .native_pair_enrollment import KEY, NativePairEnrollment, _durable_pair, _read_saved_config_entries
 from .native_installation_key_custody import _private_read
 from .surface_issuer_transport import IssuerHTTPS
 from .persistence import PERSISTENCE_SERVICE_KEY, PersistenceService
@@ -52,8 +51,8 @@ def _loaded(entry):
 
 def _persisted(path, entry_id, expected):
     try:
-        saved = json.loads(Path(path).read_bytes())
-        rows = [row for row in saved["data"]["entries"] if row.get("entry_id") == entry_id
+        entries = _read_saved_config_entries(path)
+        rows = [row for row in entries if row.get("entry_id") == entry_id
                 and row.get("domain") == "djconnect"]
         if len(rows) != 1:
             return False

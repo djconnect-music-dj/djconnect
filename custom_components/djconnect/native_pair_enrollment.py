@@ -45,11 +45,23 @@ def _matches(pattern, value):
     return type(value) is str and re.fullmatch(pattern, value) is not None
 
 
+def _read_saved_config_entries(path):
+    """Allow a brief missing file during HA storage replacement, in the executor."""
+    config_path = Path(path)
+    for delay in (0.05, 0.1, 0.2):
+        try:
+            with config_path.open("rb") as stream:
+                return json.load(stream)["data"]["entries"]
+        except FileNotFoundError:
+            time.sleep(delay)
+    with config_path.open("rb") as stream:
+        return json.load(stream)["data"]["entries"]
+
+
 def _read_entry(path, entry_id, coordinates):
     try:
-        with Path(path).open("rb") as stream:
-            document = json.load(stream)
-        rows = [row for row in document["data"]["entries"] if row["entry_id"] == entry_id]
+        entries = _read_saved_config_entries(path)
+        rows = [row for row in entries if row["entry_id"] == entry_id]
         if len(rows) != 1 or rows[0]["domain"] != "djconnect":
             return False
         row = rows[0]
