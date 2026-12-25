@@ -18,7 +18,7 @@ from .direct_rich_activity_clock import original_offsets
 from .direct_rich_context import capture_context
 from .direct_rich_frame import final_current, project, utc_ms
 from .direct_rich_output import valid
-from .direct_rich_pair import capture_pair
+from .direct_rich_pair import bind_recovered_activity, capture_activity_pair, capture_pair
 from .direct_rich_store import RichOriginal, RichPurposeJournal, owner_hash, session_hash
 from .direct_rich_wire import (
     ACTIVITY_PROFILE, ACTIVITY_VERSION, PROFILE, PURPOSE_MS, RichError, canonical, credential, digest, require,
@@ -77,10 +77,15 @@ def _binding(pair, owner, session_id, surface):
     return scope, ownership
 
 
+def _management_pair(hass, headers, payload):
+    capture = capture_activity_pair if payload["surface"] == "live_activity" else capture_pair
+    return capture(hass, headers, device_id=payload["device_id"], client_type=payload["client_type"])
+
+
 def _management(hass, headers, payload):
     """Original paired owner lookup without an ACTIVE Session/source demand."""
     from .profile_observation import capture_committed
-    pair = capture_pair(hass, headers, device_id=payload["device_id"], client_type=payload["client_type"])
+    pair = _management_pair(hass, headers, payload)
     try:
         snapshot = capture_committed(hass)
         require(snapshot is not None and snapshot.current(), "rich_unavailable", 503)
@@ -225,7 +230,7 @@ class DirectRichService:
         defer this original device/entry/pair/Session/surface negative intent.
         No caller supplies owner identity or creates a replacement authority.
         """
-        pair = capture_pair(self.hass, headers, device_id=payload["device_id"], client_type=payload["client_type"])
+        pair = _management_pair(self.hass, headers, payload)
         try:
             identity = _pair_identity(pair, payload["session_id"], payload["surface"])
             for purpose in self.purposes.values():
@@ -261,7 +266,28 @@ class DirectRichService:
         require(profile == PROFILE or (profile == ACTIVITY_PROFILE and payload["surface"] == "live_activity"))
         wall, mono = captured
         context = capture_context(self.hass, headers, device_id=payload["device_id"],
-            client_type=payload["client_type"], session_id=payload["session_id"])
+            client_type=payload["client_type"], session_id=payload["session_id"],
+            activity=profile == ACTIVITY_PROFILE and payload["surface"] == "live_activity")
+        recovered = context.pair.registration.widget_only
+
+        async def verify_choice():
+            from .surface_push_contract import SurfacePushError
+
+            require(not context.retired, "rich_not_allowed", 403)
+            try:
+                await bind_recovered_activity(context.pair, service_current=lambda: (
+                    not self.closed and self.domain.get(KEY) is self))
+            except SurfacePushError as error:
+                raise RichError("rich_not_allowed", error.status) from None
+
+        if recovered:
+            # Missing consent must never consume the one display grant for this Session.
+            try:
+                await verify_choice()
+                self._current()
+            except BaseException:
+                context.retire()
+                raise
         attempt = context.attempt()
         scope, ownership = _binding(context.pair, context.owner, context.session_id, payload["surface"])
         if scope in self.scopes or len(self.purposes) >= MAX_PURPOSES:
@@ -273,8 +299,10 @@ class DirectRichService:
         purpose = _Purpose(original, str(uuid.uuid4()), context, wall, mono,
             Fraction(mono) + Fraction(PURPOSE_MS, 1000), profile=profile, pending=asyncio.current_task())
         self.purposes[original.purpose_id] = purpose
-        self.scopes[scope] = purpose  # Original pending latch before the first await.
+        self.scopes[scope] = purpose  # No await between checking the scope and latching it.
         context.on_retire = purpose.retire
+        if recovered:
+            context.pair.on_retire = context.retire
 
         def current():
             return self._purpose_current(purpose) and attempt.current()
@@ -284,6 +312,8 @@ class DirectRichService:
             await self.journal.reserve(original, session_id=context.session_id, owner_id=context.owner, current=current)
             require(current(), "rich_frame_unavailable", 503)
             await self.journal.issued(original, session_id=context.session_id, owner_id=context.owner, current=current)
+            if recovered:
+                await verify_choice()
             require(current(), "rich_frame_unavailable", 503)
             frame, _ = project(attempt, purpose_id=original.purpose_id,
                 generation=purpose.generation, expires_ms=original.expires_ms)

@@ -32,7 +32,7 @@ from custom_components.djconnect.surface_push_contract import SurfacePushError
 
 
 class TargetTests(fixture.ReadinessTests):
-    async def direct_fixture(self):
+    async def direct_fixture(self, *, recovered=False):
         private_profile = PrivateStore(Path(self.temp.name) / "profiles", STORE_KEY, STORE_VERSION)
         await private_profile.async_save(household_to_storage(self.storage.household))
         self.storage._store.path = private_profile.path
@@ -74,20 +74,29 @@ class TargetTests(fixture.ReadinessTests):
         self.update_challenge_release = asyncio.Event()
         self.update_unknown = False
         self.omit_update_echo = False
-        await self.consent(True, 0)
+        transport_headers = {}
+        if recovered:
+            await self.restore_widget_only(installation)
+            choice = await installation.live_activity_consent(self.headers, contract_version=2)
+            receipt = await installation.live_activity_consent(self.headers, contract_version=2,
+                enabled=True, expected_revision=0, expected_epoch=choice["consent_epoch"],
+                operation_id=str(uuid.uuid4()))
+            transport_headers["X-DJConnect-Activity-Transport-Epoch"] = receipt["activity_transport_epoch"]
+        else:
+            await self.consent(True, 0)
         prepare = {"contract_version": 2, "profile_id": ACTIVITY_PROFILE, "operation_id": str(uuid.uuid4()),
             "device_id": self.device, "client_type": "ios", "session_id": self.active.session_id,
             "surface": "live_activity", "enabled": True, "os_snapshot_cache": True, "locked_display": True}
         display = await self.rich.authorize(prepare, self.headers, (time.time(), time.monotonic()))
         challenge = await self.post_view(NativePairedTransportView(self.hass, "challenge"),
-            {"version": 1, "apns_environment": "production"})
+            {"version": 1, "apns_environment": "production"}, **transport_headers)
         self.assertEqual(challenge.status, 200, challenge.body)
         paired = json.loads(challenge.body)
         self.transport_original = paired["original"]
         operation = self.transport_original["operation_id"]
         registered = await self.post_view(NativePairedTransportView(self.hass, "register"), {
             "version": 1, "operation_id": operation,
-            "apple_proof": {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}})
+            "apple_proof": {"key_id_b64": base64.b64encode(b"A" * 32).decode(), "proof_b64": "QQ=="}}, **transport_headers)
         self.assertEqual(registered.status, 200, registered.body)
         self.raw_token = b"A" * 32
         self.request = {"contract_version": 1, "session_id": self.active.session_id,
@@ -253,7 +262,7 @@ class TargetTests(fixture.ReadinessTests):
     async def request_target(self, action, payload):
         return await self.post_view(NativeLiveActivityTargetView(self.hass, action), payload)
 
-    async def post_view(self, view, payload):
+    async def post_view(self, view, payload, **extra_headers):
         raw = canonical(payload)
 
         async def chunks(_size):
@@ -261,7 +270,7 @@ class TargetTests(fixture.ReadinessTests):
 
         return await view.post(SimpleNamespace(raw_path=view.url, content_length=len(raw),
             content=SimpleNamespace(iter_chunked=chunks),
-            headers=fixture.Headers({**self.headers, "Content-Type": "application/json"})))
+            headers=fixture.Headers({**self.headers, **extra_headers, "Content-Type": "application/json"})))
 
     async def test_real_private_keys_and_sqlite_gate_exact_target_once(self):
         await self.direct_fixture()
@@ -1255,9 +1264,17 @@ class TargetTests(fixture.ReadinessTests):
     async def test_private_ipad_cover_requires_exact_current_accepted_frame(self):
         await self._assert_private_cover_requires_exact_current_accepted_frame("ipados")
 
-    async def _assert_private_cover_requires_exact_current_accepted_frame(self, platform):
+    async def test_recovered_ipad_can_register_update_and_fetch_only_the_current_cover(self):
+        await self._assert_private_cover_requires_exact_current_accepted_frame("ipados", recovered=True)
+        self.assertTrue(self.runtime.surface_pair_registration.widget_only)
+        self.assertIsNone(self.neutral.registered_ios_recipient(self.runtime, self.device))
+
+    async def _assert_private_cover_requires_exact_current_accepted_frame(self, platform, *, recovered=False):
         from unittest.mock import patch
-        await self.direct_fixture()
+        await self.direct_fixture(recovered=recovered)
+        if recovered:
+            response, _ = await self.direct_readiness()
+            self.assertEqual(response.status, 200, response.body)
         self.request.update(update_scope=PLAYBACK_UPDATE_SCOPE, platform=platform)
         await self.accept_terminal_target()
         controller = self.neutral.service._live_activity_target
