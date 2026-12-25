@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.19-api-worker-0e4e9958",
-  "generated_at": "2026-12-25T06:29:18Z",
+  "manifest_id": "release-4.1.20-api-worker-04574601",
+  "generated_at": "2026-12-25T13:03:58Z",
   "platform_version": "4.1",
-  "release_version": "4.1.19",
+  "release_version": "4.1.20",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
-    "authority_record": "The owner approved merging and deploying the new DJConnect releases, including Relay 4.1.19 to production. The manifest requires an exact-head central authorization where the protected rules apply.",
-    "approved_statement": "Deploy Relay 4.1.19 artifact 17830378578 and apply only the checksum-bound migration 0049."
+    "authority_record": "The owner authorized release delivery on the protected route and approved the exact Relay 4.1.20 version commit. Production dispatch requires central owner authorization of this exact manifest.",
+    "approved_statement": "Deploy Relay 4.1.20 artifact 17850061071 with an empty D1 migration list after exact manifest approval."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "0e4e995855afdb25ba23e28dd2e5c73eb71050f5",
-      "tree": "e84b838a5d32cd3ea70ffc48da5f0a4c497da636",
-      "version": "4.1.19",
-      "validate_run": "51739019841",
-      "artifact_run": "51739562663",
-      "release_evidence_run": "51739563294"
+      "source_sha": "0457460130b90af90935ff8b509c1f2cd3f01c1b",
+      "tree": "ea9836b1fdf2d479502a2a0575aae8a9da39b477",
+      "version": "4.1.20",
+      "validate_run": "51788735346",
+      "artifact_run": "51789229646",
+      "release_evidence_run": "51789230126"
     }
   ],
   "required_targets": [
@@ -33,31 +33,27 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "17830378578",
-      "artifact_sha256": "eae4aac65a04b794f2ae95aff23877fcdd77878f984cebf72609e3d57d425a03"
+      "artifact_id": "17850061071",
+      "artifact_sha256": "049ffe747f5992856a056ed1ea3550acc4e37bd910e2c58af31b308c65d6ed2a"
     }
   ],
   "live_baseline": {
-    "version": "4.1.18",
-    "source_sha": "3ab684adff082f83ff47cc3bbfb2f8a6f4fe3f0b",
-    "cloudflare_version_prefix": "42868bdb",
+    "version": "4.1.19",
+    "source_sha": "0e4e995855afdb25ba23e28dd2e5c73eb71050f5",
+    "cloudflare_version_prefix": "040be92c",
     "health_check": "PASS",
-    "cloudflare_version_id": "42868bdb-e9d8-4259-88f1-7ab4708ff87a",
-    "deployment_identity_source": "Read-only readiness run 51739405742 verified production Relay 4.1.18 at 100 percent traffic and the 48 ordered D1 migrations.",
-    "rollback_artifact_id": "17775141054",
-    "rollback_artifact_sha256": "6bc1ac42f144a6d8a1c617fa2813971a6d2483c202a06c7d3ef687afa442f967",
+    "cloudflare_version_id": "040be92c-9fad-479c-9ff2-7c70774694fb",
+    "deployment_identity_source": "Read-only readiness run 51789092709 verified production Relay 4.1.19 at 100 percent traffic and all 49 ordered D1 migrations.",
+    "rollback_artifact_id": "17830378578",
+    "rollback_artifact_sha256": "eae4aac65a04b794f2ae95aff23877fcdd77878f984cebf72609e3d57d425a03",
     "prior_manifest": {
-      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_3ab684ad.json",
-      "sha256": "966797c901723a6245c5f1dffdb3ba1e4d42f7321434bb0540529f81e4666a2d"
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_0e4e9958.json",
+      "sha256": "f570206c7aaa9c130ddb59c75d7d7483563861f3636448024bdfcb1c7bf5bf30"
     }
   },
-  "next_authorized_action": "After protected Core merge and an immediate production baseline check, deploy the exact Relay Worker artifact and apply only the approved migration 0049. Confirm the new health, 100 percent traffic, and all 49 ordered migrations. Preserve the prior Worker version and package for rollback.",
+  "next_authorized_action": "After protected Core merge and an immediate production baseline check, deploy this exact Relay Worker artifact with no pending D1 migration. Verify release health, 100 percent traffic and the existing 49 migration records. Keep the prior Worker and artifact for rollback.",
   "migration_boundary": {
-    "preflight_pending": [
-      "0049_ordinary_host_wake_apple_status.sql"
-    ],
-    "pending_sha256": {
-      "0049_ordinary_host_wake_apple_status.sql": "e2ae0eaf09af32d4e444c9f69603833310b898e4ab4c3fe67759b8100e5bdaca"
-    }
+    "preflight_pending": [],
+    "pending_sha256": {}
   }
 }
