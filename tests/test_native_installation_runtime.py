@@ -2833,6 +2833,30 @@ class NativeInstallationRuntimeTests(fixture.NativeInstallationCustodyTests):
         self.assertEqual([path for path, _ in self.production_calls], ["/v1/push/native/installation/resolve"])
         self.assertFalse(Path(self.key_store.path).exists())
 
+    async def test_widget_register_recovers_when_config_file_is_briefly_missing(self):
+        await self.production()
+        status, challenge = await self.post("challenge")
+        self.assertEqual(status, 200, challenge)
+        real_open = Path.open
+        config_reads = 0
+
+        def open_during_save(path, *args, **kwargs):
+            nonlocal config_reads
+            if path.name == "core.config_entries":
+                config_reads += 1
+                if config_reads == 2:
+                    raise FileNotFoundError(path.name)
+            return real_open(path, *args, **kwargs)
+
+        with patch.object(Path, "open", autospec=True, side_effect=open_during_save):
+            status, receipt = await self.post("register", operation_id=challenge["operation_id"],
+                                              apple_proof=self.proof())
+
+        self.assertEqual(status, 200, receipt)
+        self.assertEqual(receipt["state"], "registered")
+        self.assertGreaterEqual(config_reads, 3)
+        self.assertEqual(sum(path.endswith("/key/register") for path, _ in self.production_calls), 1)
+
     async def test_widget_bootstrap_logs_durable_credential_mismatch(self):
         await self.production()
         with patch("custom_components.djconnect.native_installation_runtime._persisted", return_value=False):
