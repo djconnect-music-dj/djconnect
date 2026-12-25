@@ -1,3 +1,7 @@
+## 4.1.39
+
+- Recover native push registration when Home Assistant briefly replaces its configuration file during a save. Continue to require the original pairing and stored installation credential.
+
 ## 4.1.38
 
 - Keep the existing iPhone or iPad pairing when a Widget registration has been restored. Require a separate, explicit Live Activity choice for this pairing generation.
