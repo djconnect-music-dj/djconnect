@@ -1,3 +1,12 @@
+## Native push compatibility for the artwork redraw
+
+Relay includes the exact APNs ordering timestamp as the optional
+`activity_update_timestamp` field in private ActivityKit playback state for
+signed Apple builds 40641 and later. The Apple client uses that timestamp
+only when redrawing artwork for the exact current frame. The original source
+observation and expiry continue to control progress and retention. Neutral
+updates and older signed builds keep their original wire shape.
+
 ## 2026-12-24 — Alert recovery after Widget recovery
 
 Use [paired alert discovery](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#alert-recovery-on-a-restored-pair)

@@ -93,6 +93,7 @@ class SurfaceRegistration:
     retire_callback: object = field(default=None, repr=False)
     retained_read: RetainedWidgetRead | None = field(default=None, repr=False)
     online_widget: bool = False
+    terminal_operation: str | None = None
 
     def widget_observer_cancelled(self):
         return (self.phase == "registered" and not self.mutation_pending
@@ -151,6 +152,7 @@ class SurfacePushRegistry:
         self._by_target: dict[str, str] = {}
         self._operation_results: dict[str, tuple[str, int, int]] = {}
         self._lock = asyncio.Lock()
+        self.ending_sessions: set[str] = set()
         self.closed = False
 
     @staticmethod
@@ -225,8 +227,10 @@ class SurfacePushRegistry:
 
     async def register(self, intent: RegistrationIntent, admission: SurfaceAdmission, *, guard=None, online=False):
         stable_admission = admission
-        if guard is not None:
-            admission = replace(admission, current=lambda: stable_admission.is_current() and guard() is True)
+        admission = replace(admission, current=lambda: (
+            stable_admission.session_id not in self.ending_sessions
+            and stable_admission.is_current() and (guard is None or guard() is True)
+        ))
         self._require_open()
         admission.validate()
         metadata = intent.metadata()
@@ -495,8 +499,8 @@ class SurfacePushRegistry:
         row = self._entries[registration_id]
         require(row.online_widget and row.metadata["token_role"] == "widget"
             and row.metadata["consent"]["background_read"]
-            and row.metadata["consent"]["os_snapshot_cache"] and row.live(self.journal.now_ms()),
-            "surface_read_withdrawn", 403)
+            and row.metadata["consent"]["os_snapshot_cache"]
+            and row.read_secret and row.live(self.journal.now_ms()), "surface_read_withdrawn", 403)
         return {"success": True, "contract_version": 1, "registration": row.receipt(self.journal.now_ms()),
             "credential": row.read_secret, "scope": "online_widget_read_only", "cache_policy": "private,no-store"}
 
@@ -507,7 +511,7 @@ class SurfacePushRegistry:
         require(not row.online_widget and row.metadata["token_role"] == "widget"
             and row.metadata["consent"]["background_read"]
             and row.metadata["consent"]["os_snapshot_cache"]
-            and row.live(self.journal.now_ms()), "surface_read_withdrawn", 403)
+            and row.read_secret and row.live(self.journal.now_ms()), "surface_read_withdrawn", 403)
         grant, project = capture(row, grant_id)
         current = row.retained_read
         if current is None or current.coordinate != row.coordinate() or current.grant is not grant:
@@ -639,7 +643,26 @@ class SurfacePushRegistry:
                 "registration": row.receipt(self.journal.now_ms()),
             }
 
-    async def signal_widget(self, admission, expected, *, operation_id):
+    def begin_widget_end(self, owner_binding, session_id):
+        """Close all reads synchronously, retaining at most one reload per exact live widget."""
+        from .surface_push_events import operation_id
+
+        self.ending_sessions.add(session_id)
+        now = self.journal.now_ms()
+        targets = []
+        for row in self._entries.values():
+            if row.admission.owner != owner_binding or row.admission.session_id != session_id:
+                continue
+            row.read_secret = ""
+            row.retained_read = None
+            if row.retire_callback is not None:
+                row.retire_callback()
+            if row.metadata["token_role"] == "widget" and row.terminal_operation is None and row.live(now):
+                row.terminal_operation = operation_id(now)
+                targets.append((row.admission, row.coordinate(), row.terminal_operation))
+        return targets
+
+    async def signal_widget(self, admission, expected, *, operation_id, terminal=False):
         """One original internal widget signal, never content or a retry loop.
 
         No public event route invokes this. A future issuer-bound producer must
@@ -652,11 +675,21 @@ class SurfacePushRegistry:
         async with self._lock:
             self._collect()
             row = self._entries.get(expected.get("registration_id")) if type(expected) is dict else None
-            require(row is not None and row.coordinate()==expected
+            def current_target():
+                if row is None or row.coordinate() != expected or self._entries.get(row.registration_id) is not row:
+                    return False
+                if terminal:
+                    matches_end = (admission.session_id in self.ending_sessions
+                                   and row.terminal_operation == operation_id)
+                else:
+                    matches_end = admission.session_id not in self.ending_sessions
+                return matches_end and row.live(self.journal.now_ms())
+
+            require(current_target()
                 and row.admission.purpose is admission.purpose
                 and (row.admission.owner,row.admission.device,row.admission.binding,row.admission.session_id)
                     == (admission.owner,admission.device,admission.binding,admission.session_id)
-                and row.metadata["token_role"]=="widget" and row.live(self.journal.now_ms()),
+                and row.metadata["token_role"]=="widget",
                 "surface_registration_not_current",409)
             request = operation_body("event",{"contract_version":1,**row.coordinate(),
                 "operation_id":operation_id,"binding_id":admission.binding,
@@ -668,7 +701,7 @@ class SurfacePushRegistry:
                 digest=hashlib.sha256(canonical_event(request,admission.purpose.scope_digest).encode()).hexdigest())
             if not fresh:
                 admission.validate()
-                return {"success":operation["phase"]=="confirmed" and row.live(self.journal.now_ms()),
+                return {"success":operation["phase"]=="confirmed" and current_target(),
                     "replayed":True,"operation":operation,"registration":row.receipt(self.journal.now_ms())}
             try:
                 # Conservatively count original attempts, including unknown
@@ -681,8 +714,7 @@ class SurfacePushRegistry:
                 admission.validate()
                 await self.journal.transition(key,"sent_unknown")
                 admission.validate()
-                require(row.live(self.journal.now_ms()) and row.coordinate()==expected,
-                    "surface_registration_not_current",409)
+                require(current_target(), "surface_registration_not_current",409)
             except BaseException:
                 try:
                     await self.journal.transition(key,"rejected",response_status=409,error="surface_event_not_sent")
@@ -692,16 +724,15 @@ class SurfacePushRegistry:
         try:
             if asyncio.current_task().cancelling():
                 raise asyncio.CancelledError
-            result = await asyncio.wait_for(self._send("event",request,self._original_dispatch(
-                admission,row,expected,"registered")),RELAY_TIMEOUT_SECONDS)
+            dispatch = replace(admission, current=lambda: current_target() and admission.is_current())
+            result = await asyncio.wait_for(self._send("event", request, dispatch), RELAY_TIMEOUT_SECONDS)
         except asyncio.CancelledError:
             self.journal.release(key)
             raise
         except Exception:
             result = {}
         async with self._lock:
-            current = (not self.closed and self._entries.get(row.registration_id) is row
-                and row.coordinate()==expected and row.live(self.journal.now_ms())
+            current = (not self.closed and current_target()
                 and admission.is_current() and self.journal.now_ms()<operation["expires_at_ms"])
             matched = current and self._acknowledged(result,request,"event",row.expires_ms)
             if self.journal.now_ms()>=operation["expires_at_ms"]:
@@ -721,8 +752,7 @@ class SurfacePushRegistry:
                     response_status=200 if matched else None,
                     **({} if matched else {"error":"surface_event_outcome_unknown"}))
             # A durable completion await can itself overlap withdrawal/rotation.
-            matched = bool(matched and not self.closed and self._entries.get(row.registration_id) is row
-                and row.coordinate()==expected and row.live(self.journal.now_ms()) and admission.is_current())
+            matched = bool(matched and not self.closed and current_target() and admission.is_current())
             channel = (PushChannel.WATCH_SMART_STACK if row.metadata["platform"] == "watchos"
                        else PushChannel.WIDGETKIT)
             log_push_evidence(
@@ -755,6 +785,7 @@ class SurfacePushRegistry:
         self._entries.clear()
         self._by_target.clear()
         self._operation_results.clear()
+        self.ending_sessions.clear()
 
 
 def canonical_event(request,scope_digest):

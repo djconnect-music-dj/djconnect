@@ -353,6 +353,14 @@ an idle/paused Session emits no further Broadcast event.
 
 ## Widget signals
 
+An explicit Session end clears every background read credential before the
+persistence await. On a committed end, Core may send one content-free reload
+through each previously registered, still-current WidgetKit or Smart Stack
+target. The signal uses the original recipient, generation and budget. A
+failed commit sends no terminal signal. Rotation, consent withdrawal, expiry
+or unload still fences dispatch. The terminal signal is best effort. A later
+read or the original rendering expiry still clears an undelivered reload.
+
 A confirmed widget registration subscribes to its original accepted Broadcast.
 It sends only the closed `widget_reload` signal. No contribution text, playback
 metadata, artwork or client identity is included. The extension separately reads
