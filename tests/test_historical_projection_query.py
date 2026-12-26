@@ -64,6 +64,36 @@ class HistorySearchHighlightsTest(unittest.TestCase):
         ])
 
 
+class ExactMomentNavigationTest(unittest.IsolatedAsyncioTestCase):
+    async def test_unrelated_append_rechecks_original_moment_and_withdrawal(self):
+        from unittest.mock import AsyncMock, Mock, patch
+
+        before = {"lifecycle_status": ACTIVE, "revision": 41}
+        after = {**before, "revision": 42}
+        moment = {"kind": "dj_moment", "moment_id": "original", "retained_until": "2099-01-01T00:00:00Z"}
+        row = object()
+        for withdrawn in (False, True):
+            with self.subTest(withdrawn=withdrawn):
+                lookup = AsyncMock(side_effect=[row, None if withdrawn else row])
+                query = HistoricalProjectionQueryService(types.SimpleNamespace(async_entry_record=lookup))
+                query._session = AsyncMock(side_effect=[before, after, after, after])
+                query._project_entry = AsyncMock(return_value=moment)
+                query._project_public_images = Mock()
+                with patch("custom_components.djconnect.session_history_projection.public_session", return_value=after):
+                    if withdrawn:
+                        with self.assertRaises(HistoricalProjectionAccessDenied):
+                            await query.async_open_entry("profile", "session", "", moment_id="original")
+                        query._project_public_images.assert_not_called()
+                    else:
+                        result = await query.async_open_entry("profile", "session", "", moment_id="original")
+                        self.assertEqual(result["entry"], moment)
+                        self.assertEqual(result["session"], after)
+                self.assertEqual(lookup.await_count, 2)
+                for call in lookup.await_args_list:
+                    self.assertEqual(call.args, ("profile", "session", ""))
+                    self.assertEqual(call.kwargs, {"moment_id": "original"})
+
+
 class HistoricalProjectionQueryServiceTest(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()

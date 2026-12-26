@@ -573,16 +573,21 @@ class HistoricalProjectionQueryService:
     ) -> dict:
         from .session_history_projection import HistoryQueryError, public_session
 
-        session = await self._session(owner, session_id)
-        # Anchor reads are scoped directly; they do not traverse unbounded timelines.
-        row = await self._repository.async_entry_record(
-            owner, session_id, entry_id, moment_id=moment_id
-        )
-        entry = await self._project_entry(owner, row) if row else None
-        if entry is None:
-            raise HistoricalProjectionAccessDenied("entry_unavailable")
-        if (await self._session(owner, session_id))["revision"] != session["revision"]:
-            raise HistoryQueryError("history_cursor_stale")
+        # A Moment tap identifies a record, so a concurrent append can restart
+        # this exact read once. The replacement snapshot must pass every check.
+        attempts = 2 if moment_id is not None else 1
+        for attempt in range(attempts):
+            session = await self._session(owner, session_id)
+            row = await self._repository.async_entry_record(
+                owner, session_id, entry_id, moment_id=moment_id
+            )
+            entry = await self._project_entry(owner, row) if row else None
+            if entry is None:
+                raise HistoricalProjectionAccessDenied("entry_unavailable")
+            if (await self._session(owner, session_id))["revision"] == session["revision"]:
+                break
+            if attempt + 1 == attempts:
+                raise HistoryQueryError("history_cursor_stale")
         from .session_history_projection import entry_retained
         if not entry_retained(entry):
             raise HistoricalProjectionAccessDenied("entry_unavailable")

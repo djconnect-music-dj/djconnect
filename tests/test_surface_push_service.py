@@ -174,6 +174,42 @@ class SurfaceServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.service._tasks)
         self.assertTrue(self.tasks[0].cancelled())
 
+    async def test_widget_end_signal_follows_session_commit_and_cannot_reopen_reads(self):
+        manager = self.runtime.manager
+        owner, session_id = self.runtime.active.owner_profile_id, self.runtime.sid
+        binding = hashlib.sha256(owner.encode()).hexdigest()
+        purpose = replace(self.fixture.purpose, owner_binding=binding)
+        admission = replace(self.fixture.admission, owner=binding, session_id=session_id, purpose=purpose)
+        registration = await self.fixture.registry.register(self.fixture.intent(session_id=session_id), admission)
+        coordinates = registration["registration"]
+        reader = registration["background_read"]["credential"]
+        transition = manager._persistent_sessions.async_transition
+        commits = []
+
+        async def record_commit(*args, **kwargs):
+            with self.assertRaises(SurfacePushError):
+                self.fixture.registry.read(coordinates["registration_id"], reader)
+            ended = await transition(*args, **kwargs)
+            commits.append(ended.lifecycle_status)
+            return ended
+
+        async def relay(action, request):
+            self.assertEqual(commits, ["ENDED"])
+            self.assertEqual(action, "event")
+            self.assertEqual(request["event"], "widget_reload")
+            with self.assertRaises(SurfacePushError):
+                self.fixture.registry.read(coordinates["registration_id"], reader)
+            result = self.fixture.ack("register", {**request, "expires_at_ms": coordinates["expires_at_ms"]})
+            return {**result, "operation_state": "provider_accepted", "provider_status": 200}
+
+        self.fixture.hook = relay
+        with patch.object(manager._persistent_sessions, "async_transition", side_effect=record_commit):
+            await manager.async_end(owner_profile_id=owner, session_id=session_id)
+        self.assertEqual([action for action, _ in self.fixture.calls], ["register", "event"])
+        self.assertFalse(purpose.is_current())
+        self.assertIsNone(manager.current_active(owner))
+        self.assertFalse(self.fixture.registry.ending_sessions)
+
     async def test_session_end_withdraws_before_real_persistence_failure_and_never_rearms(self):
         owner = self.runtime.active.owner_profile_id
         key = (hashlib.sha256(owner.encode()).hexdigest(),"2"*64,"3"*64,self.runtime.sid)
