@@ -345,6 +345,31 @@ Moments delivery still requires the separate signed Watch preference for that
 recipient. Delayed registration or withdrawal responses cannot replace a
 receipt after its owning pair or recorded receipt changes.
 
+### Live Activity after Widget recovery
+
+An iPhone or iPad with a recovered Widget-only generation starts with Live
+Activities off. The user can opt in separately through [Live Activity consent
+version 2](NATIVE_SURFACE_PUSH_V1.md#live-activity-consent-version-2). Core
+checks the ordinary HA entry and verifies in the consent transaction that the
+recorded native generation still belongs to that exact ordinary pairing.
+The old generation stays retired. Recovery preserves the WidgetKit choice.
+
+Only when the consent response includes `activity_transport_epoch`, scope
+the app's separate Activity transport key to that value. After confirming ON,
+send exactly one `X-DJConnect-Activity-Transport-Epoch` with that value on each
+request under `/api/djconnect/v1/push/native/paired-transport/`. The paired
+request bodies keep version 1. This header belongs only to the client and
+Core. A missing, duplicate or mismatched value blocks this recovery path.
+Core rechecks the exact enabled Activity operation and revision. A transport
+receipt on this path cannot register an Ask DJ or Moments recipient.
+
+OFF closes earlier positive work immediately. The pairing epoch may remain
+the same after another ON, but an unfinished challenge from the previous ON
+cannot complete under the new consent. Use the existing authenticated
+transport status and expiry rules. A pending attempt stays pending until
+the relay can establish its outcome. Session, display, role, origin, target
+and provider checks still apply independently.
+
 ## Qualification and ownership
 
 Core owns committed pairing/epoch, actual scope and automatic server trigger;
@@ -362,3 +387,40 @@ during commit; expiry versus unknown outcome; re-pair with the same actual key;
 and late A-to-B-to-A responses. Original failures and all existing contracts
 retain their own scopes. Normal exact reviews, protected source, separate Final
 and original qualification are required before any successor delivery claim.
+
+### Alert recovery on a restored pair
+
+The paired iOS and Mac clients can negotiate discovery on the existing
+bodyless GET at `/api/djconnect/v1/push/native/installation/alerts/consent`.
+Use exactly one `X-DJConnect-Alert-Consent-Contract: 2`. The no-store JSON
+response contains `version: 2` and `not_dispatched_readback: true`. Only a
+restored registration also returns `alert_transport_epoch`, an opaque
+64-character lowercase hexadecimal generation identifier. The original GET
+without negotiation stays unchanged. Discovery grants no alert permission.
+
+On restored registrations send one `X-DJConnect-Alert-Transport-Epoch`
+with that value on each alert-scoped paired-transport request, alert
+confirmation and alert status request. Do not mix it with the Activity
+header. Reject stale, missing, duplicate and foreign selectors. The app
+can discover the generation even while Live Activity is off. Core verifies
+the paired credential, the saved native generation and its relationship
+to the current HA entry. A change invalidates outstanding work.
+
+Use the same neutral paired key and journal for the same recovered HA
+generation. The epoch identifies that generation across purposes. Relay
+requires a unique active transport for the physical device. Retain the
+existing device binding, attested original, signed status checks, renewal
+protocol and expiry. Never revive a retired transport or copy an Activity
+or Widget choice into either alert channel. The Activity header cannot
+authorize an alert operation. Keep consent proofs and exact operation
+readbacks separate for Ask DJ and Moments. A local preference, a previous
+claim and a transport receipt cannot substitute for a channel receipt.
+Withdrawal and revoked choices remain effective across renewal and restart.
+A new owner cannot use the previous owner's authorization.
+
+A renewal can outlive the expiry observed when the consent was recorded.
+Keep the last independent channel claim, including a withdrawal, across
+unrelated writes. An exact pending readback requires a currently registered
+transport with the same original, owner, installation credential, environment
+and generation. Recheck the durable binding after persisting the proof, before
+applying it and after the Relay replies. A readback cannot extend a grant.

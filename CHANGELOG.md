@@ -1,3 +1,12 @@
+## 4.1.39
+
+- Recover native push registration when Home Assistant briefly replaces its configuration file during a save. Continue to require the original pairing and stored installation credential.
+
+## 4.1.38
+
+- Keep the existing iPhone or iPad pairing when a Widget registration has been restored. Require a separate, explicit Live Activity choice for this pairing generation.
+- Close access to the active display and its artwork on withdrawal. Keep Widget and alert choices independent.
+
 ## 4.1.37
 
 - Keep the notification handoff for a saved Ask DJ reply if the request disconnects. Require a valid original message identifier.

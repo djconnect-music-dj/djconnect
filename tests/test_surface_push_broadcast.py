@@ -57,6 +57,41 @@ class SurfaceBroadcastTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
         self.fail('background producer did not quiesce')
 
+    async def test_committed_end_allows_one_reload_after_revoking_background_read(self):
+        from custom_components.djconnect.surface_push_contract import SurfacePushError
+
+        registry = self.f.registry
+        registration = self.response["registration"]
+        credential = self.response["background_read"]["credential"]
+        registration_id = registration["registration_id"]
+        row = registry._entries[registration_id]
+        owner, session = row.admission.owner, row.admission.session_id
+        self.assertTrue(registry.read(registration_id, credential)["success"])
+
+        targets = registry.begin_widget_end(owner, session)
+        self.assertEqual(len(targets), 1)
+        self.assertFalse(self.broadcast.callbacks)
+        self.assertFalse(registry.begin_widget_end(owner, session))
+        with self.assertRaises(SurfacePushError):
+            registry.read(registration_id, credential)
+        with self.assertRaises(SurfacePushError):
+            await registry.register(self.f.intent(2), row.admission)
+        with self.assertRaises(SurfacePushError):
+            await registry.signal_widget(row.admission, row.coordinate(), operation_id=targets[0][2])
+
+        await self.service.signal_widget_end(targets)
+        await self.service.signal_widget_end(targets)
+        self.assertEqual([action for action, _ in self.f.calls], ["register", "event"])
+        self.assertEqual(self.f.calls[-1][1]["event"], "widget_reload")
+
+    async def test_terminal_reload_is_withheld_after_original_registration_is_withdrawn(self):
+        registration = self.response["registration"]
+        row = self.f.registry._entries[registration["registration_id"]]
+        targets = self.f.registry.begin_widget_end(row.admission.owner, row.admission.session_id)
+        self.f.purpose.withdraw()
+        await self.service.signal_widget_end(targets)
+        self.assertEqual([action for action, _ in self.f.calls], ["register"])
+
     async def test_initial_snapshot_replay_and_progress_do_not_send_or_resubscribe(self):
         replay = await self.f.registry.register(self.f.intent(),self.f.admission)
         self.service.track_registration(replay)

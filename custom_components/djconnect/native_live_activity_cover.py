@@ -20,7 +20,7 @@ async def read_cover(controller, payload, headers):
     require(type(payload["revision"]) is int and 0 < payload["revision"] <= 2**53 - 1
             and all(type(payload[k]) is str and 0 < len(payload[k]) <= 128 for k in FIELDS - {"revision"})
             and re.fullmatch("[a-f0-9]{24}", payload["item_id"]), "invalid_request")
-    pair = controller.neutral._pair(headers)
+    pair = controller.neutral._activity_pair(headers)
     try:
         scope = controller.neutral._pair_key(pair)
         target = controller.confirmed.get((scope, payload["activity_id"]))

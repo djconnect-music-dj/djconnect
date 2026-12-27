@@ -5,6 +5,13 @@ The app fetches a current image directly from Core. Relay never receives the ima
 
 ## Ordinary Live Activity enrollment readiness
 
+Use the [Live Activity consent contract](docs/product/NATIVE_SURFACE_PUSH_V1.md#live-activity-consent-version-2)
+at `GET` and `POST /api/djconnect/v1/push/native/consent/live-activity`.
+Version 2 binds writes to the paired generation and current revision. On a
+recovered Widget-only generation, the client must also use the returned
+[Activity transport scope](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#live-activity-after-widget-recovery)
+for paired transport requests.
+
 Paired iPhone and iPad clients can check whether the production API can accept
 Live Activity enrollment for their current Session and signed environment.
 Core checks the committed device and consent around the read-only request.

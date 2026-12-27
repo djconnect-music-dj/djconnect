@@ -142,10 +142,11 @@ class WidgetPurposeAdoptions:
                 row.phase, row.read_secret = 'withdrawn', ''
         self.service.collect_signals()
 
-    def invalidate(self, owner=None, session_id=None):
+    def invalidate(self, owner=None, session_id=None, *, keep_purposes=()):
         for h in tuple(self._handles):
-            if owner is None or (h.key[0] == owner
-                    and h.key[2] == hashlib.sha256(session_id.encode()).hexdigest()):
+            if ((owner is None or (h.key[0] == owner
+                    and h.key[2] == hashlib.sha256(session_id.encode()).hexdigest()))
+                    and not any(h.purpose is purpose for purpose in keep_purposes)):
                 self.fence(h)
 
     def _check(self, h):
@@ -166,6 +167,8 @@ class WidgetPurposeAdoptions:
                 and self._latest.get(self._key(h)) is h,
                 'surface_widget_owner_changed', 503)
             latest = c.manager.current_active(c.active.owner_profile_id)
+            require(h.adopted or c.session_id not in service.registry.ending_sessions,
+                'surface_widget_owner_changed', 503)
             require(latest is not None and latest.session_id == c.session_id
                 and latest.broadcast is c.broadcast and latest.runtime_state.value == 'active'
                 and c.source_current(), 'surface_widget_owner_changed', 503)
@@ -226,7 +229,8 @@ class WidgetPurposeAdoptions:
             'surface_widget_owner_unavailable', 503)
         profile = storage.resolver().resolve_bound_device(identity['device_id'])
         active = service.manager.current_active(profile.profile_id)
-        require(active is not None, 'surface_widget_owner_unavailable', 503)
+        require(active is not None and active.session_id not in service.registry.ending_sessions,
+            'surface_widget_owner_unavailable', 503)
         owner = hashlib.sha256(profile.profile_id.encode()).hexdigest()
         device = hashlib.sha256(identity['device_id'].encode()).hexdigest()
         require(len(self._handles) < MAX_HANDLES

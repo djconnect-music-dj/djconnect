@@ -173,7 +173,7 @@ class NativeLiveActivityTarget:
             require(payload["update_scope"] in UPDATE_SCOPES, "invalid_request")
             target["update_scope"] = payload["update_scope"]
         attributes = _attributes(payload["attributes_utf8_b64u"], payload["presentation_id"])
-        pair = self.neutral._pair(headers)
+        pair = self.neutral._activity_pair(headers)
         pair.activity_cache_continuity = True
         marker = None
         try:
@@ -270,7 +270,7 @@ class NativeLiveActivityTarget:
         _b64(proof["key_id_b64"], 32, 32)
         _b64(proof["public_key_spki_b64"], 91, 91)
         _b64(proof["assertion_b64"], 1, 2048)
-        pair = self.neutral._pair(headers)
+        pair = self.neutral._activity_pair(headers)
         pair.activity_cache_continuity = True
         marker = None
         retained = False

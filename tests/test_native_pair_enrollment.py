@@ -250,6 +250,136 @@ class NativePairEnrollmentTests(unittest.IsolatedAsyncioTestCase):
         await self.settle()
         self.assertEqual(await self.live_activity_consent(), (503, {"error": "rich_unavailable"}))
 
+    async def activity_v2(self, *, extra_headers=None, **intent):
+        view = self.views["live-activity"]
+        headers = fixtures.Headers({**self.headers, "X-DJConnect-Live-Activity-Consent-Contract": "2",
+                                    **(extra_headers or {})})
+        if intent:
+            raw = json.dumps({"contract_version": 2, "operation_id": str(uuid.uuid4()), **intent}).encode()
+            headers["Content-Type"] = "application/json"
+            response = await view.post(SimpleNamespace(raw_path=view.url, headers=headers,
+                content=Body(raw), content_length=len(raw)))
+        else:
+            response = await view.get(SimpleNamespace(raw_path=view.url, headers=headers, can_read_body=False))
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        return response.status, json.loads(response.body)
+
+    async def test_activity_v2_ordinary_choice_has_exact_operation_and_no_version_downgrade(self):
+        status, initial = await self.activity_v2()
+        self.assertEqual(status, 200)
+        epoch = initial["consent_epoch"]
+        self.assertRegex(epoch, "^[a-f0-9]{64}$")
+        self.assertEqual(initial, {"contract_version": 2, "enabled": False, "revision": 0, "consent_epoch": epoch})
+        key = "X-DJConnect-Live-Activity-Consent-Contract"
+        selection = dict(enabled=True, expected_revision=0, expected_epoch=epoch, operation_id=str(uuid.uuid4()))
+        for headers in ({key: ["2", "2"]}, {key: "3"}, {key: "1"}):
+            self.assertEqual((await self.activity_v2(extra_headers=headers, **selection))[0], 400)
+        for invalid in ({"contract_version": 1}, {"expected_epoch": "Z" * 64}, {"expected_epoch": None},
+                        {"operation_id": "INVALID"}, {"operation_id": "00000000-0000-1000-8000-000000000001"}, {"unknown": 1}):
+            self.assertEqual((await self.activity_v2(**(selection | invalid)))[0], 400)
+        self.assertEqual((await self.activity_v2(enabled=True, expected_revision=0))[0], 400)
+        self.assertEqual((await self.activity_v2(extra_headers={"Authorization": "Bearer wrong"}))[0], 401)
+        expected = 200, {**initial, "enabled": True, "revision": 1, "operation_id": selection["operation_id"]}
+        self.assertEqual(await self.activity_v2(**selection), expected)
+        self.assertEqual(await self.activity_v2(), expected)
+        self.assertEqual(await self.activity_v2(**selection), expected)
+        self.assertEqual(await self.live_activity_consent(), (200, {"contract_version": 1, "enabled": True, "revision": 1}))
+        self.assertEqual((await self.live_activity_consent(enabled=False, expected_revision=1))[0], 200)
+        self.assertEqual((await self.activity_v2(**selection))[0], 409)
+
+    async def test_activity_v2_requires_new_choice_after_widget_recovery_and_never_promotes_widget(self):
+        from custom_components.djconnect.direct_rich_wire import RichError
+        from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
+
+        old_operation = str(uuid.uuid4())
+        self.assertEqual((await self.live_activity_consent(enabled=True, expected_revision=0,
+            operation_id=old_operation))[0], 200)
+        old = (await self.activity_v2())[1]["consent_epoch"]
+        previous, terminal = await self.retire_widget_for_v2()
+        widget = await self.widget_consent_v2(enabled=True, expected_revision=0, expected_epoch=terminal)
+        self.assertEqual(widget[0], 200)
+        self.assertEqual((await self.live_activity_consent())[0], 503)
+        status, initial = await self.activity_v2()
+        self.assertEqual(status, 200)
+        epoch = initial["consent_epoch"]
+        self.assertNotIn(epoch, (old, terminal, widget[1]["consent_epoch"]))
+        self.assertEqual(initial, {"contract_version": 2, "enabled": False, "revision": 0, "consent_epoch": epoch,
+                                   "activity_transport_epoch": epoch})
+        for stale in (old, terminal, widget[1]["consent_epoch"]):
+            self.assertEqual(await self.activity_v2(enabled=True, expected_revision=0, expected_epoch=stale),
+                             (409, {"error": "native_live_activity_consent_epoch_changed"}))
+        selection = dict(enabled=True, expected_revision=0, expected_epoch=epoch)
+        self.assertEqual((await self.activity_v2(**selection, activity_transport_epoch=epoch))[0], 400)
+        self.assertEqual((await self.activity_v2(**selection, operation_id=old_operation))[0], 409)
+        results = await asyncio.gather(self.activity_v2(**selection), self.activity_v2(**selection))
+        self.assertEqual(sorted(status for status, _ in results), [200, 409])
+        winner = next(r for r in results if r[0] == 200)
+        self.assertEqual(winner[1]["activity_transport_epoch"], epoch)
+        self.assertEqual(await self.activity_v2(), winner)
+        self.assertTrue(self.runtime.surface_pair_registration.widget_only)
+        self.assertEqual((await self.live_activity_consent(enabled=False, expected_revision=1))[0], 503)
+        with self.assertRaises(RichError):
+            fixtures.pair.capture_pair(self.hass, self.headers, device_id=self.runtime.pairing_device_id, client_type="ios")
+        self.assertIsNone(await previous.journal.read_recorded(previous.binding, self.entry.entry_id))
+        self.runtime.surface_pair_registration = None
+        await async_restore_pair_registration(self.hass, self.runtime)
+        self.assertEqual(await self.activity_v2(), winner)
+        off = await self.activity_v2(enabled=False, expected_revision=1, expected_epoch=epoch)
+        self.assertEqual(off[0], 200)
+        self.assertEqual(off[1]["activity_transport_epoch"], epoch)
+        self.assertEqual(await self.activity_v2(), off)
+        self.assertEqual((await self.activity_v2(**selection, operation_id=winner[1]["operation_id"]))[0], 409)
+        self.assertEqual(await self.widget_consent_v2(), (200, {k: v for k, v in widget[1].items() if k != "operation_id"}))
+        self.assertEqual((self.calls, self.publications), ([], []))
+
+    async def test_activity_v2_rechecks_widget_relation_for_consent_status_and_withdrawal(self):
+        from custom_components.djconnect.native_live_activity_consent import (
+            live_activity_consent_generation, live_activity_withdrawn_generation, require_live_activity_withdrawal,
+        )
+        from custom_components.djconnect.push_channel_status import read_live_activity_choice
+
+        _, terminal = await self.retire_widget_for_v2()
+        self.assertEqual((await self.widget_consent_v2(enabled=True, expected_revision=0, expected_epoch=terminal))[0], 200)
+        epoch = (await self.activity_v2())[1]["consent_epoch"]
+        pair = fixtures.pair.capture_widget_pair(self.hass, self.headers,
+            device_id=self.runtime.pairing_device_id, client_type="ios")
+        self.addCleanup(pair.retire)
+        with self.assertRaises(SurfacePushError):
+            await live_activity_consent_generation(pair, service_current=pair.current)
+        self.assertEqual((await self.activity_v2(enabled=True, expected_revision=0, expected_epoch=epoch))[0], 200)
+        original = await live_activity_consent_generation(pair, service_current=pair.current)
+        status, off = await self.activity_v2(enabled=False, expected_revision=1, expected_epoch=epoch)
+        self.assertEqual(status, 200)
+        intent = {"operation_id": off["operation_id"], "revision": 2, "service_current": pair.current}
+        self.assertEqual(await live_activity_withdrawn_generation(pair, **intent), original)
+        await require_live_activity_withdrawal(pair, original, off["operation_id"], service_current=pair.current)
+
+        def detach(tx):
+            tx.execute("UPDATE djconnect_native_widget_epochs SET ordinary_binding=? WHERE entry_id=?",
+                       ("0" * 64, self.entry.entry_id))
+
+        await self.persistence.async_in_transaction(detach)
+        self.assertTrue(pair.current())
+        self.assertEqual(await self.activity_v2(), (403, {"error": "native_pair_changed"}))
+        self.assertEqual((await self.activity_v2(enabled=True, expected_revision=2, expected_epoch=epoch))[0], 403)
+        with self.assertRaises(SurfacePushError):
+            await self.persistence.async_in_transaction(lambda tx: read_live_activity_choice(tx, pair))
+        with self.assertRaises(SurfacePushError):
+            await live_activity_withdrawn_generation(pair, **intent)
+        with self.assertRaises(SurfacePushError):
+            await require_live_activity_withdrawal(pair, original, off["operation_id"], service_current=pair.current)
+
+    async def test_activity_v2_rechecks_durable_ordinary_pair_before_widget_only_write(self):
+        _, terminal = await self.retire_widget_for_v2()
+        self.assertEqual((await self.widget_consent_v2(enabled=True, expected_revision=0, expected_epoch=terminal))[0], 200)
+        initial = await self.activity_v2()
+        self.path.write_text(json.dumps({"data": {"entries": []}}))
+        self.assertEqual((await self.activity_v2())[0], 503)
+        self.assertEqual((await self.activity_v2(enabled=True, expected_revision=0,
+            expected_epoch=initial[1]["consent_epoch"]))[0], 503)
+        self.save_credential()
+        self.assertEqual(await self.activity_v2(), initial)
+
     async def widget_consent_v2(self, *, enabled=None, expected_revision=None, expected_epoch=None,
                                 operation_id=None, extra_headers=None):
         view = self.views["widgetkit"]

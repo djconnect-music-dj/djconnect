@@ -41,6 +41,54 @@ class DirectRichContextTests(unittest.IsolatedAsyncioTestCase):
         else:
             sys.modules['custom_components.djconnect.const'] = cls.previous_const
 
+    async def restore_widget_only(self, enrollment=None):
+        import uuid
+        from custom_components.djconnect.direct_rich_wire import canonical
+        from custom_components.djconnect.native_pair_enrollment import KEY, NativePairEnrollment
+        from custom_components.djconnect.native_widget_consent_epoch import WidgetEpochRetired
+        from custom_components.djconnect.surface_pair_journal import async_restore_pair_registration
+        from custom_components.djconnect.surface_registration import PairingRetirement
+
+        path = Path(self.temp.name) / "core.config_entries"
+        path.write_bytes(canonical({"data": {"entries": [{"entry_id": self.entry.entry_id,
+            "domain": "djconnect", "data": self.entry.data, "options": self.entry.options}]}}))
+        self.hass.config = SimpleNamespace(path=lambda *_: path)
+        self.hass.async_add_executor_job = asyncio.to_thread
+        if enrollment is None:
+            enrollment = NativePairEnrollment(self.hass, transport=None, selection=object())
+        self.domain[KEY] = enrollment
+        original = self.runtime.surface_pair_registration
+        original.retire()
+        while original.tasks:
+            await asyncio.gather(*tuple(original.tasks))
+        self.runtime.surface_registration_retirement.retire()
+        with self.assertRaises(WidgetEpochRetired) as terminal:
+            await enrollment.consent(self.headers, contract_version=2)
+        await enrollment.consent(self.headers, contract_version=2, enabled=True,
+            operation_id=str(uuid.uuid4()), expected_revision=0, expected_epoch=terminal.exception.epoch)
+
+        # Restore the actual SQLite record, including its distinct Widget-only epoch.
+        enrolled = self.runtime.surface_pair_registration
+        self.runtime.surface_pair_registration = None
+        self.runtime.surface_registration_retirement = PairingRetirement()
+        await async_restore_pair_registration(self.hass, self.runtime)
+        restored = self.runtime.surface_pair_registration
+        self.assertIsNot(restored, enrolled)
+        self.assertTrue(restored.widget_only)
+        self.assertEqual(restored.acknowledgement, enrolled.acknowledgement)
+        self.assertNotEqual(restored.binding, original.binding)
+        initial = await enrollment.live_activity_consent(self.headers, contract_version=2)
+        self.assertEqual((initial["enabled"], initial["revision"]), (False, 0))
+
+        async def choose_activity(enabled, revision):
+            result = await enrollment.live_activity_consent(self.headers, contract_version=2,
+                enabled=enabled, expected_revision=revision, expected_epoch=initial["consent_epoch"],
+                operation_id=str(uuid.uuid4()))
+            self.assertEqual((result["enabled"], result["revision"]), (enabled, revision + 1))
+            return result
+
+        return enrollment, choose_activity
+
     async def asyncSetUp(self):
         self.maintenance = patch('custom_components.djconnect.session_history_maintenance.schedule_history_maintenance')
         self.maintenance.start()

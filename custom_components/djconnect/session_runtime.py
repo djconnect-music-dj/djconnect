@@ -10930,8 +10930,10 @@ class SessionRuntimeManager:
                 return None
             original_end = retire_for_end(active, original_end)
             surface_service = getattr(self,"_surface_push_service",None)
-            if surface_service is not None:
-                surface_service.invalidate_session(owner_profile_id,active.session_id)
+            widget_targets = (
+                surface_service.begin_widget_end(owner_profile_id, active.session_id)
+                if surface_service is not None else ()
+            )
             visual_key = (owner_profile_id, active.session_id)
             visual_withdrawal = self._visual_withdrawals.pop(visual_key, None)
             if visual_withdrawal is not None:
@@ -10942,19 +10944,31 @@ class SessionRuntimeManager:
                     visual_withdrawal[1]()
                 except Exception:
                     pass  # No body/exception logging or baseline-end failure.
-            if self._persistent_sessions is not None:
-                try:
-                    terminal = await self._persistent_sessions.async_transition(
-                        owner_profile_id,active.session_id,PERSISTENT_SESSION_ENDED,
-                        historical_projections=self._historical_projections,
-                    )
-                except (Exception, asyncio.CancelledError):
+            widget_end_cancelled = False
+            try:
+                if self._persistent_sessions is not None:
+                    try:
+                        terminal = await self._persistent_sessions.async_transition(
+                            owner_profile_id,active.session_id,PERSISTENT_SESSION_ENDED,
+                            historical_projections=self._historical_projections,
+                        )
+                    except (Exception, asyncio.CancelledError):
+                        abandon_activity_ends(activity_ends)
+                        release_end(active, original_end)
+                        raise
+                    release_activity_ends(self, active, terminal, activity_ends)
+                    if (widget_targets and terminal is not None and terminal.lifecycle_status == PERSISTENT_SESSION_ENDED
+                            and terminal.session_id == active.session_id and terminal.owner_profile_id == owner_profile_id):
+                        try:
+                            await surface_service.signal_widget_end(widget_targets)
+                        except asyncio.CancelledError:
+                            # The durable end already committed. Dispose of the runtime before propagating cancellation.
+                            widget_end_cancelled = True
+                else:
                     abandon_activity_ends(activity_ends)
-                    release_end(active, original_end)
-                    raise
-                release_activity_ends(self, active, terminal, activity_ends)
-            else:
-                abandon_activity_ends(activity_ends)
+            finally:
+                if surface_service is not None:
+                    surface_service.invalidate_session(owner_profile_id, active.session_id)
             self._display_admission.revoke_session(active.session_id)
             await publish(self, active, original_end)
             self._opening_tasks.pop(active.session_id, None)
@@ -10992,6 +11006,8 @@ class SessionRuntimeManager:
             self._pending_settings_confirmations.pop(owner_profile_id, None)
             self._visual_ending.discard(visual_key)
             self._history_source_contexts.pop(session_id, None)
+            if widget_end_cancelled:
+                raise asyncio.CancelledError
             return ended
 
 

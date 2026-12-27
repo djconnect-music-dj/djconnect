@@ -184,7 +184,7 @@ class OrdinaryHostWakeEnrollment:
         # This independent task owns only its authenticated capture.
         negative = None
         try:
-            negative = self.neutral._pair(headers)
+            negative = self.neutral._activity_pair(headers)
             require(negative.registration is pair.registration and negative.acknowledgement is pair.acknowledgement,
                 ERROR, 403)
             work = self._publish_withdrawal(negative, off_operation, revision)
@@ -273,7 +273,7 @@ class OrdinaryHostWakeEnrollment:
     async def perform(self, action, payload, headers):
         self._selected()
         self._retire_expired()
-        pair = self.neutral._pair(headers)
+        pair = self.neutral._activity_pair(headers)
         if action == "witness/challenge":
             return await self._begin(pair, payload)
         try:
@@ -317,7 +317,7 @@ class OrdinaryHostWakeEnrollment:
         first = role.witness
         require(role.successor is None and not role.origin_started and role.receipt is not None
             and role.neutral_identity is not None and first.consent is not None, ERROR, 409)
-        pair = self.neutral._pair(headers)
+        pair = self.neutral._activity_pair(headers)
         try:
             successor = OrdinaryHostWakeWitness(self.neutral, pair, display=first.display, **first.native)
             role.successor = successor
