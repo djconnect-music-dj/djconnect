@@ -216,12 +216,19 @@ class NativeLiveActivityConsentView(HomeAssistantView):
     def __init__(self, hass):
         self.hass = hass
 
+    @staticmethod
+    def _version(headers):
+        values = headers.getall("X-DJConnect-Live-Activity-Consent-Contract", [])
+        require(values in ([], ["1"], ["2"]), "invalid_request")
+        return 2 if values == ["2"] else 1
+
     async def get(self, request):
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
             require(not request.can_read_body, "invalid_request")
-            return _response(await service.live_activity_consent(request.headers))
+            return _response(await service.live_activity_consent(
+                request.headers, contract_version=self._version(request.headers)))
         except Exception as error:
             return _failed(error)
 
@@ -229,11 +236,13 @@ class NativeLiveActivityConsentView(HomeAssistantView):
         try:
             service = _selected_service(self.hass)
             _request_headers(request, self.url)
-            payload = await _payload(
-                request, limit=1024, fields={"enabled", "operation_id", "expected_revision"},
-            )
+            version = self._version(request.headers)
+            fields = {"enabled", "operation_id", "expected_revision"}
+            if version == 2:
+                fields.add("expected_epoch")
+            payload = await _payload(request, limit=1024, fields=fields, version=version)
             require(type(payload["operation_id"]) is str, "invalid_request")
-            return _response(await service.live_activity_consent(request.headers, **payload))
+            return _response(await service.live_activity_consent(request.headers, contract_version=version, **payload))
         except Exception as error:
             return _failed(error)
 
@@ -336,9 +345,8 @@ class NativeAlertConsentView(HomeAssistantView):
             service = _selected_service(self.hass)
             controller = getattr(service, "_ordinary_alert_consent", None)
             require(type(controller) is OrdinaryAlertConsentProofs, "ordinary_alert_consent_unavailable", 503)
-            pair = controller.neutral._pair(request.headers)
-            require(pair.client_type in ("ios", "macos") and pair.current(), "ordinary_alert_consent_unavailable", 403)
-            return _response({"version": 1, "not_dispatched_readback": True})
+            require(not getattr(request, "can_read_body", False), "invalid_request")
+            return _response(await controller.neutral.alert_capability(request.headers))
         except Exception as error:
             return _failed(error)
 

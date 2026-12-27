@@ -45,11 +45,23 @@ def _matches(pattern, value):
     return type(value) is str and re.fullmatch(pattern, value) is not None
 
 
+def _read_saved_config_entries(path):
+    """Allow a brief missing file during HA storage replacement, in the executor."""
+    config_path = Path(path)
+    for delay in (0.05, 0.1, 0.2):
+        try:
+            with config_path.open("rb") as stream:
+                return json.load(stream)["data"]["entries"]
+        except FileNotFoundError:
+            time.sleep(delay)
+    with config_path.open("rb") as stream:
+        return json.load(stream)["data"]["entries"]
+
+
 def _read_entry(path, entry_id, coordinates):
     try:
-        with Path(path).open("rb") as stream:
-            document = json.load(stream)
-        rows = [row for row in document["data"]["entries"] if row["entry_id"] == entry_id]
+        entries = _read_saved_config_entries(path)
+        rows = [row for row in entries if row["entry_id"] == entry_id]
         if len(rows) != 1 or rows[0]["domain"] != "djconnect":
             return False
         row = rows[0]
@@ -380,26 +392,33 @@ class NativePairEnrollment:
         finally:
             self.bootstrap_pending.remove(install_id)
 
-    async def live_activity_consent(self, headers, **intent):
+    async def live_activity_consent(self, headers, *, contract_version=1, **intent):
         from .native_live_activity_consent import live_activity_consent
 
         device_id = one_header(headers, "X-DJConnect-Device-ID")
         client_type = one_header(headers, "X-DJConnect-Client-Type")
         require(client_type == "ios", "native_live_activity_platform_unsupported", 403)
-        pair = capture_pair(self.hass, headers, device_id=device_id, client_type=client_type)
+        capture = capture_widget_pair if contract_version == 2 else capture_pair
+        pair = capture(self.hass, headers, device_id=device_id, client_type=client_type)
         retained = False
         try:
             await _durable_pair(pair)
             result = await live_activity_consent(
-                pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self, **intent,
+                pair, service_current=lambda: self.hass.data.get("djconnect", {}).get(KEY) is self,
+                contract_version=contract_version, **intent,
             )
             if intent.get("enabled") is False:
-                ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
-                if ordinary_host_wake is not None:
-                    ordinary_host_wake.withdraw_pair_consent(pair, result, headers)
-                target = getattr(self, "_live_activity_target", None)
-                if target is not None:
-                    retained = target.withdraw_pair_consent(pair, result)
+                from .direct_rich_pair import retire_recovered_activity
+
+                try:
+                    ordinary_host_wake = getattr(self, "_ordinary_host_wake", None)
+                    if ordinary_host_wake is not None:
+                        ordinary_host_wake.withdraw_pair_consent(pair, result, headers)
+                    target = getattr(self, "_live_activity_target", None)
+                    if target is not None:
+                        retained = target.withdraw_pair_consent(pair, result)
+                finally:
+                    retire_recovered_activity(pair, result["revision"])
             return result
         finally:
             if not retained:

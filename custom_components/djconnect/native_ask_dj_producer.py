@@ -53,7 +53,7 @@ class OrdinaryAskDJProducer:
         now = neutral._wall_ms
         clock = service.monotonic
         epoch = neutral._epoch
-        pair = neutral._pair(headers)
+        pair = neutral._alert_pair(headers, event=True)
         require(client_type in ("ios", "macos") and pair.client_type == client_type and pair.runtime is runtime
                 and pair.device_id == device_id and isinstance(owner_profile_id, str)
                 and bool(owner_profile_id), _ERROR, 403)
@@ -73,7 +73,7 @@ class OrdinaryAskDJProducer:
         require(binding is not None and pair.current() and is_current(), _ERROR, 403)
         # Recover only the read-only credential lookup across an explicitly
         # recognized cache write. Every later publication guard stays strict.
-        resolved = await neutral.custody.credential_for_status_read(pair, lambda: neutral._pair(headers))
+        resolved = await neutral.custody.credential_for_status_read(pair, lambda: neutral._alert_pair(headers, event=True))
         pair = resolved.pair
         require(neutral._epoch is epoch and neutral._pair_key(pair) == pair_key
                 and owner() == binding and is_current(), _ERROR, 403)

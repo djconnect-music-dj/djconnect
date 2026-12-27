@@ -251,12 +251,13 @@ class DirectRichContext:
         return attempt
 
 
-def capture_context(hass, headers, *, device_id, client_type, session_id):
-    from .direct_rich_pair import capture_pair
+def capture_context(hass, headers, *, device_id, client_type, session_id, activity=False):
+    from .direct_rich_pair import capture_activity_pair, capture_pair
     from .profile_observation import capture_committed_lifetime
     from .profile_backend import profile_backend_entry_id
     from .session_runtime import SessionRuntimeManager
-    pair = capture_pair(hass, headers, device_id=device_id, client_type=client_type)
+    capture = capture_activity_pair if activity else capture_pair
+    pair = capture(hass, headers, device_id=device_id, client_type=client_type)
     profile = None
     try:
         profile = capture_committed_lifetime(hass)

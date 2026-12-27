@@ -421,23 +421,49 @@ class SurfacePushService:
         result.validate()
         return result
 
-    def invalidate_session(self, owner, session_id):
-        """Latch original grants before Session teardown can yield or fail."""
+    def begin_widget_end(self, owner, session_id):
         import hashlib
         owner_binding = hashlib.sha256(owner.encode()).hexdigest()
-        self.contexts.invalidate(owner_binding, session_id)
-        self._widget_adoptions.invalidate(owner_binding, session_id)
-        for key,purpose in tuple(self._purposes.items()):
-            if key[0]==owner_binding and key[3]==session_id:
-                purpose.withdraw()
-                self._purposes.pop(key,None)
-        for row in self.registry._entries.values():
-            if row.admission.owner==owner_binding and row.admission.session_id==session_id:
-                row.admission.purpose.withdraw()
-                row.phase,row.read_secret = "withdrawn",""
-                row.retained_read = None
+        targets = self.registry.begin_widget_end(owner_binding, session_id)
+        self._withdraw_session_surfaces(owner_binding, session_id,
+                                        keep_purposes=tuple(admission.purpose for admission, _, _ in targets))
+        return targets
 
+    async def signal_widget_end(self, targets):
+        async def send(target):
+            admission, coordinate, operation = target
+            await self.registry.signal_widget(
+                admission, coordinate, operation_id=operation, terminal=True,
+            )
+
+        # A best-effort reload must not hold up committed Session teardown.
+        with suppress(TimeoutError):
+            async with asyncio.timeout(4):
+                await asyncio.gather(*(send(target) for target in targets), return_exceptions=True)
+
+    def _withdraw_session_surfaces(self, owner_binding, session_id, *, keep_purposes=()):
+        def keep(purpose):
+            return any(purpose is retained for retained in keep_purposes)
+
+        self.contexts.invalidate(owner_binding, session_id)
+        self._widget_adoptions.invalidate(owner_binding, session_id, keep_purposes=keep_purposes)
+        for key, purpose in tuple(self._purposes.items()):
+            if key[0] == owner_binding and key[3] == session_id and not keep(purpose):
+                purpose.withdraw()
+                self._purposes.pop(key, None)
+        for row in self.registry._entries.values():
+            if (row.admission.owner == owner_binding and row.admission.session_id == session_id
+                    and not keep(row.admission.purpose)):
+                row.admission.purpose.withdraw()
+                row.phase, row.read_secret = "withdrawn", ""
+                row.retained_read = None
         self.collect_signals()
+
+    def invalidate_session(self, owner, session_id):
+        """Close the final signaling window and discard the original credentials."""
+        import hashlib
+        self._withdraw_session_surfaces(hashlib.sha256(owner.encode()).hexdigest(), session_id)
+        self.registry.ending_sessions.discard(session_id)
 
     def invalidate_entry(self, entry_id):
         """Entry unload conservatively withdraws all process-local surfaces.

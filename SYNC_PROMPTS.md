@@ -1,3 +1,29 @@
+## Native push compatibility for the artwork redraw
+
+Relay includes the exact APNs ordering timestamp as the optional
+`activity_update_timestamp` field in private ActivityKit playback state for
+signed Apple builds 40641 and later. The Apple client uses that timestamp
+only when redrawing artwork for the exact current frame. The original source
+observation and expiry continue to control progress and retention. Neutral
+updates and older signed builds keep their original wire shape.
+
+## 2026-12-24 — Alert recovery after Widget recovery
+
+Use [paired alert discovery](docs/product/AUTOMATIC_PAIRED_SURFACE_REGISTRATION.md#alert-recovery-on-a-restored-pair)
+for Ask DJ and Moments. Preserve the current HA pairing and a single neutral
+transport per generation. Verify each channel independently with its existing
+alert consent protocol. Keep retired owners, choices and targets closed.
+
+## 2026-12-24 — Live Activity consent after Widget recovery
+
+Use [Live Activity consent version 2](docs/product/NATIVE_SURFACE_PUSH_V1.md#live-activity-consent-version-2)
+in Core and the iPhone and iPad clients. Keep the existing pairing and require
+a separate choice for Live Activity when the Widget generation has changed.
+Confirm the exact operation, revision and pairing generation before enrollment.
+Scope the transport key to the returned Activity epoch when present.
+Test withdrawal while enrollment is in flight, recovery after a lost response,
+and retrieval of the current cover. Keep the Relay contract unchanged.
+
 ## 2026-12-24 — Push recovery and Session changes
 
 Use the [five-route inventory](docs/technical/inventory/push_routes.json).
