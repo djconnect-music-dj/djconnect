@@ -1,0 +1,48 @@
+{
+  "approval": {
+    "authority_record": "The owner requested private Apple 4.1.52 build 40643 for the enrolled MacBook, iPad mini and iPhone. This protected descriptor is for signing and verification only. The Mac signing runner does not select an installation target.",
+    "effect": "Signing evidence only for macmini. No installation, delivery or distribution.",
+    "state": "REQUIRES_PROTECTED_DESCRIPTOR"
+  },
+  "artifact_bindings": [
+    {
+      "artifact_id": "958903242",
+      "artifact_sha256": "09b0e2c3c8f86e17818dad2c1934ac7140da4cbe0382e85c55d0e0484835859c",
+      "github_release_asset_id": 958903242,
+      "github_repository_id": 1444773078,
+      "paired_watch_validation": "disabled",
+      "signing": "local_developer_provisioning_required",
+      "target": "apple_private_device",
+      "target_device": "macmini"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "macmini"
+    ]
+  },
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.52-40643-mac-mini",
+  "platform_version": "4.1",
+  "private_release_evidence": {
+    "main_ci_run": 52306151442,
+    "packaging_attempt": 1,
+    "packaging_evidence_artifact_id": 18057083819,
+    "packaging_run": 52311500426,
+    "release_id": 500979367,
+    "release_tag": "apple-internal-4.1.52-40643-bd059715"
+  },
+  "release_profile": "INTERNAL_RELEASE",
+  "release_version": "4.1.52",
+  "repositories": [
+    {
+      "build_number": "40643",
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "bd059715b711c0a8c251ceb1f9b7659628f4d6ab",
+      "version": "4.1.52"
+    }
+  ],
+  "schema_version": 1,
+  "status": "PROTECTED_CORE_REVIEW_REQUIRED"
+}
