@@ -162,6 +162,21 @@ class IssuerHTTPBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("lane=widget_first_key phase=response_body http_status=200 failure=timeout", logs.output[0])
         self.assertNotIn("fixture-private", logs.output[0])
 
+    async def test_widget_role_diagnostics_distinguish_selection_and_enrolment(self):
+        for suffix, lane in (("project-widget-role/status", "widget_role_selection"),
+                             ("enrol", "widget_role_enrolment")):
+            with self.subTest(lane=lane):
+                self.status, self.raw = 403, b"fixture-private-response"
+                with self.assertLogs("custom_components.djconnect.surface_issuer_transport", "WARNING") as logs:
+                    with self.assertRaisesRegex(SurfacePushError, "surface_issuer_outcome_unknown"):
+                        await self.transport._post(self.original.origin,
+                            "/v1/push/native/installation/issuer/" + suffix, {"proof": "fixture-private-proof"},
+                            {"Authorization": "Bearer fixture-private-token"}, guard=self.guard, deadline=110.0)
+                self.assertIn(f"lane={lane} phase=response_status http_status=403", logs.output[0])
+                self.assertNotIn("fixture-private", logs.output[0])
+                self.assertNotIn("X-DJConnect-Registration-Diagnostic", self.calls[-1][1]["headers"])
+        self.assertEqual(self.reads, 0)
+
     async def test_registration_reads_only_one_allowlisted_relay_diagnostic(self):
         transport = InstallationHTTPS(monotonic=lambda: 100.0)
         self.status = 503
