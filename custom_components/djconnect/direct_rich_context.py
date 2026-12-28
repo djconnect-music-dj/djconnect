@@ -120,7 +120,7 @@ class RichReadAttempt:
         if not (source if source is not None else self.snapshot).current():
             return False
         try:
-            _snapshot, active = self.context._inspect()
+            _snapshot, active = self.context._inspect(session_only=True)
         except RichError:
             return False
         return not self.closed and active is self.active
@@ -188,7 +188,7 @@ class DirectRichContext:
             if name != "retired":
                 setattr(self, name, None)
 
-    def _inspect(self, *, retained_activity=False):
+    def _inspect(self, *, retained_activity=False, session_only=False):
         from .profile_observation import ProfileObservationUnavailable
         from .profile_backend import profile_backend_entry_id
         from .client_retirement import is_retired_entry
@@ -232,7 +232,7 @@ class DirectRichContext:
             require(self.manager.receiver_entry_generation(self.pair.entry.entry_id)
                 == getattr(self.pair.runtime, "_receiver_end_generation", 0), "rich_not_allowed", 403)
             if (self.manager._lock.locked() or self.owner in self.manager._pending_settings_confirmations
-                    or self.broadcast.content_pending):
+                    or (not session_only and self.broadcast.content_pending)):
                 raise RichError("rich_frame_unavailable", 503)
             require(snapshot.current(), "rich_frame_unavailable", 503)
             return snapshot, active
@@ -244,14 +244,14 @@ class DirectRichContext:
             self.retire()
             raise RichError("rich_unavailable", 503) from None
 
-    def attempt(self):
-        snapshot, active = self._inspect()
+    def attempt(self, *, session_only=False):
+        snapshot, active = self._inspect(session_only=session_only)
         attempt = RichReadAttempt(self, snapshot, active, _stamp(active))
         self.attempts.add(attempt)
         return attempt
 
 
-def capture_context(hass, headers, *, device_id, client_type, session_id, activity=False):
+def capture_context(hass, headers, *, device_id, client_type, session_id, activity=False, session_only=False):
     from .direct_rich_pair import capture_activity_pair, capture_pair
     from .profile_observation import capture_committed_lifetime
     from .profile_backend import profile_backend_entry_id
@@ -281,7 +281,7 @@ def capture_context(hass, headers, *, device_id, client_type, session_id, activi
         context = DirectRichContext(pair, profile, relation, owner, device_id, client_type,
             manager, session_id, active.broadcast, tuple(sorted(source.items())), provider,
             entry, entry.data, entry.options, getattr(provider, "_receiver_end_generation", 0), _EPOCH)
-        context.attempt()
+        context.attempt(session_only=session_only)
         _contexts.add(context)
         return context
     except BaseException as error:

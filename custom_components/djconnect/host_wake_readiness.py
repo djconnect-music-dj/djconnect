@@ -30,7 +30,7 @@ def _readiness_attempt(context):
     # Session availability grants no frame. Pin the original committed source
     # across cached Profile reads only. A write, even of identical values,
     # invalidates it. The separate rich frame still requires its exact snapshot.
-    attempt = context.attempt()
+    attempt = context.attempt(session_only=True)
     snapshot = attempt.snapshot
     return attempt, CommittedSourceObservation(snapshot, snapshot.owner.source_revision)
 
@@ -122,7 +122,7 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
     require(client_type == "ios", "native_live_activity_platform_unsupported", 403)
     context = capture_context(
         hass, headers, device_id=one_header(headers, "X-DJConnect-Device-ID"),
-        client_type=client_type, session_id=session_id, activity=True,
+        client_type=client_type, session_id=session_id, activity=True, session_only=True,
     )
     try:
         attempt, profile_snapshot = _readiness_attempt(context)
@@ -145,7 +145,7 @@ async def read_live_activity_readiness(hass, headers, *, session_id, platform, a
             nonlocal context, attempt, profile_snapshot
             require(original_profile.current(), _UNAVAILABLE, 503)
             successor = capture_context(hass, headers, device_id=pair_device, client_type=client_type,
-                                        session_id=session_id, activity=True)
+                                        session_id=session_id, activity=True, session_only=True)
             try:
                 next_attempt, next_profile = _readiness_attempt(successor)
                 require(next_attempt.active is active

@@ -196,6 +196,15 @@ class ReadinessTests(fixture.DirectRichContextTests):
         self.assertTrue(result["ready"])
         self.assertEqual(result["token_role"], "live_activity_update")
 
+    async def test_live_activity_readiness_survives_pending_playback_content(self):
+        await self.consent(True, 0)
+        async def make_content_pending():
+            self.active.broadcast.content_pending = True
+        with self.transport(self.reply_session(before_headers=make_content_pending)):
+            response = await self.get()
+        self.assertEqual(response.status, 200)
+        self.assertTrue(json.loads(response.body)["ready"])
+
     async def test_durable_preflight_rechecks_after_diagnostic_config_cache_write(self):
         from custom_components.djconnect.const import CONF_LAST_DEVICE_STATUS
         from custom_components.djconnect.native_pair_enrollment import _read_entry
