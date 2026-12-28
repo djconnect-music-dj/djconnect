@@ -69,6 +69,10 @@ _REGISTRATION_LANES = {
     _FIRST_KEY_REGISTER: "widget_first_key",
     "/v1/push/native/installation/transport/register": "paired_transport",
 }
+_WIDGET_ROLE_DIAGNOSTIC_LANES = {
+    "/v1/push/native/installation/issuer/project-widget-role/status": "widget_role_selection",
+    "/v1/push/native/installation/issuer/enrol": "widget_role_enrolment",
+}
 _REGISTRATION_DIAGNOSTIC_HEADER = "X-DJConnect-Registration-Diagnostic"
 _REGISTRATION_DIAGNOSTICS = frozenset({
     "apple_attestation", "apple_certificate_status", "release_policy", "signed_release",
@@ -113,9 +117,9 @@ class IssuerHTTPS(IssuerTransport):
         guard()
         remaining = min(10.0, deadline - self.monotonic())
         require(0 < remaining <= 10, 'surface_issuer_reply_expired')
-        lane = _REGISTRATION_LANES.get(path)
+        lane = _REGISTRATION_LANES.get(path) or _WIDGET_ROLE_DIAGNOSTIC_LANES.get(path)
         phase, status, response_format, relay_ray, relay_diagnostic = "connect", None, None, None, None
-        registration_headers = {_REGISTRATION_DIAGNOSTIC_HEADER: "1"} if lane else {}
+        registration_headers = {_REGISTRATION_DIAGNOSTIC_HEADER: "1"} if path in _REGISTRATION_LANES else {}
         try:
             async with asyncio.timeout(remaining):
                 # A per-attempt session has no persistent connection to retry,

@@ -1,5 +1,6 @@
 """Closed Direct rich routes; normal setup owns the sole warm service."""
 import asyncio
+import logging
 import time
 
 from aiohttp import web
@@ -8,6 +9,7 @@ from homeassistant.components.http import HomeAssistantView
 from .direct_rich_runtime import KEY, DirectRichService
 from .direct_rich_wire import BASE, REQUEST_BYTES, RichError, canonical, one_header, parse, require
 
+_LOGGER = logging.getLogger(__name__)
 HEADERS = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
 
 
@@ -56,6 +58,9 @@ class DirectRichView(HomeAssistantView):
             raise
         except Exception as error:
             public = error if isinstance(error, RichError) else RichError("rich_unavailable", 503)
+            if self.operation == "authorize" and payload is not None and payload["surface"] == "live_activity":
+                _LOGGER.debug("Live Activity session authorization failed http_status=%s reason=%s",
+                              public.status, public.code)
             return web.Response(body=canonical({"success": False, "contract_version": 1, "error": public.code}),
                 status=public.status, content_type="application/json", headers=HEADERS)
         finally:
