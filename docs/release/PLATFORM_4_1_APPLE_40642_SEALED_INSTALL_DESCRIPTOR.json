@@ -1,0 +1,105 @@
+{
+  "build": "40642",
+  "operation": "install_exact_existing_signed_package_only",
+  "product_sha": "030ce15703e2068a224a1b6f94082b08918f704c",
+  "signing_workflow_sha": "494a172db0b738c91b5b4dd77f6a95eadbb57dd7",
+  "targets": {
+    "ipad-mini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "18038415036",
+          "receipt_sha256": "9cccc90750100f570d372ce76b382ab0511067377292e3fb6c2511dc059d99bf",
+          "zip_digest": "sha256:74beac3eb8de33abeec4c31c43011215377a93bcd688b5648b93c6a19b9aa67d"
+        },
+        "verification": {
+          "id": "18035604303",
+          "receipt_sha256": "abb9941d009133a2e8288b617981b1c92d9d5946fef5aa9b034d626ac1e3c5de",
+          "zip_digest": "sha256:b1fd7d49ee4b6133e4cb8db5e148cf8e569d088c199229efaa23c2faca4be4a3"
+        }
+      },
+      "signed_tree_sha256": "1e851e867e59cc98252e6f588874beddbd4821cefaebd01ba8a38f4858228f7d",
+      "signed_zip_bytes": 31055519,
+      "signed_zip_sha256": "3a0148fdb563be9ed55470e4dd6b1c21cf127458be88a225d99077b235629dbc",
+      "signing_core_sha": "aa37b2c5b7a858899503cd173f79dc192e7d8db1",
+      "signing_job": "161624595244",
+      "signing_run": "52264019790",
+      "signing_target": "ipad-mini",
+      "target_manifest_sha256": "d2582ceb5aa0374310e48e1159ce0ff76329180a74b270da542156c2eaebcd19",
+      "unsigned_zip_sha256": "4740b0eb884bf546fac135a7b7d2dbecc087a6cfd83cff6cf88728686acc9011"
+    },
+    "iphone": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "18038540756",
+          "receipt_sha256": "67c09271aaf44e050b873b98d77095aa6c52701eb39a863e6ed22d2e97fb0825",
+          "zip_digest": "sha256:24fce0378782c7710772c5e20bc5459632a764f93d55981c53ded61b8d617d90"
+        },
+        "verification": {
+          "id": "18038550818",
+          "receipt_sha256": "4795d156333e4dbeb2528633195581730ed8316654e3078656dfe971ac986988",
+          "zip_digest": "sha256:c8e81e651631a97fabc5d264d2e6e210112dae5696ded46438210c7ddf864e4d"
+        }
+      },
+      "signed_tree_sha256": "716a3dc302cbe2f85747be660f781fdb51c8e974e158d19287456183a7522d0a",
+      "signed_zip_bytes": 68787466,
+      "signed_zip_sha256": "4fdae0303746cb7322e70203b41bb6a5a56967e6d392707c5378d96a7e7681d3",
+      "signing_core_sha": "aa37b2c5b7a858899503cd173f79dc192e7d8db1",
+      "signing_job": "161628990511",
+      "signing_run": "52265372862",
+      "signing_target": "iphone",
+      "target_manifest_sha256": "a63a9507859351d313b411e7261befa6e6ab04de9aea34880b0afd823ffe3931",
+      "unsigned_zip_sha256": "4740b0eb884bf546fac135a7b7d2dbecc087a6cfd83cff6cf88728686acc9011"
+    },
+    "macbook": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "18036208484",
+          "receipt_sha256": "874ecb9be844027a2bcd344d70e1f44cbba3abe9cdaf671f5ebe7c7faa00cb6e",
+          "zip_digest": "sha256:5e161b2f8778cf4854ce5f685b3b976d255ac91e9ce57b4230fde90248942ec0"
+        },
+        "verification": {
+          "id": "18037866382",
+          "receipt_sha256": "2c6252dcdca5affe5ee7bd338af9cfde6a717edfdebe8ef7f3df50970f69dabf",
+          "zip_digest": "sha256:e875b8671840e9a6df64531096772278135ac43bef3a0cb1512c45e957d1702b"
+        }
+      },
+      "signed_tree_sha256": "1010ad71cc86263a84ec39252b4a265697afd9cb10b37748d364d4516f2a35d7",
+      "signed_zip_bytes": 20260065,
+      "signed_zip_sha256": "bbeeaab4071c1fb0c4c8fa2b4cfdc4deb308e4a6a3b0e9148e2f4fa4604493da",
+      "signing_core_sha": "aa37b2c5b7a858899503cd173f79dc192e7d8db1",
+      "signing_job": "161620400108",
+      "signing_run": "52262747537",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "bc44198ac5a74974a4cfa12fd3cb6a6a557da0768772d8ab24da03413ffdb05c",
+      "unsigned_zip_sha256": "b928244c8c335e2c16e43b3e543f62652b5736bba7c665e720008d3cd2910608"
+    },
+    "macmini": {
+      "attempt": "1",
+      "receipts": {
+        "roles": {
+          "id": "18036208484",
+          "receipt_sha256": "874ecb9be844027a2bcd344d70e1f44cbba3abe9cdaf671f5ebe7c7faa00cb6e",
+          "zip_digest": "sha256:5e161b2f8778cf4854ce5f685b3b976d255ac91e9ce57b4230fde90248942ec0"
+        },
+        "verification": {
+          "id": "18037866382",
+          "receipt_sha256": "2c6252dcdca5affe5ee7bd338af9cfde6a717edfdebe8ef7f3df50970f69dabf",
+          "zip_digest": "sha256:e875b8671840e9a6df64531096772278135ac43bef3a0cb1512c45e957d1702b"
+        }
+      },
+      "signed_tree_sha256": "1010ad71cc86263a84ec39252b4a265697afd9cb10b37748d364d4516f2a35d7",
+      "signed_zip_bytes": 20260065,
+      "signed_zip_sha256": "bbeeaab4071c1fb0c4c8fa2b4cfdc4deb308e4a6a3b0e9148e2f4fa4604493da",
+      "signing_core_sha": "aa37b2c5b7a858899503cd173f79dc192e7d8db1",
+      "signing_job": "161620400108",
+      "signing_run": "52262747537",
+      "signing_target": "macmini",
+      "target_manifest_sha256": "bc44198ac5a74974a4cfa12fd3cb6a6a557da0768772d8ab24da03413ffdb05c",
+      "unsigned_zip_sha256": "b928244c8c335e2c16e43b3e543f62652b5736bba7c665e720008d3cd2910608"
+    }
+  },
+  "version": "4.1.51"
+}
