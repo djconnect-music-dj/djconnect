@@ -143,7 +143,7 @@ class CanvasPairedAdmissionTests(unittest.IsolatedAsyncioTestCase):
 
 class CanvasSwitchBotRotationTests(unittest.IsolatedAsyncioTestCase):
     async def test_rotation_requires_full_album_static_mode_and_confirmed_delete(self):
-        from custom_components.djconnect.music_canvas_adapters import deliver_switchbot_with_rotation
+        from custom_components.djconnect.music_canvas_adapters import deliver_switchbot
 
         full = {"statusCode": 190, "message":
                 "rpc error: code = Unknown desc = code=7301 message=image count limit reached: 10 (max=10 for W1130000)"}
@@ -155,23 +155,35 @@ class CanvasSwitchBotRotationTests(unittest.IsolatedAsyncioTestCase):
         no_delete = {"statusCode": 100, "body": {"deletedImageIndex": 0, "remainingCount": 9}}
         ok = {"statusCode": 100}
         unrecognized = {"statusCode": 190, "message": "frame unavailable"}
+        upload = ["uploadImage"]
+        rotated = ["uploadImage", None, "deleteImage", "uploadImage"]
         cases = [
-            ([ok], ["uploadImage"], True),
-            ([full, static, deleted, ok], ["uploadImage", None, "deleteImage", "uploadImage"], True),
-            ([full, static, deleted, full], ["uploadImage", None, "deleteImage", "uploadImage"], False),
-            ([full, slideshow], ["uploadImage", None], False),
-            ([full, static, no_delete], ["uploadImage", None, "deleteImage"], False),
-            ([unrecognized], ["uploadImage"], False),
+            (False, [ok], upload, None),
+            (False, [full], upload, "canvas_switchbot_album_full"),
+            (True, [full, static, deleted, ok], rotated, None),
+            (True, [full, static, deleted, full], rotated, "canvas_switchbot_album_full"),
+            (True, [full, slideshow], ["uploadImage", None], "canvas_cleanup_required"),
+            (True, [full, static, no_delete], rotated[:-1], "canvas_cleanup_required"),
+            (True, [unrecognized], upload, "canvas_switchbot_cloud_error"),
+            (False, [{"statusCode": 161}], upload, "canvas_switchbot_offline"),
+            (False, [{"statusCode": 152}], upload, "canvas_switchbot_setup_required"),
+            (False, [429], upload, "canvas_switchbot_rate_limited"),
+            (False, [401], upload, "canvas_switchbot_access_denied"),
+            (False, [503], upload, "canvas_switchbot_cloud_error"),
+            (False, [TimeoutError()], upload, "canvas_switchbot_timeout"),
         ]
-        for replies, commands, succeeds in cases:
-            with self.subTest(commands=commands, succeeds=succeeds):
+        for opted_in, replies, commands, error_code in cases:
+            with self.subTest(commands=commands, error_code=error_code):
                 signer = Mock(return_value={"signed": "fixture"})
                 client = types.SimpleNamespace(token="existing", secret="existing", make_headers=signer)
                 contexts = []
                 for reply in replies:
-                    response = types.SimpleNamespace(status=200, json=AsyncMock(return_value=reply))
+                    response = types.SimpleNamespace(status=reply if isinstance(reply, int) else 200,
+                                                     json=AsyncMock(return_value=reply))
                     context = AsyncMock()
                     context.__aenter__.return_value = response
+                    if isinstance(reply, TimeoutError):
+                        context.__aenter__.side_effect = reply
                     contexts.append(context)
                 request = Mock(side_effect=contexts)
                 session = types.SimpleNamespace(request=request)
@@ -180,13 +192,17 @@ class CanvasSwitchBotRotationTests(unittest.IsolatedAsyncioTestCase):
                     "homeassistant.helpers.aiohttp_client": types.SimpleNamespace(
                         async_get_clientsession=lambda _: session),
                 }):
-                    delivery = deliver_switchbot_with_rotation(
-                        object(), {"ha_device_id": "fixture"}, "https://ha.example/one", lambda: True)
-                    if succeeds:
-                        await delivery
+                    hass = types.SimpleNamespace(services=types.SimpleNamespace(has_service=lambda *_: True))
+                    delivery = deliver_switchbot(hass, {
+                        "ha_device_id": "fixture",
+                        "switchbot_replace_oldest": opted_in,
+                    }, "https://ha.example/one", lambda: True)
+                    if error_code is None:
+                        self.assertEqual(await delivery, {"state": "delivered_unknown", "displayed": False})
                     else:
-                        with self.assertRaises(CanvasError):
+                        with self.assertRaises(CanvasError) as caught:
                             await delivery
+                        self.assertEqual(caught.exception.code, error_code)
                 payloads = [call.kwargs["json"] for call in request.call_args_list]
                 self.assertEqual([p["command"] if p else None for p in payloads], commands)
                 for request_call in request.call_args_list:

@@ -1,3 +1,7 @@
+## Unreleased
+
+- Report SwitchBot Music Canvas upload failures by cause. Release the temporary image link after a definite rejection and retain the previous preview.
+
 ## 4.1.39
 
 - Recover native push registration when Home Assistant briefly replaces its configuration file during a save. Continue to require the original pairing and stored installation credential.

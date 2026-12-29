@@ -7,6 +7,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
+import logging
 from pathlib import Path
 import re
 import secrets
@@ -23,6 +24,7 @@ from . import music_canvas_adapters as adapters
 from . import music_canvas_render as render
 
 KEY = "music_canvas"
+_LOGGER = logging.getLogger(__name__)
 # Allow the image provider's 120-second deadline plus polling and composition time.
 PREPARE_AHEAD_SECONDS = 150
 PREPARED_LIFETIME_SECONDS = 180
@@ -905,7 +907,7 @@ class CanvasRuntime:
                     self.states[target] = "canvas_switchbot_setup_required"
                     return None
                 if sum(v["target"] == target for v in self.leases.values()) >= 2 or len(self.leases) >= 32:
-                    self.states[target] = "waiting_screen"
+                    self.states[target] = "canvas_asset_lease_busy"
                     return None
             key = (owner, active.session_id, target)
             presentation = screen_presentation(prefs, target, device)
@@ -1261,14 +1263,33 @@ class CanvasRuntime:
                 origin = current.get("asset_origin")
                 need(type(origin) is str and origin.startswith("https://"), "canvas_public_asset_required", 503)
                 need(sum(value["target"] == target for value in self.leases.values()) < 2 and len(self.leases) < 32,
-                     "waiting_screen", 409)
+                     "canvas_asset_lease_busy", 409)
                 lease = secrets.token_urlsafe(32)
                 self.leases[lease] = dict(target=target, file=filename, origin=origin, expires=time.time()+900,
                     epoch=device["epoch"], owner=owner, revision=config["revision"], session_id=active.session_id)
                 delivery = adapters.deliver_switchbot(self.hass, current["devices"][target],
                     origin.rstrip("/")+"/api/djconnect/music_canvas/asset/"+lease, authorized)
-                result = await self.await_effect_completion(asyncio.create_task(delivery))
+                correlation_id = secrets.token_hex(12)
+                started = time.monotonic()
+                self.states[target] = "canvas_switchbot_uploading"
+                try:
+                    result = await self.await_effect_completion(asyncio.create_task(delivery))
+                except CanvasError as exc:
+                    rejected = isinstance(exc, adapters.SwitchBotDeliveryError) and exc.rejected
+                    if rejected:
+                        self.leases.pop(lease, None)
+                    upstream_code = exc.upstream_code if isinstance(exc, adapters.SwitchBotDeliveryError) else None
+                    _LOGGER.warning(
+                        "Music Canvas SwitchBot upload: operation=%s target=%s state=%s upstream=%s lease_released=%s duration_ms=%d",
+                        correlation_id, target, exc.code, upstream_code, rejected,
+                        (time.monotonic() - started) * 1000,
+                    )
+                    raise
                 observed = result["state"]
+                _LOGGER.debug(
+                    "Music Canvas SwitchBot upload: operation=%s target=%s state=%s duration_ms=%d",
+                    correlation_id, target, observed, (time.monotonic() - started) * 1000,
+                )
             def commit(state):
                 need(authorized(), "canvas_context_changed", 409)
                 row = state["devices"][target]
