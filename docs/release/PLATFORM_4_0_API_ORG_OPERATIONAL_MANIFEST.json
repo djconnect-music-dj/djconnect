@@ -2,26 +2,26 @@
   "schema_version": 1,
   "kind": "platform_release_operational_manifest",
   "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
-  "manifest_id": "release-4.1.21-api-worker-6db19086",
-  "generated_at": "2026-12-29T08:00:56Z",
+  "manifest_id": "release-4.1.22-api-worker-de8b6786",
+  "generated_at": "2026-12-29T14:14:24Z",
   "platform_version": "4.1",
-  "release_version": "4.1.21",
+  "release_version": "4.1.22",
   "release_profile": "INTERNAL_RELEASE",
   "approval": {
     "state": "APPROVED",
     "authority_record": "The owner requested protected production delivery. Production dispatch requires central owner authorization of this exact manifest.",
-    "approved_statement": "Deploy Relay artifact 18125589955 with an empty D1 migration list after exact manifest approval."
+    "approved_statement": "Deploy Relay artifact 18151633437 with an empty D1 migration list after exact manifest approval."
   },
   "repositories": [
     {
       "repository": "djconnect-music-dj/djconnect-api",
       "repository_id": 1275206655,
-      "source_sha": "6db1908686c19e6cb5a404b16b41cec52e18bb7b",
-      "tree": "13aed15919bccd77566f361a90e6985afd25814a",
-      "version": "4.1.21",
-      "validate_run": "52476926578",
-      "artifact_run": "52477480553",
-      "release_evidence_run": "52477481100"
+      "source_sha": "de8b6786ff7ff9c7b452ad99f961bc1bac2c54aa",
+      "tree": "53c55e8807c9d53bf9525a49b6cb1e006ef0ecf9",
+      "version": "4.1.22",
+      "validate_run": "52537658923",
+      "artifact_run": "52538284257",
+      "release_evidence_run": "52538284943"
     }
   ],
   "required_targets": [
@@ -33,22 +33,22 @@
   "artifact_bindings": [
     {
       "target": "cloudflare_workers_production",
-      "artifact_id": "18125589955",
-      "artifact_sha256": "d1b53ed84239275ea6ab48aeaf965e6cc1b18947f9741d15890ea531a1043af2"
+      "artifact_id": "18151633437",
+      "artifact_sha256": "7bf73d3e55795958e478bca7f2ffafdf7fb7ab99b804a4541b231adf663cb070"
     }
   ],
   "live_baseline": {
-    "version": "4.1.20",
-    "source_sha": "0148b5a042c26c0e7d8c90b3dde873fb131d7fd4",
-    "cloudflare_version_prefix": "807034e1",
+    "version": "4.1.21",
+    "source_sha": "6db1908686c19e6cb5a404b16b41cec52e18bb7b",
+    "cloudflare_version_prefix": "58bf6c22",
     "health_check": "PASS",
-    "cloudflare_version_id": "807034e1-2f82-43ea-b88d-e8486c984976",
-    "deployment_identity_source": "Read-only readiness run 52477121308 verified the previous Worker at 100 percent traffic and all 49 ordered D1 migrations.",
-    "rollback_artifact_id": "17977435690",
-    "rollback_artifact_sha256": "59898789469b6818ec58d5415954ce994dcc5da8910d9517bcae111b4bd112a6",
+    "cloudflare_version_id": "58bf6c22-7d3e-4051-8954-c833a7703682",
+    "deployment_identity_source": "Read-only readiness run 52538599814 verified the previous Worker at 100 percent traffic and all 49 ordered D1 migrations.",
+    "rollback_artifact_id": "18125589955",
+    "rollback_artifact_sha256": "d1b53ed84239275ea6ab48aeaf965e6cc1b18947f9741d15890ea531a1043af2",
     "prior_manifest": {
-      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_0148b5a0.json",
-      "sha256": "ecf09728a2a7a027534d29ad62894e0bc02d82a04d11b80c9391ef1519f9129e"
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_6db19086.json",
+      "sha256": "7b821312b0d6213f1bc56796483ea58ea76081cd89f63260947a7b3af5422c66"
     }
   },
   "next_authorized_action": "After protected Core merge and an immediate production baseline check, deploy this exact Relay Worker artifact with no pending D1 migration. Verify release health, 100 percent traffic and the existing 49 migration records. Keep the prior Worker and artifact for rollback.",
