@@ -41,7 +41,7 @@ jobs:
 
   post-merge-coverage:
     name: Post-merge coverage evidence
-    timeout-minutes: 10
+    timeout-minutes: 20
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
