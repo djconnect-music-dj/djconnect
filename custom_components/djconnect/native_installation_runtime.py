@@ -131,7 +131,7 @@ class InstallationHTTPS(IssuerHTTPS):
 
     async def post_activity_end(self, action, body, token, *, guard, deadline):
         from .live_activity_target_wire import END_PATH
-        require(action in ("challenge", "end", "withdraw"), _ERROR, 403)
+        require(action in ("challenge", "end", "withdraw", "retire-predecessor"), _ERROR, 403)
         path = END_PATH if action == "end" else END_PATH + "/" + action
         return await self._post(self.origin, path, body, {"Authorization": "Bearer " + token},
             guard=guard, deadline=deadline)

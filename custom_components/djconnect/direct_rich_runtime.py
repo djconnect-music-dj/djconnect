@@ -19,7 +19,7 @@ from .direct_rich_context import capture_context
 from .direct_rich_frame import final_current, project, utc_ms
 from .direct_rich_output import valid
 from .direct_rich_pair import bind_recovered_activity, capture_activity_pair, capture_pair
-from .direct_rich_store import RichOriginal, RichPurposeJournal, owner_hash, session_hash
+from .direct_rich_store import RichOriginal, RichPurposeJournal, owner_hash, session_hash, successor_scope
 from .direct_rich_wire import (
     ACTIVITY_PROFILE, ACTIVITY_VERSION, PROFILE, PURPOSE_MS, RichError, canonical, credential, digest, require,
 )
@@ -42,6 +42,8 @@ class _Purpose:
     pending: object = None
     closed: bool = False
     issued: bool = False
+    recovery_target: tuple | None = None
+    recovery_choice: object = None
     dependents: object = field(default_factory=weakref.WeakSet)
 
     def retire(self):
@@ -109,6 +111,7 @@ class DirectRichService:
         self.journal = RichPurposeJournal(persistence)
         self.purposes = {}
         self.scopes = {}
+        self.recovering = set()
         self.closed = False
         # Actual local owner/currentness, not operator/native permission. The
         # independent API validates its own UTC/SQL policy at every effect.
@@ -242,11 +245,49 @@ class DirectRichService:
         finally:
             pair.retire()
 
+    def retire_recovered_activity_choice(self, pair, through_revision):
+        """The committed OFF also closes the successor's read credentials."""
+        for purpose in tuple(self.purposes.values()):
+            choice = purpose.recovery_choice
+            if choice is None or purpose.closed or choice.revision > through_revision:
+                continue
+            original = purpose.context.pair
+            if (original.device_id == pair.device_id and original.entry.entry_id == pair.entry.entry_id
+                    and original.acknowledgement is pair.acknowledgement):
+                purpose.retire()
+
+    async def _fence_activity_predecessor(self, context, attempt, family_scope, ownership, operation_id, recovery):
+        from .surface_push_contract import SurfacePushError
+
+        def current():
+            self._current()
+            return attempt.current()
+
+        predecessor = await self.journal.activity_predecessor(family_scope, ownership, operation_id, current=current)
+        earlier = self.scopes.get(family_scope)
+        require(earlier is None or earlier.closed or (earlier.original == predecessor and earlier.issued),
+                "rich_purpose_consumed", 409)
+        if earlier is not None and earlier.recovery_target is not None:
+            require(recovery["activity_id"] != earlier.recovery_target[0], "rich_purpose_consumed", 409)
+        service = self.domain.get("native_pair_enrollment")
+        controller = getattr(service, "_live_activity_target", None)
+        require(controller is not None, "rich_unavailable", 503)
+        try:
+            choice = await controller.retire_predecessor(context.pair, predecessor, recovery, current=current,
+                retire_local=earlier.retire if earlier is not None else lambda: None)
+        except SurfacePushError as error:
+            status = 403 if error.status == 403 else 503
+            raise RichError("rich_not_allowed" if status == 403 else "rich_frame_unavailable", status) from None
+        require(current(), "rich_frame_unavailable", 503)
+        return predecessor, choice
+
     async def authorize(self, payload, headers, captured, *, as_bytes=False):
         self._current()
         enabled = payload["enabled"] and payload["os_snapshot_cache"] and (
             payload["surface"] != "live_activity" or payload["locked_display"])
+        recovery = payload.get("recovery")
         if not enabled:
+            require(recovery is None)
             self._negative_fence(payload, headers, exact_operation=False)
             pair, snapshot, scope, ownership = _management(self.hass, headers, payload)
             try:
@@ -289,31 +330,56 @@ class DirectRichService:
                 context.retire()
                 raise
         attempt = context.attempt()
-        scope, ownership = _binding(context.pair, context.owner, context.session_id, payload["surface"])
-        if scope in self.scopes or len(self.purposes) >= MAX_PURPOSES:
-            context.retire()
-            raise RichError("rich_purpose_consumed" if scope in self.scopes else "rich_capacity", 409)
-        original = RichOriginal(scope, payload["operation_id"], str(uuid.uuid4()), *ownership,
-            digest(payload), utc_ms(wall, upper=True),
-            int((Fraction(wall) * 1000 + PURPOSE_MS).__floor__()))
-        purpose = _Purpose(original, str(uuid.uuid4()), context, wall, mono,
-            Fraction(mono) + Fraction(PURPOSE_MS, 1000), profile=profile, pending=asyncio.current_task())
-        self.purposes[original.purpose_id] = purpose
-        self.scopes[scope] = purpose  # No await between checking the scope and latching it.
-        context.on_retire = purpose.retire
-        if recovered:
-            context.pair.on_retire = context.retire
-
-        def current():
-            return self._purpose_current(purpose) and attempt.current()
-
+        family_scope, ownership = _binding(context.pair, context.owner, context.session_id, payload["surface"])
+        purpose = predecessor = choice = None
+        owns_recovery = False
         try:
+            require(family_scope not in self.recovering, "rich_purpose_consumed", 409)
+            require(len(self.purposes) < MAX_PURPOSES, "rich_capacity", 409)
+            if recovery is None:
+                require(family_scope not in self.scopes, "rich_purpose_consumed", 409)
+                scope = family_scope
+            else:
+                require(profile == ACTIVITY_PROFILE and payload["surface"] == "live_activity")
+                self.recovering.add(family_scope)
+                owns_recovery = True
+                predecessor, choice = await self._fence_activity_predecessor(
+                    context, attempt, family_scope, ownership, payload["operation_id"], recovery)
+                scope = successor_scope(family_scope, predecessor.purpose_id)
+
+            original = RichOriginal(scope, payload["operation_id"], str(uuid.uuid4()), *ownership,
+                digest(payload), utc_ms(wall, upper=True),
+                int((Fraction(wall) * 1000 + PURPOSE_MS).__floor__()))
+            purpose = _Purpose(original, str(uuid.uuid4()), context, wall, mono,
+                Fraction(mono) + Fraction(PURPOSE_MS, 1000), profile=profile, pending=asyncio.current_task())
+            if recovery is not None:
+                purpose.recovery_target = (recovery["activity_id"], recovery["presentation_id"],
+                                           recovery["presentation_generation"])
+                purpose.recovery_choice = choice
+            self.purposes[original.purpose_id] = purpose
+            self.scopes[family_scope] = purpose
+            context.on_retire = purpose.retire
+            if recovered:
+                context.pair.on_retire = context.retire
+
+            def current():
+                return self._purpose_current(purpose) and attempt.current()
+
             require(current(), "rich_frame_unavailable", 503)
-            await self.journal.reserve(original, session_id=context.session_id, owner_id=context.owner, current=current)
+            reservation = {"predecessor": predecessor, "family_scope": family_scope} if predecessor is not None else {}
+            await self.journal.reserve(original, session_id=context.session_id, owner_id=context.owner, current=current, **reservation)
             require(current(), "rich_frame_unavailable", 503)
             await self.journal.issued(original, session_id=context.session_id, owner_id=context.owner, current=current)
             if recovered:
                 await verify_choice()
+            if choice is not None:
+                from .native_live_activity_consent import live_activity_consent_generation
+                from .surface_push_contract import SurfacePushError
+
+                try:
+                    await live_activity_consent_generation(context.pair, service_current=current, expected=choice)
+                except SurfacePushError as error:
+                    raise RichError("rich_not_allowed", error.status) from None
             require(current(), "rich_frame_unavailable", 503)
             frame, _ = project(attempt, purpose_id=original.purpose_id,
                 generation=purpose.generation, expires_ms=original.expires_ms)
@@ -328,12 +394,16 @@ class DirectRichService:
             purpose.issued, purpose.pending = True, None
             return encoded if as_bytes else result
         except BaseException:
-            # The original scope stays consumed even if the durable ACK or
-            # response is lost. No fresh UUID/read can reconstruct the secret.
-            purpose.pending = None
-            purpose.retire()
+            if purpose is None:
+                context.retire()
+            else:
+                # A lost response never restores the exact original secrets.
+                purpose.pending = None
+                purpose.retire()
             raise
         finally:
+            if owns_recovery:
+                self.recovering.discard(family_scope)
             attempt.retire()
 
     def read(self, payload, headers, *, asset=False, as_bytes=False):
