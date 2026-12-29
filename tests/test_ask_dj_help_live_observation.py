@@ -41,7 +41,7 @@ class Runtime:
         raise AssertionError('GET tried to learn pairing identity')
 
 
-CURRENT_HELP_RECEIPT = 'examples/client_contracts/ask_dj_help_context_v1/core-switchbot-delivery-20261229-6c1d4a34.json'
+CURRENT_HELP_RECEIPT = 'examples/client_contracts/ask_dj_help_context_v1/core-ios-cast-owner-launch-20261229-6c1d4a34.json'
 
 
 class HelpObservationTests(unittest.IsolatedAsyncioTestCase):
