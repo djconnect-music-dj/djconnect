@@ -12,6 +12,31 @@ from .music_canvas import CanvasError, digest, need
 _SWITCHBOT_FRAME_LIMIT = re.compile(r"\bcode=7301\s+message=image count limit reached:")
 
 
+class SwitchBotDeliveryError(CanvasError):
+    """Fixed Canvas status with an optional allowlisted upstream code."""
+
+    def __init__(self, code, status, *, upstream_code=None, rejected=False):
+        super().__init__(code, status)
+        self.upstream_code = upstream_code
+        self.rejected = rejected
+
+
+def _check_switchbot_upload(reply):
+    status = reply.get("statusCode")
+    message = reply.get("message")
+    if type(status) is not int:
+        raise SwitchBotDeliveryError("canvas_switchbot_cloud_error", 503)
+    if status == 100:
+        return
+    if status == 190 and isinstance(message, str) and _SWITCHBOT_FRAME_LIMIT.search(message):
+        raise SwitchBotDeliveryError("canvas_switchbot_album_full", 409, upstream_code=7301, rejected=True)
+    if status in (161, 171):
+        raise SwitchBotDeliveryError("canvas_switchbot_offline", 503, upstream_code=status, rejected=True)
+    if status in (151, 152, 160):
+        raise SwitchBotDeliveryError("canvas_switchbot_setup_required", 503, upstream_code=status, rejected=True)
+    raise SwitchBotDeliveryError("canvas_switchbot_cloud_error", 503)
+
+
 # Prefer the original target to preserve existing Canvas IDs whenever advertised.
 SAMSUNG_SSDP_TARGETS = (
     "urn:schemas-upnp-org:device:MediaRenderer:1",
@@ -257,11 +282,7 @@ async def deliver_switchbot(hass, device, image_url, authorize):
     need(parts.scheme == "https" and bool(parts.hostname) and not parts.username
          and not parts.password and not parts.fragment, "canvas_public_asset_required", 503)
     need(authorize(), "canvas_context_changed", 409)
-    if device.get("switchbot_replace_oldest") is True:
-        await deliver_switchbot_with_rotation(hass, device, image_url, authorize)
-    else:
-        await hass.services.async_call("switchbot_cloud", "upload_art_frame_image",
-            {"device_id": [device["ha_device_id"]], "image_url": image_url}, blocking=True)
+    await _upload_switchbot(hass, device, image_url, authorize)
     # Irrevocable submitted cloud action can still complete after withdrawal.
     return {"state": "delivered_unknown", "displayed": False}
 
@@ -286,15 +307,16 @@ def switchbot_art_client(hass, ha_device_id):
     return (clients[0], ids[0]) if len(clients) == 1 else None
 
 
-async def deliver_switchbot_with_rotation(hass, device, image_url, authorize):
-    """Inspect only the official API reply that the native upload action hides."""
+async def _upload_switchbot(hass, device, image_url, authorize):
+    """Classify the official API reply using the native integration binding."""
     import asyncio
     from aiohttp import ClientError
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
     ha_device_id = device["ha_device_id"]
     binding = switchbot_art_client(hass, ha_device_id)
-    need(binding is not None, "canvas_switchbot_setup_required", 503)
+    if binding is None:
+        raise SwitchBotDeliveryError("canvas_switchbot_setup_required", 503, rejected=True)
     client, cloud_device_id = binding
     session = async_get_clientsession(hass)
     endpoint = f"https://api.switch-bot.com/v1.1/devices/{cloud_device_id}"
@@ -313,20 +335,33 @@ async def deliver_switchbot_with_rotation(hass, device, image_url, authorize):
                 async with session.request("GET" if payload is None else "POST", endpoint + path,
                         json=payload, headers=client.make_headers(client.token, client.secret),
                         allow_redirects=False) as response:
-                    need(response.status == 200, "canvas_target_unavailable", 503)
+                    if response.status == 429:
+                        raise SwitchBotDeliveryError("canvas_switchbot_rate_limited", 429,
+                                                     upstream_code=429, rejected=True)
+                    if response.status in (401, 403):
+                        raise SwitchBotDeliveryError("canvas_switchbot_access_denied", 503,
+                                                     upstream_code=response.status, rejected=True)
+                    if response.status != 200:
+                        raise SwitchBotDeliveryError("canvas_switchbot_cloud_error", 503)
                     data = await response.json()
-        except (ClientError, TimeoutError, ValueError):
-            raise CanvasError("canvas_target_unavailable", 503) from None
-        need(isinstance(data, dict), "canvas_target_unavailable", 503)
+        except TimeoutError:
+            raise SwitchBotDeliveryError("canvas_switchbot_timeout", 503) from None
+        except SwitchBotDeliveryError:
+            raise
+        except (ClientError, ValueError):
+            raise SwitchBotDeliveryError("canvas_switchbot_cloud_error", 503) from None
+        if not isinstance(data, dict):
+            raise SwitchBotDeliveryError("canvas_switchbot_cloud_error", 503)
         return data
 
     parameters = {"imageUrl": image_url}
     uploaded = await request("/commands", "uploadImage", parameters)
-    if uploaded.get("statusCode") == 100:
+    try:
+        _check_switchbot_upload(uploaded)
         return
-    message = uploaded.get("message")
-    need(uploaded.get("statusCode") == 190 and isinstance(message, str)
-         and _SWITCHBOT_FRAME_LIMIT.search(message), "canvas_target_unavailable", 503)
+    except SwitchBotDeliveryError as exc:
+        if exc.code != "canvas_switchbot_album_full" or device.get("switchbot_replace_oldest") is not True:
+            raise
 
     status = await request("/status")
     current = status.get("body")
@@ -342,4 +377,4 @@ async def deliver_switchbot_with_rotation(hass, device, image_url, authorize):
          and type(receipt.get("remainingCount")) is int and receipt["remainingCount"] >= 1,
          "canvas_cleanup_required", 409)
     retried = await request("/commands", "uploadImage", parameters)
-    need(retried.get("statusCode") == 100, "canvas_target_unavailable", 503)
+    _check_switchbot_upload(retried)

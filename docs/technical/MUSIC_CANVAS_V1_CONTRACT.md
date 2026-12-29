@@ -13,7 +13,7 @@ not change the six-axis settings3 contract, playback, VibeScape, or VibeCast.
 | Session | REUSE SessionRuntimeManager.current_active and accepted playback observations; no second session owner |
 | Model credentials | REUSE HA's explicitly configured preferred AI Task image entity; never copy credentials or silently select another provider |
 | Samsung | NEW bounded samsungtvws adapter, HA shared SSDP discovery, independent DJConnect token; no HACS dependency |
-| SwitchBot | ADAPT existing switchbot_cloud.upload_art_frame_image with HA registry device_id and image_url |
+| SwitchBot | ADAPT the loaded SwitchBot Cloud registry binding and official URL upload |
 | Composition | NEW executor-side image compositor, native target ratio, deterministic matte, no UI/text overlays |
 | Apple | ADAPT existing paired transport, session menu and shared SwiftUI controls; no local preference authority |
 | Raspberry Pi | REUSE the same paired routes from Session on both supported displays; no local preference authority |
@@ -188,8 +188,8 @@ not inferred from show=false. A confirmed external artwork selection unchecks th
 IDs durably, never delete by prefix. Unknown upload outcome is not automatically
 retried. Local token removal does not claim TV-side revocation.
 
-SwitchBot uses only loaded native Cloud integration devices and the real upload
-service schema. In the native Home Assistant frame setup, an administrator
+SwitchBot uses the registered frame from the loaded native Cloud integration
+and checks the official upload reply with that integration’s signer. In the native Home Assistant frame setup, an administrator
 confirms the existing external HTTPS address the first time image access is
 needed. Frame settings and the initial address are saved together. Additional
 frames reuse the installation address. A temporary file-scoped HTTPS asset lease
@@ -224,3 +224,28 @@ https://www.home-assistant.io/actions/switchbot_cloud.upload_art_frame_image/
 https://github.com/xchwarze/samsung-tv-ws-api
 
 Golden Scenario relationship: Canvas does not alter Planner/Moment decisions or playback. Existing Session lifecycle, pairing, Profile settings, artwork and Ask DJ Golden regressions remain required. Its new actual-HA probe uses declared synthetic image/hardware boundaries and cannot close real-provider or physical acceptance.
+
+### SwitchBot-afleverstatus
+
+Core gebruikt de officiële SwitchBot Cloud-respons via de bestaande geladen
+Home Assistant-koppeling. Clients lokaliseren de statuscode uit dezelfde
+targetprojectie.
+
+| Status | Betekenis |
+| --- | --- |
+| `canvas_switchbot_album_full` | SwitchBot weigerde de upload met fout 7301. Maak ruimte vrij en vraag opnieuw artwork aan. |
+| `canvas_switchbot_offline` | SwitchBot meldt dat de fotolijst of hub offline is. |
+| `canvas_switchbot_setup_required` | Controleer de geregistreerde fotolijst en de SwitchBot Cloud-integratie in HA. |
+| `canvas_switchbot_access_denied` | SwitchBot weigerde toegang. Controleer de Cloud-koppeling en het API-quotum. |
+| `canvas_switchbot_rate_limited` | De upload kreeg HTTP 429. Probeer het later opnieuw. |
+| `canvas_switchbot_timeout` | SwitchBot gaf geen antwoord binnen de deadline. Controleer het scherm voordat je opnieuw probeert. |
+| `canvas_switchbot_cloud_error` | De Cloud-aanvraag mislukte zonder een specifiek herkende afwijzing. |
+| `canvas_switchbot_uploading` | De SwitchBot-upload loopt. |
+| `canvas_asset_lease_busy` | De tijdelijke afbeeldingslinks zijn in gebruik. |
+| `delivered_unknown` | SwitchBot accepteerde de upload. Fysieke weergave wacht op bevestiging. |
+
+Core geeft afbeeldingslinks direct vrij bij een expliciet afgewezen upload.
+Bij een onzekere uitkomst blijft de link tot de oorspronkelijke vervaltijd
+bruikbaar binnen de bestaande autorisatie. Core herhaalt geen upload na een
+time-out. De uploadlog bevat een correlatie-ID, target, uitkomst, duur en
+waar beschikbaar een toegestane numerieke upstreamcode.
