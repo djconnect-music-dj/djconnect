@@ -1,3 +1,11 @@
+## 29 December 2026 — Music Canvas SwitchBot finalization
+
+Core reports specific SwitchBot upload outcomes. The exact qualified Core
+4.1.39 release contains the merged Music Canvas fix. HA Dev installation
+and native readback are tracked separately. [Finalization record](docs/history/prompts/2026-12-29-music-canvas-switchbot-finalization.md)
+
+---
+
 ## 13 December 2026 — Core 4.1.32 on HA Dev
 
 PR #1998 merged as `80434c44b24dbfc43e361ae1b019ece296097301`. The qualified Core 4.1.32 artifact is installed on HA Dev. [Installation record](docs/history/prompts/2026-12-13-core-4132-ha-dev-finalization.md)
