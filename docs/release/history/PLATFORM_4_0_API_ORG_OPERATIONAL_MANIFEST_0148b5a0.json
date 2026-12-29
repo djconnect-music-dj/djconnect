@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "kind": "platform_release_operational_manifest",
+  "status": "APPROVED_DEPLOYMENT_DISPATCH_PENDING",
+  "manifest_id": "release-4.1.20-api-worker-0148b5a0",
+  "generated_at": "2026-12-27T13:05:16Z",
+  "platform_version": "4.1",
+  "release_version": "4.1.20",
+  "release_profile": "INTERNAL_RELEASE",
+  "approval": {
+    "state": "APPROVED",
+    "authority_record": "The owner requested protected production delivery. Production dispatch requires central owner authorization of this exact manifest.",
+    "approved_statement": "Deploy Relay artifact 17977435690 with an empty D1 migration list after exact manifest approval."
+  },
+  "repositories": [
+    {
+      "repository": "djconnect-music-dj/djconnect-api",
+      "repository_id": 1275206655,
+      "source_sha": "0148b5a042c26c0e7d8c90b3dde873fb131d7fd4",
+      "tree": "3bf97b447928383c923154ecd7767ca633b0d3b9",
+      "version": "4.1.20",
+      "validate_run": "52111559313",
+      "artifact_run": "52111944353",
+      "release_evidence_run": "52111944678"
+    }
+  ],
+  "required_targets": [
+    {
+      "target": "cloudflare_workers_production",
+      "required": true
+    }
+  ],
+  "artifact_bindings": [
+    {
+      "target": "cloudflare_workers_production",
+      "artifact_id": "17977435690",
+      "artifact_sha256": "59898789469b6818ec58d5415954ce994dcc5da8910d9517bcae111b4bd112a6"
+    }
+  ],
+  "live_baseline": {
+    "version": "4.1.20",
+    "source_sha": "f9e099430dc4b62c08992cb4dc8cd37fafd9f918",
+    "cloudflare_version_prefix": "ae7c8604",
+    "health_check": "PASS",
+    "cloudflare_version_id": "ae7c8604-2253-4efa-9408-419b9d96dca4",
+    "deployment_identity_source": "Read-only readiness run 52112594317 verified the previous Worker at 100 percent traffic and all 49 ordered D1 migrations.",
+    "rollback_artifact_id": "17906689361",
+    "rollback_artifact_sha256": "704e8f396ede2552899717fcca651cd1a91acb9714eec0b6036b6ed93f948ef6",
+    "prior_manifest": {
+      "path": "docs/release/history/PLATFORM_4_0_API_ORG_OPERATIONAL_MANIFEST_f9e09943.json",
+      "sha256": "c423c201fce30afb71afb1f37c3d7df91dd4319befd48292c165dd55d9679ab2"
+    }
+  },
+  "next_authorized_action": "After protected Core merge and an immediate production baseline check, deploy this exact Relay Worker artifact with no pending D1 migration. Verify release health, 100 percent traffic and the existing 49 migration records. Keep the prior Worker and artifact for rollback.",
+  "migration_boundary": {
+    "preflight_pending": [],
+    "pending_sha256": {}
+  }
+}
