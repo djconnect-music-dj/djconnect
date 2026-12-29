@@ -211,7 +211,7 @@ class CastDisplayService:
             raise DisplayAdmissionError("display_code_invalid", 400)
         target = receiver_id(payload["receiver_id"])
         identity = payload["identity"]
-        if origins or not isinstance(identity, dict) or identity.get("client_type") != "macos":
+        if origins or not isinstance(identity, dict) or identity.get("client_type") not in ("ios", "macos"):
             raise DisplayAdmissionError("display_origin_denied", 403)
         bootstrap = await self._bootstrap(
             {key: value for key, value in payload.items() if key != "receiver_id"}, headers, origins

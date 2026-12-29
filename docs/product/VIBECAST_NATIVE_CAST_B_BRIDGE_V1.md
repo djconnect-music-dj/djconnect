@@ -139,9 +139,9 @@ separate. Receiver imports the complete matching manifest/verifier/bundle, not
 edited wwwroot HTML. This version declaration is compatibility metadata, not an
 authority grant or installed-port advertisement.
 
-## macOS via Home Assistant
+## iPhone, iPad and Mac via Home Assistant
 
-The Mac selects the UUID from the device's Google Cast Bonjour TXT record.
+The Apple picker selects the UUID from the device's Google Cast Bonjour TXT record.
 `POST /api/djconnect/v1/cast/owner/launch` is a paired, TLS-only owner action.
 The closed request contains `contract_version`, `identity`, `session_id`, and
 `receiver_id` (the selected UUID). Core checks active owner/Session and resolves
@@ -156,7 +156,7 @@ Core sends one existing B bootstrap over the custom channel after launch.
 The receiver creates the standard B claim. Core matches the directed reply to
 the handoff and the actual claim created by this bootstrap. The successful
 response contains only `issuer_epoch`, `claim_id`, `browser_generation`,
-`code` and the standard success and version fields. The Mac joins those IDs
+`code` and the standard success and version fields. The Apple app joins those IDs
 against the paired resolve response, then presents the existing explicit
 approval. The API neither grants display access nor confirms physical visibility.
 Closing the sender connection leaves an approved B display under Core's
