@@ -62,13 +62,19 @@ class CastDisplayTests(unittest.IsolatedAsyncioTestCase):
         return claim.payload, nonce, bootstrap.payload
 
     async def test_mac_launch_only_returns_the_claim_created_by_its_receiver(self):
-        identity = {"device_id": "djconnect-macos-ABCDEF123457", "client_type": "macos"}
-        headers = {"Authorization": "Bearer synthetic-mac-fixture-token"}
+        await self._assert_owner_launch("macos")
+
+    async def test_ios_launch_only_returns_the_claim_created_by_its_receiver(self):
+        await self._assert_owner_launch("ios")
+
+    async def _assert_owner_launch(self, client_type):
+        identity = {"device_id": f"djconnect-{client_type}-ABCDEF123457", "client_type": client_type}
+        headers = {"Authorization": "Bearer synthetic-cast-fixture-token"}
         await self.fixture.storage.async_upsert_device(
-            identity["device_id"], "macos", linked_profile_id="profile-a"
+            identity["device_id"], client_type, linked_profile_id="profile-a"
         )
         entry = SimpleNamespace(
-            entry_id="mac-owner", data={**identity, "device_token": "synthetic-mac-fixture-token"},
+            entry_id="cast-owner", data={**identity, "device_token": "synthetic-cast-fixture-token"},
             options={}, disabled_by=None, state="loaded",
         )
         self.fixture.hass.data["djconnect"][entry.entry_id] = SimpleNamespace(
@@ -76,7 +82,7 @@ class CastDisplayTests(unittest.IsolatedAsyncioTestCase):
             device_token=entry.data["device_token"], entry=entry, _receiver_end_generation=0,
             authorize_device_request=lambda given, device_id=None, client_type=None: (
                 given.get("Authorization") == headers["Authorization"]
-                and device_id == identity["device_id"] and client_type == "macos"
+                and device_id == identity["device_id"] and client_type == identity["client_type"]
             ),
         )
         entries = {self.fixture.entry.entry_id: self.fixture.entry, entry.entry_id: entry}

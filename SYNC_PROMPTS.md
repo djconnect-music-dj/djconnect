@@ -8450,9 +8450,9 @@ The Cast B receiver imports the same VibeCast visuals and Flow controls as
 the same-origin display. Its display presentation endpoint uses the existing
 Cast-origin and grant association before selecting Flow or VibeScape.
 
-## macOS Cast via Home Assistant
+## Apple Cast via Home Assistant
 
-The Mac picker selects a Bonjour Cast UUID. Core adds paired
+The iPhone, iPad and Mac pickers select a Bonjour Cast UUID. Core uses paired
 `cast/owner/launch` per the Cast B bridge contract and returns a correlated
-claim. The Mac uses its existing paired resolve and explicit approval sequence.
+claim. The Apple app uses its existing paired resolve and explicit approval sequence.
 The Cast receiver keeps the existing B wire and viewport renderer.
