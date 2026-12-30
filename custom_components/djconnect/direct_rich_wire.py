@@ -27,6 +27,8 @@ ASSET = re.compile(r"[A-Za-z0-9_-]{32}\Z")
 IDENTITY = {"contract_version", "device_id", "client_type", "session_id", "surface"}
 MANAGE = IDENTITY | {"operation_id"}
 CONSENT = {"enabled", "os_snapshot_cache", "locked_display"}
+RECOVERY = {"activity_id", "presentation_id", "presentation_generation", "transport_operation_id",
+            "apns_environment", "consent_revision", "consent_generation"}
 
 
 class RichError(ValueError):
@@ -121,6 +123,17 @@ def validate(kind, value):
     version = value.get("contract_version")
     require(type(version) is int and version in {VERSION, ACTIVITY_VERSION})
     if version == ACTIVITY_VERSION:
+        if kind == "authorize" and "recovery" in value:
+            expected = expected | {"recovery"}
+            recovery = value["recovery"]
+            require(type(recovery) is dict and set(recovery) == RECOVERY)
+            require(all(original_uuid(recovery[k]) for k in ("presentation_id", "presentation_generation", "consent_generation"))
+                    and type(recovery["activity_id"]) is str
+                    and re.fullmatch(r"[^\x00-\x20\x7f]{1,200}", recovery["activity_id"])
+                    and type(recovery["transport_operation_id"]) is str and IDENTIFIER.fullmatch(recovery["transport_operation_id"])
+                    and recovery["apns_environment"] in ("sandbox", "production")
+                    and safe_integer(recovery["consent_revision"], 1)
+                    and value.get("operation_id") == recovery["presentation_id"])
         require(kind in {"authorize", "read", "asset"}
             and set(value) == expected | {"profile_id"} and value["profile_id"] == ACTIVITY_PROFILE)
         if kind == "authorize":

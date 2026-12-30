@@ -36,6 +36,15 @@ def session_hash(session_id):
     return digest(["DJC-DIRECT-RICH-SESSION-V1", session_id])
 
 
+def successor_scope(family_scope, predecessor_purpose_id):
+    return digest(["DJC-DIRECT-RICH-ACTIVITY-SUCCESSOR-V1", family_scope, predecessor_purpose_id])
+
+
+def _ownership(original):
+    return (original.owner_hash, original.device_hash, original.entry_hash, original.pair_hash,
+            original.session_hash, original.surface)
+
+
 @dataclass(frozen=True, repr=False)
 class RichOriginal:
     scope_hash: str
@@ -121,13 +130,47 @@ class RichPurposeJournal:
         require(row[-1] in {"reserved", "issued", "withdrawn"}, "rich_unavailable", 503)
         return result
 
-    async def reserve(self, original, *, session_id, owner_id, current):
+    def _latest_activity(self, tx, family_scope, ownership):
+        """Follow only the deterministic, ownership-checked successor chain."""
+        scope = family_scope
+        latest = None
+        for _ in range(MAX_ROWS + 1):
+            row = tx.fetchone(BY_SCOPE, (scope,))
+            if row is None:
+                require(latest is not None, "rich_history_unknown", 404)
+                return latest
+            original = self._original(row)
+            require(_ownership(original) == ownership and original.surface == "live_activity",
+                    "rich_history_unknown", 404)
+            latest = original, row[-1]
+            scope = successor_scope(family_scope, original.purpose_id)
+        raise RichError("rich_unavailable", 503)
+
+    async def activity_predecessor(self, family_scope, ownership, operation_id, *, current):
+        require(original_uuid(operation_id))
+
+        def read(tx):
+            require(tx.fetchone(BY_OPERATION, (operation_id,)) is None, "rich_purpose_consumed", 409)
+            return self._latest_activity(tx, family_scope, ownership)[0]
+
+        return await self._settle(read, current)
+
+    async def reserve(self, original, *, session_id, owner_id, current, predecessor=None, family_scope=None):
         """One immutable original scope, even after expiry or an uncertain ACK."""
         require(type(original) is RichOriginal)
         original.validate()
         self._session_binding(original, session_id, owner_id)
 
+        if predecessor is not None:
+            require(type(predecessor) is RichOriginal and predecessor.surface == "live_activity"
+                    and type(family_scope) is str and HASH.fullmatch(family_scope)
+                    and original.scope_hash == successor_scope(family_scope, predecessor.purpose_id)
+                    and _ownership(predecessor) == _ownership(original))
+
         def write(tx):
+            if predecessor is not None:
+                current_predecessor, _ = self._latest_activity(tx, family_scope, _ownership(original))
+                require(current_predecessor == predecessor, "rich_purpose_consumed", 409)
             require(tx.fetchone("SELECT 1 FROM djconnect_rich_purposes "
                 "WHERE scope_hash=? OR operation_id=? OR purpose_id=?",
                 (original.scope_hash, original.operation_id, original.purpose_id)) is None,
@@ -139,6 +182,9 @@ class RichPurposeJournal:
             require(tx.fetchone("SELECT owner_profile_id,lifecycle_status FROM "
                 "djconnect_persistent_sessions WHERE session_id=?", (session_id,)) == (owner_id, "ACTIVE"),
                 "rich_not_allowed", 403)
+            if predecessor is not None:
+                tx.execute("UPDATE djconnect_rich_purposes SET phase='withdrawn' WHERE scope_hash=?",
+                           (predecessor.scope_hash,))
             tx.execute("INSERT INTO djconnect_rich_purposes "
                 "(scope_hash,operation_id,purpose_id,owner_hash,device_hash,entry_hash,"
                 "pair_hash,session_hash,surface,request_hash,issued_ms,expires_ms,phase) "
@@ -178,13 +224,14 @@ class RichPurposeJournal:
             and type(scope_hash) is str and HASH.fullmatch(scope_hash) is not None)
 
         def read_or_withdraw(tx):
-            row = tx.fetchone(BY_OPERATION if scope_hash is None else BY_SCOPE,
-                (operation_id if scope_hash is None else scope_hash,))
-            require(row is not None, "rich_history_unknown", 404)
-            stored = self._original(row)
-            require((stored.owner_hash, stored.device_hash, stored.entry_hash, stored.pair_hash,
-                stored.session_hash, stored.surface) == ownership, "rich_history_unknown", 404)
-            phase = row[-1]
+            if scope_hash is not None and ownership[-1] == "live_activity":
+                stored, phase = self._latest_activity(tx, scope_hash, ownership)
+            else:
+                row = tx.fetchone(BY_OPERATION if scope_hash is None else BY_SCOPE,
+                    (operation_id if scope_hash is None else scope_hash,))
+                require(row is not None, "rich_history_unknown", 404)
+                stored, phase = self._original(row), row[-1]
+                require(_ownership(stored) == ownership, "rich_history_unknown", 404)
             if withdraw and phase != "withdrawn":
                 tx.execute("UPDATE djconnect_rich_purposes SET phase='withdrawn' WHERE operation_id=?", (stored.operation_id,))
                 phase = "withdrawn"

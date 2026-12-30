@@ -13,6 +13,7 @@ from unittest.mock import patch
 from tests import test_host_wake_readiness as fixture
 from tests.test_native_installation_key_custody import PrivateStore
 from custom_components.djconnect import direct_rich_runtime as rich, native_paired_transport as neutral
+from custom_components.djconnect.direct_rich_http import DirectRichView
 from custom_components.djconnect.direct_rich_wire import ACTIVITY_PROFILE, canonical, digest
 from custom_components.djconnect.domain.storage import STORE_KEY, STORE_VERSION, household_to_storage
 from custom_components.djconnect.live_activity_target_wire import (
@@ -88,6 +89,8 @@ class TargetTests(fixture.ReadinessTests):
             "device_id": self.device, "client_type": "ios", "session_id": self.active.session_id,
             "surface": "live_activity", "enabled": True, "os_snapshot_cache": True, "locked_display": True}
         display = await self.rich.authorize(prepare, self.headers, (time.time(), time.monotonic()))
+        self.authorize_request = prepare
+        self.original_display = display
         challenge = await self.post_view(NativePairedTransportView(self.hass, "challenge"),
             {"version": 1, "apns_environment": "production"}, **transport_headers)
         self.assertEqual(challenge.status, 200, challenge.body)
@@ -136,6 +139,14 @@ class TargetTests(fixture.ReadinessTests):
             self.central_state = "registered"
         elif path == neutral.PREFIX + "status":
             result = {"version": 1, "state": self.central_state, "expires_at_ms": now + 60_000}
+        elif path == END_PATH + "/retire-predecessor":
+            value = body["request"]
+            statement = canonical(["DJC-ORDINARY-ACTIVITY-RETIRE-PREDECESSOR-V1", "POST", path, value])
+            self.verify_signature(self.neutral_spki, body["neutral_core_signature_b64url"], statement)
+            if getattr(self, "hold_predecessor", False):
+                return IssuerHTTPReply(503, {})
+            result = {"version": 1, "state": "predecessor_retired", "operation_id": value["operation_id"],
+                      "predecessor_authorize_request_sha256": value["predecessor_authorize_request_sha256"]}
         elif path == PREFIX + "challenge":
             self.assertNotIn("apns_token", body)
             self.assertEqual(body["owner_binding_sha256"], self.transport_original["owner_binding"])
@@ -298,6 +309,44 @@ class TargetTests(fixture.ReadinessTests):
         self.assertEqual(json.loads(accepted.body)["state"], "registered")
         self.assertEqual((await self.request_target("confirm", confirm)).status, 403)
         self.assertEqual(self.api_calls.count(PREFIX + "confirm"), 1)
+
+    async def test_same_session_recovery_requires_fence_and_binds_successor_presentation(self):
+        await self.direct_fixture()
+        await self.accept_terminal_target()
+        controller = self.neutral.service._live_activity_target
+        target = next(iter(controller.confirmed.values()))
+        recovery = {"activity_id": "new-activity", "presentation_id": str(uuid.uuid4()),
+                    "presentation_generation": str(uuid.uuid4()),
+                    "transport_operation_id": self.request["transport_operation_id"], "apns_environment": "production",
+                    "consent_revision": 1, "consent_generation": "00000000-0000-4000-8000-000000000001"}
+        request = self.authorize_request | {"operation_id": recovery["presentation_id"], "recovery": recovery}
+        view = DirectRichView(self.hass, "authorize")
+        self.hold_predecessor = True
+        refused = await self.post_view(view, request)
+        self.assertEqual(refused.status, 503, refused.body)
+        self.assertTrue(target.retired)
+        self.assertEqual(self.api_calls.count(END_PATH + "/retire-predecessor"), 1)
+        self.hold_predecessor = False
+        accepted = await self.post_view(view, request)
+        self.assertEqual(accepted.status, 200, accepted.body)
+        new = json.loads(accepted.body)
+        self.assertNotEqual(new["purpose_id"], self.original_display["purpose_id"])
+        self.assertEqual(new["request_sha256"], digest(request))
+        self.assertEqual((await self.post_view(view, request)).status, 409)
+        self.assertEqual(self.api_calls.count(END_PATH + "/retire-predecessor"), 2)
+        old = await self.request_target("challenge", self.request)
+        self.assertEqual(old.status, 403)
+        new_target = self.request | {"purpose_id": new["purpose_id"],
+            "original_authorize_request_sha256": new["request_sha256"], **{key: recovery[key] for key in (
+                "activity_id", "presentation_id", "presentation_generation")},
+            "attributes_utf8_b64u": base64.urlsafe_b64encode(canonical({"presentationID": recovery["presentation_id"]})).decode().rstrip("=")}
+        self.assertEqual((await self.request_target("challenge", new_target | {"activity_id": "different-instance"})).status, 403)
+        eligible = await self.request_target("challenge", new_target)
+        self.assertEqual(eligible.status, 200, eligible.body)
+        await self.neutral.service.live_activity_consent(self.headers,
+            enabled=False, expected_revision=1, operation_id=str(uuid.uuid4()))
+        self.assertEqual((await self.request_target("challenge", new_target)).status, 403)
+        self.assertTrue(self.rich.purposes[new["purpose_id"]].closed)
 
     async def accept_terminal_target(self):
         payload = await self.direct_confirmation_payload()

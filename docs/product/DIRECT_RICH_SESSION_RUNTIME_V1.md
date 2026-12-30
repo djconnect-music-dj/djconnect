@@ -181,6 +181,46 @@ consent or a read credential. It compares original owner/device/entry/Session/
 surface/operation AND persisted pairing-generation relation. Same visible IDs
 after re-pair do not take over another original generation's record.
 
+## Same-Session Live Activity replacement
+
+This negotiated increment is pending implementation and qualification. It applies
+only to a separately opted-in Live Activity on the original paired Apple device.
+Core retains the active Session, current committed Profile owner, authenticated
+pairing generation and current Live Activity consent. Apple supplies a new
+ActivityKit presentation and uses the existing native target evidence for it.
+A track, mood or persona change alone does not start a replacement.
+
+Core resolves the prior authorization from the durable original scope. The
+replacement is a successor, with its own operation, presentation binding, and
+fresh source observation. The predecessor stays in durable history with its
+original clocks. Core fences its local display, artwork and update owners
+before granting the successor. This increment never restores the predecessor's
+read credentials from the journal, extends its clock or changes an opt-in.
+
+Relay must acknowledge a predecessor-specific delivery fence before Core can
+issue the replacement. The fence is bound to the exact installation, qualified
+paired transport, Session, former authorization and Live Activity consent
+generation. It closes prior target enrollment and updates even if a predecessor
+confirmation was in flight. If a dispatch is already in flight, Core awaits a
+bounded confirmed outcome before admitting the successor. A fence receipt is
+idempotent for the same predecessor. Unknown Relay state leaves the replacement
+pending without authorizing another target.
+
+Core associates at most one successor with the durable predecessor in a
+transaction. The recovery operation ID equals the presentation UUID, so a retry
+recognizes the same operation across process restarts. It cannot attach a
+second presentation or recover a secret from a lost acknowledgment. A current
+successor must pass the same Profile, Session, consent, native target, topic,
+environment and token checks as ordinary enrollment. Re-pair, consent OFF,
+Session end and actual Profile withdrawal close both the pending replacement
+and the predecessor. No recovery request affects WidgetKit, Moments or Ask DJ.
+
+Qualification covers an absent predecessor target, an existing predecessor
+with pending effects, a lost fence response, simultaneous successor requests,
+consent withdrawal during recovery, device/Profile isolation and old-target
+replay. A physical pass requires a new ActivityKit presentation on a locked
+iPhone within the same active Session and a subsequent visible APNs update.
+
 ## Purpose continuity versus attempt currentness
 
 Ordinary mood/Persona/Presence/playback/observation changes preserve the original

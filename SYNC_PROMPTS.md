@@ -1,3 +1,10 @@
+## Live Activity replacement in the same Session
+
+Qualify the [paired replacement increment](docs/product/DIRECT_RICH_SESSION_RUNTIME_V1.md#same-session-live-activity-replacement)
+across Core, Relay and Apple. Require a predecessor-specific delivery fence and
+keep the existing per-device Live Activity consent and active Session. Test a
+new presentation on the locked iPhone after losing local activity state.
+
 ## Native push compatibility for the artwork redraw
 
 Relay includes the exact APNs ordering timestamp as the optional

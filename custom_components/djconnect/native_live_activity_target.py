@@ -10,7 +10,7 @@ import re
 import uuid
 
 from .direct_rich_runtime import KEY as RICH_KEY
-from .direct_rich_wire import HASH, digest, original_uuid
+from .direct_rich_wire import HASH, canonical, digest, original_uuid
 from .host_wake_proxy_wire import decode_json
 from .live_activity_target_wire import ROLE, UPDATE_SCOPES, signing_transcripts, validate_original, validate_target
 from .native_live_activity_consent import live_activity_consent_generation
@@ -79,6 +79,9 @@ class NativeLiveActivityTarget:
 
         scope = self.neutral._pair_key(pair)
         prior_revision = off_receipt["revision"] - 1
+        rich = pair.hass.data.get("djconnect", {}).get(RICH_KEY)
+        if rich is not None:
+            rich.retire_recovered_activity_choice(pair, prior_revision)
         candidates = {}
 
         def remember(original, consent, first_challenge=None, deadline=None):
@@ -158,6 +161,54 @@ class NativeLiveActivityTarget:
         require(spki != attempt.spki, ERROR, 403)
         return attempt, evidence_expires, verify, guard, key, spki
 
+    async def retire_predecessor(self, pair, predecessor, recovery, *, current, retire_local):
+        """Fence delivery for the durable original without changing consent."""
+        from .live_activity_target_wire import END_PATH
+
+        self._selected()
+        epoch = self.neutral._epoch
+        deadline = self.service.monotonic() + 12
+        issued = self.neutral._wall_ms()
+
+        def guard():
+            require(current() and pair.current() and self.neutral._epoch is epoch
+                    and self.service.monotonic() < deadline, ERROR, 403)
+            self._selected()
+            return True
+
+        choice = await live_activity_consent_generation(pair, service_current=guard)
+        require((choice.revision, choice.operation_id) == (recovery["consent_revision"], recovery["consent_generation"]), ERROR, 403)
+        attempt, evidence_expires, pair_current = await self.neutral.direct_activity_evidence(
+            pair, recovery["transport_operation_id"], recovery["apns_environment"])
+        await pair_current()
+        guard()
+        require(self.neutral._wall_ms() < evidence_expires, ERROR, 403)
+        retire_local()
+        scope = self.neutral._pair_key(pair)
+        for target in (*self.confirmed.values(), *self.ending):
+            if target.pair_scope == scope and target.original["original_authorize_request_sha256"] == predecessor.request_hash:
+                target.close()
+        for holds in (self.pending, self.confirming):
+            for key, pending in tuple(holds.items()):
+                if pending.scope == scope and pending.original["original_authorize_request_sha256"] == predecessor.request_hash:
+                    del holds[key]
+        request = {"version": 1, "transport_operation_id": recovery["transport_operation_id"],
+                   "consent_generation": choice.operation_id, "session_binding_sha256": predecessor.session_hash,
+                   "predecessor_authorize_request_sha256": predecessor.request_hash,
+                   "operation_id": predecessor.purpose_id, "issued_at_ms": issued,
+                   "expires_at_ms": min(issued + 12_000, evidence_expires)}
+        action = "retire-predecessor"
+        transcript = canonical(["DJC-ORDINARY-ACTIVITY-RETIRE-PREDECESSOR-V1", "POST", END_PATH + "/" + action,
+                                request])
+        reply = await self.neutral.transport.post_activity_end(action, {"version": 1, "request": request,
+            "neutral_core_signature_b64url": _sign(attempt.key, transcript)}, attempt.credentials.original[1],
+            guard=guard, deadline=deadline)
+        await pair_current()
+        await live_activity_consent_generation(pair, service_current=guard, expected=choice)
+        require(reply.status == 200 and reply.body == {"version": 1, "state": "predecessor_retired",
+            "operation_id": predecessor.purpose_id, "predecessor_authorize_request_sha256": predecessor.request_hash}, ERROR, 503)
+        return choice
+
     async def challenge(self, payload, headers):
         self._selected()
         now = self.service.monotonic()
@@ -194,6 +245,8 @@ class NativeLiveActivityTarget:
             operation = str(uuid.uuid4())
             display = {key: payload[key] for key in _DISPLAY}
             purpose = self._purpose(pair, display, operation)
+            require(purpose.recovery_target is None or purpose.recovery_target == (
+                target["activity_id"], target["presentation_id"], target["presentation_generation"]), ERROR, 403)
             consent = await live_activity_consent_generation(pair,
                 service_current=lambda: self._purpose(pair, display, operation) is purpose)
             require(consent.revision == payload["consent_revision"], ERROR, 403)
