@@ -32,11 +32,13 @@ def _snapshot(value):
     require(type(data) is dict and set(data) == {'version', 'high_water_ms', 'records'}
         and type(data['version']) is int and data['version'] == 1
         and safe_integer(data['high_water_ms'], 0) and type(data['records']) is dict
-        and len(data['records']) <= MAX_IDENTITIES, 'surface_issuer_journal_invalid', 503)
+        and len(data['records']) <= 2 * MAX_IDENTITIES, 'surface_issuer_journal_invalid', 503)
     for identity, row in data['records'].items():
         _hash(identity)
-        require(type(row) is dict and set(row) == {'binding', 'operation', 'challenge',
-            'issue', 'terminal', 'phase'}, 'surface_issuer_journal_invalid', 503)
+        required = {'binding', 'operation', 'challenge', 'issue', 'terminal', 'phase'}
+        require(type(row) is dict and (set(row) == required or
+            (set(row) == required | {'grant_expires_ms'} and safe_integer(row['grant_expires_ms'], 1))),
+            'surface_issuer_journal_invalid', 503)
         for key in ('binding', 'operation', 'challenge'):
             _hash(row[key])
         for key in ('issue', 'terminal'):
@@ -49,6 +51,9 @@ def _snapshot(value):
                 or row['issue'] is not None)
             and ((row['phase'] in {'withdrawn', 'expired'}) == (row['terminal'] is not None)),
             'surface_issuer_journal_invalid', 503)
+    timed = sum('grant_expires_ms' in row for row in data['records'].values())
+    require(timed <= MAX_IDENTITIES and len(data['records']) - timed <= MAX_IDENTITIES,
+        'surface_issuer_journal_invalid', 503)
     encoded = canonical(data)
     require(len(encoded.encode()) <= 65536, 'surface_issuer_journal_invalid', 503)
     return data, encoded
@@ -195,18 +200,37 @@ class IssuerStageJournal:
             'surface_issuer_stage_consumed', 503)
         return row
 
-    async def reserve_challenge(self, identity, binding, operation, digest, *, now):
+    def _has_capacity(self, *, timed):
+        return sum(('grant_expires_ms' in row) == timed
+                   for row in self._state['records'].values()) < MAX_IDENTITIES
+
+    def _retire_expired_grants(self, now):
+        for identity, row in tuple(self._state['records'].items()):
+            expiry = row.get('grant_expires_ms')
+            # Unversioned records have no trusted expiry. Explicit historical
+            # withdrawal markers also remain authoritative after grant expiry.
+            if expiry is not None and expiry <= now and row['terminal'] is None:
+                self._live.pop(identity, None)
+                self._state['records'].pop(identity)
+
+    async def reserve_challenge(self, identity, binding, operation, digest, *, now, grant_expires_ms=None):
         for value in (identity, binding, operation, digest):
             _hash(value)
         async with self._lock:
             self._clock(now)
+            timed = grant_expires_ms is not None
+            require(not timed or (safe_integer(grant_expires_ms, 1) and now < grant_expires_ms),
+                'surface_issuer_reply_expired', 409)
+            self._retire_expired_grants(now)
             require(identity not in self._state['records'] and identity not in self._withdrawn
-                and len(self._state['records']) < MAX_IDENTITIES,
-                'surface_issuer_stage_consumed', 503)
+                and self._has_capacity(timed=timed), 'surface_issuer_stage_consumed', 503)
             receipt = IssuerStageReceipt(identity, binding, operation, self._owner)
             self._live[identity] = receipt
-            self._state['records'][identity] = {'binding': binding, 'operation': operation,
+            row = {'binding': binding, 'operation': operation,
                 'challenge': digest, 'issue': None, 'terminal': None, 'phase': 'challenge_reserved'}
+            if timed:
+                row['grant_expires_ms'] = grant_expires_ms
+            self._state['records'][identity] = row
             await self._save()
             self._receipt(receipt, 'challenge_reserved')
             return receipt
@@ -243,14 +267,15 @@ class IssuerStageJournal:
             self._receipt(receipt, row['phase'])
             self._live.pop(receipt.identity, None)
 
-    async def terminal(self, identity, binding, operation, digest, *, now, expired=False):
+    async def terminal(self, identity, binding, operation, digest, *, now, expired=False, grant_expires_ms=None):
         for value in (identity, binding, operation, digest):
             _hash(value)
-        require(type(expired) is bool, 'surface_issuer_journal_invalid', 503)
+        require(type(expired) is bool and (grant_expires_ms is None or safe_integer(grant_expires_ms, 1)),
+            'surface_issuer_journal_invalid', 503)
         # Fence any in-flight RAM receipt BEFORE waiting for lock or persistence.
         require(not self._failed and self._state is not None,
             'surface_issuer_journal_unavailable', 503)
-        require(identity in self._withdrawn or len(self._withdrawn) < MAX_IDENTITIES,
+        require(identity in self._withdrawn or len(self._withdrawn) < 2 * MAX_IDENTITIES,
             'surface_issuer_journal_unavailable', 503)
         self._withdrawn.add(identity)
         self._live.pop(identity, None)
@@ -258,10 +283,13 @@ class IssuerStageJournal:
             self._clock(now)
             row = self._state['records'].get(identity)
             if row is None:
-                require(len(self._state['records']) < MAX_IDENTITIES,
+                self._retire_expired_grants(now)
+                require(self._has_capacity(timed=grant_expires_ms is not None),
                     'surface_issuer_journal_unavailable', 503)
                 row = {'binding': binding, 'operation': operation, 'challenge': digest,
                     'issue': None, 'terminal': None, 'phase': 'challenge_unknown'}
+                if grant_expires_ms is not None:
+                    row['grant_expires_ms'] = grant_expires_ms
                 self._state['records'][identity] = row
             require(row['binding'] == binding and row['operation'] == operation,
                 'surface_issuer_journal_owner_changed', 503)

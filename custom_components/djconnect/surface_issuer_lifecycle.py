@@ -204,7 +204,8 @@ class IssuerLifecycle:
             guard()
             payload = self._payload(capture, 'challenge')
             receipt = await self.journal.reserve_challenge(identity, binding, operation,
-                _digest(signing_bytes(PREFIX + 'challenge', payload)), now=self.wall())
+                _digest(signing_bytes(PREFIX + 'challenge', payload)), now=self.wall(),
+                grant_expires_ms=capture.expected.original_grant_expires_ms)
             guard()
             reply = await self._send(attempt, 'challenge', payload, guard, attempt.deadline_mono)
             challenge = challenge_winner(reply.body, capture.expected, status=reply.status,
@@ -298,7 +299,8 @@ class IssuerLifecycle:
         payload = self._payload(capture, 'withdraw', operation_id=operation_id)
         identity, binding, operation = capture.journal_keys()
         await self.journal.terminal(identity, binding, operation,
-            _digest(signing_bytes(PREFIX + 'withdraw', payload)), now=now)
+            _digest(signing_bytes(PREFIX + 'withdraw', payload)), now=now,
+            grant_expires_ms=capture.expected.original_grant_expires_ms)
         guard()
         reply = await self._send(attempt, 'withdraw', payload, guard, deadline_mono)
         require(reply.status == 200, 'surface_issuer_reply_invalid')

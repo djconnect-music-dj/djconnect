@@ -191,6 +191,42 @@ class IssuerSQLiteStageTests(unittest.IsolatedAsyncioTestCase):
             await self.reserve(identity='f' * 64, now=99999999)
         self.assertEqual(await self.row(), before)
 
+    async def test_verified_grant_expiry_releases_capacity_and_survives_restart(self):
+        await self.reserve()
+        for index in range(MAX_IDENTITIES):
+            identity = f'{index:064x}'
+            await self.journal.reserve_challenge(identity, BINDING, OPERATION, CHALLENGE,
+                now=1010 + index, grant_expires_ms=2000)
+
+        with self.assertRaisesRegex(SurfacePushError, 'surface_issuer_stage_consumed'):
+            await self.journal.reserve_challenge('f' * 64, BINDING, OPERATION, CHALLENGE,
+                now=1999, grant_expires_ms=3000)
+
+        reopened = IssuerStageJournal(IssuerStageStore(self.persistence))
+        await reopened.initialize()
+        await reopened.reserve_challenge('f' * 64, BINDING, OPERATION, CHALLENGE,
+            now=2000, grant_expires_ms=3000)
+        records = json.loads((await self.row())[2])['records']
+        self.assertEqual(set(records), {IDENTITY, 'f' * 64})
+
+        with self.assertRaisesRegex(SurfacePushError, 'surface_issuer_reply_expired'):
+            await reopened.reserve_challenge(f'{0:064x}', BINDING, '1' * 64, CHALLENGE,
+                now=2001, grant_expires_ms=2000)
+
+    async def test_expiry_preserves_explicit_historical_withdrawal(self):
+        await self.journal.reserve_challenge(IDENTITY, BINDING, OPERATION, CHALLENGE,
+            now=1000, grant_expires_ms=2000)
+        await self.journal.terminal(IDENTITY, BINDING, OPERATION, WITHDRAW,
+            now=1100, grant_expires_ms=2000)
+
+        await self.journal.reserve_challenge('f' * 64, BINDING, OPERATION, CHALLENGE,
+            now=2000, grant_expires_ms=3000)
+        row = json.loads((await self.row())[2])['records'][IDENTITY]
+        self.assertEqual(row['phase'], 'withdrawn')
+        with self.assertRaisesRegex(SurfacePushError, 'surface_issuer_stage_consumed'):
+            await self.journal.terminal(IDENTITY, BINDING, OPERATION, WITHDRAW,
+                now=2001, grant_expires_ms=2000)
+
     async def test_backward_wall_clock_quarantines_without_repair_or_write(self):
         await self.reserve()
         before = await self.row()

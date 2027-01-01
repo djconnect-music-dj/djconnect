@@ -102,6 +102,11 @@ class NativeWidgetPreparation:
             require(body == original_body and self._matches_pair(record, pair.registration),
                     _ERROR, 409)
         else:
+            now, mono = int(self.native.wall() * 1000), self.native.monotonic()
+            self.adoptions.retire_expired_handles(now, mono)
+            for old_operation, (_, old_role) in tuple(self.operations.items()):
+                if old_role.handle.closed and not self.adoptions.retains(old_role.handle):
+                    self.operations.pop(old_operation)
             record = self._role_for(pair.registration)
             require(record is not None and record.operation is None and len(self.operations) < MAX_HANDLES,
                     _ERROR, 503)
@@ -136,7 +141,7 @@ class NativeWidgetPreparation:
         record = self._role_for(registration)
         if record is not None:
             record.owner.fence_live()
-            if record.handle is not None:
+            if record.handle is not None and not record.handle.closed:
                 self.surface.withdraw_widget_adoption(record.handle)
             self.adoptions.retire_native_lifecycle(record.lifecycle)
             del self.roles[id(record.registration)]
