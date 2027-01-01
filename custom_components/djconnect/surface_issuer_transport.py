@@ -17,7 +17,11 @@ from .host_wake_ordinary_wire import TARGET_PATH as ORDINARY_HOST_WAKE_TARGET_PA
 from .host_wake_ordinary_wire import WAKE_PATH as ORDINARY_HOST_WAKE_DISPATCH_PATH
 from .host_wake_target_wire import CORRELATION_HEADER as HOST_WAKE_CORRELATION_HEADER
 from .live_activity_target_wire import PLAYBACK_UPDATE_PATH, UPDATE_PATH
-from .native_widget_project_role import PATH as PROJECT_ROLE_STATUS, READ_DEFERRED as PROJECT_ROLE_READ_DEFERRED
+from .native_widget_project_role import (
+    PATH as PROJECT_ROLE_STATUS,
+    READ_DEFERRED as PROJECT_ROLE_READ_DEFERRED,
+    READ_REJECTED as PROJECT_ROLE_READ_REJECTED,
+)
 from .surface_issuer_owner import DNS_HOST, IssuerOwnerCapture
 from .surface_issuer_wire import PREFIX, signing_bytes
 from .surface_push_contract import SurfacePushError, require
@@ -154,6 +158,8 @@ class IssuerHTTPS(IssuerTransport):
                                 diagnostics = response.headers.getall(_REGISTRATION_DIAGNOSTIC_HEADER, [])
                                 if len(diagnostics) == 1 and diagnostics[0] in _REGISTRATION_DIAGNOSTICS:
                                     relay_diagnostic = diagnostics[0]
+                        if path == PROJECT_ROLE_STATUS and status == 403:
+                            raise SurfacePushError(PROJECT_ROLE_READ_REJECTED, 502)
                         require(type(response.status) is int and (response.status in (200, 202)
                                 or response.status == 409 and path in _ACTIVITY_UPDATE_PATHS
                                 or response.status == 502 and path == "/v1/push/surface/event"),
