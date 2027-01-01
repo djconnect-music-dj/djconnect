@@ -1,0 +1,48 @@
+{
+  "approval": {
+    "authority_record": "The owner requested protected Apple release delivery. This descriptor binds the signed receipts only. Installation uses the separate protected selector.",
+    "effect": "Signing evidence only for macmini. No installation, delivery or distribution.",
+    "state": "REQUIRES_PROTECTED_DESCRIPTOR"
+  },
+  "artifact_bindings": [
+    {
+      "artifact_id": "983917067",
+      "artifact_sha256": "4e171a243582a9f4f51dda4508de8dc403e0aa035c5247621e710c8926edd7cd",
+      "github_release_asset_id": 983917067,
+      "github_repository_id": 1444773078,
+      "paired_watch_validation": "disabled",
+      "signing": "local_developer_provisioning_required",
+      "target": "apple_private_device",
+      "target_device": "macmini"
+    }
+  ],
+  "deployment_constraints": {
+    "dispatch_now": [],
+    "signing_receipt_only": [
+      "macmini"
+    ]
+  },
+  "kind": "platform_release_operational_manifest",
+  "manifest_id": "release-apple-internal-4.1.55-40652-mac-mini",
+  "platform_version": "4.1",
+  "private_release_evidence": {
+    "main_ci_run": 53143612636,
+    "packaging_attempt": 1,
+    "packaging_evidence_artifact_id": 18403438641,
+    "packaging_run": 53144992735,
+    "release_id": 506507139,
+    "release_tag": "apple-internal-4.1.55-40652-a4fe385e"
+  },
+  "release_profile": "INTERNAL_RELEASE",
+  "release_version": "4.1.55",
+  "repositories": [
+    {
+      "build_number": "40652",
+      "repository": "djconnect-music-dj/djconnect-app",
+      "source_sha": "a4fe385e658f1f42817b950ef39df82282d9b3ab",
+      "version": "4.1.55"
+    }
+  ],
+  "schema_version": 1,
+  "status": "PROTECTED_CORE_REVIEW_REQUIRED"
+}
