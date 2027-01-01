@@ -214,6 +214,34 @@ class NativeWidgetPreparationTests(IsolatedAsyncioTestCase):
         self.assertTrue(second.handle.purpose.is_current())
         self.assertFalse(second.handle.closed)
 
+    async def test_new_first_key_can_admit_after_the_previous_role_is_withdrawn(self):
+        f = self.unit.f
+        request = self.payload()
+        await self.pool.prepare(request, f.headers)
+        await f.widget_consent(enabled=False, expected_revision=1)
+        self.assertTrue(self.record.handle.closed)
+        self.assertNotIn(self.record.lifecycle, self.surface._widget_adoptions._native_lifecycles)
+        await f.widget_consent(enabled=True, expected_revision=2)
+        await f.registered_winner()
+        replacement = next(iter(self.pool.roles.values()))
+        self.assertIsNot(replacement.owner, self.record.owner)
+        with self.assertRaises(SurfacePushError):
+            await self.pool.prepare(request, f.headers)
+        replacement.lifecycle.transport._post = self.issuer_http
+        await self.pool.prepare(self.payload(), f.headers)
+        self.assertTrue(replacement.handle.adopted)
+
+    async def test_registrations_do_not_replace_a_live_role_but_can_replace_a_closed_one(self):
+        f = self.unit.f
+        self.unit.clock[:] = [value + 121 for value in self.unit.clock]
+        await f.registered_winner()
+        self.assertIs(next(iter(self.pool.roles.values())), self.record)
+        self.record.owner.fence_live()
+        self.unit.clock[:] = [value + 121 for value in self.unit.clock]
+        await f.registered_winner()
+        self.assertIsNot(next(iter(self.pool.roles.values())), self.record)
+        self.assertEqual(len(self.surface._widget_adoptions._native_lifecycles), 1)
+
     async def test_optional_role_owner_failure_preserves_actual_registered_key_reply(self):
         from custom_components.djconnect.transport_operations import OperationError
         f = self.unit.f

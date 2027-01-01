@@ -143,6 +143,14 @@ class NativeWidgetReauthorizationTests(IsolatedAsyncioTestCase):
                 "client_data_sha256_hex": hashlib.sha256(transcript).hexdigest(),
                 "register_ready_response": result, "status_ready_response": result}, indent=2) + "\n")
 
+    async def test_renewal_uses_capacity_released_by_previous_widget_role(self):
+        adoptions = self.f.surface._widget_adoptions
+        with patch("custom_components.djconnect.surface_widget_adoption.MAX_HANDLES", 1):
+            await self.controller.challenge(self.payload, self.headers)
+            self.assertEqual((await self.controller.register(self.register_body(), self.headers))["state"], "ready")
+        self.assertEqual(len(adoptions._native_lifecycles), 1)
+        self.assertNotIn(self.f.record.lifecycle, adoptions._native_lifecycles)
+
     async def test_unknown_status_cannot_restore_or_create(self):
         with self.assertRaises(SurfacePushError):
             await self.controller.status(self.payload, self.headers)

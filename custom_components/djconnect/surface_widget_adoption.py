@@ -105,6 +105,10 @@ class WidgetPurposeAdoptions:
         self._native_journal = journal
         self._native_lifecycles.add(lifecycle)
 
+    def retire_native_lifecycle(self, lifecycle):
+        """Remove a fenced role from live admission; history retains its own handle."""
+        self._native_lifecycles.discard(lifecycle)
+
     @staticmethod
     def _key(handle):
         return handle.key
