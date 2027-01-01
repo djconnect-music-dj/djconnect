@@ -7,7 +7,7 @@ from .native_widget_issuer import CoreWidgetIssuerOwner
 from .native_widget_transport import ProductionWidgetHTTPS
 from .surface_issuer_journal import IssuerStageJournal, IssuerStageStore
 from .surface_issuer_lifecycle import IssuerLifecycle
-from .surface_push_contract import require
+from .surface_push_contract import SurfacePushError, require
 from .surface_push_wire import canonical
 from .surface_widget_adoption import MAX_HANDLES
 
@@ -68,8 +68,16 @@ class NativeWidgetPreparation:
         require(type(owner) is CoreWidgetIssuerOwner, _ERROR, 503)
         role = owner._live()
         registration = role.first_original[0].registration
-        require(role.service is self.native and self._role_for(registration) is None
-                and len(self.roles) < MAX_HANDLES, _ERROR, 503)
+        require(role.service is self.native, _ERROR, 503)
+        previous = self._role_for(registration)
+        if previous is not None:
+            try:
+                previous.owner._live()
+            except SurfacePushError:
+                self.fence_pair(registration)
+            else:
+                require(False, _ERROR, 503)
+        require(len(self.roles) < MAX_HANDLES, _ERROR, 503)
         lifecycle = IssuerLifecycle(owner, self.journal, ProductionWidgetHTTPS(owner),
             wall=lambda: int(self.native.wall() * 1000), monotonic=self.native.monotonic)
         self.adoptions.admit_native_lifecycle(lifecycle, self.journal)
@@ -130,6 +138,8 @@ class NativeWidgetPreparation:
             record.owner.fence_live()
             if record.handle is not None:
                 self.surface.withdraw_widget_adoption(record.handle)
+            self.adoptions.retire_native_lifecycle(record.lifecycle)
+            del self.roles[id(record.registration)]
 
 
 async def accept_registered_winner(native, operation_id, headers, *, apns_environment="sandbox", project_release_build=None, project_release_platform=None):
@@ -165,7 +175,6 @@ def accept_reauthorized_winner(native, owner):
     if previous is not None:
         require(previous.owner is not owner, _ERROR, 409)
         pool.fence_pair(registration)
-        del pool.roles[id(previous.registration)]
     try:
         pool.admit(owner)
     except BaseException:
