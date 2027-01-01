@@ -444,6 +444,31 @@ class WidgetAdoptionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.service._widget_adoptions._handles), MAX_OWNER_HANDLES)
         self.assertFalse(self.f.transport.calls)
 
+    async def test_expired_closed_handles_release_capacity_without_allowing_old_requests(self):
+        from custom_components.djconnect.surface_widget_adoption import MAX_OWNER_HANDLES
+        from custom_components.djconnect.transport_operations import LIFETIME_MS
+
+        for _ in range(MAX_OWNER_HANDLES):
+            old = self.begin()
+            self.service.withdraw_widget_adoption(old)
+
+        # A wall-clock jump alone is not enough to discard replay evidence.
+        self.f.clock[0] = START + LIFETIME_MS
+        new_operation = operation(START + LIFETIME_MS)
+        with self.assertRaisesRegex(SurfacePushError, 'surface_widget_capacity'):
+            self.service.begin_widget_adoption(self.f.lifecycle, new_operation, self.identity, self.headers)
+
+        self.f.clock[1] += LIFETIME_MS / 1000
+        new = self.service.begin_widget_adoption(self.f.lifecycle, new_operation, self.identity, self.headers)
+        self.assertEqual(self.service._widget_adoptions._handles, {new})
+        with self.assertRaisesRegex(SurfacePushError, 'surface_widget_original_capture_required'):
+            await self.service.adopt_widget(old)
+
+        self.f.clock[0] = START
+        with self.assertRaisesRegex(SurfacePushError, 'surface_issuer_operation_clock_invalid'):
+            self.begin()
+        self.assertFalse(self.f.transport.calls)
+
     async def test_pending_lease_not_extended_by_slow_signer(self):
         h = self.begin()
         async def hook(action):
@@ -533,7 +558,7 @@ class WidgetActualHAContractTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         wire = json.loads((root / 'examples/client_contracts/surface_push_v1/widget-adoption-actual-ha-live-impression-20261119-requested-moments-20261120.json').read_text())
         self.assertEqual(wire['ha_sdk_version'], '2026.10.0')
-        current = json.loads((root / 'examples/client_contracts/surface_push_v1/core-widget-publication-reconciliation-20261229.json').read_text())
+        current = json.loads((root / 'examples/client_contracts/surface_push_v1/core-widget-expired-capacity-20270101.json').read_text())
         self.assertTrue(current['source_before_after_equal'])
         self.assertEqual(len(current['source_pins']), 410)
         self.assertEqual(current['harness'], wire['harness'])

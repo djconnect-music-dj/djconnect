@@ -17,6 +17,7 @@ from .surface_issuer_owner import WidgetIssuerOwner
 from .surface_push_contract import require
 from .surface_push_purpose import SurfacePurposeCredential
 from .surface_push_wire import safe_integer
+from .transport_operations import FUTURE_SKEW_MS, LIFETIME_MS, operation_created_ms
 
 MAX_HANDLES = 64
 MAX_OWNER_HANDLES = 16
@@ -82,11 +83,12 @@ class _Adoption:
 class WidgetPurposeAdoptions:
     def __init__(self, service, persistence):
         self.service, self.persistence = service, persistence
-        self._handles = set()  # Retained identities: no eviction/reissue repair.
+        self._handles = set()  # Keep replay evidence through the original operation window.
         self._latest = {}
         self._lifecycle = None
         self._native_journal = None
         self._native_lifecycles = set()
+        self._closed_operation_watermark_ms = 0
 
     def admit_native_lifecycle(self, lifecycle, journal):
         """Internal genuine role admission, never a client/config ingestion port."""
@@ -108,6 +110,23 @@ class WidgetPurposeAdoptions:
     def retire_native_lifecycle(self, lifecycle):
         """Remove a fenced role from live admission; history retains its own handle."""
         self._native_lifecycles.discard(lifecycle)
+
+    def retire_expired_handles(self, now, mono):
+        require(safe_integer(now, 1) and type(mono) in (int, float) and math.isfinite(mono),
+            'surface_widget_clock_invalid', 503)
+        for handle in tuple(self._handles):
+            if not handle.closed or handle.task is not None:
+                continue
+            deadline = operation_created_ms(handle.operation_id) + LIFETIME_MS
+            if now < deadline or mono < handle.mono + (deadline - handle.wall) / 1000:
+                continue
+            self._closed_operation_watermark_ms = max(self._closed_operation_watermark_ms, deadline)
+            self._handles.remove(handle)
+            if self._latest.get(handle.key) is handle:
+                self._latest.pop(handle.key)
+
+    def retains(self, handle):
+        return handle in self._handles
 
     @staticmethod
     def _key(handle):
@@ -237,6 +256,12 @@ class WidgetPurposeAdoptions:
             'surface_widget_owner_unavailable', 503)
         owner = hashlib.sha256(profile.profile_id.encode()).hexdigest()
         device = hashlib.sha256(identity['device_id'].encode()).hexdigest()
+        now, mono = lifecycle.wall(), lifecycle.monotonic()
+        self.retire_expired_handles(now, mono)
+        created = operation_created_ms(operation_id)
+        require(created <= now + FUTURE_SKEW_MS
+            and max(now, self._closed_operation_watermark_ms) < created + LIFETIME_MS,
+            'surface_issuer_operation_clock_invalid', 409)
         require(len(self._handles) < MAX_HANDLES
             and sum(not h.closed and not h.adopted for h in self._handles) < MAX_PENDING
             and sum(h.key[0] == owner for h in self._handles) < MAX_OWNER_HANDLES,
@@ -246,9 +271,6 @@ class WidgetPurposeAdoptions:
             runtime.entry.modified_at, artist_authority(service.hass, runtime, owner_profile_id=profile.profile_id,
                 expected_source=service.manager._history_source_contexts.get(active.session_id, {})),
             dict(identity), dict(headers), getattr(runtime, "surface_pair_registration", None))
-        now, mono = lifecycle.wall(), lifecycle.monotonic()
-        require(safe_integer(now, 1) and type(mono) in (int, float) and math.isfinite(mono),
-            'surface_widget_clock_invalid', 503)
         h = _Adoption(c, (owner, device, hashlib.sha256(active.session_id.encode()).hexdigest()),
             lifecycle, operation_id, now, mono, now, mono)
         previous = self._latest.get(self._key(h))
