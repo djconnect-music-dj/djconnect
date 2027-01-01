@@ -131,12 +131,12 @@ class CrossStoreDeletionTests(IsolatedAsyncioTestCase):
             for number, message in enumerate([*dependent, *unrelated], 1):
                 tx.execute('INSERT INTO djconnect_session_entries '
                     '(entry_id,session_id,owner_profile_id,entry_order,kind,reference_id,body,occurred_at,retained_until) '
-                    'VALUES (?,?,?,?,?,?,?,?,?)',
+                    "VALUES (?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%f+00:00','now','+1 day'))",
                     ('fixture-' + str(number), 'kept', 'p', number,
                      'conversation_user' if message['role'] == 'user' else 'conversation_dj', message['id'],
                      json.dumps({'history_scope': 'profile:p', 'message_id': message['id'],
                                  'turn_id': message['session_turn']['turn_id']}),
-                     '2026-10-21T07:00:00+00:00', '2027-01-01T07:00:00+00:00'))
+                     '2026-10-21T07:00:00+00:00'))
         await self.service.async_in_transaction(admitted_fixture)
         before = await self.history.async_session_record('kept')
         await self.coordinator.async_delete(**self.args)
