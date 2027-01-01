@@ -58,6 +58,31 @@ class NativePairRetirementJournal:
         await self.persistence.async_in_transaction(
             write, authorize=current, finalize_authorize=current, require_full_sync=True)
 
+    async def recent_widget_publications(self, pair, origin, publisher_origin, consent,
+                                         credential_id, bindings, excluding):
+        """Return comparison coordinates, with no admission from local history."""
+        def read(tx):
+            require(read_widget_consent_in_transaction(tx, pair) == consent and consent.enabled,
+                    "native_widget_consent_changed", 403)
+            return [row[0] for row in tx.fetchall(
+                "SELECT event_id FROM djconnect_native_pair_retirements "
+                "WHERE local_binding=? AND origin=? AND publisher_origin=? "
+                "AND consent_revision=? AND withdrawn=0 AND delivered=0 AND event_id<>? "
+                "AND json_extract(original,'$.api_audience')='djc-native-push/1' "
+                "AND json_extract(original,'$.install_credential_id')=? "
+                "AND json_extract(original,'$.pairing_generation')=? "
+                "AND json_extract(original,'$.pair_binding')=? "
+                "AND json_extract(original,'$.owner_binding')=? "
+                "AND json_extract(original,'$.device_binding')=? "
+                "AND json_extract(original,'$.core_key_thumbprint')=? "
+                "ORDER BY rowid DESC LIMIT 4",
+                (pair.registration.binding, origin, publisher_origin, consent.revision,
+                 excluding, credential_id, bindings["pairing_generation"], bindings["pair_binding"],
+                 bindings["owner_binding"], bindings["device_binding"], bindings["core_key_thumbprint"]),
+            )]
+
+        return await self.persistence.async_in_transaction(read)
+
     async def pending(self, origin):
         def read(tx):
             rows = tx.fetchall(

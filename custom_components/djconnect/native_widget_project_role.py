@@ -19,6 +19,7 @@ DOMAIN = "DJC-MAC-PROJECT-WIDGET-ROLE-STATUS-V1"
 MOBILE_DOMAIN = "DJC-MOBILE-PROJECT-WIDGET-ROLE-STATUS-V1"
 SUFFIX = "djc-project-widget-role/1"
 ERROR = "native_project_widget_role_unavailable"
+READ_REJECTED = "native_project_widget_role_read_rejected"
 READ_DEFERRED = "native_project_widget_role_read_temporarily_unavailable"
 COORDINATES = {
     "role": "widgetkit", "platform": "macos", "apns_environment": "sandbox",
@@ -132,6 +133,8 @@ async def read_selection(service, token, receipt, publication, build, sign, *, g
             raise
         reply = await read_once()
     guard_exact()
+    if linked and reply.status == 403:
+        raise SurfacePushError(READ_REJECTED, 502)
     body = reply.body
     now = int(wall() * 1000)
     require(reply.status == 200 and type(body) is dict and set(body) == _FIELDS

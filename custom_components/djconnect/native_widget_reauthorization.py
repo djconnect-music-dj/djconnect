@@ -223,14 +223,16 @@ class NativeWidgetReauthorization:
             require(source and callable(source_current), _ERROR, 403)
             project_role, current_publication = None, None
             if has_project:
-                from .native_widget_project_role import read_selection
+                from .native_widget_project_role import READ_REJECTED, read_selection
                 current_publication = payload["current_publication_operation_id"]
                 transport_before, selection_before = service.transport, service.selection
+                publisher_before = service.publisher
 
                 def initial_guard():
                     self._selected()
                     require(service.wall is wall and service.monotonic is monotonic
                             and service.transport is transport_before and service.selection is selection_before
+                            and service.publisher is publisher_before
                             and self.operations.get(operation, False) is None and authority.sign is signer,
                             _ERROR, 403)
                     service.guard(pair, authority, mono + 120, consent_current)
@@ -244,9 +246,34 @@ class NativeWidgetReauthorization:
                     initial_guard()
                     return base64.urlsafe_b64encode(signer(statement)).decode().rstrip("=")
 
-                project_role = await read_selection(service, token, receipt, current_publication,
-                    payload["project_release_build"], sign_role, guard=initial_guard, deadline=mono + 120, linked=True,
-                    platform=coordinates["platform"], realm=apns_environment)
+                async def select(publication):
+                    return await read_selection(service, token, receipt, publication,
+                        payload["project_release_build"], sign_role, guard=initial_guard,
+                        deadline=mono + 120, linked=True, platform=coordinates["platform"],
+                        realm=apns_environment)
+
+                try:
+                    project_role = await select(current_publication)
+                except SurfacePushError as error:
+                    if error.code != READ_REJECTED:
+                        raise
+                    # A lost ACK can leave the client cursor behind the current
+                    # Relay role. Compare retained originals before any write.
+                    initial_guard()
+                    candidates = await NativePairRetirementJournal(pair.persistence).recent_widget_publications(
+                        pair, transport_before.origin, publisher_before.origin, consent,
+                        credential_id, bindings, current_publication)
+                    for candidate in candidates:
+                        try:
+                            project_role = await select(candidate)
+                        except SurfacePushError as rejected:
+                            if rejected.code != READ_REJECTED:
+                                raise
+                            continue
+                        current_publication = candidate
+                        break
+                    else:
+                        raise
             expiry = min(now + 28_800_000,
                 receipt["apple_evidence_expires_at_ms"], receipt["apple_status_expires_at_ms"],
                 project_role.grant_expires_at_ms if project_role is not None else float("inf"))

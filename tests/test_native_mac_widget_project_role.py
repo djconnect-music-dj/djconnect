@@ -417,6 +417,28 @@ class NativeMacWidgetProjectRoleTests(unittest.IsolatedAsyncioTestCase):
             await self.enrol()
         self.assertNotIn(issuer._ENROL, self.calls)
 
+    async def test_lost_rotation_ack_recovers_current_publication_from_retained_journal(self):
+        first = (await self.enrol())["first_key_receipt"]
+        original = await self.prepare_rotation(first, "40625")
+        await self.controller.challenge(original, self.fixture.headers)
+        proof = {"kind": "assertion", "key_id_b64": "A"*43+"=",
+                 "proof_b64": base64.b64encode(b"MODEL assertion").decode()}
+        await self.controller.register({**self.identity, "operation_id": original["operation_id"],
+                                        "apple_proof": proof}, self.fixture.headers)
+
+        # The Worker committed the role, the client missed the ACK, and Core
+        # lost its in-memory controller in a restart.
+        self.controller = reauth.NativeWidgetReauthorization(self.native)
+        self.native._widget_reauthorization = self.controller
+        recovery = {**original, "operation_id": issuer._operation(int(self.clock[0]*1000))}
+        self.assertNotEqual(recovery["current_publication_operation_id"], self.current_publication)
+        await self.controller.challenge(recovery, self.fixture.headers)
+        ready = await self.controller.register({**self.identity, "operation_id": recovery["operation_id"],
+                                                "apple_proof": proof}, self.fixture.headers)
+        self.assertEqual(ready["project_widget_role"]["publication_operation_id"], recovery["operation_id"])
+        self.assertEqual(self.calls.count(reauth._PREFIX+"register"), 2)
+        self.assertEqual(self.calls.count("/v1/push/native/key/register"), 1)
+
     async def test_unrelated_prior_binding_fails_before_successor_challenge(self):
         first = (await self.enrol())["first_key_receipt"]
         payload = await self.prepare_rotation(first, "40625")

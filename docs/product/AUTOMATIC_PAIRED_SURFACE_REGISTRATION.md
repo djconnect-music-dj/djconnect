@@ -273,6 +273,12 @@ and extension against the unrevoked project release and the current native
 key. Internal mobile uses sandbox APNs and development App Attest. TestFlight
 uses production for both. The existing Mac status transcript remains separate.
 
+If Relay rejects the prior publication lookup, Core can compare up to four
+recent durable publications from the same credential, pair and current
+WidgetKit consent revision. Only a fresh Relay response for the exact
+receipt, build and nonce can select the current publication. Recovery then
+requires a new challenge, Apple assertion and winning Relay acknowledgement.
+
 Core checks the correlated response again before accepting a successor.
 The `project_widget_role` result identifies the admitted platform, build,
 publication, role and both environments. A requested role that lacks
